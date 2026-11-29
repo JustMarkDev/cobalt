@@ -106,7 +106,10 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         '/check-email',
       ].includes(s.location.pathname),
   })
-  const home = useRouterState({ select: (s) => s.location.pathname === '/' })
+  const wide = useRouterState({
+    select: (s) =>
+      s.location.pathname === '/' || s.location.pathname === '/api/openapi',
+  })
   const routeId = useRouterState({ select: (s) => s.matches.at(-1)?.routeId })
   return (
     <html lang="en" suppressHydrationWarning>
@@ -152,7 +155,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                     id="main"
                     tabIndex={-1}
                     className={
-                      home
+                      wide
                         ? 'w-full flex-1 outline-none'
                         : 'mx-auto w-full max-w-6xl flex-1 px-6 py-8 outline-none'
                     }

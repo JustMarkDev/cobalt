@@ -12,7 +12,15 @@ The cobalt API is plain HTTP and JSON at `https://api.cobaltforge.dev/v1`. The `
   good. Real accounts, tokens and storage arrive with the hosted service.
 </Callout>
 
-## Try it
+## Find the endpoints
+
+| Where                                                               | What it is                                                                                                                                          |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [API reference](/api/openapi)                                       | Every operation, generated from the OpenAPI document the server runs. Search, read the schemas, and send a real request with the **Try it** button. |
+| [Reference pages](/docs/api/reference)                              | The same operations, grouped by area, each with its safety, scopes, rate-limit cost, the errors it returns and a real response.                     |
+| [OpenAPI 3.1 document](https://api.cobaltforge.dev/v1/openapi.json) | The source both are built from. Feed it to a generator, or read it directly.                                                                        |
+
+## Make a first call
 
 Run the app (`bun run dev`) and call it. The sample tokens work only on your own machine; see [Authentication](/docs/api/authentication#sample-tokens).
 
@@ -25,45 +33,21 @@ curl "$CB/repos/dana/gitfs/context" -H "Authorization: Bearer $CB_TOKEN"
 
 `context` returns the open changes and what blocks each one, open issues, a policy summary and the env schema, in one request. It is what an agent calls first.
 
+## What every request shares
+
+- **A token**, sent as `Authorization: Bearer …` and never in a URL. Public data needs none. [Authentication](/docs/api/authentication)
+- **A version when you write.** Send the `ETag` you read as `If-Match`; if the object moved, you get `412 version_mismatch` and the current object back. [Writes](/docs/api/writes#editing-without-overwriting-someone-else)
+- **A key when you retry.** `Idempotency-Key` makes a repeat return the first answer instead of doing the work twice. [Idempotency](/docs/api/writes#idempotency-keys)
+- **A cursor when you list.** Pass `next` as `after`, and stop when it is `null`. [Pagination](/docs/api/pagination-and-filters)
+- **A code when it fails.** Errors are `application/problem+json` with a stable `code`; branch on that, never on `detail`. A private object answers `404`, the same as one that does not exist. [Errors](/docs/api/errors)
+
 ## What you can count on
 
-<Cards>
-  <Card title="Stable" href="/docs/api/versioning">
-    Within v1 we only add. A check in our build fails if a field is removed or
-    changes type.
-  </Card>
-  <Card title="One shape" href="/docs/api/requests-and-responses">
-    Objects, lists, errors, IDs and timestamps look the same everywhere.
-  </Card>
-  <Card title="Fast" href="/docs/api/performance">
-    Conditional requests cost nothing, a list carries what you would otherwise
-    fetch per item, and long work never blocks.
-  </Card>
-  <Card title="Safe to retry" href="/docs/api/writes">
-    Idempotency keys, `If-Match`, and landing only the tree that was checked.
-  </Card>
-  <Card title="Honest limits" href="/docs/api/rate-limits">
-    Every limit is published and every response says how much is left. No hidden
-    throttles.
-  </Card>
-  <Card title="Made for agents" href="/docs/api/agents">
-    Errors say what to do next, objects say what you can do now, and every
-    operation says whether it is safe before you call it.
-  </Card>
-</Cards>
-
-<Cards>
-  <Card title="Repositories, teams and git data" href="/docs/api/repositories">
-    Rename and delete a repository, give people access through teams, and read
-    files, history and diffs.
-  </Card>
-  <Card title="Agents" href="/docs/api/agents">
-    Receipts, declared models, and what to do on each failure.
-  </Card>
-  <Card title="TypeScript client" href="/docs/api/sdk">
-    Typed, dependency-free and generated from the API's own definitions.
-  </Card>
-</Cards>
+- Within v1 we only add. A check in the build fails if a field is removed or changes type. [Versioning](/docs/api/versioning)
+- Every object has the same shape, so one parser reads all of them. [Requests and responses](/docs/api/requests-and-responses)
+- Conditional requests cost nothing, and a list carries what you would otherwise fetch per item. [Performance](/docs/api/performance)
+- Every limit is published, and every response says how much is left. [Rate limits](/docs/api/rate-limits)
+- Errors say what to do next, objects say what you can do now, and every operation says whether it is safe before you call it. [Agents](/docs/api/agents)
 
 ## The shape of a response
 
@@ -107,7 +91,5 @@ Every object says what it is, where it lives and which version it is.
 | Write without fear of a retry               | [Writes: retries, edits and long work](/docs/api/writes)   |
 | Stop polling                                | [Events and sync](/docs/api/events-and-sync)               |
 | Build an agent on it                        | [Agents](/docs/api/agents)                                 |
-| Look up an endpoint                         | [Reference](/docs/api/reference/changes)                   |
+| Look up an operation                        | [Reference](/docs/api/reference)                           |
 | See how it differs from other hosts' APIs   | [Compared with other hosts](/docs/api/compared)            |
-
-The whole API is also one OpenAPI 3.1 document, generated from the same definitions the server runs: `GET /v1/openapi.json`.

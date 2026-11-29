@@ -34,6 +34,7 @@ import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as HandleIndexRouteImport } from './routes/$handle/index'
 import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
 import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known/oauth-protected-resource'
+import { Route as ApiOpenapiRouteImport } from './routes/api/openapi'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as CodebergCallbackRouteImport } from './routes/codeberg/callback'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
@@ -185,6 +186,11 @@ const DotwellKnownOauthProtectedResourceRoute =
     path: '/.well-known/oauth-protected-resource',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiOpenapiRoute = ApiOpenapiRouteImport.update({
+  id: '/api/openapi',
+  path: '/api/openapi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSearchRoute = ApiSearchRouteImport.update({
   id: '/api/search',
   path: '/api/search',
@@ -332,6 +338,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRoute
+  '/api/openapi': typeof ApiOpenapiRoute
   '/api/search': typeof ApiSearchRoute
   '/codeberg/callback': typeof CodebergCallbackRoute
   '/docs/$': typeof DocsSplatRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRoute
+  '/api/openapi': typeof ApiOpenapiRoute
   '/api/search': typeof ApiSearchRoute
   '/codeberg/callback': typeof CodebergCallbackRoute
   '/docs/$': typeof DocsSplatRoute
@@ -433,6 +441,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRoute
+  '/api/openapi': typeof ApiOpenapiRoute
   '/api/search': typeof ApiSearchRoute
   '/codeberg/callback': typeof CodebergCallbackRoute
   '/docs/$': typeof DocsSplatRoute
@@ -485,6 +494,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
+    | '/api/openapi'
     | '/api/search'
     | '/codeberg/callback'
     | '/docs/$'
@@ -535,6 +545,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
+    | '/api/openapi'
     | '/api/search'
     | '/codeberg/callback'
     | '/docs/$'
@@ -585,6 +596,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
+    | '/api/openapi'
     | '/api/search'
     | '/codeberg/callback'
     | '/docs/$'
@@ -636,6 +648,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRoute
+  ApiOpenapiRoute: typeof ApiOpenapiRoute
   ApiSearchRoute: typeof ApiSearchRoute
   CodebergCallbackRoute: typeof CodebergCallbackRoute
   DocsSplatRoute: typeof DocsSplatRoute
@@ -839,6 +852,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotwellKnownOauthProtectedResourceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/openapi': {
+      id: '/api/openapi'
+      path: '/api/openapi'
+      fullPath: '/api/openapi'
+      preLoaderRoute: typeof ApiOpenapiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/search': {
       id: '/api/search'
       path: '/api/search'
@@ -1030,6 +1050,7 @@ const rootRouteChildren: RootRouteChildren = {
     DotwellKnownOauthAuthorizationServerRoute,
   DotwellKnownOauthProtectedResourceRoute:
     DotwellKnownOauthProtectedResourceRoute,
+  ApiOpenapiRoute: ApiOpenapiRoute,
   ApiSearchRoute: ApiSearchRoute,
   CodebergCallbackRoute: CodebergCallbackRoute,
   DocsSplatRoute: DocsSplatRoute,

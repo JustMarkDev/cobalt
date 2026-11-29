@@ -1,4 +1,4 @@
-import { HouseIcon } from '@phosphor-icons/react'
+import { CodeIcon, HouseIcon } from '@phosphor-icons/react'
 import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared'
 import { BrandMark } from '~/components/brand-mark'
 
@@ -14,6 +14,9 @@ export function baseOptions(): BaseLayoutProps {
       url: '/',
     },
     themeSwitch: { enabled: false },
-    links: [{ text: 'Home', url: '/', icon: <HouseIcon /> }],
+    links: [
+      { text: 'Home', url: '/', icon: <HouseIcon /> },
+      { text: 'API reference', url: '/api/openapi', icon: <CodeIcon /> },
+    ],
   }
 }
