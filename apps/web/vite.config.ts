@@ -10,6 +10,9 @@ export default defineConfig({
   server: {
     port: 3000,
   },
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+  },
   ssr: {
     noExternal: ['@convex-dev/better-auth'],
   },

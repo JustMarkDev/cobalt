@@ -621,6 +621,8 @@ export function SiteHeader() {
     let pending = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const onKey = (e: KeyboardEvent) => {
+      // Scalar owns the keyboard on the API reference, ⌘K included.
+      if (window.location.pathname === '/api/openapi') return
       const typing =
         e.target instanceof HTMLElement &&
         (e.target.tagName === 'INPUT' ||
@@ -664,30 +666,34 @@ export function SiteHeader() {
   }, [navigate])
   const unread = useOpMaybe('notifications.count', {}, signedIn)?.unread ?? 0
   const { target } = useTarget()
-  const searchButton = (
-    <button
-      type="button"
-      onClick={() => {
-        setProductOpen(false)
-        setOpen(true)
-      }}
-      aria-label="Search"
-      className="raised focus-ring inline-flex h-9 items-center gap-2 rounded-lg border bg-card px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
-    >
-      <MagnifyingGlassIcon className="size-4" />
-      <span className="hidden lg:inline">Search</span>
-      <span className="hidden lg:inline">
-        <Kbd>{target && target.os !== 'macos' ? 'Ctrl K' : '⌘K'}</Kbd>
-      </span>
-    </button>
-  )
+  const searchButton =
+    pathname === '/api/openapi' ? null : (
+      <button
+        type="button"
+        onClick={() => {
+          setProductOpen(false)
+          setOpen(true)
+        }}
+        aria-label="Search"
+        className="raised focus-ring inline-flex h-9 items-center gap-2 rounded-lg border bg-card px-2.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <MagnifyingGlassIcon className="size-4" />
+        <span className="hidden lg:inline">Search</span>
+        <span className="hidden lg:inline">
+          <Kbd>{target && target.os !== 'macos' ? 'Ctrl K' : '⌘K'}</Kbd>
+        </span>
+      </button>
+    )
 
   return (
     <header
       ref={headerRef}
       data-scrolled={scrolled || undefined}
       data-open={productOpen || undefined}
-      className="group/nav sticky top-0 z-40"
+      className={cn(
+        'group/nav z-40',
+        pathname === '/api/openapi' ? 'relative' : 'sticky top-0',
+      )}
       onMouseLeave={() => setProductOpen(false)}
       onClickCapture={(e) => {
         if ((e.target as Element).closest('a')) setProductOpen(false)

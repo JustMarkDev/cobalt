@@ -1,0 +1,25 @@
+---
+title: Reference
+description: Every operation, grouped by area, with what it costs, what it can return and a real response.
+---
+
+Every operation the API serves, grouped the way the client and the web app use it. Each page is generated from the same definitions the server runs, so the safety, scopes, rate-limit cost and errors are read from the operation itself, not written beside it.
+
+| Area                                                           | What it covers                                                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| [Discovery, identity and batch](/docs/api/reference/meta)      | The root, the OpenAPI document, every error and limit, who a token is, and several requests in one.                   |
+| [Accounts](/docs/api/reference/accounts)                       | Who you can act as, profiles, organizations, members, teams, follows, preferences, inbox and connected services.      |
+| [Repositories](/docs/api/reference/repositories)               | Repositories you can see, creating and transferring one, git provider accounts, stars, releases and the context call. |
+| [Pipelines](/docs/api/reference/pipelines)                     | Runs, jobs, steps and logs, steps that wait on a person, the runners that take jobs and the triggers that start them. |
+| [Git data](/docs/api/reference/git-data)                       | Directories, files, history and diffs, read from the repository itself.                                               |
+| [Changes](/docs/api/reference/changes)                         | Changes, patch sets, reviews, line comments, findings, checks, landing and stacks.                                    |
+| [Policy](/docs/api/reference/policy)                           | The rules a change must meet to land, the exceptions to them, and checking a change against them.                     |
+| [Issues](/docs/api/reference/issues)                           | List, open, edit, assign and close issues; their labels and comments.                                                 |
+| [Events, sync and operations](/docs/api/reference/events)      | The event log, the stream, keeping a local copy in sync, and long-running operations.                                 |
+| [Tokens and authorizations](/docs/api/reference/tokens)        | Create, list and revoke tokens, and see the applications you have authorized.                                         |
+| [Webhooks](/docs/api/reference/webhooks)                       | Create an endpoint, watch deliveries, send one again, replay what was missed.                                         |
+| [Search](/docs/api/reference/search)                           | One query across repositories, changes and issues.                                                                    |
+| [Uploads and evidence](/docs/api/reference/uploads)            | Announce a file, send it to a signed address, attach it to a change.                                                  |
+| [Secrets and mirrors](/docs/api/reference/secrets-and-mirrors) | Environment variables and their sealed values, confirmation for production values, and copies on other hosts.         |
+
+Looking for one list of everything? The [interactive reference](/api/openapi) puts every operation on one page, and the [OpenAPI 3.1 document](https://api.cobaltforge.dev/v1/openapi.json) is the source both are built from.
