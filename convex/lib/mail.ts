@@ -1,3 +1,5 @@
+import { sendEmail } from '@nightmail/sdk'
+import { createClient } from '@nightmail/sdk/client'
 import { env } from '../_generated/server'
 
 type MailSink = (m: { to: string; subject: string; text: string }) => unknown
@@ -26,7 +28,7 @@ export async function sendMail(
     await sink({ to, subject, text })
     return
   }
-  const key = env.RESEND_API_KEY
+  const key = env.NIGHTMAIL_API_KEY
   const from =
     opts.sender === 'team'
       ? (env.MAIL_FROM_TEAM ?? env.MAIL_FROM)
@@ -35,37 +37,62 @@ export async function sendMail(
     if (local(env.SITE_URL)) console.log(`[mail] to ${to}: ${subject}\n${text}`)
     else
       console.error(
-        `[mail] not sent ("${subject}"): set RESEND_API_KEY and MAIL_FROM on this deployment`,
+        `[mail] not sent ("${subject}"): set NIGHTMAIL_API_KEY and MAIL_FROM on this deployment`,
       )
     return
   }
-  let res: Response
+  await sendNightmail(key, from, to, subject, text, opts)
+}
+
+async function sendNightmail(
+  apiKey: string,
+  from: string,
+  to: string,
+  subject: string,
+  text: string,
+  opts: { idempotencyKey?: string; html?: string },
+) {
+  const client = createClient({
+    baseUrl: 'https://nightmail.dev',
+    auth: (scheme) => (scheme.scheme === 'bearer' ? apiKey : undefined),
+  })
   try {
-    res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${key}`,
-        'content-type': 'application/json',
-        ...(opts.idempotencyKey
-          ? { 'idempotency-key': opts.idempotencyKey }
-          : {}),
-      },
-      body: JSON.stringify({
+    await sendEmail({
+      client,
+      ...(opts.idempotencyKey
+        ? { headers: { 'Idempotency-Key': opts.idempotencyKey } }
+        : {}),
+      body: {
         from,
         to: [to],
         subject,
         text,
         ...(opts.html ? { html: opts.html } : {}),
-      }),
+      },
+      throwOnError: true,
     })
   } catch (e) {
-    throw new MailError(`Resend did not answer: ${String(e)}`, true)
+    throw nightmailError(e)
   }
-  if (!res.ok)
-    throw new MailError(
-      `Resend refused the message: ${res.status} ${await res.text()}`,
-      res.status === 429 || res.status >= 500,
-    )
+}
+
+// The SDK throws Nightmail's JSON error body ({ error: { code, message,
+// retryable, requestId } }), or fetch's own error when there is no answer.
+function nightmailError(e: unknown) {
+  const err = (e as { error?: unknown } | null)?.error as
+    | {
+        code?: string
+        message?: string
+        retryable?: boolean
+        requestId?: string
+      }
+    | undefined
+  if (!err || typeof err !== 'object')
+    return new MailError(`Nightmail did not answer: ${String(e)}`, true)
+  return new MailError(
+    `Nightmail refused the message: ${err.code ?? 'ERROR'} ${err.message ?? ''} (request ${err.requestId ?? '?'})`,
+    err.retryable === true,
+  )
 }
 
 function local(site: string | undefined) {

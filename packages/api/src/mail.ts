@@ -1,3 +1,6 @@
+import { sendEmail } from '@nightmail/sdk'
+import { createClient } from '@nightmail/sdk/client'
+
 export type Mail = { to: string; subject: string; text: string }
 
 export interface Mailer {
@@ -22,30 +25,34 @@ export class MemoryMailer implements Mailer {
   }
 }
 
-export class ResendMailer implements Mailer {
+export class NightmailMailer implements Mailer {
+  private readonly client
+
   constructor(
-    private readonly key: string,
+    key: string,
     private readonly from: string,
-    private readonly fetchImpl: typeof fetch = fetch,
-  ) {}
+    fetchImpl: typeof fetch = fetch,
+  ) {
+    this.client = createClient({
+      baseUrl: 'https://nightmail.dev',
+      auth: (scheme) => (scheme.scheme === 'bearer' ? key : undefined),
+      fetch: fetchImpl,
+    })
+  }
 
   async send(mail: Mail) {
-    const res = await this.fetchImpl('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${this.key}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
+    const { error, response } = await sendEmail({
+      client: this.client,
+      body: {
         from: this.from,
         to: [mail.to],
         subject: mail.subject,
         text: mail.text,
-      }),
+      },
     })
-    if (!res.ok)
+    if (error)
       throw new Error(
-        `Resend refused the message to ${mail.to}: ${res.status} ${await res.text()}`,
+        `Nightmail refused the message to ${mail.to}: ${response?.status} ${JSON.stringify(error)}`,
       )
   }
 }
@@ -53,7 +60,7 @@ export class ResendMailer implements Mailer {
 export function mailerFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): Mailer {
-  return env.RESEND_API_KEY && env.MAIL_FROM
-    ? new ResendMailer(env.RESEND_API_KEY, env.MAIL_FROM)
+  return env.NIGHTMAIL_API_KEY && env.MAIL_FROM
+    ? new NightmailMailer(env.NIGHTMAIL_API_KEY, env.MAIL_FROM)
     : new LogMailer()
 }

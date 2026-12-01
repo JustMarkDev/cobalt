@@ -38,6 +38,7 @@ type Env = {
   readonly CODE_STORAGE_WEBHOOK_SECRET: string | undefined;
   readonly MAIL_FROM: string | undefined;
   readonly MAIL_FROM_TEAM: string | undefined;
+  readonly NIGHTMAIL_API_KEY: string | undefined;
   readonly POLAR_ACCESS_TOKEN: string | undefined;
   readonly POLAR_WEBHOOK_SECRET: string | undefined;
   readonly POSTHOG_API_HOST: string | undefined;
@@ -45,7 +46,6 @@ type Env = {
   readonly POSTHOG_KEY: string | undefined;
   readonly POSTHOG_PERSONAL_KEY: string | undefined;
   readonly POSTHOG_PROJECT_ID: string | undefined;
-  readonly RESEND_API_KEY: string | undefined;
   readonly SITE_URL: string | undefined;
 };
 
