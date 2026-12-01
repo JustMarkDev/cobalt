@@ -9,7 +9,7 @@ const app = defineApp({
     API_STORE_SECRET: v.optional(v.string()),
     SITE_URL: v.optional(v.string()),
     BETTER_AUTH_SECRET: v.optional(v.string()),
-    RESEND_API_KEY: v.optional(v.string()),
+    NIGHTMAIL_API_KEY: v.optional(v.string()),
     API_URL: v.optional(v.string()),
     API_JWT_ISSUER: v.optional(v.string()),
     API_JWT_JWKS: v.optional(v.string()),
