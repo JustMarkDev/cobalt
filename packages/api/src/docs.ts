@@ -681,6 +681,20 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('access_rules.list', 'GET', `${R}/access-rules`)
     await call('access_rules.delete', 'DELETE', `${R}/access-rules/deal`)
     await call('git.refs', 'GET', `${R}/git/refs?limit=5`)
+    await call('repos.permission', 'GET', `${R}/permission`)
+    const tip = (
+      (await call(null, 'GET', `${R}/git/commits?limit=1`)).json as Json
+    ).data[0].sha as string
+    await call('files.put', 'POST', `${R}/files?dry_run=true`, {
+      body: {
+        path: 'docs/notes.md',
+        content: '# Notes\n\nWritten without a clone.\n',
+        message: 'Write the notes down',
+        branch: 'notes',
+        from: 'main',
+        base_sha: tip,
+      },
+    })
     await call('inbox.list', 'GET', '/inbox?limit=3')
     await call('work.list', 'GET', '/work?section=everything&limit=2')
     await call('work.counts', 'GET', '/work/counts')
@@ -1314,9 +1328,9 @@ const pages: Array<{
     file: 'git-data',
     title: 'Git data',
     description:
-      'Directories, files, history and diffs, read from the repository itself.',
+      'Directories, files, history and diffs, read from the repository itself, and one-file commits without a clone.',
     icon: 'CodeIcon',
-    match: (id) => id.startsWith('git.'),
+    match: (id) => id.startsWith('git.') || id.startsWith('files.'),
   },
   {
     file: 'changes',
@@ -1576,6 +1590,7 @@ const ERROR_GROUPS: Array<[string, Array<string>]> = [
     [
       'invalid_state',
       'stale_head',
+      'stale_base',
       'parent_not_landed',
       'policy_blocked',
       'version_mismatch',

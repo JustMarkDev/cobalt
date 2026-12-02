@@ -8,6 +8,7 @@ import {
 import { CodeBrowser } from './repo-code-browser'
 import { CompareView, HistoryView } from './repo-history'
 import { RefsButton } from './refs-sheet'
+import { FileEditor } from './file-editor'
 import { DownloadButton } from './download-button'
 import { CopyField } from './repo-shell'
 import { useDownload } from './repo-releases'
@@ -62,7 +63,7 @@ export function CodePage({
 }: {
   repo: Repo
   path?: string
-  view?: 'history' | 'compare'
+  view?: 'history' | 'compare' | 'edit' | 'new'
   gitRef?: string
   base?: string
   finding: boolean
@@ -78,6 +79,10 @@ export function CodePage({
     return <p className="py-10 text-sm text-muted-foreground">Loading…</p>
   if (head === null && gitRef) return <NoRef repo={repo} gitRef={gitRef} />
   if (!head?.data.length) return <EmptyRepo repo={repo} />
+  if (view === 'edit' || view === 'new')
+    return (
+      <FileEditor repo={repo} path={path ?? ''} gitRef={gitRef} mode={view} />
+    )
   if (view === 'compare')
     return (
       <CompareView

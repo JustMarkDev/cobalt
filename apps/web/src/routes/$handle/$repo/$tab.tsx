@@ -64,7 +64,7 @@ type TabSearch = {
   section?: string
   confirm?: string
   path?: string
-  view?: 'history' | 'compare'
+  view?: 'history' | 'compare' | 'edit' | 'new'
   ref?: string
   base?: string
 }
@@ -208,7 +208,7 @@ function RepoTabPage({
   n?: number
   section?: string
   path?: string
-  view?: 'history' | 'compare'
+  view?: 'history' | 'compare' | 'edit' | 'new'
   gitRef?: string
   base?: string
   finding: boolean

@@ -88,6 +88,11 @@ export interface DomainPort {
   readonly svc: Attached
   readonly accessRevision: number
   sweepOperations: () => void | Promise<void>
+  /** Record commits that reached the store without a git push (web edits). */
+  recordPushes?: (
+    at: { full: string; storeId: string; by?: string },
+    updates: ReadonlyArray<{ ref: string; before: string; after: string }>,
+  ) => Promise<void>
 
   canActAs: (login: string, account: string) => Promise<boolean>
   canSee: (p: Viewer) => (full: string | null) => boolean | Promise<boolean>

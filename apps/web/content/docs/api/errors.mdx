@@ -196,6 +196,12 @@ Read the object and check its actions map.
 
 Read the change again, check the new head, and send expected_tree for it.
 
+### `stale_base`
+
+**409.** The branch moved since you read the file. Not retryable. CLI exit code 2.
+
+Read the file again at the branch head, apply your edit to it, and send that head as base_sha.
+
 ### `parent_not_landed`
 
 **409.** A change below this one in the stack has not landed. Not retryable. CLI exit code 5.

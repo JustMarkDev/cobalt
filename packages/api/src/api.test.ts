@@ -92,6 +92,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'notifications.preferences': '/notifications/preferences',
   'inbox.list': '/inbox',
   'git.refs': '/repos/dana/gitfs/git/refs',
+  'repos.permission': '/repos/dana/gitfs/permission',
   'work.list': '/work?section=everything',
   'work.counts': '/work/counts',
   'triggers.list': `${REPO}/triggers`,

@@ -176,6 +176,13 @@ export const errorCatalog = {
     exit: 2,
     hint: 'Read the change again, check the new head, and send expected_tree for it.',
   },
+  stale_base: {
+    status: 409,
+    title: 'The branch moved since you read the file',
+    retryable: false,
+    exit: 2,
+    hint: 'Read the file again at the branch head, apply your edit to it, and send that head as base_sha.',
+  },
   parent_not_landed: {
     status: 409,
     title: 'A change below this one in the stack has not landed',

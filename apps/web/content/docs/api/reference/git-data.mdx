@@ -1,7 +1,7 @@
 ---
 icon: CodeIcon
 title: Git data
-description: Directories, files, history and diffs, read from the repository itself.
+description: Directories, files, history and diffs, read from the repository itself, and one-file commits without a clone.
 ---
 
 {/* Generated from the API definitions by scripts/api-docs.ts. Do not edit by hand. */}
@@ -9,6 +9,78 @@ description: Directories, files, history and diffs, read from the repository its
 <Callout type="warn" title="Preview">
   Examples are real responses from the sample data the preview serves.
 </Callout>
+
+### `files.put`
+
+`POST /repos/{owner}/{repo}/files`
+
+**Create, update or delete one file with a commit**
+
+One commit, from the browser or an agent without a clone. `base_sha` is the commit you read the file at; when the branch has moved since, the answer is `stale_base` and nothing is written. `content: null` deletes the file. To commit to a new branch, name it in `branch` and the branch it starts from in `from`. `open_change` then opens a change from `branch` into `from`. Paths that an access rule hides from you, and paths under `.git`, are refused. Files over 1024 KB are edited with git.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `repo:write`                        |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `201`, a `file_commit`              |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member        | Type                                        | Notes                                                                                                      |
+| ------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `path`        | string (up to 1000 characters, at least 1)  | Required. The file, relative to the root, without a leading slash                                          |
+| `content`     | string (up to 1048576 characters) or null   | Required. The whole new content as UTF-8 text; null deletes the file                                       |
+| `message`     | string (up to 65536 characters, at least 1) | Required. The commit message                                                                               |
+| `branch`      | string (up to 200 characters, at least 1)   | Required. The branch the commit goes on                                                                    |
+| `from`        | string (up to 200 characters, at least 1)   | When `branch` does not exist yet: the branch it starts from. Default: `branch` itself                      |
+| `base_sha`    | string (pattern)                            | Required. The commit you read the file at: the head of `branch`, or of `from` for a new branch             |
+| `open_change` | object                                      | Open a change from `branch` into `from` in the same call. Needs `from` and a `branch` that differs from it |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`stale_base`](/docs/api/errors#stale_base), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/files?dry_run=true" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"path":"docs/notes.md","content":"# Notes\n\nWritten without a clone.\n","message":"Write the notes down","branch":"notes","from":"main","base_sha":"1b7880d028f90a3eaac9e41bb3c28086691e29ba"}'
+```
+
+```http
+HTTP/1.1 200
+cb-dry-run: true
+ratelimit: "write";r=52;t=60
+```
+
+```json
+{
+  "object": "file_commit",
+  "path": "docs/notes.md",
+  "branch": "notes",
+  "sha": null,
+  "parent": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+  "change": null
+}
+```
 
 ### `git.blame`
 
@@ -139,7 +211,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/blob?path=README.md" \
 ```http
 HTTP/1.1 200
 etag: W/"gKybwHFpZbxOwRsK"
-ratelimit: "read";r=1120;t=60
+ratelimit: "read";r=1118;t=60
 ```
 
 ```json
@@ -199,7 +271,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits?limit=1" \
 ```http
 HTTP/1.1 200
 etag: W/"-E6oLfqAuSIEgJn9"
-ratelimit: "read";r=1118;t=60
+ratelimit: "read";r=1116;t=60
 ```
 
 ```json
@@ -271,7 +343,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits/1b7880d028f90a
 ```http
 HTTP/1.1 200
 etag: W/"1F-VIV_ebQijzXUH"
-ratelimit: "read";r=1116;t=60
+ratelimit: "read";r=1114;t=60
 ```
 
 ```json
@@ -488,7 +560,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/raw?path=README.md" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1119;t=60
+ratelimit: "read";r=1117;t=60
 ```
 
 ### `git.refs`
@@ -605,7 +677,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/tree" \
 ```http
 HTTP/1.1 200
 etag: W/"LzpT4t5tig8CcrcN"
-ratelimit: "read";r=1121;t=60
+ratelimit: "read";r=1119;t=60
 ```
 
 ```json

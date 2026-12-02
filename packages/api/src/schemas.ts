@@ -2270,6 +2270,35 @@ export const GitRef = named(
   }),
 )
 
+export const RepoPermission = named(
+  'RepoPermission',
+  obj({
+    object: z.literal('repo_permission'),
+    read: z.boolean(),
+    write: z
+      .boolean()
+      .describe('Push, commit files, and work on changes and issues'),
+    admin: z.boolean().describe('Change the repository settings'),
+  }),
+)
+
+export const FileCommit = named(
+  'FileCommit',
+  obj({
+    object: z.literal('file_commit'),
+    path: z.string(),
+    branch: z.string().describe('The branch the commit went on'),
+    sha: z
+      .string()
+      .nullable()
+      .describe('The new commit; null on a dry run, which writes nothing'),
+    parent: z.string().describe('The commit it was made on top of'),
+    change: Change.nullable().describe(
+      'The change opened with `open_change`, or null',
+    ),
+  }),
+)
+
 export const GitCommit = named(
   'GitCommit',
   obj({

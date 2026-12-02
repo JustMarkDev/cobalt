@@ -600,6 +600,19 @@ export type ExternalActor = {
   deleted: boolean
 }
 
+export type FileCommit = {
+  object: 'file_commit'
+  path: string
+  /** The branch the commit went on */
+  branch: string
+  /** The new commit; null on a dry run, which writes nothing */
+  sha: string | null
+  /** The commit it was made on top of */
+  parent: string
+  /** The change opened with `open_change`, or null */
+  change: Change | null
+}
+
 export type Finding = {
   object: 'finding'
   /** Starts with fnd_ */
@@ -1988,6 +2001,15 @@ export type RepoIntegration = {
   enabled: boolean
 }
 
+export type RepoPermission = {
+  object: 'repo_permission'
+  read: boolean
+  /** Push, commit files, and work on changes and issues */
+  write: boolean
+  /** Change the repository settings */
+  admin: boolean
+}
+
 export type RepoRef = {
   object: 'repo'
   /** Starts with rep_ */
@@ -3119,6 +3141,34 @@ export interface Operations {
       has_more: boolean
       next_cursor: string | null
     }
+  }
+  /** Create, update or delete one file with a commit (`POST /repos/{owner}/{repo}/files`) */
+  'files.put': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** The file, relative to the root, without a leading slash */
+        path: string
+        /** The whole new content as UTF-8 text; null deletes the file */
+        content: string | null
+        /** The commit message */
+        message: string
+        /** The branch the commit goes on */
+        branch: string
+        /** When `branch` does not exist yet: the branch it starts from. Default: `branch` itself */
+        from?: string
+        /** The commit you read the file at: the head of `branch`, or of `from` for a new branch */
+        base_sha: string
+        /** Open a change from `branch` into `from` in the same call. Needs `from` and a `branch` that differs from it */
+        open_change?: {
+          title?: string
+          description?: string
+          draft?: boolean
+        }
+      }
+    }
+    output: FileCommit
   }
   /** Raise a finding on a line (`POST /repos/{owner}/{repo}/changes/{number}/findings`) */
   'findings.create': {
@@ -4712,6 +4762,14 @@ export interface Operations {
     }
     output: NumberRef
   }
+  /** What you may do in a repository (`GET /repos/{owner}/{repo}/permission`) */
+  'repos.permission': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: RepoPermission
+  }
   /** Where a line of code came from (`GET /repos/{owner}/{repo}/provenance`) */
   'repos.provenance': {
     input: {
@@ -6116,6 +6174,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'files.put': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/files',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
   'findings.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes/{number}/findings',
@@ -7370,6 +7439,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'repos.permission': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/permission',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'repos.provenance': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/provenance',
@@ -8329,6 +8409,12 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['evidence.list']['output']>
   }
+  files: {
+    put: (
+      input: Operations['files.put']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['files.put']['output']>
+  }
   findings: {
     create: (
       input: Operations['findings.create']['input'],
@@ -8850,6 +8936,10 @@ export interface Client extends Core {
       input: Operations['repos.number']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.number']['output']>
+    permission: (
+      input: Operations['repos.permission']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repos.permission']['output']>
     provenance: (
       input: Operations['repos.provenance']['input'],
       options?: RequestOptions,

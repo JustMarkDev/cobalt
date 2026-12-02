@@ -447,7 +447,59 @@ export const listContributors = defineOp({
     }),
 })
 
+export const repoPermission = defineOp({
+  ...common,
+  id: 'repos.permission',
+  summary: 'What you may do in a repository',
+  description:
+    '`write` says whether you may push, commit files and open, review and close changes and issues; `admin` whether you may change settings. A token without the scope for it answers false. Signed out, both are false.',
+  tags: ['repositories'],
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/permission',
+  params: repoParams,
+  scopes: ['repo:read'],
+  response: S.RepoPermission,
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const { owner, repo } = ctx.params
+      return yield* run(async (d) => {
+        await d.repoAccess(owner, repo, ctx.principal, 'read')
+        const p = ctx.principal
+        const may = async (need: 'write') => {
+          if (!p) return false
+          try {
+            await d.repoAccess(owner, repo, p, need)
+            return true
+          } catch (e) {
+            if (e instanceof ApiError && e.code === 'forbidden') return false
+            throw e
+          }
+        }
+        const write = (await may('write')) && !!p?.scopes.has('repo:write')
+        const admin =
+          write &&
+          p !== null &&
+          (await d
+            .updateRepo(owner, repo, p, {}, null, true)
+            .then(() => true)
+            .catch((e: unknown) => {
+              if (e instanceof ApiError && e.code === 'forbidden') return false
+              throw e
+            }))
+        return {
+          object: 'repo_permission' as const,
+          read: true,
+          write,
+          admin,
+        }
+      })
+    }),
+})
+
 export const repoOps = [
+  repoPermission,
   listAccounts,
   getAccount,
   listRepos,

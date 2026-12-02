@@ -13557,6 +13557,194 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/files": {
+      "post": {
+        "operationId": "files.put",
+        "summary": "Create, update or delete one file with a commit",
+        "description": "One commit, from the browser or an agent without a clone. `base_sha` is the commit you read the file at; when the branch has moved since, the answer is `stale_base` and nothing is written. `content: null` deletes the file. To commit to a new branch, name it in `branch` and the branch it starts from in `from`. `open_change` then opens a change from `branch` into `from`. Paths that an access rule hides from you, and paths under `.git`, are refused. Files over 1024 KB are edited with git.",
+        "tags": [
+          "git"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "The file, relative to the root, without a leading slash"
+                  },
+                  "content": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 1048576
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The whole new content as UTF-8 text; null deletes the file"
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 65536,
+                    "description": "The commit message"
+                  },
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The branch the commit goes on"
+                  },
+                  "from": {
+                    "description": "When `branch` does not exist yet: the branch it starts from. Default: `branch` itself",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "base_sha": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$",
+                    "description": "The commit you read the file at: the head of `branch`, or of `from` for a new branch"
+                  },
+                  "open_change": {
+                    "description": "Open a change from `branch` into `from` in the same call. Needs `from` and a `branch` that differs from it",
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 65536
+                      },
+                      "draft": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "path",
+                  "content",
+                  "message",
+                  "branch",
+                  "base_sha"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileCommit"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "moved",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "stale_base",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/git/blame": {
       "get": {
         "operationId": "git.blame",
@@ -18430,6 +18618,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NumberRef"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/repos/{owner}/{repo}/permission": {
+      "get": {
+        "operationId": "repos.permission",
+        "summary": "What you may do in a repository",
+        "description": "`write` says whether you may push, commit files and open, review and close changes and issues; `admin` whether you may change settings. A token without the scope for it answers false. Signed out, both are false.",
+        "tags": [
+          "repositories"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepoPermission"
                 }
               }
             }
@@ -35120,6 +35408,52 @@
           "created_at"
         ]
       },
+      "FileCommit": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "file_commit"
+          },
+          "path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string",
+            "description": "The branch the commit went on"
+          },
+          "sha": {
+            "description": "The new commit; null on a dry run, which writes nothing",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parent": {
+            "type": "string",
+            "description": "The commit it was made on top of"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The change opened with `open_change`, or null"
+          }
+        },
+        "required": [
+          "object",
+          "path",
+          "branch",
+          "sha",
+          "parent",
+          "change"
+        ]
+      },
       "GitBlame": {
         "type": "object",
         "properties": {
@@ -36135,6 +36469,32 @@
           "number",
           "type",
           "url"
+        ]
+      },
+      "RepoPermission": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "repo_permission"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "write": {
+            "type": "boolean",
+            "description": "Push, commit files, and work on changes and issues"
+          },
+          "admin": {
+            "type": "boolean",
+            "description": "Change the repository settings"
+          }
+        },
+        "required": [
+          "object",
+          "read",
+          "write",
+          "admin"
         ]
       },
       "PipelineRun": {
@@ -39818,6 +40178,11 @@
       "exit_code": 2
     },
     "stale_head": {
+      "status": 409,
+      "retryable": false,
+      "exit_code": 2
+    },
+    "stale_base": {
       "status": 409,
       "retryable": false,
       "exit_code": 2

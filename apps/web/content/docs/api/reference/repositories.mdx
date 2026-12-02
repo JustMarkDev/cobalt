@@ -39,7 +39,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/device" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=37;t=60
+ratelimit: "write";r=36;t=60
 ```
 
 ```json
@@ -90,7 +90,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/device/poll" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=36;t=60
+ratelimit: "write";r=35;t=60
 ```
 
 ```json
@@ -142,7 +142,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=35;t=60
+ratelimit: "write";r=34;t=60
 ```
 
 ```json
@@ -192,7 +192,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=34;t=60
+ratelimit: "write";r=33;t=60
 ```
 
 ```json
@@ -242,7 +242,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1131;t=60
+ratelimit: "read";r=1129;t=60
 ```
 
 ```json
@@ -301,7 +301,7 @@ curl "https://api.cobaltforge.dev/v1/imports" \
 ```http
 HTTP/1.1 200
 etag: W/"959EAKoSqJQJXYZv"
-ratelimit: "read";r=1130;t=60
+ratelimit: "read";r=1128;t=60
 ```
 
 ```json
@@ -384,13 +384,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports" \
 ```http
 HTTP/1.1 201
 cb-outcome: created
-ratelimit: "write";r=33;t=60
+ratelimit: "write";r=32;t=60
 ```
 
 ```json
 {
   "object": "repo",
-  "id": "rep_01m6tq6r80x0sfqfrn",
+  "id": "rep_01m6tq6r80k8dnsyr7",
   "owner": "dana",
   "name": "dotfiles",
   "full_name": "dana/dotfiles",
@@ -483,7 +483,7 @@ ratelimit: "write";r=109;t=60
 ```json
 {
   "object": "import_job",
-  "id": "imj_vn0ndbditvtv",
+  "id": "imj_v6wqriamj58i",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -531,20 +531,20 @@ ratelimit: "write";r=109;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_kksgji0fiv3w" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_46dwzqopctiq" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"e4mh9Ubm5JG544ey"
+etag: W/"BmkPZmr2yr-2LS7b"
 ratelimit: "read";r=1198;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_kksgji0fiv3w",
+  "id": "imj_46dwzqopctiq",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -1172,7 +1172,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/repos/northwind/scratch2?confirm=
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=13;t=60
+ratelimit: "write";r=12;t=60
 ```
 
 ### `repos.get`
@@ -1333,7 +1333,7 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/notes2" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=15;t=60
+ratelimit: "write";r=14;t=60
 ```
 
 ```json
@@ -1902,6 +1902,55 @@ ratelimit: "read";r=1194;t=60
 }
 ```
 
+### `repos.permission`
+
+`GET /repos/{owner}/{repo}/permission`
+
+**What you may do in a repository**
+
+`write` says whether you may push, commit files and open, review and close changes and issues; `admin` whether you may change settings. A token without the scope for it answers false. Signed out, both are false.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `repo_permission`                 |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/permission" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"Vp5S1-xFKT8lc4hG"
+ratelimit: "read";r=1142;t=60
+```
+
+```json
+{
+  "object": "repo_permission",
+  "read": true,
+  "write": true,
+  "admin": true
+}
+```
+
 ### `repos.provenance`
 
 `GET /repos/{owner}/{repo}/provenance`
@@ -1948,7 +1997,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/provenance?path=src/refs.r
 ```http
 HTTP/1.1 200
 etag: W/"f_nlctTORiHfwlKq"
-ratelimit: "read";r=1117;t=60
+ratelimit: "read";r=1115;t=60
 ```
 
 ```json
@@ -2807,7 +2856,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases?limit=1" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.r3.3.3-Tb4QhmGrNUWuxOLR"
-ratelimit: "read";r=1136;t=60
+ratelimit: "read";r=1134;t=60
 ```
 
 ```json
@@ -2932,13 +2981,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases" \
 ```http
 HTTP/1.1 201
 cb-outcome: created
-ratelimit: "write";r=45;t=60
+ratelimit: "write";r=44;t=60
 ```
 
 ```json
 {
   "object": "release",
-  "id": "rel_01m6tq6r80ejg2sycw",
+  "id": "rel_01m6tq6r80wrhhkegn",
   "tag": "v0.9.1",
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.1",
   "html_url": "https://cobaltforge.dev/dana/gitfs/releases",
@@ -3012,7 +3061,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.0" \
 ```http
 HTTP/1.1 200
 etag: W/"VYAWxOKpyPwLNnrw"
-ratelimit: "read";r=1135;t=60
+ratelimit: "read";r=1133;t=60
 ```
 
 ```json
@@ -3127,13 +3176,13 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.1" 
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=44;t=60
+ratelimit: "write";r=43;t=60
 ```
 
 ```json
 {
   "object": "release",
-  "id": "rel_01m6tq6r80ejg2sycw",
+  "id": "rel_01m6tq6r80wrhhkegn",
   "tag": "v0.9.1",
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.1",
   "html_url": "https://cobaltforge.dev/dana/gitfs/releases",
@@ -3212,7 +3261,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.0/as
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=43;t=60
+ratelimit: "write";r=42;t=60
 ```
 
 ```json
@@ -3442,7 +3491,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/scratch2/transfer" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=14;t=60
+ratelimit: "write";r=13;t=60
 ```
 
 ```json

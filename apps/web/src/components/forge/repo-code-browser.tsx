@@ -14,6 +14,8 @@ import {
   FolderIcon,
   LinkSimpleIcon,
   LockIcon,
+  PencilSimpleIcon,
+  PlusIcon,
   SealCheckIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
@@ -21,6 +23,7 @@ import { AboutPanel } from './repo-about'
 import { Who } from './repo-history'
 import { MarkdownBody, ReadmeCard } from './markdown'
 import { LineProvenance } from './line-provenance'
+import { DeleteFileButton, useCanWrite } from './file-editor'
 import type { RepoDoc } from './markdown'
 import type { Repo } from '~/lib/model/data'
 import { codeTheme, useCodeOverflow } from '~/lib/highlight'
@@ -163,6 +166,7 @@ export function CodeBrowser({
   const at = { owner: repo.owner, repo: repo.name }
   const atRef = { ...at, ...(gitRef ? { ref: gitRef } : {}) }
   const tree = useOp('git.tree', { ...atRef, recursive: 'true' })
+  const canWrite = useCanWrite(repo)
   const paths = React.useMemo(() => tree.entries.map((e) => e.path), [tree])
   const [copied, setCopied] = React.useState(false)
   const [doc, setDoc] = React.useState<RepoDoc>('readme')
@@ -239,6 +243,25 @@ export function CodeBrowser({
                 <span className="font-mono text-xs text-muted-foreground">
                   {latest.sha.slice(0, 7)}
                 </span>
+                {canWrite && (
+                  <Link
+                    to="/$handle/$repo/$tab"
+                    params={{
+                      handle: repo.owner,
+                      repo: repo.name,
+                      tab: 'code',
+                    }}
+                    search={{
+                      view: 'new',
+                      path: dir || undefined,
+                      ref: gitRef,
+                    }}
+                    className="inline-flex items-center gap-1.5 py-0.5 font-medium hover:underline"
+                  >
+                    <PlusIcon className="size-4 text-muted-foreground" />
+                    Add file
+                  </Link>
+                )}
                 <Link
                   to="/$handle/$repo/$tab"
                   params={{ handle: repo.owner, repo: repo.name, tab: 'code' }}
@@ -353,6 +376,34 @@ export function CodeBrowser({
             >
               <CopyIcon /> {copied ? 'Copied' : 'Copy path'}
             </Button>
+            {canWrite && blob?.encoding === 'utf-8' && (
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <Link
+                    to="/$handle/$repo/$tab"
+                    params={{
+                      handle: repo.owner,
+                      repo: repo.name,
+                      tab: 'code',
+                    }}
+                    search={{ view: 'edit', path, ref: gitRef }}
+                  />
+                }
+              >
+                <PencilSimpleIcon /> Edit
+              </Button>
+            )}
+            {canWrite && (
+              <DeleteFileButton
+                repo={repo}
+                path={path}
+                gitRef={gitRef}
+                base={tree.ref}
+              />
+            )}
             {blob && (
               <FileTools
                 repo={repo}
