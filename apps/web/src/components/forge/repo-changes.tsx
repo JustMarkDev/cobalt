@@ -13,6 +13,13 @@ import {
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
 import { Chip, EmptyState, Panel, ReceiptNote, Seg, Tile } from './bits'
+import {
+  EditChange,
+  LifecycleButtons,
+  NewChangeForm,
+  ReviewForm,
+  canEditChange,
+} from './change-actions'
 import { MirrorCard, StackCard } from './change-mirror'
 import { MarkdownBody } from './markdown'
 import { EditingProvider, useEditorFactory } from './diff-editing'
@@ -182,9 +189,11 @@ function Row({
 }
 
 function ChangeList({ repo }: { repo: Repo }) {
-  const [filter, setFilter] = React.useState<'open' | 'draft' | 'landed'>(
-    'open',
-  )
+  const [filter, setFilter] = React.useState<
+    'open' | 'draft' | 'landed' | 'abandoned'
+  >('open')
+  const [creating, setCreating] = React.useState(false)
+  const me = useMe()
   const show = (c: ChangeItem) =>
     filter === 'open' ? c.state === 'open' : c.state === filter
   const all = useOp('changes.list', {
@@ -205,17 +214,32 @@ function ChangeList({ repo }: { repo: Repo }) {
     ...shown.filter((c) => firstGroups.has(groupOf(c))),
     ...shown.filter((c) => !firstGroups.has(groupOf(c))),
   ]
+  const form = creating && (
+    <React.Suspense fallback={null}>
+      <NewChangeForm repo={repo} onCancel={() => setCreating(false)} />
+    </React.Suspense>
+  )
+  const newButton = me && !creating && (
+    <Button size="sm" variant="brand" onClick={() => setCreating(true)}>
+      New change
+    </Button>
+  )
   if (all.length === 0)
     return (
-      <EmptyState title="No changes yet">
-        Push a branch and run{' '}
-        <code className="font-mono text-xs">cb change create</code> to open one.
-        With a two-way mirror, a pull request opened on another host shows up
-        here as a change too.
-      </EmptyState>
+      <div className="space-y-5">
+        {form}
+        <EmptyState title="No changes yet">
+          Push a branch and open a change from it here, or run{' '}
+          <code className="font-mono text-xs">cb change create</code>. With a
+          two-way mirror, a pull request opened on another host shows up here as
+          a change too.
+          {newButton && <div className="mt-4">{newButton}</div>}
+        </EmptyState>
+      </div>
     )
   return (
     <div className="space-y-5">
+      {form}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Seg
           value={filter}
@@ -224,11 +248,15 @@ function ChangeList({ repo }: { repo: Repo }) {
             ['open', 'Open'],
             ['draft', 'Drafts'],
             ['landed', 'Landed'],
+            ['abandoned', 'Closed'],
           ]}
         />
-        <p className="text-sm text-muted-foreground">
-          One page per change tells you if it can land, and why not.
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted-foreground max-sm:hidden">
+            One page per change tells you if it can land, and why not.
+          </p>
+          {newButton}
+        </div>
       </div>
       <Panel className="overflow-hidden">
         <ul className="divide-y">
@@ -552,6 +580,8 @@ function ChangeDetail({
   const saved = history.versions
   const working: FileVersions = { ...saved[latest - 1], ...draft }
   const [tab, setTab] = React.useState<Tab>('summary')
+  const [editing, setEditing] = React.useState(false)
+  const canEdit = canEditChange(api)
   const [ps, setPs] = React.useState(latest)
   const [compare, setCompare] = React.useState(false)
   const me = useMe()
@@ -756,7 +786,17 @@ function ChangeDetail({
         >
           All changes
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        {editing && (
+          <Panel className="p-4">
+            <EditChange at={at} api={api} onDone={() => setEditing(false)} />
+          </Panel>
+        )}
+        <div
+          className={cn(
+            'flex flex-wrap items-start justify-between gap-4',
+            editing && 'hidden',
+          )}
+        >
           <div className="min-w-0">
             <h2 className="text-2xl font-semibold tracking-tight">
               {change.title}
@@ -782,6 +822,11 @@ function ChangeDetail({
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
+            <LifecycleButtons
+              at={at}
+              api={api}
+              onEdit={canEdit ? () => setEditing(true) : null}
+            />
             <HandOff
               repo={slugOf(repo)}
               subject={{ kind: 'change', ref: change.id, title: change.title }}
@@ -882,6 +927,7 @@ function ChangeDetail({
           </div>
 
           <aside className="space-y-3">
+            <ReviewForm at={at} api={api} />
             <LandingCard
               at={at}
               landed={landing.phase === 'landed'}

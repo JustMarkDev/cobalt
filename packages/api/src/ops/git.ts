@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { Domain, Raw, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { apiError } from '../problem'
+import { pageSorted } from '../cursor'
 import { afterOf, fp, listOf, pageShape, repoParams } from './common'
 import type { GitCommit, GitData } from '../git'
 import { branchHidden, pathHidden } from '../access-rules'
@@ -549,6 +550,80 @@ export const gitCompare = defineOp({
     }),
 })
 
+export const gitRefs = defineOp({
+  ...base,
+  id: 'git.refs',
+  summary: 'Branches and tags',
+  description:
+    'The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out. `q` keeps the refs whose name contains it.',
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/git/refs',
+  params: repoParams,
+  query: z.strictObject({
+    ...pageShape,
+    kind: z
+      .enum(['branch', 'tag'])
+      .optional()
+      .describe('Only branches, or only tags'),
+    q: z
+      .string()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe('Only refs whose name contains this, ignoring case'),
+  }),
+  response: S.listOf(S.GitRef),
+  errors: ['not_found', 'moved', 'cursor_mismatch'],
+  shapeable: true,
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const q = ctx.query
+      const { owner, repo } = ctx.params
+      const f = fp('git.refs', owner, repo, q.kind, q.q)
+      const page = yield* run(async (d) => {
+        const { full } = await readable(d, owner, repo, ctx.principal)
+        const { hidden } = await d.accessView(owner, repo, ctx.principal)
+        const def = (await d.getRepo(owner, repo, ctx.principal)).default_branch
+        const refs = d.svc.git.refs
+          ? await d.svc.git.refs(full)
+          : { branches: [], tags: [] }
+        const needle = q.q?.toLowerCase()
+        const all: Array<z.infer<typeof S.GitRef>> = [
+          ...refs.branches
+            .filter((b) => !branchHidden(hidden, b.name))
+            .map((b) => ({
+              object: 'ref' as const,
+              kind: 'branch' as const,
+              name: b.name,
+              sha: b.sha,
+              is_default: b.name === def,
+            })),
+          ...refs.tags.map((t) => ({
+            object: 'ref' as const,
+            kind: 'tag' as const,
+            name: t.name,
+            sha: t.sha,
+            is_default: false,
+          })),
+        ].filter(
+          (r) =>
+            (!q.kind || r.kind === q.kind) &&
+            (!needle || r.name.toLowerCase().includes(needle)),
+        )
+        const key = (r: z.infer<typeof S.GitRef>) =>
+          `${r.kind === 'branch' ? (r.is_default ? 0 : 1) : 2}:${r.name}`
+        all.sort((a, b) => (key(a) < key(b) ? -1 : 1))
+        return pageSorted(all, key, (r) => r.name, {
+          limit: q.limit,
+          after: afterOf(q.cursor, f),
+          desc: false,
+        })
+      })
+      return listOf(page.items, page.next, f)
+    }),
+})
+
 const BLAME_MAX = 5000
 
 export const gitBlame = defineOp({
@@ -757,5 +832,6 @@ export const gitOps = [
   gitDiff,
   gitCompare,
   gitBlame,
+  gitRefs,
   provenance,
 ]

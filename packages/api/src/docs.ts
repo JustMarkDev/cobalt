@@ -680,6 +680,7 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     })
     await call('access_rules.list', 'GET', `${R}/access-rules`)
     await call('access_rules.delete', 'DELETE', `${R}/access-rules/deal`)
+    await call('git.refs', 'GET', `${R}/git/refs?limit=5`)
     await call('inbox.list', 'GET', '/inbox?limit=3')
     await call('work.list', 'GET', '/work?section=everything&limit=2')
     await call('work.counts', 'GET', '/work/counts')

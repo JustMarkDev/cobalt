@@ -6,6 +6,7 @@ import type {
   CommitFilesOptions,
   GitRepo,
   MergeOptions,
+  Refs,
 } from '@cobaltforge/git'
 
 export type GitCommit = {
@@ -54,6 +55,8 @@ export interface GitData {
     from?: { ref?: string; path?: string },
   ) => Promise<Array<GitCommit>>
   commit: (repo: string, sha: string) => Promise<GitCommit>
+  /** Every branch and tag with the commit it points at. */
+  refs?: (repo: string) => Promise<Refs>
   /** The commit a branch points at, or null when it has none. */
   head?: (repo: string, branch: string) => Promise<string | null>
   /** Commit files on a branch in the store; the new commit's sha. */
@@ -256,6 +259,17 @@ export class StoreGit implements GitData {
       const store = await this.repo(repo)
       if (!store.merge) throw new Error('This git store cannot merge.')
       return store.merge(o)
+    })
+  }
+
+  refs(repo: string): Promise<Refs> {
+    return guarded(`The repository ${repo}`, async () => {
+      const store = await this.repo(repo)
+      if (!store.listRefs) {
+        const sha = (await store.listCommits({ limit: 1 })).commits[0]?.sha
+        return { branches: sha ? [{ name: 'main', sha }] : [], tags: [] }
+      }
+      return store.listRefs()
     })
   }
 

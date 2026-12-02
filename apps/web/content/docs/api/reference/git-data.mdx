@@ -139,7 +139,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/blob?path=README.md" \
 ```http
 HTTP/1.1 200
 etag: W/"gKybwHFpZbxOwRsK"
-ratelimit: "read";r=1121;t=60
+ratelimit: "read";r=1120;t=60
 ```
 
 ```json
@@ -199,7 +199,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits?limit=1" \
 ```http
 HTTP/1.1 200
 etag: W/"-E6oLfqAuSIEgJn9"
-ratelimit: "read";r=1119;t=60
+ratelimit: "read";r=1118;t=60
 ```
 
 ```json
@@ -271,7 +271,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits/1b7880d028f90a
 ```http
 HTTP/1.1 200
 etag: W/"1F-VIV_ebQijzXUH"
-ratelimit: "read";r=1117;t=60
+ratelimit: "read";r=1116;t=60
 ```
 
 ```json
@@ -488,7 +488,75 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/raw?path=README.md" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1120;t=60
+ratelimit: "read";r=1119;t=60
+```
+
+### `git.refs`
+
+`GET /repos/{owner}/{repo}/git/refs`
+
+**Branches and tags**
+
+The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out. `q` keeps the refs whose name contains it.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Fields     | `?fields=a,b.c`                            |
+| Success    | `200`, a list of `ref`                     |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name     | Type                                      | Notes                                                                             |
+| -------- | ----------------------------------------- | --------------------------------------------------------------------------------- |
+| `limit`  | integer (min 1, max 200)                  | Default `50`. Items per page, 1 to 200. Larger values are clamped.                |
+| `cursor` | string                                    | `next_cursor` from the previous page, exactly as returned                         |
+| `kind`   | `branch` or `tag`                         | Only branches, or only tags                                                       |
+| `q`      | string (up to 200 characters, at least 1) | Only refs whose name contains this, ignoring case                                 |
+| `fields` | string                                    | Comma list of fields to return, dotted for nested. `object` and `id` always stay. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`cursor_mismatch`](/docs/api/errors#cursor_mismatch), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/refs?limit=5" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"AAziCgOr-kpCWMQd"
+ratelimit: "read";r=1143;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "ref",
+      "kind": "branch",
+      "name": "main",
+      "sha": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+      "is_default": true
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
 ```
 
 ### `git.tree`
@@ -537,7 +605,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/tree" \
 ```http
 HTTP/1.1 200
 etag: W/"LzpT4t5tig8CcrcN"
-ratelimit: "read";r=1122;t=60
+ratelimit: "read";r=1121;t=60
 ```
 
 ```json

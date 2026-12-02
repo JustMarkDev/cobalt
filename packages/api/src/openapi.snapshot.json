@@ -14456,6 +14456,188 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/git/refs": {
+      "get": {
+        "operationId": "git.refs",
+        "summary": "Branches and tags",
+        "description": "The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out. `q` keeps the refs whose name contains it.",
+        "tags": [
+          "git"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Items per page, 1 to 200. Larger values are clamped.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`next_cursor` from the previous page, exactly as returned",
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only branches, or only tags",
+              "type": "string",
+              "enum": [
+                "branch",
+                "tag"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only refs whose name contains this, ignoring case",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "description": "Comma list of fields to return, dotted for nested. `object` and `id` always stay.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/GitRef"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "cursor_mismatch",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/git/tree": {
       "get": {
         "operationId": "git.tree",
@@ -35365,6 +35547,41 @@
           "merge_base",
           "stats",
           "files"
+        ]
+      },
+      "GitRef": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ref"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "branch",
+              "tag"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "Short name: `main`, `v1.2.0`"
+          },
+          "sha": {
+            "type": "string",
+            "description": "The commit it points at"
+          },
+          "is_default": {
+            "type": "boolean",
+            "description": "The default branch of the repository; false for a tag"
+          }
+        },
+        "required": [
+          "object",
+          "kind",
+          "name",
+          "sha",
+          "is_default"
         ]
       },
       "GitTree": {

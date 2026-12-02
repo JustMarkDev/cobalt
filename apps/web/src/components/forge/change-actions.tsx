@@ -1,0 +1,425 @@
+import * as React from 'react'
+import { useNavigate } from '@tanstack/react-router'
+import {
+  ArrowCounterClockwiseIcon,
+  CheckIcon,
+  NotePencilIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react'
+import { cn } from 'cn'
+import { Panel } from './bits'
+import type { Change } from '@cobaltforge/sdk'
+import type { Repo } from '~/lib/model/data'
+import { Button } from '~/components/ui/button'
+import { Field, Input, Textarea } from '~/components/ui/input'
+import { Select, SelectItem } from '~/components/ui/select'
+import { useMe } from '~/lib/auth/accounts'
+import { useOp, useWrite } from '~/lib/forge'
+
+type At = { owner: string; repo: string; number: string }
+
+function ErrorLine({ error }: { error: string | null }) {
+  if (!error) return null
+  return (
+    <p role="alert" className="text-sm text-danger">
+      {error}
+    </p>
+  )
+}
+
+/** Open a change from a branch that is already pushed. */
+export function NewChangeForm({
+  repo,
+  onCancel,
+}: {
+  repo: Repo
+  onCancel: () => void
+}) {
+  const write = useWrite()
+  const navigate = useNavigate()
+  const meta = useOp('repos.get', { owner: repo.owner, repo: repo.name })
+  const branches = useOp('git.refs', {
+    owner: repo.owner,
+    repo: repo.name,
+    kind: 'branch',
+    limit: 200,
+  }).data
+  const others = branches.filter((b) => b.name !== meta.default_branch)
+  const [branch, setBranch] = React.useState(others[0]?.name ?? '')
+  const [base, setBase] = React.useState(meta.default_branch)
+  const [title, setTitle] = React.useState('')
+  const [description, setDescription] = React.useState('')
+  const [draft, setDraft] = React.useState(false)
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  if (others.length === 0)
+    return (
+      <Panel className="space-y-3 p-4">
+        <h3 className="text-sm font-medium">New change</h3>
+        <p className="text-sm text-muted-foreground">
+          A change starts from a branch, and this repository has only{' '}
+          <code className="font-mono text-xs">{meta.default_branch}</code>. Push
+          a branch, or edit a file in the code tab and commit it to a new
+          branch, then come back.
+        </p>
+        <Button variant="outline" size="sm" onClick={onCancel}>
+          Close
+        </Button>
+      </Panel>
+    )
+  return (
+    <Panel className="p-4">
+      <form
+        aria-label="New change"
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (busy) return
+          if (branch === base) {
+            setError('Pick a branch other than the one it lands on.')
+            return
+          }
+          setBusy(true)
+          setError(null)
+          void write('changes.create', {
+            owner: repo.owner,
+            repo: repo.name,
+            body: {
+              branch,
+              base,
+              ...(title.trim() ? { title: title.trim() } : {}),
+              ...(description.trim() ? { description } : {}),
+              draft,
+            },
+          }).then((r) => {
+            setBusy(false)
+            if (r.error) return setError(r.error.message)
+            void navigate({
+              to: '/$handle/$repo/$tab',
+              params: { handle: repo.owner, repo: repo.name, tab: 'changes' },
+              search: { n: r.data.number },
+            })
+          })
+        }}
+      >
+        <h3 className="text-sm font-medium">New change</h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="From branch">
+            <Select
+              aria-label="From branch"
+              value={branch}
+              onValueChange={setBranch}
+            >
+              {others.map((b) => (
+                <SelectItem key={b.name} value={b.name}>
+                  {b.name}
+                </SelectItem>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Lands on">
+            <Select aria-label="Lands on" value={base} onValueChange={setBase}>
+              {branches.map((b) => (
+                <SelectItem key={b.name} value={b.name}>
+                  {b.name}
+                </SelectItem>
+              ))}
+            </Select>
+          </Field>
+        </div>
+        <Field
+          label="Title"
+          hint="Leave it empty to use the last commit's subject."
+        >
+          <Input
+            value={title}
+            maxLength={300}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </Field>
+        <Field label="Description" hint="Markdown.">
+          <Textarea
+            value={description}
+            rows={6}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={draft}
+            onChange={(e) => setDraft(e.target.checked)}
+            className="size-4 accent-brand"
+          />
+          Open as a draft
+        </label>
+        <ErrorLine error={error} />
+        <div className="flex gap-2">
+          <Button type="submit" variant="brand" disabled={busy || !branch}>
+            {busy ? 'Opening…' : 'Open change'}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  )
+}
+
+/** Whether the viewer may edit the change: the API says so in `actions`. */
+export function canEditChange(api: Change) {
+  const a = api.actions
+  if (!a) return false
+  return ![a.abandon, a.restore, a.mark_ready].every((x) =>
+    x.reasons.some((r) => r === 'sign_in' || r === 'scope:pulls:write'),
+  )
+}
+
+/** Title and description, edited in place. */
+export function EditChange({
+  at,
+  api,
+  onDone,
+}: {
+  at: At
+  api: Change
+  onDone: () => void
+}) {
+  const write = useWrite()
+  const [title, setTitle] = React.useState(api.title)
+  const [description, setDescription] = React.useState(api.description)
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  return (
+    <form
+      aria-label="Edit the change"
+      className="space-y-3"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!title.trim()) return setError('A change needs a title.')
+        setBusy(true)
+        setError(null)
+        void write('changes.update', {
+          ...at,
+          body: { title: title.trim(), description },
+        }).then((r) => {
+          setBusy(false)
+          if (r.error) return setError(r.error.message)
+          onDone()
+        })
+      }}
+    >
+      <Field label="Title">
+        <Input
+          value={title}
+          maxLength={300}
+          onChange={(e) => setTitle(e.target.value)}
+          autoFocus
+        />
+      </Field>
+      <Field label="Description" hint="Markdown.">
+        <Textarea
+          value={description}
+          rows={8}
+          onChange={(e) => setDescription(e.target.value)}
+        />
+      </Field>
+      <ErrorLine error={error} />
+      <div className="flex gap-2">
+        <Button type="submit" variant="brand" size="sm" disabled={busy}>
+          {busy ? 'Saving…' : 'Save'}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+/** Mark ready, abandon and restore, each shown only when the API allows it. */
+export function LifecycleButtons({
+  at,
+  api,
+  onEdit,
+}: {
+  at: At
+  api: Change
+  onEdit: (() => void) | null
+}) {
+  const write = useWrite()
+  const [busy, setBusy] = React.useState<string | null>(null)
+  const [error, setError] = React.useState<string | null>(null)
+  const a = api.actions
+  const go = (
+    id: 'changes.mark_ready' | 'changes.abandon' | 'changes.restore',
+    confirm?: string,
+  ) => {
+    if (confirm && !window.confirm(confirm)) return
+    setBusy(id)
+    setError(null)
+    void write(id, at).then((r) => {
+      setBusy(null)
+      if (r.error) setError(r.error.message)
+    })
+  }
+  return (
+    <div className="flex flex-col items-end gap-1.5">
+      <div className="flex flex-wrap justify-end gap-2">
+        {onEdit && (
+          <Button size="sm" variant="outline" onClick={onEdit}>
+            <NotePencilIcon /> Edit
+          </Button>
+        )}
+        {a?.mark_ready.allowed && (
+          <Button
+            size="sm"
+            variant="brand"
+            disabled={busy !== null}
+            onClick={() => go('changes.mark_ready')}
+          >
+            <CheckIcon /> Mark ready
+          </Button>
+        )}
+        {a?.abandon.allowed && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() =>
+              go(
+                'changes.abandon',
+                `Close #${api.number} without landing it? You can restore it later.`,
+              )
+            }
+          >
+            <XCircleIcon /> Close
+          </Button>
+        )}
+        {a?.restore.allowed && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy !== null}
+            onClick={() => go('changes.restore')}
+          >
+            <ArrowCounterClockwiseIcon /> Reopen
+          </Button>
+        )}
+      </div>
+      <ErrorLine error={error} />
+    </div>
+  )
+}
+
+const verdicts = [
+  ['commented', 'Comment'],
+  ['approved', 'Approve'],
+  ['changes', 'Request changes'],
+] as const
+
+/** Approve, ask for changes or comment on the newest patch set. */
+export function ReviewForm({ at, api }: { at: At; api: Change }) {
+  const me = useMe()
+  const write = useWrite()
+  const own = me?.handle === api.author.handle
+  const [state, setState] =
+    React.useState<(typeof verdicts)[number][0]>('commented')
+  const [body, setBody] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const [sent, setSent] = React.useState<string | null>(null)
+  if (!me || (api.state !== 'open' && api.state !== 'draft')) return null
+  return (
+    <Panel className="p-4">
+      <form
+        aria-label="Review"
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (state !== 'approved' && !body.trim())
+            return setError('Say what you think: a comment needs words.')
+          setBusy(true)
+          setError(null)
+          void write('reviews.create', {
+            ...at,
+            body: {
+              state,
+              ...(body.trim() ? { body } : {}),
+              patch_set: api.head.patch_set,
+            },
+          }).then((r) => {
+            setBusy(false)
+            if (r.error) return setError(r.error.message)
+            setBody('')
+            setSent(
+              state === 'approved'
+                ? 'Approved.'
+                : state === 'changes'
+                  ? 'Changes requested.'
+                  : 'Comment sent.',
+            )
+          })
+        }}
+      >
+        <h3 className="text-sm font-medium">
+          Review patch set {api.head.patch_set}
+        </h3>
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="sr-only">Verdict</legend>
+          {verdicts.map(([id, label]) => {
+            const off = id === 'approved' && own
+            return (
+              <label
+                key={id}
+                title={off ? 'You cannot approve your own change.' : undefined}
+                className={cn(
+                  'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm has-checked:border-foreground/40 has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring',
+                  off && 'cursor-not-allowed opacity-50',
+                )}
+              >
+                <input
+                  type="radio"
+                  name="verdict"
+                  value={id}
+                  checked={state === id}
+                  disabled={off}
+                  onChange={() => setState(id)}
+                  className="sr-only"
+                />
+                {label}
+              </label>
+            )
+          })}
+        </fieldset>
+        <Textarea
+          aria-label="Review comment"
+          placeholder={
+            state === 'approved'
+              ? 'Optional: anything to add'
+              : 'What should change, or what you noticed'
+          }
+          value={body}
+          rows={4}
+          onChange={(e) => {
+            setBody(e.target.value)
+            setSent(null)
+          }}
+        />
+        <p className="text-xs text-muted-foreground">
+          Line comments go in Discussion, or on a line in Code.
+        </p>
+        <ErrorLine error={error} />
+        {sent && (
+          <p role="status" className="text-sm text-success">
+            {sent}
+          </p>
+        )}
+        <Button type="submit" size="sm" variant="brand" disabled={busy}>
+          {busy ? 'Sending…' : 'Submit review'}
+        </Button>
+      </form>
+    </Panel>
+  )
+}

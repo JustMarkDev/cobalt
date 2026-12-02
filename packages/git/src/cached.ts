@@ -262,6 +262,12 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
               }),
           )
         },
+        ...(repo.listRefs
+          ? {
+              listRefs: () =>
+                data(id, 'listRefs', {}, false, () => repo.listRefs!()),
+            }
+          : {}),
         getCommit: (o) =>
           data(id, 'getCommit', { sha: o.sha }, FULL_SHA.test(o.sha), () =>
             repo.getCommit(o),

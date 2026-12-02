@@ -15,7 +15,7 @@ import { gitOps } from './ops/git'
 import { teamOps } from './ops/teams'
 import { timelineOps } from './ops/timelines'
 import { presenceOps } from './ops/presence'
-import { getFakeGitRepo } from '@cobaltforge/git/fake'
+import { fakeGitStore } from '@cobaltforge/git/fake'
 import { StoreGit } from './git'
 import { ExtrasStore } from './extras'
 import { SearchIndex } from './search'
@@ -158,7 +158,7 @@ export function createSampleApi(
   ).then(
     (box) => box ?? (overrides.ephemeralSecrets ? SecretBox.ephemeral() : null),
   )
-  domain.svc.git = overrides.git ?? new StoreGit(getFakeGitRepo)
+  domain.svc.git = overrides.git ?? new StoreGit(fakeGitStore())
   domain.svc.github =
     overrides.github === undefined ? sampleGithub({ now }) : overrides.github
   domain.svc.mail = overrides.mail ?? mailerFromEnv()

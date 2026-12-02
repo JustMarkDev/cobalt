@@ -2257,6 +2257,19 @@ export const Team = named(
 
 const Person = obj({ name: z.string(), email: z.string() })
 
+export const GitRef = named(
+  'GitRef',
+  obj({
+    object: z.literal('ref'),
+    kind: z.enum(['branch', 'tag']),
+    name: z.string().describe('Short name: `main`, `v1.2.0`'),
+    sha: z.string().describe('The commit it points at'),
+    is_default: z
+      .boolean()
+      .describe('The default branch of the repository; false for a tag'),
+  }),
+)
+
 export const GitCommit = named(
   'GitCommit',
   obj({

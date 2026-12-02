@@ -63,6 +63,9 @@ export function pierreFromEnv(
   return shared
 }
 
+/** More refs than this are not listed; a repository with more is rare. */
+const REFS_MAX = 5000
+
 const wrap = async <T>(call: () => Promise<T>): Promise<T> => {
   try {
     return await call()
@@ -136,6 +139,32 @@ export function pierreRepo(pierre: Pierre, storeId: string): GitRepo {
           commit_message: o.message,
         })
         return { sha: r.commit_sha, before: r.target.old_sha || null }
+      }),
+    listRefs: () =>
+      wrap(async () => {
+        const branches: Array<{ name: string; sha: string }> = []
+        let cursor: string | undefined
+        do {
+          const page = await pierre.repos.branches.list({
+            repo_name: storeId,
+            ...(cursor ? { cursor } : {}),
+          })
+          for (const b of page.body.branches)
+            branches.push({ name: b.name, sha: b.head_sha })
+          cursor = page.body.has_more ? page.body.next_cursor : undefined
+        } while (cursor && branches.length < REFS_MAX)
+        const tags: Array<{ name: string; sha: string }> = []
+        cursor = undefined
+        do {
+          const page = await pierre.repos.tags.list({
+            repo_name: storeId,
+            ...(cursor ? { cursor } : {}),
+          })
+          for (const t of page.body.tags)
+            tags.push({ name: t.name, sha: t.sha })
+          cursor = page.body.has_more ? page.body.next_cursor : undefined
+        } while (cursor && tags.length < REFS_MAX)
+        return { branches, tags }
       }),
     listCommits: (opts) =>
       wrap(async () => {

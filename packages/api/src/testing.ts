@@ -1,4 +1,4 @@
-import { getFakeGitRepo } from '@cobaltforge/git/fake'
+import { fakeGitStore } from '@cobaltforge/git/fake'
 import { StoreGit } from './git'
 import { T0, sampleTokens } from './sample'
 import { createSampleApi } from './index'
@@ -71,7 +71,7 @@ export function harness(overrides: Parameters<typeof createSampleApi>[0] = {}) {
 }
 
 export function gitWith(files: Record<string, string>): GitData {
-  const base = new StoreGit(getFakeGitRepo)
+  const base = new StoreGit(fakeGitStore())
   return {
     files: (repo, ref) => base.files(repo, ref),
     blob: async (repo, path, ref) =>
@@ -79,6 +79,9 @@ export function gitWith(files: Record<string, string>): GitData {
         ? new TextEncoder().encode(files[path])
         : base.blob(repo, path, ref),
     commits: (repo, limit, from) => base.commits(repo, limit, from),
+    refs: (repo) => base.refs(repo),
+    head: (repo, branch) => base.head(repo, branch),
+    commitFiles: (repo, o) => base.commitFiles(repo, o),
     blame: (repo, path, ref) => base.blame(repo, path, ref),
     compare: (repo, b, head, path) => base.compare(repo, b, head, path),
     commit: (repo, sha) => base.commit(repo, sha),

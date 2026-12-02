@@ -729,6 +729,17 @@ export type GitCompare = {
   }>
 }
 
+export type GitRef = {
+  object: 'ref'
+  kind: 'branch' | 'tag'
+  /** Short name: `main`, `v1.2.0` */
+  name: string
+  /** The commit it points at */
+  sha: string
+  /** The default branch of the repository; false for a tag */
+  is_default: boolean
+}
+
 export type GitTree = {
   object: 'tree'
   /** The commit the ref was resolved to */
@@ -3307,6 +3318,29 @@ export interface Operations {
       path: string
     }
     output: Response
+  }
+  /** Branches and tags (`GET /repos/{owner}/{repo}/git/refs`) */
+  'git.refs': {
+    input: {
+      owner: string
+      repo: string
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+      /** Only branches, or only tags */
+      kind?: 'branch' | 'tag'
+      /** Only refs whose name contains this, ignoring case */
+      q?: string
+      /** Comma list of fields to return, dotted for nested. `object` and `id` always stay. */
+      fields?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<GitRef>
+      has_more: boolean
+      next_cursor: string | null
+    }
   }
   /** List a directory (`GET /repos/{owner}/{repo}/git/tree`) */
   'git.tree': {
@@ -6247,6 +6281,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'git.refs': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/git/refs',
+    query: ['limit', 'cursor', 'kind', 'q', 'fields'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'git.tree': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/git/tree',
@@ -8349,6 +8394,10 @@ export interface Client extends Core {
       input: Operations['git.raw']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['git.raw']['output']>
+    refs: (
+      input: Operations['git.refs']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['git.refs']['output']>
     tree: (
       input: Operations['git.tree']['input'],
       options?: RequestOptions,

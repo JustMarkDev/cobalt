@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import * as S from './schemas'
 import type { GitRepo } from '@cobaltforge/git'
-import { asPerson, harness } from './testing'
+import type { z } from 'zod'
+import { asPerson, gitWith, harness } from './testing'
 
 const R = '/repos/dana/gitfs'
 
@@ -294,5 +295,75 @@ describe('a listing of many pages is put together once per commit', () => {
     await git.files('dana/gitfs', 'main')
     await git.files('dana/gitfs', 'main')
     expect(reads).toBe(4)
+  })
+})
+
+describe('git.refs', () => {
+  const author = { name: 'Dana Okafor', email: 'dana@users.cobaltforge.dev' }
+
+  test('lists the default branch first, then branches, then tags', async () => {
+    const git = gitWith({})
+    const h = harness({ git })
+    await git.commitFiles!('dana/gitfs', {
+      branch: 'feature/cache',
+      base: 'main',
+      files: [{ path: 'NOTES.md', content: 'hi\n' }],
+      message: 'Notes',
+      author,
+    })
+    const r = await h.call('GET', `${R}/git/refs`)
+    expect(r.status).toBe(200)
+    const refs = r.json.data as Array<z.infer<typeof S.GitRef>>
+    for (const x of refs) expect(S.GitRef.safeParse(x).success).toBe(true)
+    expect(refs[0]).toMatchObject({
+      kind: 'branch',
+      name: 'main',
+      is_default: true,
+    })
+    const feature = refs.find((x) => x.name === 'feature/cache')
+    expect(feature).toMatchObject({ kind: 'branch', is_default: false })
+    const head = (
+      await h.call('GET', `${R}/git/commits?ref=feature/cache&limit=1`)
+    ).json.data[0].sha
+    expect(feature!.sha).toBe(head)
+
+    const only = await h.call('GET', `${R}/git/refs?q=CACHE`)
+    expect(only.json.data.map((x: { name: string }) => x.name)).toEqual([
+      'feature/cache',
+    ])
+    const tags = await h.call('GET', `${R}/git/refs?kind=tag`)
+    expect(
+      tags.json.data.every((x: { kind: string }) => x.kind === 'tag'),
+    ).toBe(true)
+  })
+
+  test('a branch an access rule hides is not listed', async () => {
+    const git = gitWith({})
+    const h = harness({ git })
+    await git.commitFiles!('dana/gitfs', {
+      branch: 'deal/acme',
+      base: 'main',
+      files: [{ path: 'DEAL.md', content: 'secret\n' }],
+      message: 'Deal',
+      author,
+    })
+    const put = await h.call('PUT', `${R}/access-rules/deal`, {
+      body: { kind: 'branch', patterns: ['deal/*'], readers: ['hollis'] },
+    })
+    expect(put.status).toBeLessThan(300)
+    const ines = await asPerson(h, 'ines', 'GET', `${R}/git/refs`)
+    expect(ines.status).toBe(200)
+    expect(
+      ines.json.data.some((x: { name: string }) => x.name === 'deal/acme'),
+    ).toBe(false)
+    const dana = await h.call('GET', `${R}/git/refs`)
+    expect(
+      dana.json.data.some((x: { name: string }) => x.name === 'deal/acme'),
+    ).toBe(true)
+  })
+
+  test('a repository you cannot read is a 404', async () => {
+    const h = harness()
+    expect((await h.call('GET', '/repos/dana/nope/git/refs')).status).toBe(404)
   })
 })

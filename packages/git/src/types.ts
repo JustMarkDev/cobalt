@@ -74,6 +74,11 @@ export type CommitFilesOptions = {
   author: { name: string; email: string }
 }
 
+export type Ref = { name: string; sha: string }
+
+/** Every branch and tag; tags point at the commit, also when annotated. */
+export type Refs = { branches: Array<Ref>; tags: Array<Ref> }
+
 export interface GitRepo {
   listFiles: (opts?: ListFilesOptions) => Promise<{
     ref: string
@@ -88,6 +93,8 @@ export interface GitRepo {
     nextCursor?: string
   }>
   getCommit: (opts: { sha: string }) => Promise<{ commit: CommitInfo }>
+  /** Branches and tags, by name. */
+  listRefs?: () => Promise<Refs>
   /** Land `source` on `target` in the store; the commit `target` now points at. */
   merge?: (
     opts: MergeOptions,
