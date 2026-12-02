@@ -532,80 +532,86 @@ describe('what keeps it fast must not make it wrong', () => {
     expect((await hollis()).state).toBe('approved')
   })
 
-  test('opening an issue and finding a change by branch do not scan everything', async () => {
-    const unlimited = { limit: 1e9, windowMs: 60_000 }
-    const h = harness({
-      seed: (d) => seedBulk(d, 'dana', 'big', 20_000, 20_000),
-      pools: {
-        read: unlimited,
-        write: unlimited,
-        heavy: unlimited,
-        search: unlimited,
-        anonymous: unlimited,
-      },
-    })
-    const t = performance.now()
-    for (let i = 0; i < 500; i++) {
-      const r = await h.call('POST', '/repos/dana/big/issues', {
-        body: { title: `Fresh ${i}` },
+  test(
+    'opening an issue and finding a change by branch do not scan everything',
+    async () => {
+      const unlimited = { limit: 1e9, windowMs: 60_000 }
+      const h = harness({
+        seed: (d) => seedBulk(d, 'dana', 'big', 20_000, 20_000),
+        pools: {
+          read: unlimited,
+          write: unlimited,
+          heavy: unlimited,
+          search: unlimited,
+          anonymous: unlimited,
+        },
       })
-      expect(r.status).toBe(201)
-    }
-    const issues = performance.now() - t
-    const t2 = performance.now()
-    for (let i = 0; i < 300; i++)
-      await h.call('POST', '/repos/dana/big/changes', {
-        body: { branch: `new-${i % 20}` },
+      const t = performance.now()
+      for (let i = 0; i < 500; i++) {
+        const r = await h.call('POST', '/repos/dana/big/issues', {
+          body: { title: `Fresh ${i}` },
+        })
+        expect(r.status).toBe(201)
+      }
+      const issues = performance.now() - t
+      const t2 = performance.now()
+      for (let i = 0; i < 300; i++)
+        await h.call('POST', '/repos/dana/big/changes', {
+          body: { branch: `new-${i % 20}` },
+        })
+      const changes = performance.now() - t2
+      console.log(
+        `  500 issues into 20,000: ${issues.toFixed(0)} ms; 300 pushes by branch into 20,000 changes: ${changes.toFixed(0)} ms`,
+      )
+      const budget = onConvex ? 100 * 500 : 1500
+      expect(issues).toBeLessThan(budget)
+      expect(changes).toBeLessThan(budget)
+      expect(
+        (
+          await h.call('POST', '/repos/dana/big/issues', {
+            body: { title: 'Fresh 7' },
+          })
+        ).headers.get('cb-outcome'),
+      ).toBe('unchanged')
+      expect(
+        (
+          await h.call('POST', '/repos/dana/big/issues', {
+            body: { title: 'Issue 1' },
+          })
+        ).headers.get('cb-outcome'),
+      ).toBe('unchanged')
+      await h.call('PATCH', '/repos/dana/big/issues/20002', {
+        body: { state: 'closed' },
       })
-    const changes = performance.now() - t2
-    console.log(
-      `  500 issues into 20,000: ${issues.toFixed(0)} ms; 300 pushes by branch into 20,000 changes: ${changes.toFixed(0)} ms`,
-    )
-    const budget = onConvex ? 100 * 500 : 1500
-    expect(issues).toBeLessThan(budget)
-    expect(changes).toBeLessThan(budget)
-    expect(
-      (
-        await h.call('POST', '/repos/dana/big/issues', {
-          body: { title: 'Fresh 7' },
-        })
-      ).headers.get('cb-outcome'),
-    ).toBe('unchanged')
-    expect(
-      (
-        await h.call('POST', '/repos/dana/big/issues', {
-          body: { title: 'Issue 1' },
-        })
-      ).headers.get('cb-outcome'),
-    ).toBe('unchanged')
-    await h.call('PATCH', '/repos/dana/big/issues/20002', {
-      body: { state: 'closed' },
-    })
-    const again = await h.call('POST', '/repos/dana/big/issues', {
-      body: { title: 'Issue 1' },
-    })
-    expect([again.status, again.headers.get('cb-outcome')]).toEqual([
-      201,
-      'created',
-    ])
-    await h.call('PATCH', `/repos/dana/big/issues/${again.json.number}`, {
-      body: { title: 'Renamed' },
-    })
-    expect(
-      (
-        await h.call('POST', '/repos/dana/big/issues', {
-          body: { title: 'Issue 1' },
-        })
-      ).headers.get('cb-outcome'),
-    ).toBe('created')
-    expect(
-      (
-        await h.call('POST', '/repos/dana/big/issues', {
-          body: { title: 'Renamed' },
-        })
-      ).headers.get('cb-outcome'),
-    ).toBe('unchanged')
-  })
+      const again = await h.call('POST', '/repos/dana/big/issues', {
+        body: { title: 'Issue 1' },
+      })
+      expect([again.status, again.headers.get('cb-outcome')]).toEqual([
+        201,
+        'created',
+      ])
+      await h.call('PATCH', `/repos/dana/big/issues/${again.json.number}`, {
+        body: { title: 'Renamed' },
+      })
+      expect(
+        (
+          await h.call('POST', '/repos/dana/big/issues', {
+            body: { title: 'Issue 1' },
+          })
+        ).headers.get('cb-outcome'),
+      ).toBe('created')
+      expect(
+        (
+          await h.call('POST', '/repos/dana/big/issues', {
+            body: { title: 'Renamed' },
+          })
+        ).headers.get('cb-outcome'),
+      ).toBe('unchanged')
+    },
+    // Two timed sections of up to `budget` each, plus seeding 20,000 rows:
+    // more than the suite's default timeout on Convex, so it says its own.
+    onConvex ? 150_000 : 30_000,
+  )
 
   test('memory is bounded: old idempotency keys and old events are dropped', async () => {
     const store = new MemoryIdempotencyStore(86_400_000, clock(), 1000)
