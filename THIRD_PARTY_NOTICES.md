@@ -57,6 +57,7 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | react-dom                        | yes             | MIT          |
 | react-markdown                   | yes             | MIT          |
 | remark-gfm                       | yes             | MIT          |
+| uqr                              | yes             | MIT          |
 | yaml                             | yes             | ISC          |
 | zod                              | yes             | MIT          |
 | @anthropic-ai/sdk                | build only      | Apache-2.0   |

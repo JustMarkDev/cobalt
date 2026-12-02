@@ -8,6 +8,7 @@ import {
   DownloadSimpleIcon,
   HardDrivesIcon,
   LinkIcon,
+  LockIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
   UserIcon,
@@ -24,6 +25,7 @@ import { TargetPicker } from '~/components/forge/download-button'
 import { MachinesPanel } from '~/components/forge/machines-panel'
 import { RunnersPanel } from '~/components/forge/runners-panel'
 import { PlanAndData } from '~/components/forge/account-data'
+import { SecurityPanel } from '~/components/forge/security-panel'
 import { IntegrationsPanel } from '~/components/forge/integrations-panel'
 import { Toggle } from '~/components/forge/repo-pages'
 import { Button } from '~/components/ui/button'
@@ -39,6 +41,7 @@ const sections = [
   ['integrations', 'Integrations', PuzzlePieceIcon],
   ['agents', 'Machines and tokens', CpuIcon],
   ['runners', 'Runners', HardDrivesIcon],
+  ['security', 'Security', LockIcon],
   ['privacy', 'Privacy', ShieldCheckIcon],
   ['downloads', 'Downloads', DownloadSimpleIcon],
   ['notifications', 'Notifications', BellIcon],
@@ -112,6 +115,15 @@ function Settings() {
             </Header>
             <RunnersPanel />
           </div>
+        )}
+        {current === 'security' && (
+          <>
+            <Header id="security" title="Security">
+              How you sign in, the keys that are yours, where you are signed in,
+              and a log of what changed.
+            </Header>
+            <SecurityPanel />
+          </>
         )}
         {current === 'privacy' && <Privacy />}
         {current === 'downloads' && <Downloads />}

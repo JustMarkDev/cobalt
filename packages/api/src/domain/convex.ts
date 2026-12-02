@@ -2545,6 +2545,16 @@ export class ConvexDomain implements DomainPort {
       this.m('people:updatePrefs', { body: JSON.stringify(body) }, p),
       false,
     )
+  listSshKeys: Port['listSshKeys'] = (p) => this.q('security:listKeys', {}, p)
+  addSshKey: Port['addSshKey'] = (p, body, dry) =>
+    this.m('security:addKey', { ...body, dry }, p)
+  removeSshKey: Port['removeSshKey'] = async (p, id, dry) => {
+    await this.m('security:removeKey', { id, dry }, p)
+  }
+  publicSshKeys: Port['publicSshKeys'] = (handle) =>
+    this.q('security:publicKeys', { handle }, null)
+  listSecurityEvents: Port['listSecurityEvents'] = (p, q) =>
+    this.q('security:log', { ...q }, p)
   follow: Port['follow'] = (p, handle, on) =>
     this.m('people:follow', { handle, on }, p)
   listFollows: Port['listFollows'] = (handle, which, q) =>

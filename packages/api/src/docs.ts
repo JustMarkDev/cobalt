@@ -1031,6 +1031,18 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('watches.set', 'PUT', `${R}/watch`, {
       body: { level: 'all' },
     })
+    const key = (
+      await call('ssh_keys.create', 'POST', '/user/keys', {
+        body: {
+          title: 'Laptop',
+          key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD dana@laptop',
+        },
+      })
+    ).json as Json
+    await call('ssh_keys.list', 'GET', '/user/keys')
+    await call('ssh_keys.public', 'GET', '/accounts/dana/keys')
+    await call('ssh_keys.delete', 'DELETE', `/user/keys/${key.id}`)
+    await call('security_log.list', 'GET', '/user/security-log?limit=5')
     await call('milestones.create', 'POST', `${R}/milestones`, {
       body: { title: 'v1.0', due_on: '2027-01-15' },
     })
@@ -1315,7 +1327,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|integrations|links|dashboard)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard)\./.test(
         id,
       ),
   },

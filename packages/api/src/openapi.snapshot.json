@@ -939,6 +939,118 @@
         "x-cb-secret-request": false
       }
     },
+    "/accounts/{handle}/keys": {
+      "get": {
+        "operationId": "ssh_keys.public",
+        "summary": "A person’s SSH public keys",
+        "description": "Public, as on other forges: the keys a person added, for checking their signatures.",
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The account handle"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicSshKey"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/accounts/{handle}/links/{host}": {
       "delete": {
         "operationId": "links.remove",
@@ -30368,6 +30480,312 @@
         "x-cb-secret-request": false
       }
     },
+    "/user/keys/{id}": {
+      "delete": {
+        "operationId": "ssh_keys.delete",
+        "summary": "Remove an SSH public key",
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Starts with ssh_"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "tokens:manage"
+            ]
+          }
+        ],
+        "x-cb-safety": "destructive",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "tokens:manage"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/user/keys": {
+      "get": {
+        "operationId": "ssh_keys.list",
+        "summary": "Your SSH public keys",
+        "description": "The public keys on your account, oldest first, at most 50. Anyone can read them at `GET /accounts/{handle}/keys`, to check that a commit signed with one of them is yours.",
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SshKey"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "tokens:manage"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "tokens:manage"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "insufficient_scope",
+          "internal",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      },
+      "post": {
+        "operationId": "ssh_keys.create",
+        "summary": "Add an SSH public key",
+        "description": "Paste the one line of a `.pub` file. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after the key is dropped. A key can be on one account only. Shows up in your security log.",
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "description": "A name for it, such as the machine"
+                  },
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 16000,
+                    "description": "The public key line"
+                  }
+                },
+                "required": [
+                  "title",
+                  "key"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshKey"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "tokens:manage"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "tokens:manage"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "limit_reached",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/user/preferences": {
       "get": {
         "operationId": "preferences.get",
@@ -30561,6 +30979,136 @@
           "token_revoked",
           "unauthenticated",
           "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/user/security-log": {
+      "get": {
+        "operationId": "security_log.list",
+        "summary": "Your security log",
+        "description": "Sign-ins and failed attempts, password and email changes, two-factor changes, revoked sessions and SSH keys, newest first. Only you can read it.",
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Items per page, 1 to 200. Larger values are clamped.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`next_cursor` from the previous page, exactly as returned",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SecurityEvent"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "tokens:manage"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "tokens:manage"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "cursor_mismatch",
+          "forbidden",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
           "unsupported_version"
         ],
         "x-cb-async": false,
@@ -31067,6 +31615,44 @@
           "created_at",
           "expires_at",
           "url"
+        ]
+      },
+      "PublicSshKey": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "public_key"
+          },
+          "id": {
+            "type": "string",
+            "description": "Starts with ssh_"
+          },
+          "key": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ssh-ed25519",
+              "sk-ssh-ed25519@openssh.com",
+              "ecdsa-sha2-nistp256",
+              "ecdsa-sha2-nistp384",
+              "ecdsa-sha2-nistp521",
+              "sk-ecdsa-sha2-nistp256@openssh.com",
+              "ssh-rsa"
+            ]
+          },
+          "fingerprint": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "key",
+          "type",
+          "fingerprint"
         ]
       },
       "LinkedAccount": {
@@ -41039,6 +41625,56 @@
           "created_at"
         ]
       },
+      "SshKey": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "ssh_key"
+          },
+          "id": {
+            "type": "string",
+            "description": "Starts with ssh_"
+          },
+          "title": {
+            "type": "string",
+            "description": "What you called it, such as the machine"
+          },
+          "key": {
+            "type": "string",
+            "description": "The public key: type and base64, no comment"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ssh-ed25519",
+              "sk-ssh-ed25519@openssh.com",
+              "ecdsa-sha2-nistp256",
+              "ecdsa-sha2-nistp384",
+              "ecdsa-sha2-nistp521",
+              "sk-ecdsa-sha2-nistp256@openssh.com",
+              "ssh-rsa"
+            ]
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "`SHA256:…`, as `ssh-keygen -lf` prints it"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "title",
+          "key",
+          "type",
+          "fingerprint",
+          "created_at"
+        ]
+      },
       "AccountPreferences": {
         "type": "object",
         "properties": {
@@ -41107,6 +41743,71 @@
           "show_agents",
           "searchable",
           "download_target"
+        ]
+      },
+      "SecurityEvent": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "security_event"
+          },
+          "id": {
+            "type": "string",
+            "description": "Starts with sec_"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "account_created",
+              "signed_in",
+              "sign_in_failed",
+              "password_changed",
+              "password_reset",
+              "email_changed",
+              "two_factor_enabled",
+              "two_factor_disabled",
+              "recovery_codes_regenerated",
+              "session_revoked",
+              "sessions_revoked",
+              "ssh_key_added",
+              "ssh_key_removed"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          },
+          "ip": {
+            "description": "Where it came from, when the request said",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_agent": {
+            "description": "The browser or tool, if sent",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detail": {
+            "description": "More about it: a key fingerprint, a session’s device",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "action",
+          "at",
+          "ip",
+          "user_agent",
+          "detail"
         ]
       },
       "WorkCounts": {

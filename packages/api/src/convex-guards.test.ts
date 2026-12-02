@@ -13,6 +13,8 @@ const PUBLIC: Record<string, string> = {
   'forge/accounts.ts:version': 'A cache tag for an account page.',
   'forge/accounts.ts:listMembers': 'Organization members are public.',
   'forge/accounts.ts:membersVersion': 'A cache tag for the member list.',
+  'forge/security.ts:publicKeys':
+    'SSH public keys are public, as on other forges.',
 }
 
 function publicFunctions() {

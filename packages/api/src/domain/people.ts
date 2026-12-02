@@ -1,4 +1,7 @@
 import { apiError } from '../problem'
+import { newId } from '../ids'
+import { MAX_SSH_KEYS, parseSshKey } from '../ssh-keys'
+import type { SecurityAction, SshKeyType } from '../ssh-keys'
 import type { CursorPosition } from '../cursor'
 import type { RepoRec, Viewer } from './records'
 import { DomainInsights } from './insights'
@@ -34,10 +37,28 @@ type Contribution = {
   agent?: boolean
 }
 
+type SshKeyRec = {
+  id: string
+  title: string
+  type: SshKeyType
+  key: string
+  fingerprint: string
+  created: number
+}
+
+type SecurityEventRec = {
+  id: string
+  action: SecurityAction
+  at: number
+  detail: string | null
+}
+
 export abstract class DomainPeople extends DomainInsights {
   readonly accountPrefs = new Map<string, AccountPrefs>()
   readonly following = new Map<string, Set<string>>()
   peopleRev = 0
+  readonly sshKeys = new Map<string, Array<SshKeyRec>>()
+  readonly securityEvents = new Map<string, Array<SecurityEventRec>>()
 
   prefsOf(handle: string): AccountPrefs {
     return this.accountPrefs.get(handle) ?? defaultAccountPrefs
@@ -71,6 +92,127 @@ export abstract class DomainPeople extends DomainInsights {
     this.peopleRev++
     this.svc.search.reset()
     return { object: 'account_preferences' as const, ...next }
+  }
+
+  private keyOf(k: SshKeyRec) {
+    return {
+      object: 'ssh_key' as const,
+      id: k.id,
+      title: k.title,
+      key: k.key,
+      type: k.type,
+      fingerprint: k.fingerprint,
+      created_at: new Date(k.created).toISOString(),
+    }
+  }
+
+  private personOnly(p: Viewer) {
+    const h = this.signedIn(p)
+    if (this.person(h).kind !== 'person')
+      throw apiError(
+        'forbidden',
+        'Only a person has SSH keys and a security log.',
+      )
+    return h
+  }
+
+  logSecurity(handle: string, action: SecurityAction, detail: string | null) {
+    const at = this.now()
+    const list = this.securityEvents.get(handle) ?? []
+    list.unshift({ id: newId('securityEvent', at), action, at, detail })
+    this.securityEvents.set(handle, list)
+  }
+
+  async listSshKeys(p: Viewer) {
+    return (this.sshKeys.get(this.personOnly(p)) ?? []).map((k) =>
+      this.keyOf(k),
+    )
+  }
+
+  async addSshKey(
+    p: Viewer,
+    body: { title: string; key: string },
+    dry: boolean,
+  ) {
+    const h = this.personOnly(p)
+    const parsed = parseSshKey(body.key, (m) => {
+      throw apiError('invalid_request', m)
+    })
+    for (const keys of this.sshKeys.values())
+      if (keys.some((k) => k.fingerprint === parsed.fingerprint))
+        throw apiError(
+          'invalid_request',
+          'That key is already added to an account.',
+        )
+    const mine = this.sshKeys.get(h) ?? []
+    if (mine.length >= MAX_SSH_KEYS)
+      throw apiError(
+        'limit_reached',
+        `An account holds at most ${MAX_SSH_KEYS} keys.`,
+      )
+    const created = this.now()
+    const rec: SshKeyRec = {
+      id: newId('sshKey', created),
+      title: body.title,
+      ...parsed,
+      created,
+    }
+    if (!dry) {
+      this.sshKeys.set(h, [...mine, rec])
+      this.logSecurity(h, 'ssh_key_added', `${rec.title} ${rec.fingerprint}`)
+    }
+    return this.keyOf(rec)
+  }
+
+  async removeSshKey(p: Viewer, id: string, dry: boolean) {
+    const h = this.personOnly(p)
+    const mine = this.sshKeys.get(h) ?? []
+    const k = mine.find((x) => x.id === id)
+    if (!k) throw apiError('not_found', `No SSH key ${id}.`)
+    if (dry) return
+    this.sshKeys.set(
+      h,
+      mine.filter((x) => x !== k),
+    )
+    this.logSecurity(h, 'ssh_key_removed', `${k.title} ${k.fingerprint}`)
+  }
+
+  async publicSshKeys(handle: string) {
+    const a =
+      this.accounts.get(handle) ?? this.accounts.get(handle.toLowerCase())
+    if (!a || a.kind !== 'person') return null
+    return (this.sshKeys.get(a.handle) ?? []).map((k) => ({
+      object: 'public_key' as const,
+      id: k.id,
+      key: k.key,
+      type: k.type,
+      fingerprint: k.fingerprint,
+    }))
+  }
+
+  async listSecurityEvents(
+    p: Viewer,
+    q: { after: CursorPosition | null; limit: number },
+  ) {
+    const all = this.securityEvents.get(this.personOnly(p)) ?? []
+    const start = q.after ? all.findIndex((e) => e.id === q.after!.id) + 1 : 0
+    const page = all.slice(start, start + q.limit)
+    const last = page.at(-1)
+    return {
+      items: page.map((e) => ({
+        object: 'security_event' as const,
+        id: e.id,
+        action: e.action,
+        at: new Date(e.at).toISOString(),
+        ip: null,
+        user_agent: null,
+        detail: e.detail,
+      })),
+      next:
+        last && all.length > start + q.limit
+          ? { key: last.at, id: last.id }
+          : null,
+    }
   }
 
   private followersOf(handle: string) {

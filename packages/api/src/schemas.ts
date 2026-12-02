@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { securityActions, sshKeyTypes } from './ssh-keys'
 
 const obj = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape)
 const named = <T extends z.ZodType>(id: string, schema: T): T =>
@@ -1923,6 +1924,51 @@ export const Watch = named(
       .describe(
         'What reaches you: this level, else the repository’s, else participating',
       ),
+  }),
+)
+
+export const SshKey = named(
+  'SshKey',
+  obj({
+    object: z.literal('ssh_key'),
+    id: id('ssh'),
+    title: z.string().describe('What you called it, such as the machine'),
+    key: z.string().describe('The public key: type and base64, no comment'),
+    type: z.enum(sshKeyTypes),
+    fingerprint: z
+      .string()
+      .describe('`SHA256:…`, as `ssh-keygen -lf` prints it'),
+    created_at: ts,
+  }),
+)
+
+export const PublicSshKey = named(
+  'PublicSshKey',
+  obj({
+    object: z.literal('public_key'),
+    id: id('ssh'),
+    key: z.string(),
+    type: z.enum(sshKeyTypes),
+    fingerprint: z.string(),
+  }),
+)
+
+export const SecurityEvent = named(
+  'SecurityEvent',
+  obj({
+    object: z.literal('security_event'),
+    id: id('sec'),
+    action: z.enum(securityActions),
+    at: ts,
+    ip: z
+      .string()
+      .nullable()
+      .describe('Where it came from, when the request said'),
+    user_agent: z.string().nullable().describe('The browser or tool, if sent'),
+    detail: z
+      .string()
+      .nullable()
+      .describe('More about it: a key fingerprint, a session’s device'),
   }),
 )
 

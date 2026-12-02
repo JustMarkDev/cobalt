@@ -966,6 +966,24 @@ export interface DomainPort {
     body: Partial<Omit<Out<typeof S.AccountPreferences>, 'object'>>,
   ) => Promise<Out<typeof S.AccountPreferences>>
   follow: (p: Viewer, handle: string, on: boolean) => Promise<void>
+  listSshKeys: (p: Viewer) => Promise<Array<Out<typeof S.SshKey>>>
+  addSshKey: (
+    p: Viewer,
+    body: { title: string; key: string },
+    dry: Dry,
+  ) => Promise<Out<typeof S.SshKey>>
+  removeSshKey: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** A person's public keys, for anyone; null when there is no such person. */
+  publicSshKeys: (
+    handle: string,
+  ) => Promise<Array<Out<typeof S.PublicSshKey>> | null>
+  listSecurityEvents: (
+    p: Viewer,
+    q: { after: CursorPosition | null; limit: number },
+  ) => Promise<{
+    items: Array<Out<typeof S.SecurityEvent>>
+    next: CursorPosition | null
+  }>
   listFollows: (
     handle: string,
     which: 'followers' | 'following',

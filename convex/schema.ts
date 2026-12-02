@@ -255,6 +255,29 @@ export default defineSchema({
     .index('by_key', ['key']),
 
   /** A level someone set for a repository (`subject: ''`) or one issue or change. */
+  sshKeys: defineTable({
+    accountId: v.id('accounts'),
+    publicId: v.string(),
+    title: v.string(),
+    type: v.string(),
+    key: v.string(),
+    fingerprint: v.string(),
+    created: v.number(),
+  })
+    .index('by_accountId', ['accountId'])
+    .index('by_fingerprint', ['fingerprint'])
+    .index('by_publicId', ['publicId']),
+
+  securityEvents: defineTable({
+    accountId: v.id('accounts'),
+    publicId: v.string(),
+    action: v.string(),
+    at: v.number(),
+    ip: v.union(v.null(), v.string()),
+    userAgent: v.union(v.null(), v.string()),
+    detail: v.union(v.null(), v.string()),
+  }).index('by_accountId_and_at', ['accountId', 'at']),
+
   watches: defineTable({
     repoId: v.id('repos'),
     handle: v.string(),

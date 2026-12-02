@@ -50,6 +50,8 @@ export const TABLES: Record<TableNames, string> = {
   deletedRepos: 'none: names only',
   stars: 'wipe: by handle, and with its repository',
   watches: 'wipe: by handle, and with its repository',
+  sshKeys: 'wipe: by accountId',
+  securityEvents: 'wipe: by accountId',
   teams: 'none: belong to organizations',
   teamMembers: 'wipe: by handle',
   teamRepos: 'wipe: with its repository',
@@ -415,6 +417,26 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
       await ctx.db
         .query('watches')
         .withIndex('by_handle_and_repoId_and_subject', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'sshKeys',
+      await ctx.db
+        .query('sshKeys')
+        .withIndex('by_accountId', (q) => q.eq('accountId', account._id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'securityEvents',
+      await ctx.db
+        .query('securityEvents')
+        .withIndex('by_accountId_and_at', (q) => q.eq('accountId', account._id))
         .take(BATCH),
     ),
   )
@@ -1250,6 +1272,29 @@ export const exportData = query({
           .withIndex('by_handle_and_host', (q) => q.eq('handle', h))
           .take(50)
       ).map((l) => ({ host: l.host })),
+      sshKeys: (
+        await ctx.db
+          .query('sshKeys')
+          .withIndex('by_accountId', (q) => q.eq('accountId', a._id))
+          .take(100)
+      ).map((k) => ({
+        title: k.title,
+        key: k.key,
+        fingerprint: k.fingerprint,
+      })),
+      securityLog: (
+        await ctx.db
+          .query('securityEvents')
+          .withIndex('by_accountId_and_at', (q) => q.eq('accountId', a._id))
+          .order('desc')
+          .take(take)
+      ).map((e) => ({
+        action: e.action,
+        at: new Date(e.at).toISOString(),
+        ip: e.ip,
+        userAgent: e.userAgent,
+        detail: e.detail,
+      })),
       tokens: (
         await ctx.db
           .query('tokens')

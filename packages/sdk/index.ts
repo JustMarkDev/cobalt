@@ -1759,6 +1759,22 @@ export type ProviderRepoPage = {
   next_cursor: string | null
 }
 
+export type PublicSshKey = {
+  object: 'public_key'
+  /** Starts with ssh_ */
+  id: string
+  key: string
+  type:
+    | 'ssh-ed25519'
+    | 'sk-ssh-ed25519@openssh.com'
+    | 'ecdsa-sha2-nistp256'
+    | 'ecdsa-sha2-nistp384'
+    | 'ecdsa-sha2-nistp521'
+    | 'sk-ecdsa-sha2-nistp256@openssh.com'
+    | 'ssh-rsa'
+  fingerprint: string
+}
+
 export type Reference = {
   object: 'reference'
   change: number
@@ -2148,6 +2164,56 @@ export type SearchResult = {
   url: string
   /** RFC 3339 time, UTC */
   updated_at: string
+}
+
+export type SecurityEvent = {
+  object: 'security_event'
+  /** Starts with sec_ */
+  id: string
+  action:
+    | 'account_created'
+    | 'signed_in'
+    | 'sign_in_failed'
+    | 'password_changed'
+    | 'password_reset'
+    | 'email_changed'
+    | 'two_factor_enabled'
+    | 'two_factor_disabled'
+    | 'recovery_codes_regenerated'
+    | 'session_revoked'
+    | 'sessions_revoked'
+    | 'ssh_key_added'
+    | 'ssh_key_removed'
+  /** RFC 3339 time, UTC */
+  at: string
+  /** Where it came from, when the request said */
+  ip: string | null
+  /** The browser or tool, if sent */
+  user_agent: string | null
+  /** More about it: a key fingerprint, a session’s device */
+  detail: string | null
+}
+
+export type SshKey = {
+  object: 'ssh_key'
+  /** Starts with ssh_ */
+  id: string
+  /** What you called it, such as the machine */
+  title: string
+  /** The public key: type and base64, no comment */
+  key: string
+  type:
+    | 'ssh-ed25519'
+    | 'sk-ssh-ed25519@openssh.com'
+    | 'ecdsa-sha2-nistp256'
+    | 'ecdsa-sha2-nistp384'
+    | 'ecdsa-sha2-nistp521'
+    | 'sk-ecdsa-sha2-nistp256@openssh.com'
+    | 'ssh-rsa'
+  /** `SHA256:…`, as `ssh-keygen -lf` prints it */
+  fingerprint: string
+  /** RFC 3339 time, UTC */
+  created_at: string
 }
 
 export type Star = {
@@ -5244,6 +5310,62 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Your security log (`GET /user/security-log`) */
+  'security_log.list': {
+    input: {
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<SecurityEvent>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Add an SSH public key (`POST /user/keys`) */
+  'ssh_keys.create': {
+    input: {
+      body: {
+        /** A name for it, such as the machine */
+        title: string
+        /** The public key line */
+        key: string
+      }
+    }
+    output: SshKey
+  }
+  /** Remove an SSH public key (`DELETE /user/keys/{id}`) */
+  'ssh_keys.delete': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Your SSH public keys (`GET /user/keys`) */
+  'ssh_keys.list': {
+    input: Record<string, never>
+    output: {
+      object: 'list'
+      data: Array<SshKey>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** A person’s SSH public keys (`GET /accounts/{handle}/keys`) */
+  'ssh_keys.public': {
+    input: {
+      handle: string
+    }
+    output: {
+      object: 'list'
+      data: Array<PublicSshKey>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
   /** Land a stack, bottom first (`POST /repos/{owner}/{repo}/stacks/{stack}/land`) */
   'stacks.land': {
     input: {
@@ -7972,6 +8094,61 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'security_log.list': {
+    method: 'GET',
+    path: '/user/security-log',
+    query: ['limit', 'cursor'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'ssh_keys.create': {
+    method: 'POST',
+    path: '/user/keys',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'ssh_keys.delete': {
+    method: 'DELETE',
+    path: '/user/keys/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'destructive',
+  },
+  'ssh_keys.list': {
+    method: 'GET',
+    path: '/user/keys',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'ssh_keys.public': {
+    method: 'GET',
+    path: '/accounts/{handle}/keys',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'stacks.land': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/stacks/{stack}/land',
@@ -9342,6 +9519,30 @@ export interface Client extends Core {
       input: Operations['search.query']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['search.query']['output']>
+  }
+  security_log: {
+    list: (
+      input?: Operations['security_log.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['security_log.list']['output']>
+  }
+  ssh_keys: {
+    create: (
+      input: Operations['ssh_keys.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.create']['output']>
+    delete: (
+      input: Operations['ssh_keys.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.delete']['output']>
+    list: (
+      input?: Operations['ssh_keys.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.list']['output']>
+    public: (
+      input: Operations['ssh_keys.public']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.public']['output']>
   }
   stacks: {
     land: (
