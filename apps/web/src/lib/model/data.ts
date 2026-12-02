@@ -62,6 +62,8 @@ export type Repo = {
   name: string
   description: string
   visibility?: 'public' | 'private'
+  /** The branch that is shown when no other is asked for */
+  defaultBranch: string
   category: Category
   language: string
   languages: Array<[string, number]>

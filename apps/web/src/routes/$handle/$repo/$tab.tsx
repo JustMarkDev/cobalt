@@ -64,8 +64,15 @@ type TabSearch = {
   section?: string
   confirm?: string
   path?: string
-  view?: 'history'
+  view?: 'history' | 'compare'
+  ref?: string
+  base?: string
 }
+
+const refParam = (v: unknown) =>
+  typeof v === 'string' && v && v.length <= 200 && !/[\s~^:?*[\\]|\.\./.test(v)
+    ? v
+    : undefined
 
 export const Route = createFileRoute('/$handle/$repo/$tab')({
   beforeLoad: ({ params }) => {
@@ -92,7 +99,9 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
         ? s.confirm
         : undefined,
     path: typeof s.path === 'string' && s.path ? s.path : undefined,
-    view: s.view === 'history' ? 'history' : undefined,
+    view: s.view === 'history' || s.view === 'compare' ? s.view : undefined,
+    ref: refParam(s.ref),
+    base: refParam(s.base),
   }),
   loader: ({ context, params }) =>
     Promise.all([
@@ -124,7 +133,7 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
 
 function RepoTab() {
   const { handle, repo: name, tab } = Route.useParams()
-  const { n, section, path, view } = Route.useSearch()
+  const { n, section, path, view, ref, base } = Route.useSearch()
   const found = useOp('repos.get', { owner: handle, repo: name })
   const releases = useOp('releases.list', {
     owner: handle,
@@ -141,8 +150,8 @@ function RepoTab() {
 
   const shown = React.useDeferredValue(
     React.useMemo(
-      () => ({ tab, n, section, path, view }),
-      [tab, n, section, path, view],
+      () => ({ tab, n, section, path, view, ref, base }),
+      [tab, n, section, path, view, ref, base],
     ),
   )
 
@@ -156,8 +165,13 @@ function RepoTab() {
         pulls: found.open_changes,
       }}
       actions={
-        shown.tab === 'code' && shown.view !== 'history' ? (
-          <CodeActions repo={repo} onFind={() => setFinding(true)} />
+        shown.tab === 'code' && !shown.view ? (
+          <CodeActions
+            repo={repo}
+            gitRef={shown.ref}
+            path={shown.path}
+            onFind={() => setFinding(true)}
+          />
         ) : undefined
       }
     >
@@ -168,6 +182,8 @@ function RepoTab() {
         section={shown.section}
         path={shown.path}
         view={shown.view}
+        gitRef={shown.ref}
+        base={shown.base}
         finding={finding}
         onFinding={setFinding}
       />
@@ -182,6 +198,8 @@ function RepoTabPage({
   section,
   path,
   view,
+  gitRef,
+  base,
   finding,
   onFinding,
 }: {
@@ -190,7 +208,9 @@ function RepoTabPage({
   n?: number
   section?: string
   path?: string
-  view?: 'history'
+  view?: 'history' | 'compare'
+  gitRef?: string
+  base?: string
   finding: boolean
   onFinding: (open: boolean) => void
 }) {
@@ -202,6 +222,8 @@ function RepoTabPage({
           repo={repo}
           path={path}
           view={view}
+          gitRef={gitRef}
+          base={base}
           finding={finding}
           onFinding={onFinding}
         />

@@ -35,6 +35,7 @@ export function toRepo(r: ApiRepo, releases?: Array<Release>): Repo {
     name: r.name,
     description: r.description,
     visibility: r.visibility,
+    defaultBranch: r.default_branch,
     category: r.category ?? 'Developer tools',
     language: r.language ?? '',
     languages: r.languages.map((l) => [l.name, l.percent]),
