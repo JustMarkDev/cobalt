@@ -267,3 +267,25 @@ describe('repos.permission', () => {
     expect(collaborator.json.write).toBe(true)
   })
 })
+
+describe('a change opened from a branch', () => {
+  test('is titled by its commit subject when no title is given', async () => {
+    const h = harness({ git: gitWith({}) })
+    const made = await h.call('POST', `${R}/files`, {
+      body: {
+        path: 'docs/units.md',
+        content: 'Feet unless --metres.\n',
+        message: 'Say which units heights are in\n\nLonger body.',
+        branch: 'web/units',
+        from: 'main',
+        base_sha: await headOf(h),
+      },
+    })
+    expect(made.status).toBe(201)
+    const c = await h.call('POST', `${R}/changes`, {
+      body: { branch: 'web/units' },
+    })
+    expect(c.status).toBe(201)
+    expect(c.json.title).toBe('Say which units heights are in')
+  })
+})

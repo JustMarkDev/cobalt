@@ -1,4 +1,5 @@
 import { patchSetFilesFromGit } from '../patch-set-files'
+import { changeTitle } from '../lifecycles'
 import type { EventRecord } from '../events'
 import { assertWithinPaths, touchedFiles } from '../paths'
 import { contributionRefusal, serverReceipt } from '../via'
@@ -409,7 +410,11 @@ export abstract class DomainChanges extends DomainIssues {
     const c: ChangeRec = {
       id: newId('change', at),
       number,
-      title: body.title ?? `Changes from ${body.branch}`,
+      title: changeTitle(
+        body.title,
+        body.message ?? real?.message,
+        body.branch,
+      ),
       description: body.description ?? '',
       state: body.draft ? 'draft' : 'open',
       author: by,
@@ -463,14 +468,22 @@ export abstract class DomainChanges extends DomainIssues {
     branch: string,
     base: string,
     sha: string | undefined,
-  ): Promise<{ sha: string; files: Record<string, FileStat> } | null> {
+  ): Promise<{
+    sha: string
+    files: Record<string, FileStat>
+    message: string | undefined
+  } | null> {
     const full = `${repo.owner}/${repo.name}`
     try {
       const head = sha ?? (await this.svc.git.head?.(full, branch))
       if (!head) return null
-      const d = await this.svc.git.diff(full, head, base)
+      const [d, commit] = await Promise.all([
+        this.svc.git.diff(full, head, base),
+        this.svc.git.commit(full, head).catch(() => null),
+      ])
       return {
         sha: head,
+        message: commit?.message,
         files: Object.fromEntries(
           d.files
             .slice(0, 1000)

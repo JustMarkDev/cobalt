@@ -852,6 +852,7 @@ export class ConvexDomain implements DomainPort {
         name,
         ...rest,
         ...(real ? { sha: real.sha, stats: real.stats } : {}),
+        ...(!rest.message && real?.message ? { message: real.message } : {}),
         dry: dry_run,
       },
       p,
@@ -878,8 +879,11 @@ export class ConvexDomain implements DomainPort {
         ).default_branch
       const sha = body.sha ?? (await this.svc.git.head?.(full, body.branch))
       if (!sha) return null
-      const d = await this.svc.git.diff(full, sha, base)
-      return { sha, stats: statsOf(d.files) }
+      const [d, commit] = await Promise.all([
+        this.svc.git.diff(full, sha, base),
+        this.svc.git.commit(full, sha).catch(() => null),
+      ])
+      return { sha, stats: statsOf(d.files), message: commit?.message }
     } catch {
       return null
     }

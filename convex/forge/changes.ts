@@ -1,3 +1,4 @@
+import { changeTitle } from '@cobaltforge/api/lifecycles'
 import { assertMayTouch, hiddenChangeNumbers } from '../lib/accessRules'
 import { pathRefusal, touchedFiles } from '@cobaltforge/api/paths'
 import { attachUpload, evidenceFits, evidenceUpload } from '../lib/uploads'
@@ -641,7 +642,7 @@ export const create = mutation({
     const rec: ChangeRec = {
       id: newId('change', at),
       number: c.nextNumber,
-      title: a.title ?? `Changes from ${a.branch}`,
+      title: changeTitle(a.title, a.message, a.branch),
       description: a.description ?? '',
       state: a.draft ? 'draft' : 'open',
       author: by,
