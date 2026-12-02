@@ -848,7 +848,7 @@ export function InsightsPage({ repo }: { repo: Repo }) {
             [
               'Open issues',
               String(ins.issues.open),
-              `${ins.changes.open} changes open`,
+              `${ins.changes.open} ${ins.changes.open === 1 ? 'change' : 'changes'} open`,
             ],
           ].map(([k, v, sub]) => (
             <div key={k}>

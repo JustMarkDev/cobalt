@@ -110,7 +110,10 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
     view: views.find((v) => v === s.view),
     ref: refParam(s.ref),
     base: refParam(s.base),
-    activity: s.activity === true || s.activity === '1' ? true : undefined,
+    activity:
+      s.activity === true || s.activity === 1 || s.activity === '1'
+        ? true
+        : undefined,
   }),
   loader: ({ context, params }) =>
     Promise.all([

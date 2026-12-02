@@ -329,21 +329,42 @@ export function ReadmeCard({
     repo: repo.name,
     path: DOC_FILES[doc],
   })
+  const root = useOpMaybe('git.tree', {
+    owner: repo.owner,
+    repo: repo.name,
+  })?.entries
+  const present = new Set(
+    (root ?? []).filter((e) => e.type === 'blob').map((e) => e.name),
+  )
+  const docs = (
+    [
+      { id: 'readme', label: 'README' },
+      { id: 'contributing', label: 'Contributing' },
+      { id: 'license', label: 'License' },
+    ] as const
+  ).filter(
+    (d) =>
+      d.id === 'readme' ||
+      present.has(DOC_FILES[d.id]) ||
+      (d.id === 'license' && Boolean(repo.license)),
+  )
   const source = file?.encoding === 'utf-8' ? file.content : ''
   const outline = React.useMemo(() => headingsOf(source), [source])
   return (
     <section className="surface rounded-2xl border bg-card px-6 py-6 sm:px-9">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <StateTabs
-          label="Documents"
-          value={doc}
-          onChange={onDoc}
-          options={[
-            { id: 'readme', label: 'README' },
-            { id: 'contributing', label: 'Contributing' },
-            { id: 'license', label: 'License' },
-          ]}
-        />
+        {docs.length > 1 ? (
+          <StateTabs
+            label="Documents"
+            value={doc}
+            onChange={onDoc}
+            options={[...docs]}
+          />
+        ) : (
+          <span className="font-mono text-xs text-muted-foreground">
+            README.md
+          </span>
+        )}
         {outline.length > 0 && (
           <Dropdown
             trigger={

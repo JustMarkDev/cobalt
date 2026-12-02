@@ -103,9 +103,12 @@ export function HistoryView({
     initialData: { pages: [first], pageParams: [undefined] },
   })
   const people = useQuery(opQuery('repos.contributors', at)).data?.data ?? []
-  const total = people.reduce((n, c) => n + c.commits, 0)
-
   const all = pages.data.pages.flatMap((p) => p.data)
+  // The contributors' total counts the default branch, whole: only right
+  // without a path or another ref. Otherwise count what is listed.
+  const whole = !path && !gitRef
+  const total = whole ? people.reduce((n, c) => n + c.commits, 0) : all.length
+  const more = !whole && pages.hasNextPage
   const filtered = all.filter(
     (c) =>
       (!author || c.author.email.toLowerCase() === author) &&
@@ -162,7 +165,8 @@ export function HistoryView({
         {total > 0 && (
           <span className="ml-auto text-sm text-muted-foreground">
             {total.toLocaleString('en')}
-            {total >= 1000 ? '+' : ''} commit{total === 1 ? '' : 's'}
+            {total >= 1000 || more ? '+' : ''} commit
+            {total === 1 && !more ? '' : 's'}
           </span>
         )}
       </div>

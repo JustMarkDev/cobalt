@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { cn } from 'cn'
 import { createFileRoute } from '@tanstack/react-router'
 import type { WorkFilters } from '~/components/forge/work'
 import type { Account } from '~/lib/auth/accounts'
@@ -143,7 +144,7 @@ function FilterBar({
         aria-label="Repository"
         value={filters.repo ?? ALL}
         onValueChange={(v) => onChange({ repo: v === ALL ? undefined : v })}
-        className="w-56"
+        className="w-48"
       >
         <SelectItem value={ALL}>All repositories</SelectItem>
         {repos.map((r) => (
@@ -160,7 +161,7 @@ function FilterBar({
             type: v === 'change' || v === 'issue' ? v : undefined,
           })
         }
-        className="w-36"
+        className="w-48"
       >
         <SelectItem value={ALL}>Changes and issues</SelectItem>
         <SelectItem value="change">Changes</SelectItem>
@@ -185,7 +186,7 @@ function FilterBar({
         placeholder="Author"
         defaultValue={filters.author ?? ''}
         key={`a-${filters.author ?? ''}`}
-        className={`${field} h-9 w-32`}
+        className={cn(field, 'h-9 w-28 shrink-0')}
       />
       <input
         name="label"
@@ -193,9 +194,9 @@ function FilterBar({
         placeholder="Label"
         defaultValue={filters.label ?? ''}
         key={`l-${filters.label ?? ''}`}
-        className={`${field} h-9 w-32`}
+        className={cn(field, 'h-9 w-28 shrink-0')}
       />
-      <Button type="submit" size="sm" variant="outline">
+      <Button type="submit" variant="outline">
         Apply
       </Button>
       {active && (
