@@ -10,6 +10,7 @@ import { cn } from 'cn'
 import * as m from 'motion/react-m'
 import { useSignInGate } from './auth'
 import { Avatar } from './bits'
+import { WatchButton } from './watch-button'
 import type { Repo } from '~/lib/model/data'
 import { PageTransition } from '~/components/motion'
 import { LinkTabs } from '~/components/ui/tabs'
@@ -159,6 +160,7 @@ export function RepoHeader({
           </h1>
         </div>
         <div className="flex items-center gap-2">
+          <WatchButton owner={repo.owner} repo={repo.name} />
           <Button onClick={() => gate()}>
             <GitForkIcon /> Fork
             <span className="text-muted-foreground tabular-nums">

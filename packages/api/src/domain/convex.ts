@@ -565,6 +565,12 @@ export class ConvexDomain implements DomainPort {
     return this.getIssue(owner, name, n, p)
   }
 
+  getWatch: Port['getWatch'] = (owner, name, p, subject) =>
+    this.q('watches:get', { owner, name, subject }, p)
+  setWatch: Port['setWatch'] = (owner, name, p, subject, level, dry) =>
+    this.m('watches:set', { owner, name, subject, level, dry }, p)
+  listWatches: Port['listWatches'] = (p) => this.q('watches:mine', {}, p)
+
   listMilestones: Port['listMilestones'] = (owner, name, p, q) =>
     this.q('issues:listMilestones', { owner, name, state: q.state }, p)
   milestonesVersion: Port['milestonesVersion'] = (owner, name, p) =>

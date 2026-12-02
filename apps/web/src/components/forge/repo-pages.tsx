@@ -13,6 +13,7 @@ import { cn } from 'cn'
 import { Chip, EmptyState, Panel, SectionLabel, Seg, Tile } from './bits'
 import { slugOf } from './repo-shell'
 import { HandOff } from './hand-off'
+import { WatchButton } from './watch-button'
 import type { Repo } from '~/lib/model/data'
 import type { Label, Milestone } from '@cobaltforge/sdk'
 import { useCanWrite } from './file-editor'
@@ -647,16 +648,23 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
               <Viewers viewers={viewers} />
             </div>
           </div>
-          {issue.state === 'open' && (
-            <HandOff
-              repo={slugOf(repo)}
-              subject={{
-                kind: 'issue',
-                ref: `#${issue.number}`,
-                title: issue.title,
-              }}
+          <div className="flex items-center gap-2">
+            <WatchButton
+              owner={repo.owner}
+              repo={repo.name}
+              subject={`issue:${issue.number}`}
             />
-          )}
+            {issue.state === 'open' && (
+              <HandOff
+                repo={slugOf(repo)}
+                subject={{
+                  kind: 'issue',
+                  ref: `#${issue.number}`,
+                  title: issue.title,
+                }}
+              />
+            )}
+          </div>
         </div>
         {thread.map((c) => (
           <Panel key={c.id} className="overflow-hidden">

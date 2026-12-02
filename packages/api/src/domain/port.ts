@@ -6,6 +6,7 @@ import type { EventLog } from '../events'
 import type { Pre } from '../registry'
 import type * as S from '../schemas'
 import type { ForgeOps } from '../forge/ports'
+import type { WatchLevel } from '../watching'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
 import type { GuideBody } from '../guides'
@@ -409,6 +410,25 @@ export interface DomainPort {
     ifMatch: IfMatch,
     dry: Dry,
   ) => Promise<Out<typeof S.Issue>>
+
+  getWatch: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    subject: string,
+  ) => Promise<{ repo: WatchLevel | null; subject: WatchLevel | null }>
+  setWatch: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    subject: string,
+    level: WatchLevel | null,
+    dry: Dry,
+  ) => Promise<{ repo: WatchLevel | null; subject: WatchLevel | null }>
+  /** Every level you set, in repositories you can read. */
+  listWatches: (
+    p: Viewer,
+  ) => Promise<Array<{ repo: string; subject: string; level: WatchLevel }>>
 
   listMilestones: (
     owner: string,

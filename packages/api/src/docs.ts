@@ -686,6 +686,7 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('inbox.list', 'GET', '/inbox?limit=3')
     await call('work.list', 'GET', '/work?section=everything&limit=2')
     await call('work.counts', 'GET', '/work/counts')
+    await call('watches.get', 'GET', `${R}/watch?subject=change:216`)
     const runner = (
       await call('runners.create', 'POST', '/runners', {
         body: {
@@ -1027,6 +1028,9 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('operations.get', 'GET', `/operations/${op.id}`)
     await api.dispose()
     api = fresh()
+    await call('watches.set', 'PUT', `${R}/watch`, {
+      body: { level: 'all' },
+    })
     await call('milestones.create', 'POST', `${R}/milestones`, {
       body: { title: 'v1.0', due_on: '2027-01-15' },
     })
@@ -1311,7 +1315,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|integrations|links|dashboard)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|integrations|links|dashboard)\./.test(
         id,
       ),
   },

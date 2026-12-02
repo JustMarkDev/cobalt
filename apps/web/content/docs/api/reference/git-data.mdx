@@ -68,7 +68,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/files?dry_run=true
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=116;t=60
+ratelimit: "write";r=115;t=60
 ```
 
 ```json
@@ -211,7 +211,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/blob?path=README.md" \
 ```http
 HTTP/1.1 200
 etag: W/"gKybwHFpZbxOwRsK"
-ratelimit: "read";r=1118;t=60
+ratelimit: "read";r=1117;t=60
 ```
 
 ```json
@@ -271,7 +271,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits?limit=1" \
 ```http
 HTTP/1.1 200
 etag: W/"-E6oLfqAuSIEgJn9"
-ratelimit: "read";r=1116;t=60
+ratelimit: "read";r=1115;t=60
 ```
 
 ```json
@@ -343,7 +343,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits/1b7880d028f90a
 ```http
 HTTP/1.1 200
 etag: W/"1F-VIV_ebQijzXUH"
-ratelimit: "read";r=1114;t=60
+ratelimit: "read";r=1113;t=60
 ```
 
 ```json
@@ -560,7 +560,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/raw?path=README.md" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1117;t=60
+ratelimit: "read";r=1116;t=60
 ```
 
 ### `git.refs`
@@ -677,7 +677,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/tree" \
 ```http
 HTTP/1.1 200
 etag: W/"LzpT4t5tig8CcrcN"
-ratelimit: "read";r=1119;t=60
+ratelimit: "read";r=1118;t=60
 ```
 
 ```json

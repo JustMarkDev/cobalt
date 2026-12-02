@@ -104,13 +104,32 @@ export function workFromNotification(
   }
 }
 
-/** Open work that involves `me`: theirs, assigned to them, or in their accounts. */
+export type Watched = {
+  /** `owner/name` lower-cased → level set for the repository */
+  repos: ReadonlyMap<string, 'all' | 'participating' | 'none'>
+  /** `owner/name#issue:N` lower-cased → level set for that subject */
+  subjects: ReadonlyMap<string, 'all' | 'participating' | 'none'>
+}
+
+export const noWatches: Watched = { repos: new Map(), subjects: new Map() }
+
+/**
+ * Open work that involves `me`: theirs, assigned to them, in their accounts,
+ * or in something they watch at `all`. What they set to `none` is left out.
+ */
 export function involves(
   doc: SearchDoc,
   me: string,
   accounts: ReadonlySet<string>,
+  watched: Watched = noWatches,
 ): boolean {
   if (doc.type !== 'change' && doc.type !== 'issue') return false
+  const repo = doc.repo.toLowerCase()
+  const level =
+    watched.subjects.get(`${repo}#${doc.type}:${doc.number}`) ??
+    watched.repos.get(repo)
+  if (level === 'none') return false
+  if (level === 'all') return true
   const lower = me.toLowerCase()
   if (doc.author.toLowerCase() === lower) return true
   if (doc.assignees?.some((a) => a.toLowerCase() === lower)) return true

@@ -1902,6 +1902,30 @@ export const WorkItem = named(
   }),
 )
 
+export const Watch = named(
+  'Watch',
+  obj({
+    object: z.literal('watch'),
+    subject: z
+      .string()
+      .nullable()
+      .describe('`issue:N` or `change:N`, or null for the repository'),
+    level: z
+      .enum(['all', 'participating', 'none'])
+      .nullable()
+      .describe('What you set here; null when you set nothing'),
+    repository_level: z
+      .enum(['all', 'participating', 'none'])
+      .nullable()
+      .describe('What you set for the whole repository, if anything'),
+    effective: z
+      .enum(['all', 'participating', 'none'])
+      .describe(
+        'What reaches you: this level, else the repository’s, else participating',
+      ),
+  }),
+)
+
 export const WorkCounts = named(
   'WorkCounts',
   obj({

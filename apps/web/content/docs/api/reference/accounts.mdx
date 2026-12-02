@@ -455,7 +455,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/integrations" \
 ```http
 HTTP/1.1 200
 etag: W/"dana.int0-lg2b_cbZq8ASWDxZ"
-ratelimit: "read";r=1132;t=60
+ratelimit: "read";r=1131;t=60
 ```
 
 ```json
@@ -632,7 +632,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations" \
 ```http
 HTTP/1.1 200
 etag: W/"acc_01m6tq6r80xfyz652f.4-On-y_6txzS7Ml4td"
-ratelimit: "read";r=1122;t=60
+ratelimit: "read";r=1121;t=60
 ```
 
 ```json
@@ -641,14 +641,14 @@ ratelimit: "read";r=1122;t=60
   "data": [
     {
       "object": "invitation",
-      "id": "inv_01m6tq6r80jjp0mmxw",
+      "id": "inv_01m6tq6r80zczpybaf",
       "account": "harbor-tools",
       "email": "yuki@example.com",
       "role": "member",
       "invited_by": "dana",
       "created_at": "2026-11-07T10:00:00.000Z",
       "expires_at": "2026-11-14T10:00:00.000Z",
-      "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80jjp0mmxw"
+      "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80zczpybaf"
     }
   ],
   "has_more": false,
@@ -714,14 +714,14 @@ ratelimit: "write";r=26;t=60
 ```json
 {
   "object": "invitation",
-  "id": "inv_01m6tq6r80jjp0mmxw",
+  "id": "inv_01m6tq6r80zczpybaf",
   "account": "harbor-tools",
   "email": "yuki@example.com",
   "role": "member",
   "invited_by": "dana",
   "created_at": "2026-11-07T10:00:00.000Z",
   "expires_at": "2026-11-14T10:00:00.000Z",
-  "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80jjp0mmxw"
+  "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80zczpybaf"
 }
 ```
 
@@ -762,7 +762,7 @@ Owners and admins only. Its link stops working. Revoking one that is gone change
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80jjp0mmxw" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80zczpybaf" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -805,7 +805,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/links" \
 ```http
 HTTP/1.1 200
 etag: W/"uAT56aSLO6vqD0Ud"
-ratelimit: "read";r=1130;t=60
+ratelimit: "read";r=1129;t=60
 ```
 
 ```json
@@ -966,7 +966,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/harbor-tools/members" \
 ```http
 HTTP/1.1 200
 etag: W/"acc_01m6tq6r80xfyz652f.3-On-y_6txzS7Ml4td"
-ratelimit: "read";r=1123;t=60
+ratelimit: "read";r=1122;t=60
 ```
 
 ```json
@@ -1265,8 +1265,8 @@ curl "https://api.cobaltforge.dev/v1/accounts/northwind/teams" \
 
 ```http
 HTTP/1.1 200
-etag: W/"DaGh8Vv70eCZegiw"
-ratelimit: "read";r=1121;t=60
+etag: W/"5fhbEqbL3wEXTcPm"
+ratelimit: "read";r=1120;t=60
 ```
 
 ```json
@@ -1275,7 +1275,7 @@ ratelimit: "read";r=1121;t=60
   "data": [
     {
       "object": "team",
-      "id": "tem_01m6tq6r808s3577qq",
+      "id": "tem_01m6tq6r806q426yh6",
       "org": "northwind",
       "slug": "support",
       "name": "Support",
@@ -1353,7 +1353,7 @@ ratelimit: "write";r=22;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r808s3577qq",
+  "id": "tem_01m6tq6r806q426yh6",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1449,14 +1449,14 @@ curl "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support" \
 
 ```http
 HTTP/1.1 200
-etag: W/"tem_01m6tq6r808s3577qq.1-IdiBhiRqyEgMjrlC"
-ratelimit: "read";r=1120;t=60
+etag: W/"tem_01m6tq6r806q426yh6.1-IdiBhiRqyEgMjrlC"
+ratelimit: "read";r=1119;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r808s3577qq",
+  "id": "tem_01m6tq6r806q426yh6",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1528,7 +1528,7 @@ ratelimit: "write";r=21;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r808s3577qq",
+  "id": "tem_01m6tq6r806q426yh6",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1637,7 +1637,7 @@ ratelimit: "write";r=20;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r808s3577qq",
+  "id": "tem_01m6tq6r806q426yh6",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1756,7 +1756,7 @@ ratelimit: "write";r=19;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r808s3577qq",
+  "id": "tem_01m6tq6r806q426yh6",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2065,7 +2065,7 @@ Send the token from the link in the email. You join with the role the invitation
 curl -X POST "https://api.cobaltforge.dev/v1/invitations/accept" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"token":"cbi_HKTpj23mulJJ0wysxVtPM3z6ArCzzdWu"}'
+  -d '{"token":"cbi_SdMMrMVbTzN8-gKws83VrtISVsC0lD0c"}'
 ```
 
 ```http
@@ -2123,7 +2123,7 @@ curl "https://api.cobaltforge.dev/v1/notifications?limit=2" \
 ```http
 HTTP/1.1 200
 etag: W/"dana.8.4-K58HAIxv5z0QxThw"
-ratelimit: "read";r=1127;t=60
+ratelimit: "read";r=1126;t=60
 ```
 
 ```json
@@ -2222,7 +2222,7 @@ curl "https://api.cobaltforge.dev/v1/notifications/count" \
 ```http
 HTTP/1.1 200
 etag: W/"dana.8.4-cdDRVa-SJA3uQa9Y"
-ratelimit: "read";r=1126;t=60
+ratelimit: "read";r=1125;t=60
 ```
 
 ```json
@@ -2260,7 +2260,7 @@ curl "https://api.cobaltforge.dev/v1/notifications/preferences" \
 ```http
 HTTP/1.1 200
 etag: W/"NEDeJpHfBELx3I9Y"
-ratelimit: "read";r=1124;t=60
+ratelimit: "read";r=1123;t=60
 ```
 
 ```json
@@ -2479,7 +2479,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/integrations" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.int1.3-lg2b_cbZq8ASWDxZ"
-ratelimit: "read";r=1131;t=60
+ratelimit: "read";r=1130;t=60
 ```
 
 ```json
@@ -2561,6 +2561,127 @@ ratelimit: "write";r=41;t=60
   "object": "repo_integration",
   "integration": "boat",
   "enabled": true
+}
+```
+
+### `watches.get`
+
+`GET /repos/{owner}/{repo}/watch`
+
+**How closely you follow a repository, issue or change**
+
+`all`: everything new in it reaches you. `participating` (the default): only what is about you. `none`: nothing but @mentions. An issue or change level wins over the repository level.
+
+| About      |                        |
+| ---------- | ---------------------- |
+| Safety     | `read`, safe to repeat |
+| Needs      | a token                |
+| Scopes     | none                   |
+| Rate limit | `read` pool, 1 unit    |
+| Success    | `200`, a `watch`       |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type             | Notes                                                 |
+| --------- | ---------------- | ----------------------------------------------------- |
+| `subject` | string (pattern) | `issue:N` or `change:N`; leave out for the repository |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/watch?subject=change:216" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"bSh9H0HwVh-vMCTP"
+ratelimit: "read";r=1137;t=60
+```
+
+```json
+{
+  "object": "watch",
+  "subject": "change:216",
+  "level": null,
+  "repository_level": null,
+  "effective": "participating"
+}
+```
+
+### `watches.set`
+
+`PUT /repos/{owner}/{repo}/watch`
+
+**Follow a repository, issue or change at a level**
+
+Set `level` to `all`, `participating` or `none`, or to null to go back to what the repository (or the default) says. Takes effect for what happens next.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `watch`        |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member    | Type                                       | Notes                                                 |
+| --------- | ------------------------------------------ | ----------------------------------------------------- |
+| `subject` | string (pattern)                           | `issue:N` or `change:N`; leave out for the repository |
+| `level`   | `all` or `participating` or `none` or null | Required.                                             |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/watch" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"level":"all"}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=119;t=60
+```
+
+```json
+{
+  "object": "watch",
+  "subject": null,
+  "level": "all",
+  "repository_level": "all",
+  "effective": "all"
 }
 ```
 
@@ -2744,7 +2865,7 @@ ratelimit: "write";r=72;t=60
 
 **Your work queue**
 
-One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned or that live in your accounts, newest first. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.
+One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned, that live in your accounts or that you watch at `all`, newest first; what you watch at `none` is left out. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.
 
 | About      |                              |
 | ---------- | ---------------------------- |

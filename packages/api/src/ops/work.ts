@@ -37,12 +37,20 @@ async function everything(d: DomainPort, p: Principal) {
   const accounts = new Set(
     (await d.listAccounts(p)).map((a) => a.handle.toLowerCase()),
   )
+  const watched = {
+    repos: new Map<string, 'all' | 'participating' | 'none'>(),
+    subjects: new Map<string, 'all' | 'participating' | 'none'>(),
+  }
+  for (const w of await d.listWatches(p))
+    if (w.subject)
+      watched.subjects.set(`${w.repo.toLowerCase()}#${w.subject}`, w.level)
+    else watched.repos.set(w.repo.toLowerCase(), w.level)
   const can = d.canSee(p)
   const allowed = new Map<string, boolean>()
   const hidden = new Map<string, Set<number>>()
   const out: Array<WorkItem> = []
   for (const doc of d.svc.search.all()) {
-    if (!involves(doc, p.handle, accounts)) continue
+    if (!involves(doc, p.handle, accounts, watched)) continue
     if (doc.type === 'change' && !p.scopes.has('pulls:read')) continue
     if (doc.type === 'issue' && !p.scopes.has('issues:read')) continue
     let ok = allowed.get(doc.repo)
@@ -101,7 +109,7 @@ export const listWork = defineOp({
   id: 'work.list',
   summary: 'Your work queue',
   description:
-    'One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned or that live in your accounts, newest first. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.',
+    'One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned, that live in your accounts or that you watch at `all`, newest first; what you watch at `none` is left out. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.',
   method: 'GET',
   path: '/work',
   query: z.strictObject({

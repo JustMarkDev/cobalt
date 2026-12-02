@@ -2405,6 +2405,18 @@ export type Via = {
   model: string | null
 }
 
+export type Watch = {
+  object: 'watch'
+  /** `issue:N` or `change:N`, or null for the repository */
+  subject: string | null
+  /** What you set here; null when you set nothing */
+  level: 'all' | 'participating' | 'none' | null
+  /** What you set for the whole repository, if anything */
+  repository_level: 'all' | 'participating' | 'none' | null
+  /** What reaches you: this level, else the repository’s, else participating */
+  effective: 'all' | 'participating' | 'none'
+}
+
 export type Webhook = {
   object: 'webhook'
   /** Starts with whk_ */
@@ -5500,6 +5512,29 @@ export interface Operations {
     }
     output: Upload
   }
+  /** How closely you follow a repository, issue or change (`GET /repos/{owner}/{repo}/watch`) */
+  'watches.get': {
+    input: {
+      owner: string
+      repo: string
+      /** `issue:N` or `change:N`; leave out for the repository */
+      subject?: string
+    }
+    output: Watch
+  }
+  /** Follow a repository, issue or change at a level (`PUT /repos/{owner}/{repo}/watch`) */
+  'watches.set': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** `issue:N` or `change:N`; leave out for the repository */
+        subject?: string
+        level: 'all' | 'participating' | 'none' | null
+      }
+    }
+    output: Watch
+  }
   /** Create a webhook (`POST /repos/{owner}/{repo}/webhooks`) */
   'webhooks.create': {
     input: {
@@ -8201,6 +8236,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'watches.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/watch',
+    query: ['subject'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'watches.set': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/watch',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'webhooks.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/webhooks',
@@ -9401,6 +9458,16 @@ export interface Client extends Core {
       input: Operations['uploads.put']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['uploads.put']['output']>
+  }
+  watches: {
+    get: (
+      input: Operations['watches.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['watches.get']['output']>
+    set: (
+      input: Operations['watches.set']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['watches.set']['output']>
   }
   webhooks: {
     create: (

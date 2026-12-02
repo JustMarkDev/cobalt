@@ -97,6 +97,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'repos.permission': '/repos/dana/gitfs/permission',
   'work.list': '/work?section=everything',
   'work.counts': '/work/counts',
+  'watches.get': '/repos/dana/gitfs/watch',
   'triggers.list': `${REPO}/triggers`,
   'runners.list': '/runners',
   'access_rules.list': `${REPO}/access-rules`,

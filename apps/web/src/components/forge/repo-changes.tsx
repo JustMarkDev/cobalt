@@ -29,6 +29,7 @@ import { EvidenceSection, TestReport } from './evidence'
 import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
 import { HandOff } from './hand-off'
+import { WatchButton } from './watch-button'
 import { idleLanding, landingReducer, landingView } from '~/lib/landing-state'
 import {
   LandingCard,
@@ -822,11 +823,18 @@ function ChangeDetail({
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <LifecycleButtons
-              at={at}
-              api={api}
-              onEdit={canEdit ? () => setEditing(true) : null}
-            />
+            <div className="flex flex-wrap justify-end gap-2">
+              <WatchButton
+                owner={repo.owner}
+                repo={repo.name}
+                subject={`change:${api.number}`}
+              />
+              <LifecycleButtons
+                at={at}
+                api={api}
+                onEdit={canEdit ? () => setEditing(true) : null}
+              />
+            </div>
             <HandOff
               repo={slugOf(repo)}
               subject={{ kind: 'change', ref: change.id, title: change.title }}

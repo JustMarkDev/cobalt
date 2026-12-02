@@ -25443,6 +25443,245 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/watch": {
+      "get": {
+        "operationId": "watches.get",
+        "summary": "How closely you follow a repository, issue or change",
+        "description": "`all`: everything new in it reaches you. `participating` (the default): only what is about you. `none`: nothing but @mentions. An issue or change level wins over the repository level.",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`issue:N` or `change:N`; leave out for the repository",
+              "type": "string",
+              "pattern": "^(?:(?:issue|change):[1-9]\\d{0,9})?$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "internal",
+          "invalid_request",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      },
+      "put": {
+        "operationId": "watches.set",
+        "summary": "Follow a repository, issue or change at a level",
+        "description": "Set `level` to `all`, `participating` or `none`, or to null to go back to what the repository (or the default) says. Takes effect for what happens next.",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "description": "`issue:N` or `change:N`; leave out for the repository",
+                    "type": "string",
+                    "pattern": "^(?:(?:issue|change):[1-9]\\d{0,9})?$"
+                  },
+                  "level": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "all",
+                          "participating",
+                          "none"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "level"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watch"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "idempotency_key_reused",
+          "internal",
+          "invalid_request",
+          "moved",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/webhooks/{webhook}/deliveries/{delivery}/redeliver": {
       "post": {
         "operationId": "webhooks.deliveries.redeliver",
@@ -30464,7 +30703,7 @@
       "get": {
         "operationId": "work.list",
         "summary": "Your work queue",
-        "description": "One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned or that live in your accounts, newest first. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.",
+        "description": "One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned, that live in your accounts or that you watch at `all`, newest first; what you watch at `none` is left out. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.",
         "tags": [
           "notifications"
         ],
@@ -39733,6 +39972,70 @@
           "triggers",
           "errors",
           "recent"
+        ]
+      },
+      "Watch": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "watch"
+          },
+          "subject": {
+            "description": "`issue:N` or `change:N`, or null for the repository",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "participating",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you set here; null when you set nothing"
+          },
+          "repository_level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "participating",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What you set for the whole repository, if anything"
+          },
+          "effective": {
+            "type": "string",
+            "enum": [
+              "all",
+              "participating",
+              "none"
+            ],
+            "description": "What reaches you: this level, else the repository’s, else participating"
+          }
+        },
+        "required": [
+          "object",
+          "subject",
+          "level",
+          "repository_level",
+          "effective"
         ]
       },
       "Delivery": {

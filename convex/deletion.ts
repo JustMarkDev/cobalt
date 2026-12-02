@@ -49,6 +49,7 @@ export const TABLES: Record<TableNames, string> = {
   providerAudit: 'wipe: by handle',
   deletedRepos: 'none: names only',
   stars: 'wipe: by handle, and with its repository',
+  watches: 'wipe: by handle, and with its repository',
   teams: 'none: belong to organizations',
   teamMembers: 'wipe: by handle',
   teamRepos: 'wipe: with its repository',
@@ -404,6 +405,16 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
       await ctx.db
         .query('stars')
         .withIndex('by_handle', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'watches',
+      await ctx.db
+        .query('watches')
+        .withIndex('by_handle_and_repoId_and_subject', (q) => q.eq('handle', h))
         .take(BATCH),
     ),
   )
@@ -783,6 +794,16 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
       await ctx.db
         .query('stars')
         .withIndex('by_repoId_and_handle', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'watches',
+      await ctx.db
+        .query('watches')
+        .withIndex('by_repoId_and_subject_and_level', (q) => q.eq('repoId', id))
         .take(BATCH),
     ),
   )

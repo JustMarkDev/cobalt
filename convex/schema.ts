@@ -254,6 +254,20 @@ export default defineSchema({
     .index('by_full', ['full'])
     .index('by_key', ['key']),
 
+  /** A level someone set for a repository (`subject: ''`) or one issue or change. */
+  watches: defineTable({
+    repoId: v.id('repos'),
+    handle: v.string(),
+    subject: v.string(),
+    level: v.union(
+      v.literal('all'),
+      v.literal('participating'),
+      v.literal('none'),
+    ),
+  })
+    .index('by_repoId_and_subject_and_level', ['repoId', 'subject', 'level'])
+    .index('by_handle_and_repoId_and_subject', ['handle', 'repoId', 'subject']),
+
   stars: defineTable({
     repoId: v.id('repos'),
     handle: v.string(),
