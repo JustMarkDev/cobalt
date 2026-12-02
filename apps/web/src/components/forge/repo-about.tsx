@@ -166,8 +166,8 @@ export function AboutPanel({
     (c) => newest - Date.parse(c.last_commit_at) < MONTH,
   ).length
   const insights = {
-    to: '/$handle/$repo/$tab',
-    params: { handle: repo.owner, repo: repo.name, tab: 'insights' },
+    to: '.',
+    search: (s: Record<string, unknown>) => ({ ...s, activity: true as const }),
   } as const
   return (
     <aside className="surface flex min-w-0 flex-col divide-y overflow-hidden rounded-2xl border bg-card text-sm">

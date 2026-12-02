@@ -678,7 +678,7 @@ describe('import', () => {
     expect(gitlab.code).toBe(6)
     const e = JSON.parse(gitlab.err).error
     expect(e.code).toBe('not_connected')
-    expect(e.hint).toContain('/settings/accounts')
+    expect(e.hint).toContain('/settings/connections')
     const none = await cb('import', 'connections')
     expect(JSON.parse(none.out)).toEqual([])
   })

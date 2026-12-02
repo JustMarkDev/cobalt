@@ -13,7 +13,6 @@ const activeOf: Partial<Record<string, RepoPage>> = {
   changes: 'pulls',
   pipelines: 'pipelines',
   releases: 'release',
-  insights: 'insights',
   settings: 'settings',
 }
 
@@ -48,7 +47,6 @@ const moduleOf: Partial<Record<string, keyof typeof modules>> = {
   code: 'variants',
   releases: 'releases',
   issues: 'pages',
-  insights: 'pages',
   changes: 'changes',
   pipelines: 'runs',
   settings: 'settings',
@@ -59,6 +57,8 @@ function loadTab(tab: string) {
   return name ? modules[name]() : null
 }
 
+const views = ['history', 'compare', 'edit', 'new'] as const
+
 type TabSearch = {
   n?: number
   section?: string
@@ -67,6 +67,8 @@ type TabSearch = {
   view?: 'history' | 'compare' | 'edit' | 'new'
   ref?: string
   base?: string
+  /** Opens the repository's Activity sheet. */
+  activity?: true
 }
 
 const refParam = (v: unknown) =>
@@ -76,6 +78,12 @@ const refParam = (v: unknown) =>
 
 export const Route = createFileRoute('/$handle/$repo/$tab')({
   beforeLoad: ({ params }) => {
+    if (params.tab === 'insights')
+      throw redirect({
+        to: '/$handle/$repo/$tab',
+        params: { ...params, tab: 'code' },
+        search: { activity: true },
+      })
     if (params.tab === 'actions')
       throw redirect({
         to: '/$handle/$repo/$tab',
@@ -99,9 +107,10 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
         ? s.confirm
         : undefined,
     path: typeof s.path === 'string' && s.path ? s.path : undefined,
-    view: s.view === 'history' || s.view === 'compare' ? s.view : undefined,
+    view: views.find((v) => v === s.view),
     ref: refParam(s.ref),
     base: refParam(s.base),
+    activity: s.activity === true || s.activity === '1' ? true : undefined,
   }),
   loader: ({ context, params }) =>
     Promise.all([
@@ -244,10 +253,6 @@ function RepoTabPage({
     case 'releases': {
       const { ReleasesPage } = React.use(modules.releases())
       return <ReleasesPage repo={repo} />
-    }
-    case 'insights': {
-      const { InsightsPage } = React.use(modules.pages())
-      return <InsightsPage repo={repo} />
     }
     case 'settings': {
       const { RepoSettings } = React.use(modules.settings())

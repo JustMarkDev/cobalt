@@ -98,7 +98,7 @@ export async function dispatchTriggers(
         kind: 'ci',
         title: `Trigger ${t.id} did not start ${t.run}: ${why}`,
         repo: full,
-        path: `/${full}/settings?section=automations`,
+        path: `/${full}/settings?section=workflow`,
       })
     }
   }

@@ -79,7 +79,7 @@ It returns the login, the account the request acts as, the machine (`device`), t
 | `runners:claim`   | A runner's own: send heartbeats and claim jobs. Never granted to people    |
 | `runners:report`  | A runner's own: report the steps of jobs it holds. Never granted to people |
 
-`pulls:*` is the scope family for changes. The names match the ones shown in **Settings, Agents and tokens**.
+`pulls:*` is the scope family for changes. The names match the ones shown in **Settings, Agents**.
 
 Every operation lists its scopes in [the reference](/docs/api/reference/changes) and in the OpenAPI document (`x-cb-scopes`). A missing scope is `403 insufficient_scope`, and the body lists `required_scopes` and `token_scopes` so you can see the gap:
 

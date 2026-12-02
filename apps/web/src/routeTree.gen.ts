@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CheckEmailRouteImport } from './routes/check-email'
-import { Route as CompareRouteImport } from './routes/compare'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DiscoverRouteImport } from './routes/discover'
@@ -69,11 +68,6 @@ const IndexRoute = IndexRouteImport.update({
 const CheckEmailRoute = CheckEmailRouteImport.update({
   id: '/check-email',
   path: '/check-email',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompareRoute = CompareRouteImport.update({
-  id: '/compare',
-  path: '/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -328,7 +322,6 @@ const HandleRepoReleasesDownloadTagAssetRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/check-email': typeof CheckEmailRoute
-  '/compare': typeof CompareRoute
   '/dashboard': typeof DashboardRoute
   '/design': typeof DesignRoute
   '/discover': typeof DiscoverRoute
@@ -381,7 +374,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/check-email': typeof CheckEmailRoute
-  '/compare': typeof CompareRoute
   '/dashboard': typeof DashboardRoute
   '/design': typeof DesignRoute
   '/discover': typeof DiscoverRoute
@@ -435,7 +427,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/check-email': typeof CheckEmailRoute
-  '/compare': typeof CompareRoute
   '/dashboard': typeof DashboardRoute
   '/design': typeof DesignRoute
   '/discover': typeof DiscoverRoute
@@ -490,7 +481,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/check-email'
-    | '/compare'
     | '/dashboard'
     | '/design'
     | '/discover'
@@ -543,7 +533,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/check-email'
-    | '/compare'
     | '/dashboard'
     | '/design'
     | '/discover'
@@ -596,7 +585,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/check-email'
-    | '/compare'
     | '/dashboard'
     | '/design'
     | '/discover'
@@ -650,7 +638,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CheckEmailRoute: typeof CheckEmailRoute
-  CompareRoute: typeof CompareRoute
   DashboardRoute: typeof DashboardRoute
   DesignRoute: typeof DesignRoute
   DiscoverRoute: typeof DiscoverRoute
@@ -715,13 +702,6 @@ declare module '@tanstack/react-router' {
       path: '/check-email'
       fullPath: '/check-email'
       preLoaderRoute: typeof CheckEmailRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/compare': {
-      id: '/compare'
-      path: '/compare'
-      fullPath: '/compare'
-      preLoaderRoute: typeof CompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -1066,7 +1046,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CheckEmailRoute: CheckEmailRoute,
-  CompareRoute: CompareRoute,
   DashboardRoute: DashboardRoute,
   DesignRoute: DesignRoute,
   DiscoverRoute: DiscoverRoute,

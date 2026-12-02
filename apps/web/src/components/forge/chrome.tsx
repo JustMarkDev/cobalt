@@ -22,14 +22,13 @@ import { opQuery, useOpMaybe } from '~/lib/forge'
 import { Kbd } from './bits'
 import { AccountTile } from './organization'
 import type { LinkProps } from '@tanstack/react-router'
-import { siDiscord, siGithub, siX, siYoutube } from '~/components/social-icons'
 import { Pill } from '~/components/motion'
 import { Button } from '~/components/ui/button'
 import { Dropdown, MenuItem, MenuSeparator } from '~/components/ui/menu'
 import { switchAccount, useAccounts } from '~/lib/auth/accounts'
 import { useTarget } from '~/lib/platform'
 import { authClient } from '~/lib/auth/client'
-import { SUPPORT_EMAIL, socials } from '~/lib/site'
+import { SUPPORT_EMAIL } from '~/lib/site'
 import { BrandMark } from '~/components/brand-mark'
 import { SETUP_PROMPT } from '~/lib/setup-prompt'
 
@@ -197,7 +196,7 @@ function CommandPalette({
       {
         id: 'settings',
         label: 'Settings',
-        hint: 'Profile, linked accounts, integrations, agents',
+        hint: 'Profile, connections, agents, security',
         group: 'Go to',
         keys: 'g s',
         run: () =>
@@ -207,25 +206,25 @@ function CommandPalette({
           }),
       },
       {
-        id: 'integrations',
-        label: 'Integrations',
-        hint: 'Reviewers, runners, agent environments, secrets',
+        id: 'connections',
+        label: 'Connections',
+        hint: 'Linked accounts, imports and integrations',
         group: 'Go to',
         run: () =>
           void navigate({
             to: '/settings/$section',
-            params: { section: 'integrations' },
+            params: { section: 'connections' },
           }),
       },
       {
-        id: 'accounts',
-        label: 'Linked accounts',
-        hint: 'Bring your history from another host',
+        id: 'security',
+        label: 'Security',
+        hint: 'Password, two-factor, SSH keys, sessions',
         group: 'Go to',
         run: () =>
           void navigate({
             to: '/settings/$section',
-            params: { section: 'accounts' },
+            params: { section: 'security' },
           }),
       },
       {
@@ -877,13 +876,6 @@ export function SiteHeader() {
   )
 }
 
-const socialIcons = {
-  x: siX,
-  discord: siDiscord,
-  youtube: siYoutube,
-  github: siGithub,
-} as const
-
 type FooterLink = { label: string; link: LinkProps | null; href?: string }
 
 const footerColumns: Array<[string, Array<FooterLink>]> = [
@@ -933,30 +925,6 @@ export function SiteFooter() {
           <p className="max-w-xs text-muted-foreground">
             Git hosting. Agent native.
           </p>
-          <ul className="flex gap-2">
-            {socials.map((s) => {
-              const icon = socialIcons[s.id]
-              return (
-                <li key={s.id}>
-                  <a
-                    href={s.href}
-                    aria-label={`${s.label} (opens in a new tab)`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="raised focus-ring flex size-9 items-center justify-center rounded-lg border bg-card text-muted-foreground hover:text-foreground"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="size-4"
-                      fill="currentColor"
-                    >
-                      <path d={icon.path} />
-                    </svg>
-                  </a>
-                </li>
-              )
-            })}
-          </ul>
         </div>
         {footerColumns.map(([title, all]) => {
           const links = session

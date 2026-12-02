@@ -203,7 +203,7 @@ const securityLog = (ctx: GenericCtx<DataModel>) =>
               !failed &&
               !actx.context.session &&
               actx.path !== '/get-session' &&
-              fresh.session.createdAt.getTime() > Date.now() - 60_000
+              new Date(fresh.session.createdAt).getTime() > Date.now() - 60_000
             )
               await record(fresh.user.id, 'signed_in', {
                 ip: fresh.session.ipAddress ?? ip,

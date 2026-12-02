@@ -241,7 +241,7 @@ export const authClient = {
 
   async sendVerification(
     email: string,
-    callbackURL = '/settings/accounts',
+    callbackURL = '/settings/connections',
   ): Promise<{ error: AuthError | null }> {
     const { error } = await client.sendVerificationEmail({
       email,

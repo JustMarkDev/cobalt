@@ -27,7 +27,7 @@ export const errorCatalog = {
     title: 'Sign in required',
     retryable: false,
     exit: 4,
-    hint: 'Send Authorization: Bearer <token>. Create a token in Settings, Agents and tokens.',
+    hint: 'Send Authorization: Bearer <token>. Create a token in Settings, Agents.',
   },
   token_invalid: {
     status: 401,

@@ -3,8 +3,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { cn } from 'cn'
 import type { Plan } from '~/lib/pricing'
 import { CheckoutButton, useEurope } from '~/components/forge/checkout-button'
-import { ContactSales } from '~/components/forge/contact-sales'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
+import { SUPPORT_EMAIL } from '~/lib/site'
 import { Segmented } from '~/components/ui/tabs'
 import {
   YEARLY_MONTHS,
@@ -360,7 +360,12 @@ function EnterpriseCard() {
         yearly contract and invoices.
       </p>
       <div className="mt-auto">
-        <ContactSales>Talk to us</ContactSales>
+        <a
+          href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('cobalt Enterprise')}`}
+          className={buttonVariants({ variant: 'outline' })}
+        >
+          Email us
+        </a>
       </div>
     </article>
   )

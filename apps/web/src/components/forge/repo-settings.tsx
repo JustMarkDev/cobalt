@@ -28,17 +28,30 @@ import { timeAgo } from '~/lib/repo'
 
 const sections = [
   ['general', 'General'],
-  ['mirrors', 'Mirrors and sync'],
+  ['rules', 'Rules'],
+  ['workflow', 'Workflow'],
+  ['connections', 'Connections'],
   ['secrets', 'Secrets'],
-  ['access', 'Access'],
-  ['policies', 'Policies'],
-  ['automations', 'Automations'],
   ['runners', 'Runners'],
-  ['contributions', 'Contributions'],
-  ['integrations', 'Integrations'],
 ] as const
 
 type Section = (typeof sections)[number][0]
+
+/** Sections that were merged into others; old links still land. */
+const merged: Partial<Record<string, Section>> = {
+  access: 'rules',
+  policies: 'rules',
+  automations: 'workflow',
+  contributions: 'workflow',
+  mirrors: 'connections',
+  integrations: 'connections',
+}
+
+function Stack({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="space-y-10 [&>*+*]:border-t [&>*+*]:pt-10">{children}</div>
+  )
+}
 
 function Title({
   title,
@@ -331,7 +344,6 @@ function MirrorRow({
       ['issues', 'Issues'],
       ['changes', 'Pull requests'],
       ['releases', 'Releases'],
-      ['wiki', 'Wiki'],
     ] as const
   ).filter(([k]) => m.carries[k])
   return (
@@ -470,7 +482,6 @@ function AddMirror({
                   issues: direction === 'two-way',
                   changes: direction === 'two-way',
                   releases: true,
-                  wiki: false,
                 },
               })
               onClose()
@@ -584,10 +595,9 @@ function Mirrors({ repo }: { repo: Repo }) {
     state: m.state,
     last: timeAgo(m.last_sync_at),
     detail: m.detail ?? undefined,
-    carries: { issues: false, changes: false, releases: false, wiki: false },
+    carries: { issues: false, changes: false, releases: false },
   }))
   const [adding, setAdding] = React.useState(false)
-  const [primary, setPrimary] = React.useState(false)
   return (
     <div className="max-w-3xl space-y-8">
       <ProviderLinkCard at={at} />
@@ -655,21 +665,10 @@ function Mirrors({ repo }: { repo: Repo }) {
       </section>
 
       <section className="space-y-3 border-t pt-6">
-        <h3 className="text-sm font-medium">Leaving a host</h3>
-        <p className="max-w-[60ch] text-sm text-muted-foreground">
-          When you are ready to stop using another host for this project, make
-          cobalt the only place people push. Mirrors keep receiving a copy until
-          you remove them.
-        </p>
-        <SwitchRow
-          checked={primary}
-          onChange={setPrimary}
-          label="Only accept pushes here"
-          hint="Pushes to mirrors are rejected on their side with a link back to this repository."
-        />
+        <h3 className="text-sm font-medium">Accounts on other hosts</h3>
         <Link
           to="/settings/$section"
-          params={{ section: 'accounts' }}
+          params={{ section: 'connections' }}
           className="inline-block py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
           Manage connected accounts and imported history
@@ -901,7 +900,9 @@ export function RepoSettings({
   section?: string
 }) {
   const current: Section =
-    sections.find(([id]) => id === section)?.[0] ?? 'general'
+    sections.find(([id]) => id === section)?.[0] ??
+    (section ? merged[section] : undefined) ??
+    'general'
   const slug = slugOf(repo)
   return (
     <>
@@ -932,46 +933,52 @@ export function RepoSettings({
               <General repo={repo} />
             </>
           )}
-          {current === 'mirrors' && (
-            <>
-              <Title title="Mirrors and sync">
-                Keep copies of this repository on other hosts, without making
-                them depend on each other.
-              </Title>
-              <Mirrors repo={repo} />
-            </>
+          {current === 'rules' && (
+            <Stack>
+              <PoliciesPage repo={repo} />
+              <AccessPage repo={repo} />
+            </Stack>
+          )}
+          {current === 'workflow' && (
+            <Stack>
+              <div>
+                <Title title="Contributions">
+                  What this repository takes, whose changes come first, and
+                  whether a change can land by itself. The same checks hold for
+                  every account.
+                </Title>
+                <Contributions repo={repo} />
+              </div>
+              <AutomationsPage repo={repo} />
+            </Stack>
+          )}
+          {current === 'connections' && (
+            <Stack>
+              <div>
+                <Title title="Mirrors and sync">
+                  Keep copies of this repository on other hosts, without making
+                  them depend on each other.
+                </Title>
+                <Mirrors repo={repo} />
+              </div>
+              <div>
+                <Title title="Integrations">
+                  Services this repository uses. Connect a service once in your
+                  account settings; turn it on here.{' '}
+                  <Link
+                    to="/settings/$section"
+                    params={{ section: 'connections' }}
+                    className="underline underline-offset-4"
+                  >
+                    Account connections
+                  </Link>
+                </Title>
+                <IntegrationsPanel repo={slug} />
+              </div>
+            </Stack>
           )}
           {current === 'secrets' && <SecretsPage repo={repo} />}
-          {current === 'access' && <AccessPage repo={repo} />}
-          {current === 'policies' && <PoliciesPage repo={repo} />}
-          {current === 'automations' && <AutomationsPage repo={repo} />}
           {current === 'runners' && <RepoRunnersPage repo={repo} />}
-          {current === 'contributions' && (
-            <>
-              <Title title="Contributions">
-                What this repository takes, whose changes come first, and
-                whether a change can land by itself. The same checks hold for
-                every account.
-              </Title>
-              <Contributions repo={repo} />
-            </>
-          )}
-          {current === 'integrations' && (
-            <>
-              <Title title="Integrations">
-                Services this repository uses. Connect a service once in your
-                account settings; turn it on here.{' '}
-                <Link
-                  to="/settings/$section"
-                  params={{ section: 'integrations' }}
-                  className="underline underline-offset-4"
-                >
-                  Account integrations
-                </Link>
-              </Title>
-              <IntegrationsPanel repo={slug} />
-            </>
-          )}
         </div>
       </div>
     </>

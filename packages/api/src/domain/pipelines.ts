@@ -661,7 +661,7 @@ export abstract class DomainPipelines extends DomainReleases {
       created_by: r.createdBy,
       secret,
       url: `${this.urls.api}/runners/${r.id}`,
-      html_url: `${this.urls.html}/settings?section=runners&runner=${r.id}`,
+      html_url: `${this.urls.html}/settings/runners?runner=${r.id}`,
     }
   }
 

@@ -1,16 +1,18 @@
 import * as React from 'react'
-import { Link, createFileRoute, notFound } from '@tanstack/react-router'
+import {
+  Link,
+  createFileRoute,
+  notFound,
+  redirect,
+} from '@tanstack/react-router'
 import { Dialog } from '@base-ui/react/dialog'
 import {
-  BellIcon,
   CpuIcon,
   CreditCardIcon,
-  DownloadSimpleIcon,
   HardDrivesIcon,
   LinkIcon,
   LockIcon,
-  PuzzlePieceIcon,
-  ShieldCheckIcon,
+  SlidersHorizontalIcon,
   UserIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
@@ -37,21 +39,37 @@ import { liveProviders } from '~/components/forge/provider-picker'
 
 const sections = [
   ['profile', 'Profile', UserIcon],
-  ['accounts', 'Linked accounts', LinkIcon],
-  ['integrations', 'Integrations', PuzzlePieceIcon],
-  ['agents', 'Machines and tokens', CpuIcon],
+  ['connections', 'Connections', LinkIcon],
+  ['agents', 'Agents', CpuIcon],
   ['runners', 'Runners', HardDrivesIcon],
+  ['preferences', 'Preferences', SlidersHorizontalIcon],
   ['security', 'Security', LockIcon],
-  ['privacy', 'Privacy', ShieldCheckIcon],
-  ['downloads', 'Downloads', DownloadSimpleIcon],
-  ['notifications', 'Notifications', BellIcon],
-  ['plan', 'Plan and data', CreditCardIcon],
+  ['plan', 'Plan', CreditCardIcon],
 ] as const
 
 type SectionId = (typeof sections)[number][0]
 
+/** Sections that were merged into others. Old links land in the new place. */
+const moved: Partial<Record<string, SectionId>> = {
+  accounts: 'connections',
+  integrations: 'connections',
+  privacy: 'preferences',
+  notifications: 'preferences',
+  downloads: 'profile',
+}
+
 export const Route = createFileRoute('/settings/$section')({
   head: () => ({ meta: [{ title: 'Settings · cobalt' }] }),
+  beforeLoad: ({ params, search }) => {
+    const to = moved[params.section]
+    if (to)
+      throw redirect({
+        to: '/settings/$section',
+        params: { section: to },
+        search,
+        replace: true,
+      })
+  },
   component: () => (
     <RequireAuth>
       <Settings />
@@ -85,22 +103,30 @@ function Settings() {
         ))}
       </nav>
       <div className="min-w-0">
-        {current === 'profile' && <ProfileSettings />}
-        {current === 'accounts' && <Accounts />}
-        {current === 'integrations' && (
-          <div className="max-w-3xl">
-            <Header id="integrations" title="Integrations">
-              Connect a service once. Then turn it on for the repositories that
-              should use it, from each repository&apos;s settings.
-            </Header>
-            <IntegrationsPanel />
-          </div>
+        {current === 'profile' && (
+          <>
+            <ProfileSettings />
+            <DownloadTarget />
+          </>
+        )}
+        {current === 'connections' && (
+          <>
+            <Accounts />
+            <div className="mt-10 max-w-3xl space-y-3">
+              <SectionLabel>Integrations</SectionLabel>
+              <p className="max-w-prose text-sm text-muted-foreground">
+                Connect a service once. Then turn it on for the repositories
+                that should use it, from each repository&apos;s settings.
+              </p>
+              <IntegrationsPanel />
+            </div>
+          </>
         )}
         {current === 'agents' && (
           <div className="max-w-4xl">
-            <Header id="agents" title="Machines and tokens">
-              Everything that can act as you. Agents use the login of the
-              machine they run on.
+            <Header id="agents" title="Agents">
+              Machines, applications and tokens that can act as you. Agents use
+              the login of the machine they run on.
             </Header>
             <MachinesPanel />
           </div>
@@ -116,6 +142,7 @@ function Settings() {
             <RunnersPanel />
           </div>
         )}
+        {current === 'preferences' && <Preferences />}
         {current === 'security' && (
           <>
             <Header id="security" title="Security">
@@ -125,12 +152,9 @@ function Settings() {
             <SecurityPanel />
           </>
         )}
-        {current === 'privacy' && <Privacy />}
-        {current === 'downloads' && <Downloads />}
-        {current === 'notifications' && <Notifications />}
         {current === 'plan' && (
           <>
-            <Header id="plan" title="Plan and data">
+            <Header id="plan" title="Plan">
               What your account is on, a copy of your data, and deleting the
               account.
             </Header>
@@ -419,7 +443,7 @@ function Accounts() {
 
   return (
     <div className="max-w-3xl">
-      <Header id="accounts" title="Linked accounts">
+      <Header id="connections" title="Connections">
         Say who you are on other hosts, and bring projects from them. Where a
         project came from stays private.
       </Header>
@@ -438,7 +462,7 @@ function Accounts() {
         {hosts.map((p) => {
           const mine = links.filter((l) => l.host === p.id)
           const linkGithub = () =>
-            void startGithubLink(write, '/settings/accounts').then(
+            void startGithubLink(write, '/settings/connections').then(
               (e) => e && setError(e),
             )
           return (
@@ -729,7 +753,7 @@ function ProviderControls({
   const write = useWrite()
   const [confirm, setConfirm] = React.useState(false)
   const connect = () =>
-    void startProviderLink(write, provider, '/settings/accounts').then(
+    void startProviderLink(write, provider, '/settings/connections').then(
       (e) => e && onError(e),
     )
   if (!connection) return <Button onClick={connect}>Connect</Button>
@@ -785,33 +809,28 @@ function ProviderControls({
   )
 }
 
-function Privacy() {
+function Preferences() {
   const prefs = useOp('preferences.get', {})
   const write = useWrite()
   const [error, setError] = React.useState('')
-  const state = {
-    combined: prefs.combined_total,
-    privateTotals: prefs.private_totals,
-    searchable: prefs.searchable,
-    activity: prefs.show_activity,
-    agents: prefs.show_agents,
-  }
-  const column = {
-    combined: 'combined_total',
-    privateTotals: 'private_totals',
-    searchable: 'searchable',
-    activity: 'show_activity',
-    agents: 'show_agents',
-  } as const
-  const set = (k: keyof typeof state) => (v: boolean) =>
-    void write('preferences.update', { body: { [column[k]]: v } }).then((r) =>
-      setError(r.error?.message ?? ''),
-    )
+  const set =
+    (
+      k:
+        | 'combined_total'
+        | 'private_totals'
+        | 'searchable'
+        | 'show_activity'
+        | 'show_agents',
+    ) =>
+    (v: boolean) =>
+      void write('preferences.update', { body: { [k]: v } }).then((r) =>
+        setError(r.error?.message ?? ''),
+      )
   return (
     <div className="max-w-2xl">
-      <Header id="privacy" title="Privacy">
-        You decide what your profile shows. Linked accounts stay linked quietly.
-        How we handle your data is in the{' '}
+      <Header id="preferences" title="Preferences">
+        What your profile shows and what reaches you. How we handle your data is
+        in the{' '}
         <Link
           to="/privacy"
           className="underline decoration-border underline-offset-4 hover:text-foreground"
@@ -821,91 +840,52 @@ function Privacy() {
         .
       </Header>
       {error && <p className="mb-3 text-sm text-danger">{error}</p>}
-      <div className="space-y-6">
-        <Card>
-          <Toggle
-            label="Show one combined contribution total"
-            hint="Merges everything you linked into a single number and graph."
-            checked={state.combined}
-            onChange={set('combined')}
-          />
-          <Toggle
-            label="Include private contribution totals"
-            hint="Counts only. Titles and repositories are never exposed."
-            checked={state.privateTotals}
-            onChange={set('privateTotals')}
-          />
-          <Toggle
-            label="Show recent activity"
-            hint="Pushes, releases and reviews on public projects."
-            checked={state.activity}
-            onChange={set('activity')}
-          />
-          <Toggle
-            label="Show how I work with agents"
-            hint="The share of recent commits that were agent-assisted, and which agents. Only counts changes a person reviewed."
-            checked={state.agents}
-            onChange={set('agents')}
-          />
-          <Toggle
-            label="Let people find me by name"
-            hint="Appears in search and on the People tab of Discover."
-            checked={state.searchable}
-            onChange={set('searchable')}
-          />
-        </Card>
-        <Card>
-          <SectionLabel>Where projects came from</SectionLabel>
-          <fieldset className="space-y-2 text-sm">
-            {(
-              [
-                ['me', 'Only me', true],
-                ['team', 'People I invite to a project', false],
-                ['public', 'Everyone', false],
-              ] as const
-            ).map(([id, label, on]) => (
-              <label
-                key={id}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg border p-3',
-                  !on && 'opacity-50',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="origin"
-                  checked={on}
-                  disabled={!on}
-                  readOnly
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-          <p className="text-sm text-muted-foreground">
-            cobalt is its own home for your work, so imported projects look like
-            any other project. Their origin is never shown on Discover or on a
-            project page.
-          </p>
-        </Card>
-        <Card>
-          <SectionLabel>Your data</SectionLabel>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline">Export everything</Button>
-            <Button variant="danger">Delete account</Button>
-          </div>
-        </Card>
+      <div className="space-y-8">
+        <section className="space-y-3">
+          <SectionLabel>Profile</SectionLabel>
+          <Card>
+            <Toggle
+              label="Show one combined contribution total"
+              hint="Merges everything you linked into a single number and graph."
+              checked={prefs.combined_total}
+              onChange={set('combined_total')}
+            />
+            <Toggle
+              label="Include private contribution totals"
+              hint="Counts only. Titles and repositories are never exposed."
+              checked={prefs.private_totals}
+              onChange={set('private_totals')}
+            />
+            <Toggle
+              label="Show recent activity"
+              hint="Pushes, releases and reviews on public projects."
+              checked={prefs.show_activity}
+              onChange={set('show_activity')}
+            />
+            <Toggle
+              label="Show how I work with agents"
+              hint="The share of recent commits that were agent-assisted, and which agents. Only counts changes a person reviewed."
+              checked={prefs.show_agents}
+              onChange={set('show_agents')}
+            />
+            <Toggle
+              label="Let people find me by name"
+              hint="Appears in search and on the People tab of Discover."
+              checked={prefs.searchable}
+              onChange={set('searchable')}
+            />
+          </Card>
+        </section>
+        <Notifications />
       </div>
     </div>
   )
 }
 
-function Downloads() {
+function DownloadTarget() {
   return (
-    <div className="max-w-2xl">
-      <Header id="downloads" title="Downloads">
-        The theme follows your device, so there is nothing to set for it.
-      </Header>
+    <section className="mt-10 max-w-2xl space-y-3">
+      <SectionLabel>Downloads</SectionLabel>
       <Card>
         <p className="text-sm text-muted-foreground">
           Every download button picks the file for the machine you are on, down
@@ -913,7 +893,7 @@ function Downloads() {
         </p>
         <TargetPicker />
       </Card>
-    </div>
+    </section>
   )
 }
 
@@ -926,11 +906,13 @@ function Notifications() {
       (r) => setError(r.error?.message ?? ''),
     )
   return (
-    <div className="max-w-2xl">
-      <Header id="notifications" title="Notifications">
-        Choose what reaches your inbox and your email.
-      </Header>
-      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+    <section className="space-y-3">
+      <SectionLabel>Notifications</SectionLabel>
+      <p className="text-sm text-muted-foreground">
+        What reaches your work queue. Watch a repository, issue or change to
+        hear more or less about it.
+      </p>
+      {error && <p className="text-sm text-danger">{error}</p>}
       <Card>
         <Toggle
           label="Pipeline steps waiting on you"
@@ -967,13 +949,7 @@ function Notifications() {
           checked={s.import}
           onChange={set('import')}
         />
-        <Toggle
-          label="Weekly digest by email"
-          hint="One email on Mondays with what changed. Saved now; the email starts when sending does."
-          checked={s.digest}
-          onChange={set('digest')}
-        />
       </Card>
-    </div>
+    </section>
   )
 }

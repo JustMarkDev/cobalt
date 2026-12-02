@@ -144,7 +144,7 @@ async function present(
     created_by: r.createdBy,
     secret,
     url: `${urls().api}/runners/${r.publicId}`,
-    html_url: `${urls().html}/settings?section=runners&runner=${r.publicId}`,
+    html_url: `${urls().html}/settings/runners?runner=${r.publicId}`,
   }
 }
 

@@ -138,7 +138,7 @@ export function needsFrom(f: NeedsFacts): Array<Need> {
       at: m.lastSync,
       action: 'fix',
       label: 'Reconnect',
-      path: path(m.repo, '/settings?section=mirrors'),
+      path: path(m.repo, '/settings?section=connections'),
       subject: null,
     })
   for (const r of f.mainFailures)

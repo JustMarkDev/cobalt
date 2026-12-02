@@ -160,7 +160,7 @@ function sampleApi(): Promise<SampleApi> {
       throw new CbError(
         'unauthenticated',
         'You are not signed in.',
-        'Run cb auth login, or set CB_TOKEN to a token from Settings, Agents and tokens.',
+        'Run cb auth login, or set CB_TOKEN to a token from Settings, Agents.',
         exit.auth,
       )
     },
@@ -233,7 +233,7 @@ export function makeClient(): ApiClient {
       throw new CbError(
         'unauthenticated',
         'You are not signed in.',
-        'Run cb auth login, or set CB_TOKEN to a token from Settings, Agents and tokens.',
+        'Run cb auth login, or set CB_TOKEN to a token from Settings, Agents.',
         exit.auth,
       )
     return new ApiClient(base, provider, (req) => fetch(req), 'network')
