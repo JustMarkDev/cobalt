@@ -15,6 +15,6 @@
     "diff": "9.0.0"
   },
   "devDependencies": {
-    "@pierre/diffs": "^1.6.4"
+    "@pierre/diffs": "^1.7.1"
   }
 }
