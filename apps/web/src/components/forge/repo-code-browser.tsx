@@ -22,7 +22,7 @@ import {
 import { AboutPanel } from './repo-about'
 import { Who } from './repo-history'
 import { MarkdownBody, ReadmeCard } from './markdown'
-import { LineProvenance } from './line-provenance'
+import { BlameView, LineProvenance } from './line-provenance'
 import { DeleteFileButton, useCanWrite } from './file-editor'
 import type { RepoDoc } from './markdown'
 import type { Repo } from '~/lib/model/data'
@@ -201,7 +201,9 @@ export function CodeBrowser({
         ? `Binary file, ${blob.size.toLocaleString('en')} bytes.`
         : ''
   const preview = blob ? previewOf(path, blob) : null
-  const [show, setShow] = React.useState<'preview' | 'code'>('preview')
+  const [show, setShow] = React.useState<'preview' | 'code' | 'blame'>(
+    'preview',
+  )
   const lines = blob?.size === 0 ? 0 : contents.split('\n').length
 
   return (
@@ -347,23 +349,35 @@ export function CodeBrowser({
             <span className="min-w-0 flex-1 truncate font-medium">
               {path.split('/').at(-1)}
             </span>
-            {preview && preview.code && (
-              <Segmented
-                label="Show"
-                value={show}
-                onChange={setShow}
-                options={[
-                  ['preview', 'Preview'],
-                  ['code', 'Code'],
-                ]}
-              />
-            )}
+            {(!preview || preview.code) &&
+              blob?.encoding === 'utf-8' &&
+              blob.size > 0 && (
+                <Segmented
+                  label="Show"
+                  value={preview ? show : show === 'blame' ? 'blame' : 'code'}
+                  onChange={setShow}
+                  options={
+                    preview
+                      ? [
+                          ['preview', 'Preview'],
+                          ['code', 'Code'],
+                          ['blame', 'Blame'],
+                        ]
+                      : [
+                          ['code', 'Code'],
+                          ['blame', 'Blame'],
+                        ]
+                  }
+                />
+              )}
             <span className="text-xs text-muted-foreground">
               {blob?.size === 0
                 ? 'Empty file'
                 : preview && (!preview.code || show === 'preview')
                   ? `${blob!.size.toLocaleString('en')} bytes`
-                  : `${lines} ${lines === 1 ? 'line' : 'lines'} · click a line number to see why it is here`}
+                  : show === 'blame'
+                    ? `${lines} ${lines === 1 ? 'line' : 'lines'} · click a line to see its change and receipt`
+                    : `${lines} ${lines === 1 ? 'line' : 'lines'} · click a line number to see why it is here`}
             </span>
             <Button
               size="sm"
@@ -428,6 +442,22 @@ export function CodeBrowser({
                 <MarkdownBody source={contents} />
               </div>
             )
+          ) : show === 'blame' ? (
+            <React.Suspense
+              fallback={
+                <p className="px-5 py-6 text-sm text-muted-foreground">
+                  Reading who wrote each line…
+                </p>
+              }
+            >
+              <BlameView
+                repo={repo}
+                path={path}
+                sha={tree.ref}
+                contents={contents}
+                onLine={setWhy}
+              />
+            </React.Suspense>
           ) : (
             <div className="max-h-[36rem] overflow-auto">
               <File

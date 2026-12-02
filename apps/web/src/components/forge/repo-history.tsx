@@ -200,6 +200,7 @@ export function HistoryView({
                               repo: repo.name,
                               tab: 'changes',
                             }}
+                            search={{ n: c.change }}
                             className="font-mono hover:text-foreground"
                           >
                             via #{c.change}
@@ -297,6 +298,7 @@ export function CommitView({ repo, sha }: { repo: Repo; sha: string }) {
             <Link
               to="/$handle/$repo/$tab"
               params={{ handle: repo.owner, repo: repo.name, tab: 'changes' }}
+              search={{ n: c.change }}
               className="font-mono hover:text-foreground"
             >
               landed via #{c.change}
