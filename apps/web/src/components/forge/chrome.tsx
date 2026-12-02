@@ -17,7 +17,8 @@ import {
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { useOpMaybe } from '~/lib/forge'
+import { useQuery } from '@tanstack/react-query'
+import { opQuery, useOpMaybe } from '~/lib/forge'
 import { Kbd } from './bits'
 import { AccountTile } from './organization'
 import type { LinkProps } from '@tanstack/react-router'
@@ -137,7 +138,14 @@ type Command = {
   id: string
   label: string
   hint: string
-  group: 'Projects' | 'People' | 'Go to' | 'Accounts'
+  group:
+    | 'Search'
+    | 'Projects'
+    | 'Changes'
+    | 'Issues'
+    | 'People'
+    | 'Go to'
+    | 'Accounts'
   keys?: string
   run: () => void
 }
@@ -157,6 +165,16 @@ function CommandPalette({
   const [active, setActive] = React.useState(0)
   const repos = useOpMaybe('repos.list', { limit: 200 }, open)?.data ?? []
   const people = useOpMaybe('people.list', { limit: 200 }, open)?.data ?? []
+  const asked = React.useDeferredValue(query.trim())
+  const found =
+    useQuery({
+      ...opQuery('search.query', {
+        q: `${asked} type:change type:issue`,
+        limit: 6,
+      }),
+      enabled: open && asked.length >= 2,
+      retry: false,
+    }).data?.data ?? []
 
   const commands = React.useMemo<Array<Command>>(
     () => [
@@ -306,13 +324,47 @@ function CommandPalette({
           },
           ...commands.filter((c) => !accountOnly.has(c.id)),
         ]
+    const hits = found.map<Command>((r) => {
+      const [handle = '', repo = ''] = r.repo.split('/')
+      return {
+        id: r.id,
+        label: `#${r.number} ${r.title}`,
+        hint: `${r.repo} · ${r.type} · ${r.state}`,
+        group: r.type === 'change' ? 'Changes' : 'Issues',
+        run: () =>
+          void navigate({
+            to: '/$handle/$repo/$tab',
+            params: {
+              handle,
+              repo,
+              tab: r.type === 'change' ? 'changes' : 'issues',
+            },
+            search: { n: r.number ?? undefined },
+          }),
+      }
+    })
+    const everywhere: Array<Command> = q
+      ? [
+          {
+            id: 'search',
+            label: `Search for “${query.trim()}”`,
+            hint: 'Repositories, changes, issues and people',
+            group: 'Search',
+            run: () =>
+              void navigate({ to: '/search', search: { q: query.trim() } }),
+          },
+        ]
+      : []
     const list = q
-      ? available.filter((c) =>
-          `${c.label} ${c.hint}`.toLowerCase().includes(q),
-        )
+      ? [
+          ...available.filter((c) =>
+            `${c.label} ${c.hint}`.toLowerCase().includes(q),
+          ),
+          ...hits,
+        ]
       : available.filter((c) => c.group === 'Go to' || c.group === 'Accounts')
-    return list.slice(0, 8)
-  }, [commands, query, signedIn, navigate, me, acting, accounts])
+    return [...everywhere, ...list.slice(0, 9)]
+  }, [commands, query, signedIn, navigate, me, acting, accounts, found])
 
   const pick = (c: Command | undefined) => {
     if (!c) return
