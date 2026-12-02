@@ -22,6 +22,7 @@ import type {
   RemoteComment,
   RemoteIssue,
   RemoteLabel,
+  RemoteMilestone,
   RemotePull,
   WebhookEvent,
 } from './types'
@@ -191,6 +192,7 @@ export type Materialize = (
         author: Who
         labels: Array<string>
         closedAs?: IssueClosedAs | null
+        milestone?: RemoteMilestone | null
         assignees?: Array<NonNullable<Who>>
         created: number
         updated: number
@@ -702,6 +704,7 @@ export class RemoteItems {
       author: who(i.author),
       labels: i.labels,
       closedAs: i.closedAs ?? null,
+      ...(i.milestone === undefined ? {} : { milestone: i.milestone }),
       assignees: (i.assignees ?? []).map((a) => who(a)!),
       created: i.created,
       updated: i.updated,
@@ -783,12 +786,7 @@ export class RemoteItems {
   async updateIssue(
     full: string,
     number: number,
-    patch: {
-      title?: string
-      body?: string
-      labels?: Array<string>
-      state?: 'open' | 'closed'
-    },
+    patch: Parameters<NonNullable<ForgeProvider['updateIssue']>>[3],
     by: string,
   ): Promise<boolean> {
     const w = await this.writable(full, by)

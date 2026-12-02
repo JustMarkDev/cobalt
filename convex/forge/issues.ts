@@ -105,6 +105,63 @@ async function moveMilestone(
   if (b !== null && now) await bump(b, now.state, 1)
 }
 
+/**
+ * Our milestone for one a provider names, matched by title: made when we
+ * have none by that title, otherwise brought in line with theirs.
+ */
+async function milestoneFromProvider(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  m: {
+    title: string
+    description: string
+    state: 'open' | 'closed'
+    due: string | null
+  },
+): Promise<number> {
+  const all = await ctx.db
+    .query('milestones')
+    .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
+    .take(1000)
+  const title = m.title.slice(0, 200)
+  const description = m.description.slice(0, 5000)
+  const at = Date.now()
+  const had = all.find((x) => x.title === title)
+  if (had) {
+    if (
+      had.description !== description ||
+      had.due !== m.due ||
+      had.state !== m.state
+    )
+      await ctx.db.patch('milestones', had._id, {
+        description,
+        due: m.due,
+        state: m.state,
+        closed: m.state === 'closed' ? (had.closed ?? at) : null,
+        updated: at,
+        version: had.version + 1,
+      })
+    return had.number
+  }
+  const number = Math.max(0, ...all.map((x) => x.number)) + 1
+  await ctx.db.insert('milestones', {
+    repoId: repo._id,
+    publicId: newId('milestone', at),
+    number,
+    title,
+    description,
+    due: m.due,
+    state: m.state,
+    openIssues: 0,
+    closedIssues: 0,
+    created: at,
+    updated: at,
+    closed: m.state === 'closed' ? at : null,
+    version: 1,
+  })
+  return number
+}
+
 const shownMilestone = (m: Doc<'milestones'>) =>
   presentMilestone(
     { ...m, id: m.publicId },
@@ -989,6 +1046,17 @@ export const importIssue = mutation({
         v.literal('duplicate'),
       ),
     ),
+    milestone: v.optional(
+      v.union(
+        v.null(),
+        v.object({
+          title: v.string(),
+          description: v.string(),
+          state: v.union(v.literal('open'), v.literal('closed')),
+          due: v.union(v.null(), v.string()),
+        }),
+      ),
+    ),
     assignees: v.optional(
       v.array(v.object({ id: v.string(), login: v.string() })),
     ),
@@ -1033,7 +1101,15 @@ export const importIssue = mutation({
         .unique()
       if (change) return out('taken')
     }
+    // Undefined: the provider has no milestones, so ours stays as it is.
+    const milestone =
+      a.milestone === undefined
+        ? had?.milestone
+        : a.milestone === null
+          ? undefined
+          : await milestoneFromProvider(ctx, repo, a.milestone)
     const fields = {
+      milestone,
       title: a.title.slice(0, 1000),
       body: a.body.slice(0, 200_000),
       text: `${a.title}\n${a.body}`.slice(0, 200_000),
@@ -1053,6 +1129,7 @@ export const importIssue = mutation({
         had.body === fields.body &&
         had.state === fields.state &&
         had.closedAs === fields.closedAs &&
+        had.milestone === fields.milestone &&
         JSON.stringify(had.assignees.map((x) => x.handle)) ===
           JSON.stringify(fields.assignees.map((x) => x.handle)) &&
         JSON.stringify(had.labels) === JSON.stringify(fields.labels)
@@ -1084,6 +1161,7 @@ export const importIssue = mutation({
         version: 1,
       })
       await reserveNumber(ctx, repo, a.number)
+      await moveMilestone(ctx, repo, null, { ...fields })
       await recountLabels(ctx, repo._id, null, fields)
       await bumpIssues(ctx, repo, fields.state === 'open' ? 1 : 0)
       outcome = 'created'

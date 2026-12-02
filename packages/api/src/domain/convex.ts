@@ -548,19 +548,35 @@ export class ConvexDomain implements DomainPort {
       if (String(now.version) !== String(ifMatch).replace(/"/g, ''))
         return local(body, ifMatch)
     }
-    // Assignees, milestones and the close reason are kept here.
-    const { assignees, milestone, closed_as, ...there } = body
+    // Assignees are kept here: they are cobalt people. The close reason and
+    // the milestone (matched by title) go to GitHub and come back.
+    const { assignees, milestone, closed_as, ...rest } = body
+    const there = {
+      ...rest,
+      ...(closed_as ? { closedAs: closed_as } : {}),
+      ...(milestone === undefined
+        ? {}
+        : {
+            milestone:
+              milestone === null
+                ? null
+                : await this.getMilestone(owner, name, milestone, p).then(
+                    (m) => ({
+                      title: m.title,
+                      description: m.description,
+                      state: m.state,
+                      due: m.due_on,
+                    }),
+                  ),
+          }),
+    }
     if (Object.keys(there).length)
       await synced.items
         .updateIssue(synced.full, n, there, p!.handle)
         .catch((e: unknown) => {
           throw synced.problem(e)
         })
-    const here = {
-      ...(assignees ? { assignees } : {}),
-      ...(milestone === undefined ? {} : { milestone }),
-      ...(closed_as ? { closed_as } : {}),
-    }
+    const here = assignees ? { assignees } : {}
     if (Object.keys(here).length) return local(here, null)
     return this.getIssue(owner, name, n, p)
   }

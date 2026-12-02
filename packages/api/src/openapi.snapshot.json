@@ -16881,7 +16881,7 @@
       "patch": {
         "operationId": "issues.update",
         "summary": "Edit an issue, or close or reopen it",
-        "description": "Send If-Match with the ETag you read. `state: closed` closes, as `completed` unless `closed_as` says `not_planned`; reopening clears the reason. `milestone` moves it into an open milestone, or out with null.",
+        "description": "Send If-Match with the ETag you read. `state: closed` closes, as `completed` unless `closed_as` says `not_planned`; reopening clears the reason. `milestone` moves it into an open milestone, or out with null. In a repository linked to GitHub the edit, the close reason and the milestone (matched by title, made on GitHub when it has none) are made on GitHub first and read back; assignees stay here.",
         "tags": [
           "issues"
         ],
