@@ -1,3 +1,4 @@
+import { patchSetFilesFromGit } from '../patch-set-files'
 import { handoffPlan, reviewPlan } from '../agent-runs'
 import { isTriggerFile } from '../trigger-file'
 import { POLICY_FILE } from '../policy-file'
@@ -842,9 +843,8 @@ export class ConvexDomain implements DomainPort {
         }
       }
     }
-    // The branch's real head and files, read from git; the sample has none.
-    const real =
-      !body.sha && p ? await this.branchDiff(owner, name, p, body) : null
+    // The branch's real head (or the given commit) and files, from git.
+    const real = p ? await this.branchDiff(owner, name, p, body) : null
     return this.m(
       'changes:create',
       {
@@ -863,7 +863,7 @@ export class ConvexDomain implements DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    body: { branch: string; base?: string },
+    body: { branch: string; base?: string; sha?: string },
   ) {
     try {
       const full = await this.repoAccess(owner, name, p, 'write')
@@ -876,7 +876,7 @@ export class ConvexDomain implements DomainPort {
             p,
           )
         ).default_branch
-      const sha = await this.svc.git.head?.(full, body.branch)
+      const sha = body.sha ?? (await this.svc.git.head?.(full, body.branch))
       if (!sha) return null
       const d = await this.svc.git.diff(full, sha, base)
       return { sha, stats: statsOf(d.files) }
@@ -978,8 +978,6 @@ export class ConvexDomain implements DomainPort {
     n: number,
     p: Viewer,
   ): Promise<z.infer<typeof S.PatchSetFiles> | null> {
-    const MAX_FILES = 300
-    const MAX_BYTES = 1_000_000
     const full = await this.repoAccess(owner, name, p, 'read')
     const [change, ps] = await Promise.all([
       this.q<{ number: number; base: string }>(
@@ -989,34 +987,19 @@ export class ConvexDomain implements DomainPort {
       ),
       this.getPatchSet(owner, name, ref, n, p),
     ])
-    const diff = await this.svc.git
-      .diff(full, ps.sha, change.base)
-      .catch(() => null)
-    if (!diff || diff.files.length > MAX_FILES) return null
-    const text = (bytes: Uint8Array | null) =>
-      bytes && bytes.length <= MAX_BYTES && !bytes.includes(0)
-        ? new TextDecoder().decode(bytes)
-        : null
-    const read = (path: string, at: string | null) =>
-      at
-        ? this.svc.git
-            .blob(full, path, at)
-            .then(text)
-            .catch(() => null)
-        : Promise.resolve(null)
-    const files = await Promise.all(
-      diff.files.map(async (f) => ({
-        path: f.path,
-        base: f.state === 'added' ? null : await read(f.path, diff.base),
-        content: f.state === 'deleted' ? null : await read(f.path, diff.sha),
-      })),
+    const files = await patchSetFilesFromGit(
+      this.svc.git,
+      full,
+      ps.sha,
+      change.base,
     )
+    if (!files) return null
     return {
       object: 'patch_set_files',
       change: change.number,
       patch_set: ps.number,
       available: true,
-      files: files.sort((x, y) => (x.path < y.path ? -1 : 1)),
+      files,
     }
   }
   comparePatchSets: Port['comparePatchSets'] = (

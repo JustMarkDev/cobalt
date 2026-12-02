@@ -123,6 +123,15 @@ describe('files.put', () => {
     })
     expect(await headOf(h)).toBe(base)
     expect(await headOf(h, 'web/readme')).toBe(r.json.sha)
+    // The change shows the file that was committed, read from git.
+    const files = await h.call(
+      'GET',
+      `${R}/changes/${r.json.change.number}/patch-sets/1/files`,
+    )
+    expect(files.status).toBe(200)
+    expect(files.json.files.map((f: { path: string }) => f.path)).toEqual([
+      'README.md',
+    ])
 
     const same = await h.call('POST', `${R}/files`, {
       body: {

@@ -1,3 +1,4 @@
+import { patchSetFilesFromGit } from '../patch-set-files'
 import type { EventRecord } from '../events'
 import { assertWithinPaths, touchedFiles } from '../paths'
 import { contributionRefusal, serverReceipt } from '../via'
@@ -327,7 +328,13 @@ export abstract class DomainChanges extends DomainIssues {
     this.assertMayTouch(repo, p, body.branch, [])
     const by = this.asActor(p!)
     const via = this.viaOf(p!)
-    const sha = body.sha ?? this.fakeSha(repo, body.branch)
+    const real = await this.branchFiles(
+      repo,
+      body.branch,
+      body.base ?? repo.defaultBranch,
+      body.sha,
+    )
+    const sha = real?.sha ?? body.sha ?? this.fakeSha(repo, body.branch)
     const existing = repo.openChangeByBranch.get(body.branch)
     const fail = (code: string, detail: string, more?: object) => {
       throw apiError(code as never, detail, more)
@@ -390,6 +397,7 @@ export abstract class DomainChanges extends DomainIssues {
         note: 'Updated from branch',
         via,
         addresses: body.addresses,
+        ...(real ? { files: real.files } : {}),
       })
       return {
         change: this.presentChange(repo, existing, p),
@@ -426,13 +434,8 @@ export abstract class DomainChanges extends DomainIssues {
       note: 'Initial version',
       author: by,
       created: at,
-      files: {
-        [`src/${body.branch.replace(/\W+/g, '_')}.rs`]: {
-          hash: sha.slice(0, 6),
-          add: 10,
-          del: 1,
-        },
-      },
+      // What git says the branch changes; nothing when git cannot say.
+      files: real?.files ?? {},
       kind: 'initial',
       via,
     })
@@ -453,6 +456,34 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   protected shaCounter = 0
+
+  /** The branch's head (or `sha`) and the files it changes from `base`, from git. */
+  protected async branchFiles(
+    repo: RepoRec,
+    branch: string,
+    base: string,
+    sha: string | undefined,
+  ): Promise<{ sha: string; files: Record<string, FileStat> } | null> {
+    const full = `${repo.owner}/${repo.name}`
+    try {
+      const head = sha ?? (await this.svc.git.head?.(full, branch))
+      if (!head) return null
+      const d = await this.svc.git.diff(full, head, base)
+      return {
+        sha: head,
+        files: Object.fromEntries(
+          d.files
+            .slice(0, 1000)
+            .map((f) => [
+              f.path,
+              { hash: head.slice(0, 6), add: f.additions, del: f.deletions },
+            ]),
+        ),
+      }
+    } catch {
+      return null
+    }
+  }
 
   protected fakeSha(repo: RepoRec, branch: string) {
     return createHash('sha1')
@@ -772,6 +803,22 @@ export abstract class DomainChanges extends DomainIssues {
     const ps = c.patchSets[n - 1] as (typeof c.patchSets)[number] | undefined
     if (!ps)
       throw apiError('not_found', `Change #${c.number} has no patch set ${n}.`)
+    if (!ps.contents) {
+      const fromGit = await patchSetFilesFromGit(
+        this.svc.git,
+        `${repo.owner}/${repo.name}`,
+        ps.sha,
+        c.base,
+      )
+      if (fromGit)
+        return {
+          object: 'patch_set_files',
+          change: c.number,
+          patch_set: ps.n,
+          available: true,
+          files: fromGit,
+        }
+    }
     const base = c.baseFiles ?? {}
     return {
       object: 'patch_set_files',

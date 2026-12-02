@@ -656,13 +656,8 @@ export const create = mutation({
           author: by,
           created: at,
           // Without git (the sample), a stand-in file.
-          files: real ?? {
-            [`src/${a.branch.replace(/\W+/g, '_')}.rs`]: {
-              hash: sha.slice(0, 6),
-              add: 10,
-              del: 1,
-            },
-          },
+          // What git says the branch changes; nothing when git cannot say.
+          files: real ?? {},
           kind: 'initial',
           via,
         },
