@@ -212,8 +212,22 @@ export type IssueRec = {
   labels: Array<string>
   assignees?: Array<ActorRec>
   closedAs?: 'completed' | 'not_planned' | 'duplicate' | null
+  /** The number of its milestone, if it has one */
+  milestone?: number | null
   comments?: Array<CommentRec>
   evidence?: Array<EvidenceRec>
+  created: number
+  updated: number
+  closed: number | null
+  version: number
+}
+export type MilestoneRec = {
+  id: string
+  number: number
+  title: string
+  description: string
+  due: string | null
+  state: 'open' | 'closed'
   created: number
   updated: number
   closed: number | null
@@ -327,6 +341,7 @@ export type RepoRec = {
   accessRules?: Array<AccessRule>
   labels: Map<string, LabelRec>
   labelRev: number
+  milestones?: Map<number, MilestoneRec>
   stacks: Map<string, Array<number>>
   byUpdated: Sorted<ChangeRec>
   byNumber: Sorted<ChangeRec>

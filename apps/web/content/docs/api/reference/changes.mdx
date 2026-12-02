@@ -924,7 +924,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments" \
 ```http
 HTTP/1.1 200
 etag: W/"chg_01m6dqs9m0g7q74420.rc2.0-Fo5kJPZtZazuIpIR"
-ratelimit: "read";r=1180;t=60
+ratelimit: "read";r=1179;t=60
 ```
 
 ```json
@@ -933,7 +933,7 @@ ratelimit: "read";r=1180;t=60
   "data": [
     {
       "object": "change_comment",
-      "id": "cmt_01m6tq6r80bawfbmjj",
+      "id": "cmt_01m6tq6r80yrw6ar9d",
       "change": 216,
       "author": {
         "object": "actor",
@@ -966,7 +966,7 @@ ratelimit: "read";r=1180;t=60
     },
     {
       "object": "change_comment",
-      "id": "cmt_01m6tq6r8018ee3mb6",
+      "id": "cmt_01m6tq6r80kckvb23s",
       "change": 216,
       "author": {
         "object": "actor",
@@ -977,7 +977,7 @@ ratelimit: "read";r=1180;t=60
       "file": "src/refs.rs",
       "line": 3,
       "patch_set": 3,
-      "reply_to": "cmt_01m6tq6r80bawfbmjj",
+      "reply_to": "cmt_01m6tq6r80yrw6ar9d",
       "resolved": false,
       "anchor": {
         "quote": "    neg: NegCache,",
@@ -1067,7 +1067,7 @@ ratelimit: "write";r=100;t=60
 ```json
 {
   "object": "change_comment",
-  "id": "cmt_01m6tq6r80bawfbmjj",
+  "id": "cmt_01m6tq6r80yrw6ar9d",
   "change": 216,
   "author": {
     "object": "actor",
@@ -1139,7 +1139,7 @@ Its author, or anyone who can change the repository. Deleting the comment that s
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments/cmt_01m6tq6r80bawfbmjj" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments/cmt_01m6tq6r80yrw6ar9d" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -1194,7 +1194,7 @@ ratelimit: "write";r=95;t=60
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments/cmt_01m6tq6r80bawfbmjj" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments/cmt_01m6tq6r80yrw6ar9d" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"resolved":true}'
@@ -1208,7 +1208,7 @@ ratelimit: "write";r=96;t=60
 ```json
 {
   "object": "change_comment",
-  "id": "cmt_01m6tq6r80bawfbmjj",
+  "id": "cmt_01m6tq6r80yrw6ar9d",
   "change": 216,
   "author": {
     "object": "actor",
@@ -1296,7 +1296,7 @@ Links a fix to the comment it answers. The thread's author is told, and the chan
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments/cmt_01m6tq6r80bawfbmjj/address" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/comments/cmt_01m6tq6r80yrw6ar9d/address" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"note":"Packed refs go through the same lookup now."}'
@@ -1310,7 +1310,7 @@ ratelimit: "write";r=97;t=60
 ```json
 {
   "object": "change_comment",
-  "id": "cmt_01m6tq6r80bawfbmjj",
+  "id": "cmt_01m6tq6r80yrw6ar9d",
   "change": 216,
   "author": {
     "object": "actor",
@@ -1591,7 +1591,7 @@ ratelimit: "write";r=118;t=60
 ```json
 {
   "object": "finding",
-  "id": "fnd_01m6tq6r8060d2gg0y",
+  "id": "fnd_01m6tq6r8068bjz002",
   "label": "F-5",
   "by": "hollis",
   "severity": "medium",
@@ -1602,7 +1602,7 @@ ratelimit: "write";r=118;t=60
   "title": "The cache is never bounded",
   "body": "A long-running mount keeps every missing ref forever.",
   "patch_set": 4,
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/findings/fnd_01m6tq6r8060d2gg0y",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/findings/fnd_01m6tq6r8068bjz002",
   "suggestion": null,
   "prompt": null,
   "via": {
@@ -1810,7 +1810,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/guide" \
 ```http
 HTTP/1.1 200
 etag: W/"H7iLxCJc_98gAly2"
-ratelimit: "read";r=1161;t=60
+ratelimit: "read";r=1160;t=60
 ```
 
 ```json
@@ -2124,7 +2124,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/landability" \
 ```http
 HTTP/1.1 200
 etag: W/"OcBr89o-AbKdjg5O"
-ratelimit: "read";r=1159;t=60
+ratelimit: "read";r=1158;t=60
 ```
 
 ```json
@@ -2511,7 +2511,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/presence" \
 ```http
 HTTP/1.1 200
 etag: W/"n60AEhAaCEr9hyLd"
-ratelimit: "read";r=1158;t=60
+ratelimit: "read";r=1157;t=60
 ```
 
 ```json
@@ -2987,7 +2987,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/seen" \
 ```http
 HTTP/1.1 200
 etag: W/"2gyNy_i00YgjnTZx"
-ratelimit: "read";r=1160;t=60
+ratelimit: "read";r=1159;t=60
 ```
 
 ```json
@@ -3139,7 +3139,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/timeline?limit
 ```http
 HTTP/1.1 200
 etag: W/"zq-nDYqXjfXNkHFz"
-ratelimit: "read";r=1156;t=60
+ratelimit: "read";r=1155;t=60
 ```
 
 ```json
@@ -3266,15 +3266,15 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/stacky/stacks/stk_stacky
 
 ```http
 HTTP/1.1 202
-location: https://api.cobaltforge.dev/v1/operations/op_01m6tq6r800w5j9q2k
+location: https://api.cobaltforge.dev/v1/operations/op_01m6tq6r80yvh2jqad
 retry-after: 1
-ratelimit: "write";r=2;t=60
+ratelimit: "write";r=3;t=60
 ```
 
 ```json
 {
   "object": "operation",
-  "id": "op_01m6tq6r800w5j9q2k",
+  "id": "op_01m6tq6r80yvh2jqad",
   "kind": "stack.land",
   "state": "queued",
   "progress": {
@@ -3283,7 +3283,7 @@ ratelimit: "write";r=2;t=60
   },
   "result": null,
   "error": null,
-  "url": "https://api.cobaltforge.dev/v1/operations/op_01m6tq6r800w5j9q2k",
+  "url": "https://api.cobaltforge.dev/v1/operations/op_01m6tq6r80yvh2jqad",
   "created_at": "2026-11-07T10:00:00.000Z",
   "finished_at": null,
   "steps": [

@@ -24,6 +24,7 @@ export const idPrefixes = {
   run: 'run',
   invitation: 'inv',
   label: 'lbl',
+  milestone: 'mst',
   notification: 'ntf',
   release: 'rel',
   pipeline: 'pip',

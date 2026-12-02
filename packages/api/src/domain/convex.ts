@@ -548,16 +548,39 @@ export class ConvexDomain implements DomainPort {
       if (String(now.version) !== String(ifMatch).replace(/"/g, ''))
         return local(body, ifMatch)
     }
-    const { assignees, ...there } = body
+    // Assignees, milestones and the close reason are kept here.
+    const { assignees, milestone, closed_as, ...there } = body
     if (Object.keys(there).length)
       await synced.items
         .updateIssue(synced.full, n, there, p!.handle)
         .catch((e: unknown) => {
           throw synced.problem(e)
         })
-    if (assignees) return local({ assignees }, null)
+    const here = {
+      ...(assignees ? { assignees } : {}),
+      ...(milestone === undefined ? {} : { milestone }),
+      ...(closed_as ? { closed_as } : {}),
+    }
+    if (Object.keys(here).length) return local(here, null)
     return this.getIssue(owner, name, n, p)
   }
+
+  listMilestones: Port['listMilestones'] = (owner, name, p, q) =>
+    this.q('issues:listMilestones', { owner, name, state: q.state }, p)
+  milestonesVersion: Port['milestonesVersion'] = (owner, name, p) =>
+    this.q('issues:milestonesVersion', { owner, name }, p)
+  getMilestone: Port['getMilestone'] = (owner, name, n, p) =>
+    this.q('issues:getMilestone', { owner, name, number: n }, p)
+  createMilestone: Port['createMilestone'] = (owner, name, p, body, dry) =>
+    this.m('issues:createMilestone', { owner, name, ...body, dry }, p)
+  updateMilestone: Port['updateMilestone'] = (owner, name, n, p, body, dry) =>
+    this.m(
+      'issues:updateMilestone',
+      { owner, name, number: n, ...body, dry },
+      p,
+    )
+  deleteMilestone: Port['deleteMilestone'] = (owner, name, n, p, dry) =>
+    this.m('issues:deleteMilestone', { owner, name, number: n, dry }, p)
 
   /** The sync for an issue that came from (or went to) GitHub, if any. */
   private async issueOnGithub(

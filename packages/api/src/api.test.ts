@@ -92,6 +92,8 @@ const SHAPE_PATHS: Record<string, string> = {
   'notifications.preferences': '/notifications/preferences',
   'inbox.list': '/inbox',
   'git.refs': '/repos/dana/gitfs/git/refs',
+  'milestones.list': '/repos/dana/gitfs/milestones?state=all',
+  'issues.templates': '/repos/dana/gitfs/issue-templates',
   'repos.permission': '/repos/dana/gitfs/permission',
   'work.list': '/work?section=everything',
   'work.counts': '/work/counts',
@@ -102,6 +104,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'providers.audit': '/providers/audit',
 }
 const SHAPE_DYNAMIC = [
+  'milestones.get',
   'git.compare',
   'imports.jobs.get',
   'repos.provider.get',

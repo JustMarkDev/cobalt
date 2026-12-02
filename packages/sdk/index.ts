@@ -980,6 +980,8 @@ export type Issue = {
   closed_at: string | null
   /** Why it was closed, when that was said: done, not going to be done, or the same as another */
   closed_as: 'completed' | 'not_planned' | 'duplicate' | null
+  /** The number of its milestone, or null */
+  milestone: number | null
   /** RFC 3339 time, UTC */
   created_at: string
   /** RFC 3339 time, UTC */
@@ -1019,6 +1021,20 @@ export type IssueEvidence = {
   created_by: Actor
   /** RFC 3339 time, UTC */
   created_at: string
+}
+
+export type IssueTemplate = {
+  object: 'issue_template'
+  /** Where it is in the repository */
+  path: string
+  name: string
+  about: string
+  /** What the title starts as */
+  title: string
+  labels: Array<string>
+  assignees: Array<string>
+  /** Markdown the description starts as */
+  body: string
 }
 
 export type Label = {
@@ -1110,6 +1126,26 @@ export type Member = {
   name: string
   role: 'owner' | 'admin' | 'member'
   url: string
+}
+
+export type Milestone = {
+  object: 'milestone'
+  /** Starts with mst_ */
+  id: string
+  number: number
+  title: string
+  description: string
+  state: 'open' | 'closed'
+  /** The day it is due, `YYYY-MM-DD`, or null */
+  due_on: string | null
+  open_issues: number
+  closed_issues: number
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+  closed_at: string | null
+  version: number
 }
 
 export type Mirror = {
@@ -3675,6 +3711,8 @@ export interface Operations {
         labels?: Array<string>
         /** Handles of people or agents who can read the repository */
         assignees?: Array<string>
+        /** The number of an open milestone */
+        milestone?: number | null
       }
     }
     output: Issue
@@ -3706,6 +3744,12 @@ export interface Operations {
       label?: string
       /** Handle of the author */
       author?: string
+      /** Handle of someone assigned */
+      assignee?: string
+      /** A milestone number, or `none` for issues in no milestone */
+      milestone?: 'none' | number
+      /** By number: newest or oldest first */
+      sort?: 'newest' | 'oldest'
       /** Comma list of fields to return, dotted for nested. `object` and `id` always stay. */
       fields?: string
       /** With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. */
@@ -3744,6 +3788,19 @@ export interface Operations {
     }
     output: Presence
   }
+  /** Issue templates on the default branch (`GET /repos/{owner}/{repo}/issue-templates`) */
+  'issues.templates': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: {
+      object: 'list'
+      data: Array<IssueTemplate>
+      has_more: false
+      next_cursor: null
+    }
+  }
   /** An issue's timeline (`GET /repos/{owner}/{repo}/issues/{number}/timeline`) */
   'issues.timeline': {
     input: {
@@ -3775,6 +3832,10 @@ export interface Operations {
         state?: 'open' | 'closed'
         /** Replaces who is assigned. `[]` unassigns everyone */
         assignees?: Array<string>
+        /** Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue */
+        closed_as?: 'completed' | 'not_planned'
+        /** The number of a milestone; null takes it out of its milestone */
+        milestone?: number | null
       }
     }
     output: Issue
@@ -3909,6 +3970,69 @@ export interface Operations {
       }
     }
     output: Member
+  }
+  /** Create a milestone (`POST /repos/{owner}/{repo}/milestones`) */
+  'milestones.create': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        title: string
+        description?: string
+        /** `YYYY-MM-DD` */
+        due_on?: string | null
+      }
+    }
+    output: Milestone
+  }
+  /** Delete an empty milestone (`DELETE /repos/{owner}/{repo}/milestones/{milestone}`) */
+  'milestones.delete': {
+    input: {
+      owner: string
+      repo: string
+      milestone: number
+    }
+    output: void
+  }
+  /** One milestone, with its progress (`GET /repos/{owner}/{repo}/milestones/{milestone}`) */
+  'milestones.get': {
+    input: {
+      owner: string
+      repo: string
+      milestone: number
+    }
+    output: Milestone
+  }
+  /** Milestones in a repository (`GET /repos/{owner}/{repo}/milestones`) */
+  'milestones.list': {
+    input: {
+      owner: string
+      repo: string
+      state?: 'open' | 'closed' | 'all'
+      /** With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. */
+      wait?: number
+    }
+    output: {
+      object: 'list'
+      data: Array<Milestone>
+      has_more: false
+      next_cursor: null
+    }
+  }
+  /** Rename, describe, date, close or reopen a milestone (`PATCH /repos/{owner}/{repo}/milestones/{milestone}`) */
+  'milestones.update': {
+    input: {
+      owner: string
+      repo: string
+      milestone: number
+      body: {
+        title?: string
+        description?: string
+        due_on?: string | null
+        state?: 'open' | 'closed'
+      }
+    }
+    output: Milestone
   }
   /** Add a mirror (`POST /repos/{owner}/{repo}/mirrors`) */
   'mirrors.create': {
@@ -6639,7 +6763,18 @@ const OPERATIONS = {
   'issues.list': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/issues',
-    query: ['limit', 'cursor', 'state', 'label', 'author', 'fields', 'wait'],
+    query: [
+      'limit',
+      'cursor',
+      'state',
+      'label',
+      'author',
+      'assignee',
+      'milestone',
+      'sort',
+      'fields',
+      'wait',
+    ],
     body: false,
     rawBody: false,
     json: true,
@@ -6668,6 +6803,17 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'write',
+  },
+  'issues.templates': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/issue-templates',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
   },
   'issues.timeline': {
     method: 'GET',
@@ -6793,6 +6939,61 @@ const OPERATIONS = {
   'members.set': {
     method: 'PUT',
     path: '/accounts/{handle}/members/{login}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'milestones.create': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/milestones',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'milestones.delete': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/milestones/{milestone}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'destructive',
+  },
+  'milestones.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/milestones/{milestone}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'milestones.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/milestones',
+    query: ['state', 'wait'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'milestones.update': {
+    method: 'PATCH',
+    path: '/repos/{owner}/{repo}/milestones/{milestone}',
     query: [],
     body: true,
     rawBody: false,
@@ -8612,6 +8813,10 @@ export interface Client extends Core {
       input: Operations['issues.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['issues.list']['output']>
+    templates: (
+      input: Operations['issues.templates']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['issues.templates']['output']>
     timeline: (
       input: Operations['issues.timeline']['input'],
       options?: RequestOptions,
@@ -8676,6 +8881,28 @@ export interface Client extends Core {
       input: Operations['members.set']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['members.set']['output']>
+  }
+  milestones: {
+    create: (
+      input: Operations['milestones.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.create']['output']>
+    delete: (
+      input: Operations['milestones.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.delete']['output']>
+    get: (
+      input: Operations['milestones.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.get']['output']>
+    list: (
+      input: Operations['milestones.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.list']['output']>
+    update: (
+      input: Operations['milestones.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.update']['output']>
   }
   mirrors: {
     create: (

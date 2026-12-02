@@ -340,6 +340,23 @@ export default defineSchema({
     openIssues: v.number(),
   }).index('by_repoId_and_key', ['repoId', 'key']),
 
+  /** Issues grouped toward a goal. Counts are kept on the row as issues move. */
+  milestones: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    number: v.number(),
+    title: v.string(),
+    description: v.string(),
+    due: v.union(v.null(), v.string()),
+    state: v.union(v.literal('open'), v.literal('closed')),
+    openIssues: v.number(),
+    closedIssues: v.number(),
+    created: v.number(),
+    updated: v.number(),
+    closed: v.union(v.null(), v.number()),
+    version: v.number(),
+  }).index('by_repoId_and_number', ['repoId', 'number']),
+
   issues: defineTable({
     repoId: v.id('repos'),
     publicId: v.string(),
@@ -359,6 +376,8 @@ export default defineSchema({
         v.literal('duplicate'),
       ),
     ),
+    /** The number of its milestone; absent on issues from before milestones */
+    milestone: v.optional(v.union(v.null(), v.number())),
     commentCount: v.number(),
     created: v.number(),
     updated: v.number(),

@@ -354,7 +354,14 @@ export interface DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    q: Paging & { state: string; label?: string; author?: string },
+    q: Paging & {
+      state: string
+      label?: string
+      author?: string
+      assignee?: string
+      milestone?: number | 'none'
+      sort?: 'newest' | 'oldest'
+    },
   ) => Promise<Page<Pre>>
   issueListVersion: (owner: string, name: string, p: Viewer) => Promise<string>
   getIssue: (
@@ -378,6 +385,7 @@ export interface DomainPort {
       body?: string
       labels?: Array<string>
       assignees?: Array<string>
+      milestone?: number | null
     },
     dry: Dry,
   ) => Promise<{
@@ -395,10 +403,53 @@ export interface DomainPort {
       labels?: Array<string>
       state?: 'open' | 'closed'
       assignees?: Array<string>
+      closed_as?: 'completed' | 'not_planned'
+      milestone?: number | null
     },
     ifMatch: IfMatch,
     dry: Dry,
   ) => Promise<Out<typeof S.Issue>>
+
+  listMilestones: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    q: { state: 'open' | 'closed' | 'all' },
+  ) => Promise<Array<Out<typeof S.Milestone>>>
+  milestonesVersion: (owner: string, name: string, p: Viewer) => Promise<string>
+  getMilestone: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+  ) => Promise<Out<typeof S.Milestone>>
+  createMilestone: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    body: { title: string; description?: string; due_on?: string | null },
+    dry: Dry,
+  ) => Promise<Out<typeof S.Milestone>>
+  updateMilestone: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    body: {
+      title?: string
+      description?: string
+      due_on?: string | null
+      state?: 'open' | 'closed'
+    },
+    dry: Dry,
+  ) => Promise<Out<typeof S.Milestone>>
+  deleteMilestone: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<void>
 
   listReleases: (
     owner: string,

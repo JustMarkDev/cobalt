@@ -111,6 +111,14 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
       state: i.state ?? 'open',
       label: i.label,
       author: i.author,
+      ...(i.assignee ? { assignee: i.assignee } : {}),
+      ...(i.milestone === undefined
+        ? {}
+        : {
+            milestone:
+              i.milestone === 'none' ? ('none' as const) : Number(i.milestone),
+          }),
+      ...(i.sort === 'oldest' ? { sort: 'oldest' as const } : {}),
       after: c.after,
       limit: c.limit,
     }),
@@ -121,6 +129,9 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
       i.state ?? 'open',
       i.label,
       i.author,
+      i.assignee,
+      i.milestone === undefined ? undefined : String(i.milestone),
+      i.sort === 'oldest' ? 'oldest' : undefined,
     ],
   },
   'issues.get': {

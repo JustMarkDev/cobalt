@@ -27,6 +27,7 @@ export function presentIssue(
     comments: x.commentCount,
     closed_at: x.closed ? iso(x.closed) : null,
     closed_as: x.state === 'closed' ? (x.closedAs ?? null) : null,
+    milestone: x.milestone ?? null,
     created_at: iso(x.created),
     updated_at: iso(x.updated),
     version: x.version,

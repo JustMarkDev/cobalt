@@ -504,9 +504,50 @@ export const Issue = named(
       .describe(
         'Why it was closed, when that was said: done, not going to be done, or the same as another',
       ),
+    milestone: z
+      .number()
+      .int()
+      .nullable()
+      .describe('The number of its milestone, or null'),
     created_at: ts,
     updated_at: ts,
     version: z.number().int(),
+  }),
+)
+
+export const Milestone = named(
+  'Milestone',
+  obj({
+    object: z.literal('milestone'),
+    id: id('mst'),
+    number: z.number().int(),
+    title: z.string(),
+    description: z.string(),
+    state: z.enum(['open', 'closed']),
+    due_on: z
+      .string()
+      .nullable()
+      .describe('The day it is due, `YYYY-MM-DD`, or null'),
+    open_issues: z.number().int(),
+    closed_issues: z.number().int(),
+    created_at: ts,
+    updated_at: ts,
+    closed_at: ts.nullable(),
+    version: z.number().int(),
+  }),
+)
+
+export const IssueTemplate = named(
+  'IssueTemplate',
+  obj({
+    object: z.literal('issue_template'),
+    path: z.string().describe('Where it is in the repository'),
+    name: z.string(),
+    about: z.string(),
+    title: z.string().describe('What the title starts as'),
+    labels: z.array(z.string()),
+    assignees: z.array(z.string()),
+    body: z.string().describe('Markdown the description starts as'),
   }),
 )
 

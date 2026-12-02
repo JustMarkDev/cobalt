@@ -79,6 +79,13 @@ export const bodies = {
       .max(10)
       .optional()
       .describe('Handles of people or agents who can read the repository'),
+    milestone: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('The number of an open milestone'),
   }),
   'issues.update': z.strictObject({
     title: z.string().min(1).max(300).optional(),
@@ -90,6 +97,41 @@ export const bodies = {
       .max(10)
       .optional()
       .describe('Replaces who is assigned. `[]` unassigns everyone'),
+    closed_as: z
+      .enum(['completed', 'not_planned'])
+      .optional()
+      .describe(
+        'Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue',
+      ),
+    milestone: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'The number of a milestone; null takes it out of its milestone',
+      ),
+  }),
+  'milestones.create': z.strictObject({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(65536).optional(),
+    due_on: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional()
+      .describe('`YYYY-MM-DD`'),
+  }),
+  'milestones.update': z.strictObject({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(65536).optional(),
+    due_on: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    state: z.enum(['open', 'closed']).optional(),
   }),
   'comments.create': z.strictObject({
     body: z.string().trim().min(1).max(65536),

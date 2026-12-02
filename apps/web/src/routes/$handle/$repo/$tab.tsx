@@ -231,7 +231,7 @@ function RepoTabPage({
     }
     case 'issues': {
       const { IssuesPage } = React.use(modules.pages())
-      return <IssuesPage key={repo.name} repo={repo} n={n} />
+      return <IssuesPage key={repo.name} repo={repo} n={n} section={section} />
     }
     case 'changes': {
       const { ChangesPage } = React.use(modules.changes())

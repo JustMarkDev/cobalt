@@ -1,6 +1,19 @@
 import { newId } from '../ids'
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
+import {
+  closedAsAfter,
+  dueOn,
+  milestoneClosed,
+  milestoneInUse,
+  milestoneMissing,
+  presentMilestone,
+} from '../milestones'
+import type { Fail } from '../milestones'
+
+const fail: Fail = (code, detail, more) => {
+  throw apiError(code, detail, more)
+}
 import type { CursorPosition } from '../cursor'
 import type { UploadRec } from '../uploads'
 import { issueNumber, recId } from './records'
@@ -11,6 +24,7 @@ import type {
   IssueRec,
   LabelColor,
   LabelRec,
+  MilestoneRec,
   RepoRec,
   Viewer,
 } from './records'
@@ -32,6 +46,9 @@ export abstract class DomainIssues extends DomainTeams {
       state: string
       label?: string
       author?: string
+      assignee?: string
+      milestone?: number | 'none'
+      sort?: 'newest' | 'oldest'
       after: CursorPosition | null
       limit: number
     },
@@ -40,12 +57,18 @@ export abstract class DomainIssues extends DomainTeams {
     const page = pageSorted(repo.issuesByNumber.items, issueNumber, recId, {
       limit: q.limit,
       after: q.after,
-      desc: true,
+      desc: q.sort !== 'oldest',
       stored: 'asc',
       match: (i) =>
         (q.state === 'all' || i.state === q.state) &&
         (!q.label || i.labels.includes(q.label)) &&
-        (!q.author || i.author.handle === q.author),
+        (!q.author || i.author.handle === q.author) &&
+        (!q.assignee ||
+          (i.assignees ?? []).some((a) => a.handle === q.assignee)) &&
+        (q.milestone === undefined ||
+          (q.milestone === 'none'
+            ? !i.milestone
+            : i.milestone === q.milestone)),
     })
     return {
       items: page.items.map((i) => this.shownIssue(repo, i)),
@@ -77,12 +100,14 @@ export abstract class DomainIssues extends DomainTeams {
       body?: string
       labels?: Array<string>
       assignees?: Array<string>
+      milestone?: number | null
     },
     dry: boolean,
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     this.assertMayContribute(repo, p!, 'issue')
     const assignees = body.assignees && this.assignable(repo, body.assignees)
+    if (body.milestone) this.openMilestone(repo, body.milestone)
     const same = repo.openIssueByTitle.get(body.title)
     if (same)
       return {
@@ -100,6 +125,7 @@ export abstract class DomainIssues extends DomainTeams {
       author: by,
       labels: body.labels ?? [],
       assignees: assignees ?? [],
+      milestone: body.milestone ?? null,
       comments: [],
       created: at,
       updated: at,
@@ -134,6 +160,8 @@ export abstract class DomainIssues extends DomainTeams {
       labels?: Array<string>
       state?: 'open' | 'closed'
       assignees?: Array<string>
+      closed_as?: 'completed' | 'not_planned'
+      milestone?: number | null
     },
     ifMatch: string | null,
     dry: boolean,
@@ -142,6 +170,9 @@ export abstract class DomainIssues extends DomainTeams {
     const i = repo.issues.get(n)
     if (!i) throw apiError('not_found', `No issue #${n} in ${owner}/${name}.`)
     const assignees = body.assignees && this.assignable(repo, body.assignees)
+    const closedAs = closedAsAfter(fail, i, body)
+    if (body.milestone && body.milestone !== i.milestone)
+      this.openMilestone(repo, body.milestone)
     const handles = (a: Array<ActorRec> | undefined) =>
       (a ?? []).map((x) => x.handle).join(',')
     this.assertMatch(ifMatch, `${i.id}.${i.version}`, () =>
@@ -153,7 +184,11 @@ export abstract class DomainIssues extends DomainTeams {
       (body.labels === undefined ||
         JSON.stringify(body.labels) === JSON.stringify(i.labels)) &&
       (body.state === undefined || body.state === i.state) &&
-      (assignees === undefined || handles(assignees) === handles(i.assignees))
+      (assignees === undefined ||
+        handles(assignees) === handles(i.assignees)) &&
+      (body.milestone === undefined ||
+        (body.milestone ?? null) === (i.milestone ?? null)) &&
+      closedAs === (i.state === 'closed' ? (i.closedAs ?? null) : null)
     if (same) return this.presentIssue(repo, i)
     if (!dry) {
       if (repo.openIssueByTitle.get(i.title) === i)
@@ -166,6 +201,8 @@ export abstract class DomainIssues extends DomainTeams {
         i.state = body.state
         i.closed = body.state === 'closed' ? this.now() : null
       }
+      i.closedAs = closedAs
+      if (body.milestone !== undefined) i.milestone = body.milestone
       if (i.state === 'open' && !repo.openIssueByTitle.has(i.title))
         repo.openIssueByTitle.set(i.title, i)
       i.updated = this.now()
@@ -189,6 +226,8 @@ export abstract class DomainIssues extends DomainTeams {
       labels: body.labels ?? i.labels,
       assignees: assignees ?? i.assignees,
       state: body.state ?? i.state,
+      closedAs,
+      milestone: body.milestone === undefined ? i.milestone : body.milestone,
       closed:
         body.state === 'closed'
           ? this.now()
@@ -358,6 +397,150 @@ export abstract class DomainIssues extends DomainTeams {
     repo.issueRev++
     repo.labels.delete(l.name.toLowerCase())
     repo.labelRev++
+  }
+
+  protected milestonesOf(repo: RepoRec): Map<number, MilestoneRec> {
+    if (!repo.milestones) repo.milestones = new Map()
+    return repo.milestones
+  }
+
+  protected openMilestone(repo: RepoRec, n: number) {
+    const m = this.milestonesOf(repo).get(n)
+    if (!m) milestoneMissing(fail, repo.owner, repo.name, n)
+    if (m.state !== 'open') milestoneClosed(fail, n)
+    return m
+  }
+
+  protected shownMilestone(repo: RepoRec, m: MilestoneRec) {
+    let open = 0
+    let closed = 0
+    for (const i of repo.issues.values())
+      if (i.milestone === m.number) {
+        if (i.state === 'open') open++
+        else closed++
+      }
+    return presentMilestone(m, { open, closed })
+  }
+
+  async listMilestones(
+    owner: string,
+    name: string,
+    p: Viewer,
+    q: { state: 'open' | 'closed' | 'all' },
+  ) {
+    const repo = this.resolve(owner, name, p)
+    return [...this.milestonesOf(repo).values()]
+      .filter((m) => q.state === 'all' || m.state === q.state)
+      .sort((a, b) =>
+        (a.due ?? '9999') < (b.due ?? '9999')
+          ? -1
+          : (a.due ?? '9999') > (b.due ?? '9999')
+            ? 1
+            : a.number - b.number,
+      )
+      .map((m) => this.shownMilestone(repo, m))
+  }
+
+  async milestonesVersion(owner: string, name: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    let v = 0
+    for (const m of this.milestonesOf(repo).values()) v += m.version
+    return `${repo.id}.${v}.${repo.issueRev}.${this.accessRevision}`
+  }
+
+  async getMilestone(owner: string, name: string, n: number, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    const m = this.milestonesOf(repo).get(n)
+    if (!m) milestoneMissing(fail, owner, name, n)
+    return this.shownMilestone(repo, m)
+  }
+
+  async createMilestone(
+    owner: string,
+    name: string,
+    p: Viewer,
+    body: { title: string; description?: string; due_on?: string | null },
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const all = this.milestonesOf(repo)
+    const at = this.now()
+    const m: MilestoneRec = {
+      id: newId('milestone', at),
+      number: Math.max(0, ...all.keys()) + 1,
+      title: body.title,
+      description: body.description ?? '',
+      due: dueOn(fail, body.due_on) ?? null,
+      state: 'open',
+      created: at,
+      updated: at,
+      closed: null,
+      version: 1,
+    }
+    if (!dry) {
+      all.set(m.number, m)
+      repo.issueRev++
+    }
+    return this.shownMilestone(repo, m)
+  }
+
+  async updateMilestone(
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    body: {
+      title?: string
+      description?: string
+      due_on?: string | null
+      state?: 'open' | 'closed'
+    },
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const m = this.milestonesOf(repo).get(n)
+    if (!m) milestoneMissing(fail, owner, name, n)
+    const due = dueOn(fail, body.due_on)
+    const at = this.now()
+    const next: MilestoneRec = {
+      ...m,
+      title: body.title ?? m.title,
+      description: body.description ?? m.description,
+      due: due === undefined ? m.due : due,
+      state: body.state ?? m.state,
+      closed:
+        body.state === undefined || body.state === m.state
+          ? m.closed
+          : body.state === 'closed'
+            ? at
+            : null,
+      updated: at,
+      version: m.version + 1,
+    }
+    if (!dry) {
+      Object.assign(m, next)
+      repo.issueRev++
+    }
+    return this.shownMilestone(repo, next)
+  }
+
+  async deleteMilestone(
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const all = this.milestonesOf(repo)
+    const m = all.get(n)
+    if (!m) milestoneMissing(fail, owner, name, n)
+    let used = 0
+    for (const i of repo.issues.values()) if (i.milestone === n) used++
+    if (used) milestoneInUse(fail, n, used)
+    if (dry) return
+    all.delete(n)
+    repo.issueRev++
   }
 
   protected issueOf(repo: RepoRec, n: number) {

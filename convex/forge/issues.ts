@@ -33,6 +33,15 @@ import {
 } from '../lib/issues'
 import { labelColorOf } from '@cobaltforge/api/forge/colors'
 import { syncAssignees } from '../lib/grants'
+import {
+  closedAsAfter,
+  dueOn,
+  milestoneClosed,
+  milestoneInUse,
+  milestoneMissing,
+  presentMilestone,
+} from '@cobaltforge/api/milestones'
+import type { Fail } from '@cobaltforge/api/milestones'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
@@ -50,6 +59,58 @@ const color = v.union(
   v.literal('purple'),
 )
 
+const failWith: Fail = (code, detail, more) => fail(code, detail, more)
+
+async function milestoneRow(ctx: QueryCtx, repo: Doc<'repos'>, n: number) {
+  return await ctx.db
+    .query('milestones')
+    .withIndex('by_repoId_and_number', (q) =>
+      q.eq('repoId', repo._id).eq('number', n),
+    )
+    .unique()
+}
+
+async function openMilestone(ctx: QueryCtx, repo: Doc<'repos'>, n: number) {
+  const m = await milestoneRow(ctx, repo, n)
+  if (!m) return milestoneMissing(failWith, repo.owner, repo.name, n)
+  if (m.state !== 'open') milestoneClosed(failWith, n)
+  return m
+}
+
+type InMilestone = {
+  milestone?: number | null
+  state: 'open' | 'closed'
+} | null
+
+/** Keep a milestone's counts as an issue enters, leaves or changes state. */
+async function moveMilestone(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  was: InMilestone,
+  now: InMilestone,
+) {
+  const a = was?.milestone ?? null
+  const b = now?.milestone ?? null
+  if (a === b && was?.state === now?.state) return
+  const bump = async (n: number, state: 'open' | 'closed', by: number) => {
+    const m = await milestoneRow(ctx, repo, n)
+    if (!m) return
+    const field = state === 'open' ? 'openIssues' : 'closedIssues'
+    await ctx.db.patch('milestones', m._id, {
+      [field]: Math.max(0, m[field] + by),
+      version: m.version + 1,
+    })
+  }
+  if (a !== null && was) await bump(a, was.state, -1)
+  if (b !== null && now) await bump(b, now.state, 1)
+}
+
+const shownMilestone = (m: Doc<'milestones'>) =>
+  presentMilestone(
+    { ...m, id: m.publicId },
+    { open: m.openIssues, closed: m.closedIssues },
+  )
+
 async function bumpIssues(ctx: MutationCtx, repo: Doc<'repos'>, open = 0) {
   const c = await counters(ctx, repo)
   await ctx.db.patch('repoCounters', c._id, {
@@ -65,12 +126,16 @@ export const list = query({
     state: v.string(),
     label: v.optional(v.string()),
     author: v.optional(v.string()),
+    assignee: v.optional(v.string()),
+    milestone: v.optional(v.union(v.number(), v.literal('none'))),
+    sort: v.optional(v.union(v.literal('newest'), v.literal('oldest'))),
     after: position,
     limit: v.number(),
   },
   returns: v.string(),
   handler: async (ctx, args) => {
     const repo = await resolve(ctx, args.owner, args.name, await actorOf(ctx))
+    const asc = args.sort === 'oldest'
     const state =
       args.state === 'open' || args.state === 'closed' ? args.state : null
     const page = await keysetPage<Doc<'issues'>>(
@@ -80,23 +145,24 @@ export const list = query({
           state
             ? ctx.db
                 .query('issues')
-                .withIndex('by_repoId_and_state_and_number', (q) =>
-                  key === null
-                    ? q.eq('repoId', repo._id).eq('state', state)
-                    : q
-                        .eq('repoId', repo._id)
-                        .eq('state', state)
-                        .lt('number', key as number),
-                )
-                .order('desc')
+                .withIndex('by_repoId_and_state_and_number', (q) => {
+                  const at = q.eq('repoId', repo._id).eq('state', state)
+                  if (key === null) return at
+                  return asc
+                    ? at.gt('number', key as number)
+                    : at.lt('number', key as number)
+                })
+                .order(asc ? 'asc' : 'desc')
             : ctx.db
                 .query('issues')
-                .withIndex('by_repoId_and_number', (q) =>
-                  key === null
-                    ? q.eq('repoId', repo._id)
-                    : q.eq('repoId', repo._id).lt('number', key as number),
-                )
-                .order('desc'),
+                .withIndex('by_repoId_and_number', (q) => {
+                  const at = q.eq('repoId', repo._id)
+                  if (key === null) return at
+                  return asc
+                    ? at.gt('number', key as number)
+                    : at.lt('number', key as number)
+                })
+                .order(asc ? 'asc' : 'desc'),
       },
       (i) => i.number,
       {
@@ -104,7 +170,13 @@ export const list = query({
         limit: args.limit,
         match: (i) =>
           (!args.label || i.labels.includes(args.label)) &&
-          (!args.author || i.author.handle === args.author),
+          (!args.author || i.author.handle === args.author) &&
+          (!args.assignee ||
+            i.assignees.some((a) => a.handle === args.assignee)) &&
+          (args.milestone === undefined ||
+            (args.milestone === 'none'
+              ? !i.milestone
+              : i.milestone === args.milestone)),
       },
     )
     return out({
@@ -161,6 +233,7 @@ export const create = mutation({
     body: v.optional(v.string()),
     labels: v.optional(v.array(v.string())),
     assignees: v.optional(v.array(v.string())),
+    milestone: v.optional(v.union(v.null(), v.number())),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -172,6 +245,7 @@ export const create = mutation({
         body: given.body,
         labels: given.labels,
         assignees: given.assignees,
+        milestone: given.milestone,
       })),
     }
     const p = await signedIn(ctx)
@@ -179,6 +253,7 @@ export const create = mutation({
     assertMayContribute(repo, p, 'issue')
     const assignees =
       args.assignees && (await assignable(ctx, repo, args.assignees))
+    if (args.milestone) await openMilestone(ctx, repo, args.milestone)
     const same = await openWithTitle(ctx, repo, args.title)
     if (same)
       return out({ issue: presentIssue(repo, same), outcome: 'unchanged' })
@@ -199,6 +274,7 @@ export const create = mutation({
       author: by,
       labels: args.labels ?? [],
       assignees: assignees ?? [],
+      milestone: args.milestone ?? null,
       commentCount: 0,
       created: at,
       updated: at,
@@ -206,6 +282,7 @@ export const create = mutation({
       version: 1,
     })
     const issue = (await ctx.db.get('issues', id))!
+    await moveMilestone(ctx, repo, null, issue)
     await syncAssignees(ctx, issue)
     await recountLabels(ctx, repo._id, null, issue)
     await bumpIssues(ctx, repo, 1)
@@ -234,6 +311,10 @@ export const update = mutation({
       labels: v.optional(v.array(v.string())),
       state: v.optional(v.union(v.literal('open'), v.literal('closed'))),
       assignees: v.optional(v.array(v.string())),
+      closed_as: v.optional(
+        v.union(v.literal('completed'), v.literal('not_planned')),
+      ),
+      milestone: v.optional(v.union(v.null(), v.number())),
     }),
     fields: v.array(v.string()),
     ifMatch: v.optional(v.union(v.null(), v.string())),
@@ -250,6 +331,9 @@ export const update = mutation({
     const i = await issueOf(ctx, repo, number)
     const assignees =
       body.assignees && (await assignable(ctx, repo, body.assignees))
+    const closedAs = closedAsAfter(failWith, i, body)
+    if (body.milestone && body.milestone !== i.milestone)
+      await openMilestone(ctx, repo, body.milestone)
     const handles = (a: Array<{ handle: string }> | undefined) =>
       (a ?? []).map((x) => x.handle).join(',')
     assertMatch(ifMatch, `${i.publicId}.${i.version}`, () =>
@@ -261,7 +345,11 @@ export const update = mutation({
       (body.labels === undefined ||
         JSON.stringify(body.labels) === JSON.stringify(i.labels)) &&
       (body.state === undefined || body.state === i.state) &&
-      (assignees === undefined || handles(assignees) === handles(i.assignees))
+      (assignees === undefined ||
+        handles(assignees) === handles(i.assignees)) &&
+      (body.milestone === undefined ||
+        (body.milestone ?? null) === (i.milestone ?? null)) &&
+      closedAs === (i.state === 'closed' ? (i.closedAs ?? null) : null)
     if (same) return out(presentIssue(repo, i))
     const at = Date.now()
     const next: Partial<Doc<'issues'>> = {
@@ -277,8 +365,11 @@ export const update = mutation({
       next.state = body.state
       next.closed = body.state === 'closed' ? at : null
     }
+    next.closedAs = closedAs ?? undefined
+    if (body.milestone !== undefined) next.milestone = body.milestone
     await ctx.db.patch('issues', i._id, next)
     const after = (await ctx.db.get('issues', i._id))!
+    await moveMilestone(ctx, repo, i, after)
     await syncAssignees(ctx, after)
     await recountLabels(ctx, repo._id, i, after)
     const opened =
@@ -971,6 +1062,7 @@ export const importIssue = mutation({
           author,
           version: had.version + 1,
         })
+        await moveMilestone(ctx, repo, had, { ...had, ...fields })
         await recountLabels(ctx, repo._id, had, fields)
         await bumpIssues(
           ctx,
@@ -1039,5 +1131,180 @@ export const importIssue = mutation({
     }
     if (outcome !== 'unchanged') await bumpIssues(ctx, repo)
     return out(outcome)
+  },
+})
+
+export const listMilestones = query({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    state: v.union(v.literal('open'), v.literal('closed'), v.literal('all')),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const repo = await resolve(ctx, args.owner, args.name, await actorOf(ctx))
+    const all = await ctx.db
+      .query('milestones')
+      .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
+      .take(1000)
+    return out(
+      all
+        .filter((m) => args.state === 'all' || m.state === args.state)
+        .sort((a, b) =>
+          (a.due ?? '9999') < (b.due ?? '9999')
+            ? -1
+            : (a.due ?? '9999') > (b.due ?? '9999')
+              ? 1
+              : a.number - b.number,
+        )
+        .map(shownMilestone),
+    )
+  },
+})
+
+export const milestonesVersion = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const repo = await resolve(ctx, args.owner, args.name, await actorOf(ctx))
+    const all = await ctx.db
+      .query('milestones')
+      .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
+      .take(1000)
+    const c = await counters(ctx, repo)
+    return out(
+      `${repo.publicId}.${all.reduce((n, m) => n + m.version, 0)}.${all.length}.${c.issueRev}.${await accessStamp(ctx, repo)}`,
+    )
+  },
+})
+
+export const getMilestone = query({
+  args: { owner: v.string(), name: v.string(), number: v.number() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const repo = await resolve(ctx, args.owner, args.name, await actorOf(ctx))
+    const m = await milestoneRow(ctx, repo, args.number)
+    if (!m)
+      return milestoneMissing(failWith, args.owner, args.name, args.number)
+    return out(shownMilestone(m))
+  },
+})
+
+export const createMilestone = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    title: v.string(),
+    description: v.optional(v.string()),
+    due_on: v.optional(v.union(v.null(), v.string())),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, given) => {
+    const body = await bodyOf(ctx, 'milestones.create', {
+      title: given.title,
+      description: given.description,
+      due_on: given.due_on,
+    })
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, given.owner, given.name, p, 'write')
+    const last = await ctx.db
+      .query('milestones')
+      .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
+      .order('desc')
+      .first()
+    const at = Date.now()
+    const row = {
+      repoId: repo._id,
+      publicId: newId('milestone', at),
+      number: (last?.number ?? 0) + 1,
+      title: body.title,
+      description: body.description ?? '',
+      due: dueOn(failWith, body.due_on) ?? null,
+      state: 'open' as const,
+      openIssues: 0,
+      closedIssues: 0,
+      created: at,
+      updated: at,
+      closed: null,
+      version: 1,
+    }
+    const id = await ctx.db.insert('milestones', row)
+    await bumpIssues(ctx, repo)
+    return finish(
+      given.dry,
+      shownMilestone((await ctx.db.get('milestones', id))!),
+    )
+  },
+})
+
+export const updateMilestone = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    number: v.number(),
+    title: v.optional(v.string()),
+    description: v.optional(v.string()),
+    due_on: v.optional(v.union(v.null(), v.string())),
+    state: v.optional(v.union(v.literal('open'), v.literal('closed'))),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, given) => {
+    const body = await bodyOf(ctx, 'milestones.update', {
+      title: given.title,
+      description: given.description,
+      due_on: given.due_on,
+      state: given.state,
+    })
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, given.owner, given.name, p, 'write')
+    const m = await milestoneRow(ctx, repo, given.number)
+    if (!m)
+      return milestoneMissing(failWith, given.owner, given.name, given.number)
+    const due = dueOn(failWith, body.due_on)
+    const at = Date.now()
+    const next = {
+      title: body.title ?? m.title,
+      description: body.description ?? m.description,
+      due: due === undefined ? m.due : due,
+      state: body.state ?? m.state,
+      closed:
+        body.state === undefined || body.state === m.state
+          ? m.closed
+          : body.state === 'closed'
+            ? at
+            : null,
+      updated: at,
+      version: m.version + 1,
+    }
+    await ctx.db.patch('milestones', m._id, next)
+    await bumpIssues(ctx, repo)
+    return finish(
+      given.dry,
+      shownMilestone((await ctx.db.get('milestones', m._id))!),
+    )
+  },
+})
+
+export const deleteMilestone = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    number: v.number(),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, args.owner, args.name, p, 'write')
+    const m = await milestoneRow(ctx, repo, args.number)
+    if (!m)
+      return milestoneMissing(failWith, args.owner, args.name, args.number)
+    const used = m.openIssues + m.closedIssues
+    if (used) milestoneInUse(failWith, args.number, used)
+    await ctx.db.delete('milestones', m._id)
+    await bumpIssues(ctx, repo)
+    return finish(args.dry, null)
   },
 })

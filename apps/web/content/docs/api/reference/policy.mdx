@@ -213,7 +213,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/policy" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.pol0.19.1-x2r-PLMP2JjVQMfY"
-ratelimit: "read";r=1148;t=60
+ratelimit: "read";r=1147;t=60
 ```
 
 ```json
@@ -339,7 +339,7 @@ ratelimit: "write";r=66;t=60
 ```json
 {
   "object": "policy_exception",
-  "id": "pex_01m6tq6r804sgncbs4",
+  "id": "pex_01m6tq6r80yqmf8q9m",
   "rule": "reviewed",
   "who": "hollis",
   "reason": "On call this week",
@@ -388,7 +388,7 @@ When the policy lives in the repository, this proposes instead of applying: it a
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/policy/exceptions/pex_01m6tq6r804sgncbs4" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/policy/exceptions/pex_01m6tq6r80yqmf8q9m" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 

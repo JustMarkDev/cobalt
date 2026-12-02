@@ -294,6 +294,7 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       headers: { 'if-match': etag },
     })
     await call('labels.list', 'GET', `${R}/labels`)
+    await call('issues.templates', 'GET', `${R}/issue-templates`)
     await call('labels.create', 'POST', `${R}/labels`, {
       body: { name: 'windows', color: 'blue', description: 'Windows only' },
     })
@@ -682,19 +683,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('access_rules.delete', 'DELETE', `${R}/access-rules/deal`)
     await call('git.refs', 'GET', `${R}/git/refs?limit=5`)
     await call('repos.permission', 'GET', `${R}/permission`)
-    const tip = (
-      (await call(null, 'GET', `${R}/git/commits?limit=1`)).json as Json
-    ).data[0].sha as string
-    await call('files.put', 'POST', `${R}/files?dry_run=true`, {
-      body: {
-        path: 'docs/notes.md',
-        content: '# Notes\n\nWritten without a clone.\n',
-        message: 'Write the notes down',
-        branch: 'notes',
-        from: 'main',
-        base_sha: tip,
-      },
-    })
     await call('inbox.list', 'GET', '/inbox?limit=3')
     await call('work.list', 'GET', '/work?section=everything&limit=2')
     await call('work.counts', 'GET', '/work/counts')
@@ -1039,6 +1027,28 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('operations.get', 'GET', `/operations/${op.id}`)
     await api.dispose()
     api = fresh()
+    await call('milestones.create', 'POST', `${R}/milestones`, {
+      body: { title: 'v1.0', due_on: '2027-01-15' },
+    })
+    await call('milestones.list', 'GET', `${R}/milestones`)
+    await call('milestones.update', 'PATCH', `${R}/milestones/1`, {
+      body: { description: 'The first stable release.' },
+    })
+    await call('milestones.get', 'GET', `${R}/milestones/1`)
+    await call('milestones.delete', 'DELETE', `${R}/milestones/1`)
+    const tip = (
+      (await call(null, 'GET', `${R}/git/commits?limit=1`)).json as Json
+    ).data[0].sha as string
+    await call('files.put', 'POST', `${R}/files?dry_run=true`, {
+      body: {
+        path: 'docs/notes.md',
+        content: '# Notes\n\nWritten without a clone.\n',
+        message: 'Write the notes down',
+        branch: 'notes',
+        from: 'main',
+        base_sha: tip,
+      },
+    })
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',
@@ -1357,7 +1367,7 @@ const pages: Array<{
     description:
       'List, open, edit, assign and close issues; their labels and comments.',
     icon: 'ListBulletsIcon',
-    match: (id) => /^(issues|labels|comments)\./.test(id),
+    match: (id) => /^(issues|labels|comments|milestones)\./.test(id),
   },
   {
     file: 'events',

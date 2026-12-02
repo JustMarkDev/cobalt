@@ -58,6 +58,7 @@ export const TABLES: Record<TableNames, string> = {
   eventHead: 'none',
   accessRevision: 'none',
   labels: 'wipe: with its repository',
+  milestones: 'wipe: with its repository',
   issues: 'scrub: author and assignees, and with its repository',
   issueComments: 'scrub: author, and with its issue',
   issueEvidence: 'scrub: author, and with its issue',
@@ -732,6 +733,16 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
       await ctx.db
         .query('labels')
         .withIndex('by_repoId_and_key', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'milestones',
+      await ctx.db
+        .query('milestones')
+        .withIndex('by_repoId_and_number', (q) => q.eq('repoId', id))
         .take(BATCH),
     ),
   )
