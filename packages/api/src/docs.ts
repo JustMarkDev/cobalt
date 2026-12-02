@@ -681,6 +681,8 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('access_rules.list', 'GET', `${R}/access-rules`)
     await call('access_rules.delete', 'DELETE', `${R}/access-rules/deal`)
     await call('inbox.list', 'GET', '/inbox?limit=3')
+    await call('work.list', 'GET', '/work?section=everything&limit=2')
+    await call('work.counts', 'GET', '/work/counts')
     const runner = (
       await call('runners.create', 'POST', '/runners', {
         body: {
@@ -1284,7 +1286,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|integrations|links|dashboard)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|integrations|links|dashboard)\./.test(
         id,
       ),
   },

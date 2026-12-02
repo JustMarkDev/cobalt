@@ -91,6 +91,8 @@ const SHAPE_PATHS: Record<string, string> = {
   'notifications.count': '/notifications/count',
   'notifications.preferences': '/notifications/preferences',
   'inbox.list': '/inbox',
+  'work.list': '/work?section=everything',
+  'work.counts': '/work/counts',
   'triggers.list': `${REPO}/triggers`,
   'runners.list': '/runners',
   'access_rules.list': `${REPO}/access-rules`,

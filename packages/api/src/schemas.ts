@@ -1793,6 +1793,87 @@ export const Inbox = named(
   }),
 )
 
+export const workSections = ['needs', 'everything', 'notifications'] as const
+export const workTypes = [
+  'change',
+  'issue',
+  'run',
+  'mirror',
+  'notification',
+] as const
+
+export const WorkItem = named(
+  'WorkItem',
+  obj({
+    object: z.literal('work_item'),
+    id: z
+      .string()
+      .describe(
+        'Stable while the item stands. A need keeps its inbox id, a change or issue its `chg_` or `iss_` id, a notification its `ntf_` id',
+      ),
+    section: z
+      .enum(workSections)
+      .describe(
+        '`needs`: waits on you. `everything`: open work that involves you. `notifications`: what happened',
+      ),
+    type: z.enum(workTypes).describe('What the item is about'),
+    kind: z
+      .string()
+      .describe(
+        'For a need, the inbox `kind`; for a notification, its `kind`; otherwise `change` or `issue`',
+      ),
+    title: z.string(),
+    repo: z.string().nullable().describe('`owner/name`, when there is one'),
+    number: z
+      .number()
+      .int()
+      .nullable()
+      .describe('The change, issue or run number'),
+    state: z
+      .string()
+      .describe(
+        'A change or issue state; `open` for a need; `unread` or `read` for a notification',
+      ),
+    severity: z
+      .enum([
+        'stopped',
+        'failing',
+        'blocked',
+        'review',
+        'handoff',
+        'assigned',
+        'mention',
+      ])
+      .nullable()
+      .describe('For a need: how costly it is to leave'),
+    action: z
+      .enum(['open', 'review', 'fix', 'retry', 'resume', 'answer'])
+      .nullable()
+      .describe('For a need: what to do about it'),
+    author: z.string().nullable().describe('Who opened it, when known'),
+    labels: z.array(z.string()),
+    note: z.string().nullable(),
+    unread: z
+      .boolean()
+      .describe('A need is always unread; a notification until it is read'),
+    path: z.string().describe('Where it is in the web app'),
+    updated_at: ts,
+  }),
+)
+
+export const WorkCounts = named(
+  'WorkCounts',
+  obj({
+    object: z.literal('work_counts'),
+    needs: z.number().int().describe('Items that wait on you'),
+    everything: z
+      .number()
+      .int()
+      .describe('Open changes and issues that involve you'),
+    unread: z.number().int().describe('Unread notifications'),
+  }),
+)
+
 export const notificationKinds = [
   'handoff',
   'review',

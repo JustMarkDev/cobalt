@@ -102,7 +102,7 @@ function Join() {
       <div className="flex items-center justify-end gap-2">
         <Button
           variant="ghost"
-          render={<Link to="/dashboard" />}
+          render={<Link to="/work" />}
           nativeButton={false}
         >
           Not now

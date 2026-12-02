@@ -197,7 +197,7 @@ function General({ repo }: { repo: Repo }) {
                   void write('repos.delete', { ...at, confirm: full }).then(
                     (r) => {
                       if (r.error) return setError(r.error.message)
-                      void navigate({ to: '/dashboard' })
+                      void navigate({ to: '/work' })
                     },
                   )
                 }

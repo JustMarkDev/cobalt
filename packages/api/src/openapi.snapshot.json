@@ -28993,6 +28993,332 @@
         "x-cb-secret-response": false,
         "x-cb-secret-request": false
       }
+    },
+    "/work/counts": {
+      "get": {
+        "operationId": "work.counts",
+        "summary": "How much is in each part of your queue",
+        "description": "For badges and tabs: needs, open work that involves you, and unread notifications. Takes the same filters as `work.list`.",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "repo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this repository, `owner/name`",
+              "type": "string",
+              "pattern": "^[^/\\s]+\\/[^/\\s]+$"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this kind of subject",
+              "type": "string",
+              "enum": [
+                "change",
+                "issue",
+                "run",
+                "mirror",
+                "notification"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read`",
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only work opened by them",
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only work with this label",
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCounts"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "internal",
+          "invalid_request",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/work": {
+      "get": {
+        "operationId": "work.list",
+        "summary": "Your work queue",
+        "description": "One queue in three sections. `needs`: what waits on you, most costly first (the inbox). `everything`: open changes and issues you opened, are assigned or that live in your accounts, newest first. `notifications`: what happened, newest first. Filters narrow any section; an item without the field a filter asks about is left out.",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "Items per page, 1 to 200. Larger values are clamped.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "`next_cursor` from the previous page, exactly as returned",
+              "type": "string"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "needs",
+              "description": "Which part of the queue",
+              "type": "string",
+              "enum": [
+                "needs",
+                "everything",
+                "notifications"
+              ]
+            }
+          },
+          {
+            "name": "repo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this repository, `owner/name`",
+              "type": "string",
+              "pattern": "^[^/\\s]+\\/[^/\\s]+$"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this kind of subject",
+              "type": "string",
+              "enum": [
+                "change",
+                "issue",
+                "run",
+                "mirror",
+                "notification"
+              ]
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read`",
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "author",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only work opened by them",
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only work with this label",
+              "type": "string",
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/WorkItem"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "cursor_mismatch",
+          "internal",
+          "invalid_request",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
     }
   },
   "components": {
@@ -38886,6 +39212,192 @@
           "show_agents",
           "searchable",
           "download_target"
+        ]
+      },
+      "WorkCounts": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "work_counts"
+          },
+          "needs": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Items that wait on you"
+          },
+          "everything": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Open changes and issues that involve you"
+          },
+          "unread": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Unread notifications"
+          }
+        },
+        "required": [
+          "object",
+          "needs",
+          "everything",
+          "unread"
+        ]
+      },
+      "WorkItem": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "work_item"
+          },
+          "id": {
+            "type": "string",
+            "description": "Stable while the item stands. A need keeps its inbox id, a change or issue its `chg_` or `iss_` id, a notification its `ntf_` id"
+          },
+          "section": {
+            "type": "string",
+            "enum": [
+              "needs",
+              "everything",
+              "notifications"
+            ],
+            "description": "`needs`: waits on you. `everything`: open work that involves you. `notifications`: what happened"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "change",
+              "issue",
+              "run",
+              "mirror",
+              "notification"
+            ],
+            "description": "What the item is about"
+          },
+          "kind": {
+            "type": "string",
+            "description": "For a need, the inbox `kind`; for a notification, its `kind`; otherwise `change` or `issue`"
+          },
+          "title": {
+            "type": "string"
+          },
+          "repo": {
+            "description": "`owner/name`, when there is one",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The change, issue or run number"
+          },
+          "state": {
+            "type": "string",
+            "description": "A change or issue state; `open` for a need; `unread` or `read` for a notification"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "stopped",
+                  "failing",
+                  "blocked",
+                  "review",
+                  "handoff",
+                  "assigned",
+                  "mention"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a need: how costly it is to leave"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "review",
+                  "fix",
+                  "retry",
+                  "resume",
+                  "answer"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a need: what to do about it"
+          },
+          "author": {
+            "description": "Who opened it, when known",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "labels": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "A need is always unread; a notification until it is read"
+          },
+          "path": {
+            "type": "string",
+            "description": "Where it is in the web app"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "section",
+          "type",
+          "kind",
+          "title",
+          "repo",
+          "number",
+          "state",
+          "severity",
+          "action",
+          "author",
+          "labels",
+          "note",
+          "unread",
+          "path",
+          "updated_at"
         ]
       },
       "Problem": {

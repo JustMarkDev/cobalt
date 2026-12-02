@@ -91,7 +91,7 @@ async function signUp(input: {
       email: input.email.trim().toLowerCase(),
       password: input.password,
       username: input.handle ?? randomHandle(),
-      callbackURL: input.callbackURL ?? '/dashboard',
+      callbackURL: input.callbackURL ?? '/work',
     })
     if (!error) return current()
     if (error.code !== 'USERNAME_IS_ALREADY_TAKEN' || input.handle)

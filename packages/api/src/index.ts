@@ -30,6 +30,7 @@ import { releaseOps } from './ops/releases'
 import { pipelineOps, triggerOps } from './ops/pipelines'
 import { runnerOps } from './ops/runners'
 import { inboxOps } from './ops/inbox'
+import { workOps } from './ops/work'
 import { accessOps } from './ops/access'
 import { policyRuleOps } from './ops/policy-rules'
 import { integrationOps } from './ops/integrations'
@@ -86,6 +87,7 @@ export const operations: ReadonlyArray<Op> = [
   ...accountOps,
   ...notificationOps,
   ...inboxOps,
+  ...workOps,
   ...releaseOps,
   ...pipelineOps,
   ...triggerOps,

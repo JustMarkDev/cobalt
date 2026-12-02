@@ -307,7 +307,7 @@ function General({ me, org, role, owners }: Context) {
       return
     }
     switchAccount(me, me.handle)
-    void navigate({ to: '/dashboard' })
+    void navigate({ to: '/work' })
   }
 
   return (
@@ -727,7 +727,7 @@ export function NewOrganizationForm({
           params: { handle: r.data.handle, section: 'plan' },
           search: choice,
         })
-      else void navigate({ to: '/dashboard' })
+      else void navigate({ to: '/work' })
       return
     }
     setBusy(false)
@@ -773,7 +773,7 @@ export function NewOrganizationForm({
           type="button"
           variant="ghost"
           size="lg"
-          render={<Link to="/dashboard" />}
+          render={<Link to="/work" />}
           nativeButton={false}
         >
           Cancel

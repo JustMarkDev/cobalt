@@ -124,6 +124,7 @@ function UserMenu() {
 }
 
 const accountOnly = new Set([
+  'work',
   'dashboard',
   'inbox',
   'settings',
@@ -160,12 +161,12 @@ function CommandPalette({
   const commands = React.useMemo<Array<Command>>(
     () => [
       {
-        id: 'dashboard',
-        label: 'Dashboard',
-        hint: 'Your inbox, your repositories and your numbers',
+        id: 'work',
+        label: 'Work',
+        hint: 'What needs you, open work and notifications',
         group: 'Go to',
-        keys: 'g d',
-        run: () => void navigate({ to: '/dashboard' }),
+        keys: 'g w',
+        run: () => void navigate({ to: '/work' }),
       },
       {
         id: 'discover',
@@ -174,14 +175,6 @@ function CommandPalette({
         group: 'Go to',
         keys: 'g e',
         run: () => void navigate({ to: '/discover' }),
-      },
-      {
-        id: 'inbox',
-        label: 'Inbox',
-        hint: 'Reviews, mentions and releases',
-        group: 'Go to',
-        keys: 'g i',
-        run: () => void navigate({ to: '/dashboard' }),
       },
       {
         id: 'settings',
@@ -419,10 +412,7 @@ const publicLinks = [
   { label: 'Discover', to: '/discover' },
   { label: 'Pricing', to: '/pricing' },
 ] as const
-const navLinks = [
-  { label: 'Dashboard', to: '/dashboard' },
-  ...publicLinks,
-] as const
+const navLinks = [{ label: 'Work', to: '/work' }, ...publicLinks] as const
 
 const navItem =
   'relative inline-flex h-9 shrink-0 items-center rounded-lg px-3.5 text-[14.5px] whitespace-nowrap text-muted-foreground focus-ring-inset transition-colors hover:bg-muted hover:text-foreground max-[359px]:px-2.5'
@@ -646,8 +636,8 @@ export function SiteHeader() {
         if (e.key === 'h') void navigate({ to: '/' })
         if (e.key === 'e') void navigate({ to: '/discover' })
         if (!signedInRef.current) return
-        if (e.key === 'd') void navigate({ to: '/dashboard' })
-        if (e.key === 'i') void navigate({ to: '/dashboard' })
+        if (e.key === 'w' || e.key === 'd' || e.key === 'i')
+          void navigate({ to: '/work' })
         if (e.key === 's')
           void navigate({
             to: '/settings/$section',
@@ -751,7 +741,7 @@ export function SiteHeader() {
               pill={desktopPill}
               to={l.to}
               label={l.label}
-              count={l.to === '/dashboard' ? unread : 0}
+              count={l.to === '/work' ? unread : 0}
             />
           ))}
           <NavItem
@@ -813,7 +803,7 @@ export function SiteHeader() {
                 pill={mobilePill}
                 to={l.to}
                 label={l.label}
-                count={l.to === '/dashboard' ? unread : 0}
+                count={l.to === '/work' ? unread : 0}
               />
             ))}
             <NavItem
@@ -851,7 +841,7 @@ const footerColumns: Array<[string, Array<FooterLink>]> = [
       { label: 'Discover', link: { to: '/discover' } },
       { label: 'Compare', link: { to: '/', hash: 'compare' } },
       { label: 'Pricing', link: { to: '/pricing' } },
-      { label: 'Dashboard', link: { to: '/dashboard' } },
+      { label: 'Work', link: { to: '/work' } },
     ],
   ],
   [
@@ -919,7 +909,7 @@ export function SiteFooter() {
         {footerColumns.map(([title, all]) => {
           const links = session
             ? all
-            : all.filter(({ label }) => label !== 'Dashboard')
+            : all.filter(({ label }) => label !== 'Work')
           return (
             <nav key={title} aria-label={title} className="space-y-2">
               <h2 className="text-[13px] font-medium text-muted-foreground">

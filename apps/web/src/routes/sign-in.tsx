@@ -21,8 +21,8 @@ export const Route = createFileRoute('/sign-in')({
 function describe(path: string): string {
   const [pathname] = path.split(/[?#]/)
   const seg = pathname.split('/').filter(Boolean)
-  if (seg[0] === 'dashboard') return 'your dashboard'
-  if (seg[0] === 'inbox') return 'your inbox'
+  if (seg[0] === 'work' || seg[0] === 'dashboard' || seg[0] === 'inbox')
+    return 'your work'
   if (seg[0] === 'new') return 'create a repository'
   if (seg[0] === 'settings') return 'your settings'
   if (seg[0] === 'organizations') return 'your organization'
@@ -41,7 +41,7 @@ function SignIn() {
   const [error, setError] = React.useState<string | null>(null)
   const submitted = React.useRef(false)
 
-  const target = redirect ?? '/dashboard'
+  const target = redirect ?? '/work'
   const go = React.useCallback(
     () => router.history.push(target),
     [router, target],

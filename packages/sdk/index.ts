@@ -2365,6 +2365,57 @@ export type Webhook = {
   version: number
 }
 
+export type WorkCounts = {
+  object: 'work_counts'
+  /** Items that wait on you */
+  needs: number
+  /** Open changes and issues that involve you */
+  everything: number
+  /** Unread notifications */
+  unread: number
+}
+
+export type WorkItem = {
+  object: 'work_item'
+  /** Stable while the item stands. A need keeps its inbox id, a change or issue its `chg_` or `iss_` id, a notification its `ntf_` id */
+  id: string
+  /** `needs`: waits on you. `everything`: open work that involves you. `notifications`: what happened */
+  section: 'needs' | 'everything' | 'notifications'
+  /** What the item is about */
+  type: 'change' | 'issue' | 'run' | 'mirror' | 'notification'
+  /** For a need, the inbox `kind`; for a notification, its `kind`; otherwise `change` or `issue` */
+  kind: string
+  title: string
+  /** `owner/name`, when there is one */
+  repo: string | null
+  /** The change, issue or run number */
+  number: number | null
+  /** A change or issue state; `open` for a need; `unread` or `read` for a notification */
+  state: string
+  /** For a need: how costly it is to leave */
+  severity:
+    | 'stopped'
+    | 'failing'
+    | 'blocked'
+    | 'review'
+    | 'handoff'
+    | 'assigned'
+    | 'mention'
+    | null
+  /** For a need: what to do about it */
+  action: 'open' | 'review' | 'fix' | 'retry' | 'resume' | 'answer' | null
+  /** Who opened it, when known */
+  author: string | null
+  labels: Array<string>
+  note: string | null
+  /** A need is always unread; a notification until it is read */
+  unread: boolean
+  /** Where it is in the web app */
+  path: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
 // ----- Operations
 export interface Operations {
   /** Remove an access rule (`DELETE /repos/{owner}/{repo}/access-rules/{rule}`) */
@@ -5368,6 +5419,49 @@ export interface Operations {
     }
     output: Webhook
   }
+  /** How much is in each part of your queue (`GET /work/counts`) */
+  'work.counts': {
+    input: {
+      /** Only this repository, `owner/name` */
+      repo?: string
+      /** Only this kind of subject */
+      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification'
+      /** Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` */
+      state?: string
+      /** Only work opened by them */
+      author?: string
+      /** Only work with this label */
+      label?: string
+    }
+    output: WorkCounts
+  }
+  /** Your work queue (`GET /work`) */
+  'work.list': {
+    input: {
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+      /** Which part of the queue */
+      section?: 'needs' | 'everything' | 'notifications'
+      /** Only this repository, `owner/name` */
+      repo?: string
+      /** Only this kind of subject */
+      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification'
+      /** Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` */
+      state?: string
+      /** Only work opened by them */
+      author?: string
+      /** Only work with this label */
+      label?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<WorkItem>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
 }
 
 /** The facts about each operation that the client needs at run time. */
@@ -7902,6 +7996,37 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'work.counts': {
+    method: 'GET',
+    path: '/work/counts',
+    query: ['repo', 'type', 'state', 'author', 'label'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'work.list': {
+    method: 'GET',
+    path: '/work',
+    query: [
+      'limit',
+      'cursor',
+      'section',
+      'repo',
+      'type',
+      'state',
+      'author',
+      'label',
+    ],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
 } as const
 
 export interface Client extends Core {
@@ -8958,6 +9083,16 @@ export interface Client extends Core {
         options?: RequestOptions,
       ) => Promise<Operations['webhooks.deliveries.redeliver']['output']>
     }
+  }
+  work: {
+    counts: (
+      input?: Operations['work.counts']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['work.counts']['output']>
+    list: (
+      input?: Operations['work.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['work.list']['output']>
   }
 }
 
