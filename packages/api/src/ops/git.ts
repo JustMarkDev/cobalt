@@ -1,3 +1,4 @@
+import { isForkBranch } from '../forks'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, Raw, defineOp, reply } from '../registry'
@@ -555,7 +556,7 @@ export const gitRefs = defineOp({
   id: 'git.refs',
   summary: 'Branches and tags',
   description:
-    'The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out. `q` keeps the refs whose name contains it.',
+    'The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out, and so are the `fork/` branches that hold changes from forks. `q` keeps the refs whose name contains it.',
   method: 'GET',
   path: '/repos/{owner}/{repo}/git/refs',
   params: repoParams,
@@ -591,7 +592,9 @@ export const gitRefs = defineOp({
         const needle = q.q?.toLowerCase()
         const all: Array<z.infer<typeof S.GitRef>> = [
           ...refs.branches
-            .filter((b) => !branchHidden(hidden, b.name))
+            .filter(
+              (b) => !branchHidden(hidden, b.name) && !isForkBranch(b.name),
+            )
             .map((b) => ({
               object: 'ref' as const,
               kind: 'branch' as const,

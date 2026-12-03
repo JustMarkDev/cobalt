@@ -342,7 +342,15 @@ export const Change = named(
     state: z.enum(['draft', 'open', 'landed', 'abandoned']),
     author: Actor,
     base: z.string(),
-    branch: z.string(),
+    branch: z
+      .string()
+      .describe('Where its commits are: in `head_repo` when set'),
+    head_repo: z
+      .string()
+      .nullable()
+      .describe(
+        'The fork `owner/name` the change comes from; null when it comes from a branch of this repository',
+      ),
     patch_set_count: z.number().int(),
     head: obj({
       patch_set: z.number().int(),

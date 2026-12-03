@@ -36,6 +36,9 @@ type Change = {
   author: ActorRec
   base: string
   branch: string
+  /** A change from a fork: its `owner/name` and its branch there. */
+  headRepoName?: string
+  headBranch?: string
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -412,7 +415,8 @@ export function presentChange(a: {
     state: c.state,
     author: presentActor(c.author),
     base: c.base,
-    branch: c.branch,
+    branch: c.headBranch ?? c.branch,
+    head_repo: c.headRepoName ?? null,
     patch_set_count: c.patchSets.length,
     head: {
       patch_set: head.n,

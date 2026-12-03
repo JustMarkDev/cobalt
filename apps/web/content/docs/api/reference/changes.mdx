@@ -117,7 +117,7 @@ ratelimit: "read";r=1193;t=60
 
 **Create a change from a branch**
 
-Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged.
+Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged. With `head_repo`, the branch is in a fork: its commits are copied here, reading this repository is enough, and the fork’s branch is never changed or deleted. Pipeline jobs are never given secret values, so a change from a fork cannot reach this repository’s secrets.
 
 | About      |                         |
 | ---------- | ----------------------- |
@@ -143,16 +143,17 @@ Naturally idempotent: asking again for a branch that already has an open change 
 
 **Request body**
 
-| Member        | Type                            | Notes                                                                                                                         |
-| ------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `branch`      | string (at least 1)             | Required.                                                                                                                     |
-| `base`        | string                          |                                                                                                                               |
-| `title`       | string (up to 300 characters)   |                                                                                                                               |
-| `description` | string (up to 65536 characters) |                                                                                                                               |
-| `draft`       | boolean                         |                                                                                                                               |
-| `sha`         | string (pattern)                |                                                                                                                               |
-| `message`     | string (up to 65536 characters) | The head commit's message. A `Run-Id:` trailer in it names the run that made the commit, when the token is not that run's own |
-| `addresses`   | array of object                 | When this adds a patch set: the review threads it answers, marked in the same write                                           |
+| Member        | Type                            | Notes                                                                                                                              |
+| ------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `branch`      | string (at least 1)             | Required.                                                                                                                          |
+| `head_repo`   | string (pattern)                | A fork of this repository (`owner/name`) that `branch` is in. You need to be able to push to the fork, and to read this repository |
+| `base`        | string                          |                                                                                                                                    |
+| `title`       | string (up to 300 characters)   |                                                                                                                                    |
+| `description` | string (up to 65536 characters) |                                                                                                                                    |
+| `draft`       | boolean                         |                                                                                                                                    |
+| `sha`         | string (pattern)                |                                                                                                                                    |
+| `message`     | string (up to 65536 characters) | The head commit's message. A `Run-Id:` trailer in it names the run that made the commit, when the token is not that run's own      |
+| `addresses`   | array of object                 | When this adds a patch set: the review threads it answers, marked in the same write                                                |
 
 **Errors**
 
@@ -197,6 +198,7 @@ ratelimit: "write";r=113;t=60
   },
   "base": "main",
   "branch": "fix/trailing-dot-refs",
+  "head_repo": null,
   "patch_set_count": 1,
   "head": {
     "patch_set": 1,
@@ -329,6 +331,7 @@ ratelimit: "read";r=1192;t=60
   },
   "base": "main",
   "branch": "neg-cache",
+  "head_repo": null,
   "patch_set_count": 3,
   "head": {
     "patch_set": 3,
@@ -496,6 +499,7 @@ ratelimit: "write";r=114;t=60
   },
   "base": "main",
   "branch": "win-paths",
+  "head_repo": null,
   "patch_set_count": 3,
   "head": {
     "patch_set": 3,
@@ -639,6 +643,7 @@ ratelimit: "write";r=111;t=60
   },
   "base": "main",
   "branch": "doctor-stats",
+  "head_repo": null,
   "patch_set_count": 1,
   "head": {
     "patch_set": 1,
@@ -2016,6 +2021,7 @@ ratelimit: "write";r=119;t=60
   },
   "base": "main",
   "branch": "step-1",
+  "head_repo": null,
   "patch_set_count": 1,
   "head": {
     "patch_set": 1,
@@ -2672,6 +2678,7 @@ ratelimit: "write";r=112;t=60
   },
   "base": "main",
   "branch": "doctor-stats",
+  "head_repo": null,
   "patch_set_count": 1,
   "head": {
     "patch_set": 1,
@@ -2805,6 +2812,7 @@ ratelimit: "write";r=110;t=60
   },
   "base": "main",
   "branch": "doctor-stats",
+  "head_repo": null,
   "patch_set_count": 1,
   "head": {
     "patch_set": 1,

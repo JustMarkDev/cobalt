@@ -129,7 +129,10 @@ export type Change = {
   state: 'draft' | 'open' | 'landed' | 'abandoned'
   author: Actor
   base: string
+  /** Where its commits are: in `head_repo` when set */
   branch: string
+  /** The fork `owner/name` the change comes from; null when it comes from a branch of this repository */
+  head_repo: string | null
   patch_set_count: number
   head: {
     patch_set: number
@@ -2815,6 +2818,8 @@ export interface Operations {
       repo: string
       body: {
         branch: string
+        /** A fork of this repository (`owner/name`) that `branch` is in. You need to be able to push to the fork, and to read this repository */
+        head_repo?: string
         base?: string
         title?: string
         description?: string

@@ -1302,3 +1302,13 @@ export const detachFork = mutation({
     )
   },
 })
+
+export const networkOf = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p)
+    return out(repo.networkRoot ?? repo._id)
+  },
+})

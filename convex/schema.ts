@@ -481,6 +481,10 @@ export default defineSchema({
     author: actorRef,
     base: v.string(),
     branch: v.string(),
+    /** A change from a fork: the fork, its `owner/name`, and its branch there. */
+    headRepoId: v.optional(v.id('repos')),
+    headRepoName: v.optional(v.string()),
+    headBranch: v.optional(v.string()),
     stackId: v.union(v.null(), v.string()),
     labels: v.array(v.string()),
     mirrors: v.array(
@@ -507,6 +511,7 @@ export default defineSchema({
     ])
     .index('by_repoId_and_branch', ['repoId', 'branch'])
     .index('by_repoId_and_stackId', ['repoId', 'stackId'])
+    .index('by_headRepoId_and_headBranch', ['headRepoId', 'headBranch'])
     .index('by_publicId', ['publicId'])
     .searchIndex('search_text', {
       searchField: 'text',

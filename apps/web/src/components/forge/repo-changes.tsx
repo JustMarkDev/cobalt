@@ -146,6 +146,7 @@ function Row({
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{c.title}</span>
             {c.state === 'draft' && <Chip>Draft</Chip>}
+            {c.fromRepo && <Chip tone="info">from {c.fromRepo}</Chip>}
             {c.mirror && (
               <Chip>
                 {hostName[c.mirror.host]}
@@ -813,7 +814,8 @@ function ChangeDetail({
               <span>{change.when}</span>
               <span className="font-mono text-xs">#{change.id}</span>
               <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">
-                {api.base} ← {api.branch}
+                {api.base} ←{' '}
+                {api.head_repo ? `${api.head_repo}:${api.branch}` : api.branch}
               </span>
               {change.stack && (
                 <span>

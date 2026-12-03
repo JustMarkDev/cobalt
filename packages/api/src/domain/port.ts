@@ -1202,11 +1202,19 @@ export interface DomainPort {
       message?: string
       addresses?: Array<{ comment: string; note?: string }>
       dry_run?: boolean
+      /**
+       * A change from a fork: its branch there. `branch` is then where its
+       * commits were copied in this repository, and the caller only needs to
+       * read this repository.
+       */
+      fromFork?: { repo: string; branch: string }
     },
   ) => Promise<{
     change: Out<typeof S.Change>
     outcome: 'created' | 'patch_set_added' | 'unchanged'
   }>
+  /** The id of the root of a repository's fork network (its own for a root). */
+  networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (
     owner: string,
     name: string,

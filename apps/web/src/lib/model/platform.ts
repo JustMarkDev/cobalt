@@ -29,6 +29,8 @@ export type Finding = {
 export type ChangeItem = {
   id: string
   title: string
+  /** The fork it comes from, `owner/name` */
+  fromRepo?: string
   author: Author
   state: 'open' | 'landed' | 'draft' | 'abandoned'
   stack?: { index: number; of: number }

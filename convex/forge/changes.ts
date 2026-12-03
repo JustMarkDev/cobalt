@@ -589,12 +589,26 @@ export const create = mutation({
     ),
     /** What the branch changes against its base, read from git by the API. */
     stats: v.optional(fileStatsValidator),
+    /** A change from a fork, whose branch the API copied to `branch` here. */
+    fromFork: v.optional(v.object({ repo: v.string(), branch: v.string() })),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
-    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    // From a fork, reading this repository is enough: that is how people
+    // outside it propose changes.
+    const repo = await resolve(
+      ctx,
+      a.owner,
+      a.name,
+      p,
+      a.fromFork ? 'read' : 'write',
+    )
+    const [forkOwner = '', forkName = ''] = (a.fromFork?.repo ?? '').split('/')
+    const fork = a.fromFork
+      ? await resolve(ctx, forkOwner, forkName, p, 'write')
+      : null
     assertMayContribute(repo, p, 'change')
     const real = a.stats && a.sha ? filesOfStats(a.stats, a.sha) : undefined
     await assertMayTouch(ctx, repo, p, a.branch, [])
@@ -642,12 +656,19 @@ export const create = mutation({
     const rec: ChangeRec = {
       id: newId('change', at),
       number: c.nextNumber,
-      title: changeTitle(a.title, a.message, a.branch),
+      title: changeTitle(a.title, a.message, a.fromFork?.branch ?? a.branch),
       description: a.description ?? '',
       state: a.draft ? 'draft' : 'open',
       author: by,
       base: a.base ?? repo.defaultBranch,
       branch: a.branch,
+      ...(fork && a.fromFork
+        ? {
+            headRepo: fork._id,
+            headRepoName: `${fork.owner}/${fork.name}`,
+            headBranch: a.fromFork.branch,
+          }
+        : {}),
       patchSets: [
         {
           n: 1,
@@ -2867,5 +2888,40 @@ export const setPatchSetSha = mutation({
     const k = await counters(ctx, found.repo)
     await ctx.db.patch('repoCounters', k._id, { changeRev: k.changeRev + 1 })
     return out(true)
+  },
+})
+
+/**
+ * Open changes whose commits come from a fork's branch, for the API to copy
+ * a push to that branch into each repository the changes are proposed to.
+ */
+export const fromFork = query({
+  args: { storeId: v.string(), branch: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const fork = await ctx.db
+      .query('repos')
+      .withIndex('by_storeId', (q) => q.eq('storeId', a.storeId))
+      .unique()
+    if (!fork) return out([])
+    const rows = await ctx.db
+      .query('changes')
+      .withIndex('by_headRepoId_and_headBranch', (q) =>
+        q.eq('headRepoId', fork._id).eq('headBranch', a.branch),
+      )
+      .take(100)
+    const out_ = []
+    for (const c of rows) {
+      if (c.state !== 'open' && c.state !== 'draft') continue
+      const repo = await ctx.db.get('repos', c.repoId)
+      if (repo)
+        out_.push({
+          repo: `${repo.owner}/${repo.name}`,
+          storeId: repo.storeId,
+          branch: c.branch,
+        })
+    }
+    return out(out_)
   },
 })

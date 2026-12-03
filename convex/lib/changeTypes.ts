@@ -53,6 +53,10 @@ export type ChangeRec = {
   author: ActorRec
   base: string
   branch: string
+  /** A change from a fork: the fork's id, `owner/name` and its branch there. */
+  headRepo?: string
+  headRepoName?: string
+  headBranch?: string
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>

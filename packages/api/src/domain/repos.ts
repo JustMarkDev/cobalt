@@ -231,6 +231,11 @@ export abstract class DomainRepos extends DomainAccounts {
     }
   }
 
+  async networkOf(owner: string, name: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    return repo.networkRoot ?? repo.id
+  }
+
   async forkParent(owner: string, name: string, p: Principal) {
     const repo = this.resolve(owner, name, p, 'write')
     const parent = repo.forkedFrom

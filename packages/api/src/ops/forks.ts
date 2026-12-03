@@ -147,8 +147,8 @@ export const syncFork = defineOp({
             'Syncing needs git storage, which is not set up here.',
           )
         const [theirs, mine] = await Promise.all([
-          git.head(parent.full, branch),
-          git.head(fork, branch),
+          git.head(parent.full, branch).catch(() => null),
+          git.head(fork, branch).catch(() => null),
         ])
         if (!theirs)
           throw apiError('not_found', `${parent.full} has no branch ${branch}.`)

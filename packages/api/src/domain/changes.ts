@@ -322,9 +322,15 @@ export abstract class DomainChanges extends DomainIssues {
       message?: string
       addresses?: Array<{ comment: string; note?: string }>
       dry_run?: boolean
+      fromFork?: { repo: string; branch: string }
     },
   ) {
-    const repo = this.resolve(owner, name, p, 'write')
+    // From a fork, reading this repository is enough: that is how people
+    // outside it propose changes.
+    const repo = this.resolve(owner, name, p, body.fromFork ? 'read' : 'write')
+    const fork = body.fromFork
+      ? this.resolve(...(body.fromFork.repo.split('/') as [string, string]), p)
+      : null
     this.assertMayContribute(repo, p!, 'change')
     this.assertMayTouch(repo, p, body.branch, [])
     const by = this.asActor(p!)
@@ -420,6 +426,13 @@ export abstract class DomainChanges extends DomainIssues {
       author: by,
       base: body.base ?? repo.defaultBranch,
       branch: body.branch,
+      ...(fork && body.fromFork
+        ? {
+            headRepo: fork.id,
+            headRepoName: `${fork.owner}/${fork.name}`,
+            headBranch: body.fromFork.branch,
+          }
+        : {}),
       patchSets: [],
       reviews: [],
       findings: [],

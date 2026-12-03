@@ -171,6 +171,13 @@ export async function hydrate(
     author: doc.author,
     base: doc.base,
     branch: doc.branch,
+    ...(doc.headRepoId
+      ? {
+          headRepo: doc.headRepoId,
+          headRepoName: doc.headRepoName,
+          headBranch: doc.headBranch,
+        }
+      : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
     reviews: lists.review as Array<ReviewRec>,
     findings: lists.finding as Array<FindingRec>,
@@ -275,6 +282,13 @@ function changeFields(rec: ChangeRec) {
     author: rec.author,
     base: rec.base,
     branch: rec.branch,
+    ...(rec.headRepo
+      ? {
+          headRepoId: rec.headRepo as Id<'repos'>,
+          headRepoName: rec.headRepoName,
+          headBranch: rec.headBranch,
+        }
+      : {}),
     stackId: rec.stackId,
     labels: rec.labels,
     mirrors: rec.mirrors,

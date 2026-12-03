@@ -17,6 +17,9 @@ import {
   repoParams,
   repoTopic,
 } from './common'
+import { apiError } from '../problem'
+import type { DomainPort } from '../domain/port'
+import type { Principal } from '../auth'
 
 const write = {
   auth: 'required' as const,
@@ -149,12 +152,81 @@ export const getChange = defineOp({
     }),
 })
 
+/**
+ * Where a change from a fork lives in this repository: its commits are copied
+ * here, to a branch named after the fork, so reviews, checks and landing work
+ * as for any change. The fork's own branch is never touched.
+ */
+async function forkBranch(
+  d: DomainPort,
+  at: { owner: string; repo: string },
+  p: Principal | null,
+  headRepo: string,
+  branch: string,
+  dry: boolean,
+) {
+  const [fo = '', fn = ''] = headRepo.split('/')
+  const [base, fork] = await Promise.all([
+    d.getRepo(at.owner, at.repo, p),
+    d.getRepo(fo, fn, p),
+  ])
+  if (fork.id === base.id)
+    throw apiError(
+      'invalid_request',
+      'head_repo is this repository; leave it out.',
+      {
+        errors: [
+          {
+            pointer: '/body/head_repo',
+            code: 'same_repo',
+            message: 'Leave it out for a branch here.',
+          },
+        ],
+      },
+    )
+  const [mine, theirs] = await Promise.all([
+    d.networkOf(fo, fn, p),
+    d.networkOf(at.owner, at.repo, p),
+  ])
+  if (mine !== theirs)
+    throw apiError(
+      'invalid_request',
+      `${fork.full_name} is not a fork of ${base.full_name}.`,
+      {
+        errors: [
+          {
+            pointer: '/body/head_repo',
+            code: 'not_a_fork',
+            message: 'Name a fork in the same network.',
+          },
+        ],
+      },
+    )
+  // Only someone who can push to the fork proposes its branches.
+  await d.repoAccess(fo, fn, p, 'write')
+  const git = d.svc.git
+  if (!git.head || !git.syncBranch)
+    throw apiError(
+      'backend_unavailable',
+      'Changes from forks need git storage, which is not set up here.',
+    )
+  const sha = await git.head(fork.full_name, branch).catch(() => null)
+  if (!sha)
+    throw apiError('not_found', `${fork.full_name} has no branch ${branch}.`)
+  const mirror = `fork/${fork.id}/${branch}`
+  if (!dry) {
+    const old = await git.head(base.full_name, mirror).catch(() => null)
+    await git.syncBranch(fork.full_name, base.full_name, mirror, old, sha)
+  }
+  return { fork: fork.full_name, mirror, sha }
+}
+
 export const createChange = defineOp({
   ...write,
   id: 'changes.create',
   summary: 'Create a change from a branch',
   description:
-    'Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged.',
+    'Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged. With `head_repo`, the branch is in a fork: its commits are copied here, reading this repository is enough, and the fork\u2019s branch is never changed or deleted. Pipeline jobs are never given secret values, so a change from a fork cannot reach this repository\u2019s secrets.',
   tags: ['changes'],
   method: 'POST',
   path: '/repos/{owner}/{repo}/changes',
@@ -163,6 +235,13 @@ export const createChange = defineOp({
   idempotent: true,
   body: z.strictObject({
     branch: z.string().min(1),
+    head_repo: z
+      .string()
+      .regex(/^[^/\s]+\/[^/\s]+$/)
+      .optional()
+      .describe(
+        'A fork of this repository (`owner/name`) that `branch` is in. You need to be able to push to the fork, and to read this repository',
+      ),
     base: z.string().optional(),
     title: z.string().max(300).optional(),
     description: z.string().max(65536).optional(),
@@ -197,12 +276,39 @@ export const createChange = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      const r = yield* run((d) =>
-        d.createChange(ctx.params.owner, ctx.params.repo, ctx.principal, {
-          ...ctx.body,
-          dry_run: ctx.dryRun,
-        }),
-      )
+      const { head_repo, ...body } = ctx.body
+      const r = yield* run(async (d) => {
+        if (!head_repo)
+          return d.createChange(
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.principal,
+            {
+              ...body,
+              dry_run: ctx.dryRun,
+            },
+          )
+        const from = await forkBranch(
+          d,
+          ctx.params,
+          ctx.principal,
+          head_repo,
+          body.branch,
+          ctx.dryRun,
+        )
+        return d.createChange(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.principal,
+          {
+            ...body,
+            branch: from.mirror,
+            sha: from.sha,
+            fromFork: { repo: from.fork, branch: body.branch },
+            dry_run: ctx.dryRun,
+          },
+        )
+      })
       return reply(r.change, {
         status: r.outcome === 'created' ? 201 : 200,
         headers: {

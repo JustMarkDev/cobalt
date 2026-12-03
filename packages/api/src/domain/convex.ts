@@ -376,6 +376,8 @@ export class ConvexDomain implements DomainPort {
 
   listForks: Port['listForks'] = (owner, name, p, q) =>
     this.q('repos:listForks', { owner, name, ...q, at: this.now() }, p)
+  networkOf: Port['networkOf'] = (owner, name, p) =>
+    this.q('repos:networkOf', { owner, name }, p)
   forkParent: Port['forkParent'] = (owner, name, p) =>
     this.q('repos:forkParent', { owner, name }, p)
   detachFork: Port['detachFork'] = (owner, name, p, dry) =>
@@ -894,10 +896,15 @@ export class ConvexDomain implements DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    body: { branch: string; base?: string; sha?: string },
+    body: { branch: string; base?: string; sha?: string; fromFork?: unknown },
   ) {
     try {
-      const full = await this.repoAccess(owner, name, p, 'write')
+      const full = await this.repoAccess(
+        owner,
+        name,
+        p,
+        body.fromFork ? 'read' : 'write',
+      )
       const base =
         body.base ??
         (
@@ -2065,6 +2072,43 @@ export class ConvexDomain implements DomainPort {
           ...(stats ? { stats } : {}),
         },
         'system',
+      )
+      if (branch && !deleted) await this.pushToForkChanges(at, branch, u.after)
+    }
+  }
+
+  /**
+   * A push to a fork's branch that changes elsewhere come from: copy it to
+   * each repository they are proposed to, where it is their next patch set.
+   */
+  private async pushToForkChanges(
+    at: { full: string; storeId: string; by?: string },
+    branch: string,
+    sha: string,
+  ) {
+    if (!this.svc.git.syncBranch || !this.svc.git.head) return
+    const into = await run<
+      Array<{ repo: string; storeId: string; branch: string }>
+    >(
+      this.call,
+      'query',
+      'forge/changes:fromFork',
+      { storeId: at.storeId, branch },
+      'system',
+    ).catch(() => [])
+    for (const c of into) {
+      const old = await this.svc.git.head(c.repo, c.branch).catch(() => null)
+      if (old === sha) continue
+      await this.svc.git.syncBranch(at.full, c.repo, c.branch, old, sha)
+      await this.recordPushes(
+        { full: c.repo, storeId: c.storeId, ...(at.by ? { by: at.by } : {}) },
+        [
+          {
+            ref: `refs/heads/${c.branch}`,
+            before: old ?? '0'.repeat(40),
+            after: sha,
+          },
+        ],
       )
     }
   }

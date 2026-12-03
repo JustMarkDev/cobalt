@@ -13,7 +13,7 @@ import type { Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
 import { Field, Input, Textarea } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
-import { useMe } from '~/lib/auth/accounts'
+import { manages, useAccounts, useMe } from '~/lib/auth/accounts'
 import { useOp, useWrite } from '~/lib/forge'
 
 type At = { owner: string; repo: string; number: string }
@@ -35,16 +35,62 @@ export function NewChangeForm({
   repo: Repo
   onCancel: () => void
 }) {
+  const here = `${repo.owner}/${repo.name}`
+  const { accounts } = useAccounts()
+  const mine = new Set(accounts.filter((a) => manages(a)).map((a) => a.handle))
+  const forks = useOp('repos.forks.list', {
+    owner: repo.owner,
+    repo: repo.name,
+    limit: 100,
+  }).data.filter((f) => mine.has(f.owner))
+  const [source, setSource] = React.useState(here)
+  const sources = [here, ...forks.map((f) => f.full_name)]
+  return (
+    <ChangeFormFrom
+      key={source}
+      repo={repo}
+      source={source}
+      sources={sources}
+      onSource={setSource}
+      onCancel={onCancel}
+    />
+  )
+}
+
+function ChangeFormFrom({
+  repo,
+  source,
+  sources,
+  onSource,
+  onCancel,
+}: {
+  repo: Repo
+  source: string
+  sources: Array<string>
+  onSource: (s: string) => void
+  onCancel: () => void
+}) {
   const write = useWrite()
   const navigate = useNavigate()
+  const here = `${repo.owner}/${repo.name}`
+  const fromFork = source !== here
+  const [so = '', sn = ''] = source.split('/')
   const meta = useOp('repos.get', { owner: repo.owner, repo: repo.name })
-  const branches = useOp('git.refs', {
+  const targets = useOp('git.refs', {
     owner: repo.owner,
     repo: repo.name,
     kind: 'branch',
     limit: 200,
   }).data
-  const others = branches.filter((b) => b.name !== meta.default_branch)
+  const theirs = useOp('git.refs', {
+    owner: so,
+    repo: sn,
+    kind: 'branch',
+    limit: 200,
+  }).data
+  const others = fromFork
+    ? theirs
+    : theirs.filter((b) => b.name !== meta.default_branch)
   const [branch, setBranch] = React.useState(others[0]?.name ?? '')
   const [base, setBase] = React.useState(meta.default_branch)
   const [title, setTitle] = React.useState('')
@@ -52,14 +98,40 @@ export function NewChangeForm({
   const [draft, setDraft] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
+  const sourcePicker = sources.length > 1 && (
+    <Field
+      label="From repository"
+      hint="This one, or a fork of it you can push to."
+    >
+      <Select
+        aria-label="From repository"
+        value={source}
+        onValueChange={onSource}
+      >
+        {sources.map((s) => (
+          <SelectItem key={s} value={s}>
+            {s}
+          </SelectItem>
+        ))}
+      </Select>
+    </Field>
+  )
   if (others.length === 0)
     return (
       <Panel className="space-y-3 p-4">
         <h3 className="text-sm font-medium">New change</h3>
+        {sourcePicker}
         <p className="text-sm text-muted-foreground">
-          A change starts from a branch, and this repository has only{' '}
-          <code className="font-mono text-xs">{meta.default_branch}</code>. Push
-          a branch, or edit a file in the code tab and commit it to a new
+          A change starts from a branch, and {source} has{' '}
+          {fromFork ? (
+            'none'
+          ) : (
+            <>
+              only{' '}
+              <code className="font-mono text-xs">{meta.default_branch}</code>
+            </>
+          )}
+          . Push a branch, or edit a file in the code tab and commit it to a new
           branch, then come back.
         </p>
         <Button variant="outline" size="sm" onClick={onCancel}>
@@ -75,7 +147,7 @@ export function NewChangeForm({
         onSubmit={(e) => {
           e.preventDefault()
           if (busy) return
-          if (branch === base) {
+          if (!fromFork && branch === base) {
             setError('Pick a branch other than the one it lands on.')
             return
           }
@@ -87,6 +159,7 @@ export function NewChangeForm({
             body: {
               branch,
               base,
+              ...(fromFork ? { head_repo: source } : {}),
               ...(title.trim() ? { title: title.trim() } : {}),
               ...(description.trim() ? { description } : {}),
               draft,
@@ -103,8 +176,9 @@ export function NewChangeForm({
         }}
       >
         <h3 className="text-sm font-medium">New change</h3>
+        {sourcePicker}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="From branch">
+          <Field label={fromFork ? `Branch of ${source}` : 'From branch'}>
             <Select
               aria-label="From branch"
               value={branch}
@@ -117,9 +191,9 @@ export function NewChangeForm({
               ))}
             </Select>
           </Field>
-          <Field label="Lands on">
+          <Field label={`Lands on, in ${here}`}>
             <Select aria-label="Lands on" value={base} onValueChange={setBase}>
-              {branches.map((b) => (
+              {targets.map((b) => (
                 <SelectItem key={b.name} value={b.name}>
                   {b.name}
                 </SelectItem>

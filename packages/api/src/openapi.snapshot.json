@@ -12331,7 +12331,7 @@
       "post": {
         "operationId": "changes.create",
         "summary": "Create a change from a branch",
-        "description": "Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged.",
+        "description": "Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged. With `head_repo`, the branch is in a fork: its commits are copied here, reading this repository is enough, and the fork’s branch is never changed or deleted. Pipeline jobs are never given secret values, so a change from a fork cannot reach this repository’s secrets.",
         "tags": [
           "changes"
         ],
@@ -12374,6 +12374,11 @@
                   "branch": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "head_repo": {
+                    "description": "A fork of this repository (`owner/name`) that `branch` is in. You need to be able to push to the fork, and to read this repository",
+                    "type": "string",
+                    "pattern": "^[^/\\s]+\\/[^/\\s]+$"
                   },
                   "base": {
                     "type": "string"
@@ -15270,7 +15275,7 @@
       "get": {
         "operationId": "git.refs",
         "summary": "Branches and tags",
-        "description": "The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out. `q` keeps the refs whose name contains it.",
+        "description": "The default branch first, then branches by name, then tags by name. Each names the commit it points at. A branch an access rule hides from you is left out, and so are the `fork/` branches that hold changes from forks. `q` keeps the refs whose name contains it.",
         "tags": [
           "git"
         ],
@@ -35205,7 +35210,15 @@
             "type": "string"
           },
           "branch": {
-            "type": "string"
+            "type": "string",
+            "description": "Where its commits are: in `head_repo` when set"
+          },
+          "head_repo": {
+            "description": "The fork `owner/name` the change comes from; null when it comes from a branch of this repository",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "patch_set_count": {
             "type": "integer",
@@ -35609,6 +35622,7 @@
           "author",
           "base",
           "branch",
+          "head_repo",
           "patch_set_count",
           "head",
           "stack",
