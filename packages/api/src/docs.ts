@@ -1043,6 +1043,14 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('ssh_keys.public', 'GET', '/accounts/dana/keys')
     await call('ssh_keys.delete', 'DELETE', `/user/keys/${key.id}`)
     await call('security_log.list', 'GET', '/user/security-log?limit=5')
+    await call('repos.fork', 'POST', `${R}/forks`, {
+      body: { owner: 'northwind', name: 'gitfs' },
+    })
+    await call('repos.forks.list', 'GET', `${R}/forks`)
+    await call('repos.forks.sync', 'POST', '/repos/northwind/gitfs/fork/sync', {
+      body: {},
+    })
+    await call('repos.detach', 'POST', '/repos/northwind/gitfs/fork/detach')
     await call('milestones.create', 'POST', `${R}/milestones`, {
       body: { title: 'v1.0', due_on: '2027-01-15' },
     })

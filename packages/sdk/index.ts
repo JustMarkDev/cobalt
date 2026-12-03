@@ -639,6 +639,17 @@ export type Finding = {
   created_at: string
 }
 
+export type ForkSync = {
+  object: 'fork_sync'
+  branch: string
+  /** The `owner/name` it was synced from */
+  parent: string
+  /** Where the fork's branch was; null when it had none */
+  before: string | null
+  after: string | null
+  outcome: 'updated' | 'unchanged'
+}
+
 export type GitBlame = {
   object: 'blame'
   path: string
@@ -1960,6 +1971,10 @@ export type Repo = {
   /** Stars in the last 24 hours */
   stars_today: number
   forks: number
+  /** Whether it was forked from another repository */
+  fork: boolean
+  /** The `owner/name` it was forked from. Null when it is not a fork or the parent is private. A fork whose parent is deleted, or that is detached, stands alone */
+  parent: string | null
   /** Where the code is developed when this repository mirrors it. Null when it lives here */
   upstream: {
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea'
@@ -4916,6 +4931,58 @@ export interface Operations {
     }
     output: void
   }
+  /** Stop being a fork (`POST /repos/{owner}/{repo}/fork/detach`) */
+  'repos.detach': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: Repo
+  }
+  /** Fork a repository (`POST /repos/{owner}/{repo}/forks`) */
+  'repos.fork': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** Account handle. Default: the account you act as */
+        owner?: string
+        /** Default: the parent's name */
+        name?: string
+        /** Default: the parent's */
+        visibility?: 'public' | 'private'
+      }
+    }
+    output: Repo
+  }
+  /** Forks of a repository (`GET /repos/{owner}/{repo}/forks`) */
+  'repos.forks.list': {
+    input: {
+      owner: string
+      repo: string
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Repo>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Bring a fork's branch up to its parent's (`POST /repos/{owner}/{repo}/fork/sync`) */
+  'repos.forks.sync': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        branch?: string
+      }
+    }
+    output: ForkSync
+  }
   /** One repository (`GET /repos/{owner}/{repo}`) */
   'repos.get': {
     input: {
@@ -7753,6 +7820,50 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'destructive',
   },
+  'repos.detach': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/fork/detach',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'destructive',
+  },
+  'repos.fork': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/forks',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repos.forks.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/forks',
+    query: ['limit', 'cursor'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'repos.forks.sync': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/fork/sync',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'repos.get': {
     method: 'GET',
     path: '/repos/{owner}/{repo}',
@@ -9381,6 +9492,14 @@ export interface Client extends Core {
       input: Operations['repos.delete']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.delete']['output']>
+    detach: (
+      input: Operations['repos.detach']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repos.detach']['output']>
+    fork: (
+      input: Operations['repos.fork']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repos.fork']['output']>
     get: (
       input: Operations['repos.get']['input'],
       options?: RequestOptions,
@@ -9413,6 +9532,16 @@ export interface Client extends Core {
       input: Operations['repos.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.update']['output']>
+    forks: {
+      list: (
+        input: Operations['repos.forks.list']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.forks.list']['output']>
+      sync: (
+        input: Operations['repos.forks.sync']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.forks.sync']['output']>
+    }
     provider: {
       adopt: (
         input: Operations['repos.provider.adopt']['input'],

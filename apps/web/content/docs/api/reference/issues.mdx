@@ -1297,8 +1297,8 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.1.1.0-Fo5kJPZtZazuIpIR"
-ratelimit: "read";r=1196;t=60
+etag: W/"rep_01m3kkw4m0zvf3zfc9.1.1.1-x2r-PLMP2JjVQMfY"
+ratelimit: "read";r=1195;t=60
 ```
 
 ```json
@@ -1307,7 +1307,7 @@ ratelimit: "read";r=1196;t=60
   "data": [
     {
       "object": "milestone",
-      "id": "mst_01m6tq6r80rnn4pa92",
+      "id": "mst_01m6tq6r80kxpf43jm",
       "number": 1,
       "title": "v1.0",
       "description": "",
@@ -1379,13 +1379,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=116;t=60
+ratelimit: "write";r=113;t=60
 ```
 
 ```json
 {
   "object": "milestone",
-  "id": "mst_01m6tq6r80rnn4pa92",
+  "id": "mst_01m6tq6r80kxpf43jm",
   "number": 1,
   "title": "v1.0",
   "description": "",
@@ -1444,7 +1444,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=114;t=60
+ratelimit: "write";r=111;t=60
 ```
 
 ### `milestones.get`
@@ -1482,14 +1482,14 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
 
 ```http
 HTTP/1.1 200
-etag: W/"iGYr-5zcWtGWTAI-"
-ratelimit: "read";r=1195;t=60
+etag: W/"A2o7nkvXMgQv4sFJ"
+ratelimit: "read";r=1194;t=60
 ```
 
 ```json
 {
   "object": "milestone",
-  "id": "mst_01m6tq6r80rnn4pa92",
+  "id": "mst_01m6tq6r80kxpf43jm",
   "number": 1,
   "title": "v1.0",
   "description": "The first stable release.",
@@ -1559,13 +1559,13 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=115;t=60
+ratelimit: "write";r=112;t=60
 ```
 
 ```json
 {
   "object": "milestone",
-  "id": "mst_01m6tq6r80rnn4pa92",
+  "id": "mst_01m6tq6r80kxpf43jm",
   "number": 1,
   "title": "v1.0",
   "description": "The first stable release.",

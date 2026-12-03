@@ -361,6 +361,8 @@ function build(id: string): Array<Built> {
 type Written = {
   branches: Map<string, string>
   commits: Map<string, Built>
+  /** A fork's sample history is its source's. */
+  base?: string
 }
 export type FakeWrites = Map<string, Written>
 const sharedWrites: FakeWrites = new Map()
@@ -379,15 +381,27 @@ function writtenOf(ws: FakeWrites, id: string): Written {
 }
 
 function bySha(ws: FakeWrites, id: string, sha: string): Built | undefined {
+  const w = writtenOf(ws, id)
   return (
-    writtenOf(ws, id).commits.get(sha) ??
-    build(id).find((c) => c.info.sha === sha)
+    w.commits.get(sha) ?? build(w.base ?? id).find((c) => c.info.sha === sha)
   )
 }
 
+/** Copy one fake repository into a new one, as a fork does. */
+export function copyFakeRepo(ws: FakeWrites, from: string, to: string) {
+  // An empty repository copies as an empty one.
+  if (!ws.has(from) && !history(from)) return
+  const w = writtenOf(ws, from)
+  ws.set(to, {
+    branches: new Map(w.branches),
+    commits: new Map(w.commits),
+    base: w.base ?? from,
+  })
+}
+
 function resolve(ws: FakeWrites, id: string, ref?: string): Built {
-  const commits = build(id)
   const w = writtenOf(ws, id)
+  const commits = build(w.base ?? id)
   const branch = w.branches.get(ref ?? 'main')
   const found =
     (branch ? bySha(ws, id, branch) : undefined) ??
@@ -663,10 +677,25 @@ export const fakeReadCache = createReadCache()
  * A fake git store of its own: what is written to it is not seen by any
  * other, so each test API starts from the sample history.
  */
-export function fakeGitStore(): (id: string) => GitRepo {
+export function fakeGitStore(): ((id: string) => GitRepo) & {
+  copy: (from: string, to: string) => void
+  setBranch: (from: string, to: string, branch: string, sha: string) => void
+} {
   const ws: FakeWrites = new Map()
   const cache = createReadCache()
-  return (id) => cache.wrap(id, guarded(fakeRepo(id, ws)))
+  return Object.assign(
+    (id: string) => cache.wrap(id, guarded(fakeRepo(id, ws))),
+    {
+      copy: (from: string, to: string) => copyFakeRepo(ws, from, to),
+      setBranch: (from: string, to: string, branch: string, sha: string) => {
+        const src = writtenOf(ws, from)
+        const dst = writtenOf(ws, to)
+        for (const [k, c] of src.commits) dst.commits.set(k, c)
+        dst.branches.set(branch, sha)
+        cache.invalidate(to)
+      },
+    },
+  )
 }
 
 export function getFakeGitRepo(id: string): GitRepo {

@@ -81,7 +81,11 @@ export function createConvexApi(o: ConvexApiOptions) {
       transport: new HttpTransport(o.allowPrivateWebhooks ?? false),
       allowPrivate: o.allowPrivateWebhooks ?? false,
     }),
-    git: new StoreGit(undefined, codeStorageStores()),
+    git: new StoreGit(
+      undefined,
+      codeStorageStores(),
+      o.gitRemotes ?? codeStorageRemotes(),
+    ),
     mail: mailerFromEnv(),
     github: githubFromEnv(env, o.storeSecret ?? env.CB_SECRETS_KEY),
   } as unknown as Attached

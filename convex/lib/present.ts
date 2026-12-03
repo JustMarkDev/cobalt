@@ -72,6 +72,17 @@ export async function starsToday(ctx: QueryCtx, r: Doc<'repos'>, at: number) {
   return r.starsTodayBase + recent.length
 }
 
+async function forkFields(ctx: QueryCtx, r: Doc<'repos'>) {
+  const parent = r.forkedFrom ? await ctx.db.get('repos', r.forkedFrom) : null
+  return {
+    fork: r.forkedFrom !== undefined,
+    parent:
+      parent && parent.visibility === 'public'
+        ? `${parent.owner}/${parent.name}`
+        : null,
+  }
+}
+
 export async function presentRepo(
   ctx: QueryCtx,
   r: Doc<'repos'>,
@@ -93,6 +104,7 @@ export async function presentRepo(
     stars: x.stars,
     stars_today: await starsToday(ctx, r, at),
     forks: x.forks,
+    ...(await forkFields(ctx, r)),
     upstream: x.upstream,
     install: x.install,
     category: x.category,

@@ -1,5 +1,7 @@
 import { getGitRepo } from '@cobaltforge/git'
 import type { GitStores, ProvisionOptions } from '@cobaltforge/git/stores'
+import type { GitRemotes } from '@cobaltforge/git/remote'
+import { copyHistory, pushRef } from '@cobaltforge/git/transfer'
 import { apiError } from './problem'
 import type { EventLog } from './events'
 import type {
@@ -83,6 +85,19 @@ export interface GitData {
     path?: string,
   ) => Promise<GitCompared>
   setRepo?: (repo: string, storeId: string) => void
+  /** Make `storeId` a copy of repository `from`: every branch and tag. */
+  fork?: (from: string, storeId: string, defaultBranch: string) => Promise<void>
+  /**
+   * Point `branch` in repository `to` at `sha`, a commit of repository
+   * `from`, bringing what it needs. The caller checks it is a fast-forward.
+   */
+  syncBranch?: (
+    from: string,
+    to: string,
+    branch: string,
+    old: string | null,
+    sha: string,
+  ) => Promise<void>
   provision?: (storeId: string, opts?: ProvisionOptions) => Promise<void>
   pull?: (storeId: string) => Promise<void>
   detach?: (storeId: string) => Promise<void>
@@ -127,9 +142,56 @@ async function guarded<T>(what: string, call: () => Promise<T>): Promise<T> {
 export class StoreGit implements GitData {
   private readonly stores = new Map<string, string>()
   constructor(
-    private readonly open: (storeId: string) => GitRepo = getGitRepo,
+    private readonly open: ((storeId: string) => GitRepo) & {
+      copy?: (from: string, to: string) => void
+      setBranch?: (
+        from: string,
+        to: string,
+        branch: string,
+        sha: string,
+      ) => void
+    } = getGitRepo,
     provisioner?: GitStores,
+    remotes?: GitRemotes,
   ) {
+    const copy = open.copy
+    const setBranch = open.setBranch
+    if (remotes)
+      this.syncBranch = async (from, to, branch, old, sha) => {
+        const [a, b] = await Promise.all([
+          this.storeIdOf(from),
+          this.storeIdOf(to),
+        ])
+        const [src, dst] = await Promise.all([
+          remotes.open(a, { write: false, subject: 'cobalt-fork-sync' }),
+          remotes.open(b, { write: true, subject: 'cobalt-fork-sync' }),
+        ])
+        await pushRef(src, dst, `refs/heads/${branch}`, old, sha)
+        this.listings.clear()
+      }
+    else if (setBranch)
+      this.syncBranch = async (from, to, branch, _old, sha) => {
+        setBranch(
+          await this.storeIdOf(from),
+          await this.storeIdOf(to),
+          branch,
+          sha,
+        )
+      }
+    if (provisioner && remotes)
+      this.fork = async (from, storeId, defaultBranch) => {
+        const source = await this.storeIdOf(from)
+        await provisioner.provision(storeId, { defaultBranch })
+        const [src, dst] = await Promise.all([
+          remotes.open(source, { write: false, subject: 'cobalt-fork' }),
+          remotes.open(storeId, { write: true, subject: 'cobalt-fork' }),
+        ])
+        await copyHistory(src, dst, { first: `refs/heads/${defaultBranch}` })
+      }
+    else if (copy)
+      this.fork = async (from, storeId) => {
+        copy(await this.storeIdOf(from), storeId)
+      }
     if (provisioner) {
       this.provision = (storeId, opts) => provisioner.provision(storeId, opts)
       this.pull = (storeId) => provisioner.pull(storeId)
@@ -138,6 +200,8 @@ export class StoreGit implements GitData {
     }
   }
 
+  fork?: GitData['fork']
+  syncBranch?: GitData['syncBranch']
   provision?: GitData['provision']
   pull?: GitData['pull']
   detach?: GitData['detach']
@@ -157,7 +221,7 @@ export class StoreGit implements GitData {
 
   resolveStore?: (full: string) => Promise<string | null>
 
-  private async repo(full: string) {
+  private async storeIdOf(full: string) {
     const key = full.toLowerCase()
     let id = this.stores.get(key)
     if (!id && this.resolveStore) {
@@ -165,7 +229,11 @@ export class StoreGit implements GitData {
       if (!id) throw apiError('not_found', `No repository ${full}.`)
       this.stores.set(key, id)
     }
-    return this.open(id ?? full.split('/')[1])
+    return id ?? full.split('/')[1]
+  }
+
+  private async repo(full: string) {
+    return this.open(await this.storeIdOf(full))
   }
 
   // Whole file listings of repositories that take several pages to list, by

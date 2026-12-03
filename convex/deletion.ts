@@ -1,3 +1,4 @@
+import { forgetForkLinks } from './lib/forks'
 import { v } from 'convex/values'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
@@ -976,6 +977,7 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
     .take(10))
     await ctx.db.delete('repoAliases', a._id)
   await tally(ctx, 'repo.deleted')
+  await forgetForkLinks(ctx, repo)
   for (const l of await ctx.db
     .query('githubLinks')
     .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))

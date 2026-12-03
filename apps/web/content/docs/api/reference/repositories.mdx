@@ -400,6 +400,8 @@ ratelimit: "write";r=33;t=60
   "stars": 0,
   "stars_today": 0,
   "forks": 0,
+  "fork": false,
+  "parent": null,
   "upstream": {
     "host": "github",
     "slug": "dana-okafor/dotfiles"
@@ -477,13 +479,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports/batch" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=102;t=60
+ratelimit: "write";r=99;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_f4v7kd70tqi7",
+  "id": "imj_tzl0k2v7rmwf",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -531,20 +533,20 @@ ratelimit: "write";r=102;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_grstf3bmn5ql" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_xhsgoqb9wane" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"8eJ24AnjEVSMmGia"
-ratelimit: "read";r=1192;t=60
+etag: W/"uNrPegdMhtonAENw"
+ratelimit: "read";r=1191;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_grstf3bmn5ql",
+  "id": "imj_xhsgoqb9wane",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -595,7 +597,7 @@ curl "https://api.cobaltforge.dev/v1/providers" \
 ```http
 HTTP/1.1 200
 etag: W/"Qv0DUGugjpJOzQo6"
-ratelimit: "read";r=1191;t=60
+ratelimit: "read";r=1190;t=60
 ```
 
 ```json
@@ -662,7 +664,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/providers/gitlab?dry_run=true" \
 ```http
 HTTP/1.1 204
 cb-dry-run: true
-ratelimit: "write";r=86;t=60
+ratelimit: "write";r=83;t=60
 ```
 
 ### `providers.oauth.start`
@@ -709,7 +711,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=91;t=60
+ratelimit: "write";r=88;t=60
 ```
 
 ```json
@@ -765,7 +767,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=90;t=60
+ratelimit: "write";r=87;t=60
 ```
 
 ```json
@@ -833,7 +835,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1190;t=60
+ratelimit: "read";r=1189;t=60
 ```
 
 ```json
@@ -889,7 +891,7 @@ curl "https://api.cobaltforge.dev/v1/providers/audit" \
 ```http
 HTTP/1.1 200
 etag: W/"-n4H3utghGFeuKof"
-ratelimit: "read";r=1181;t=60
+ratelimit: "read";r=1180;t=60
 ```
 
 ```json
@@ -956,7 +958,7 @@ curl "https://api.cobaltforge.dev/v1/repos?limit=2" \
 
 ```http
 HTTP/1.1 200
-etag: W/"odMPOAphPfhnB4-x"
+etag: W/"QwOCeAIFhUqKGaUq"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -976,6 +978,8 @@ ratelimit: "read";r=1197;t=60
       "stars": 0,
       "stars_today": 0,
       "forks": 0,
+      "fork": false,
+      "parent": null,
       "upstream": null,
       "install": null,
       "category": null,
@@ -1010,6 +1014,8 @@ ratelimit: "read";r=1197;t=60
       "stars": 0,
       "stars_today": 0,
       "forks": 0,
+      "fork": false,
+      "parent": null,
       "upstream": null,
       "install": null,
       "category": null,
@@ -1104,6 +1110,8 @@ ratelimit: "write";r=79;t=60
   "stars": 0,
   "stars_today": 0,
   "forks": 0,
+  "fork": false,
+  "parent": null,
   "upstream": null,
   "install": null,
   "category": null,
@@ -1235,6 +1243,8 @@ ratelimit: "read";r=1196;t=60
   "stars": 2140,
   "stars_today": 84,
   "forks": 118,
+  "fork": false,
+  "parent": null,
   "upstream": null,
   "install": "curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh",
   "category": "Developer tools",
@@ -1349,6 +1359,8 @@ ratelimit: "write";r=15;t=60
   "stars": 0,
   "stars_today": 0,
   "forks": 0,
+  "fork": false,
+  "parent": null,
   "upstream": null,
   "install": null,
   "category": null,
@@ -1615,6 +1627,8 @@ ratelimit: "read";r=1195;t=60
     "stars": 2140,
     "stars_today": 84,
     "forks": 118,
+    "fork": false,
+    "parent": null,
     "upstream": null,
     "install": "curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh",
     "category": "Developer tools",
@@ -1773,6 +1787,376 @@ ratelimit: "read";r=1152;t=60
   ],
   "has_more": false,
   "next_cursor": null
+}
+```
+
+### `repos.detach`
+
+`POST /repos/{owner}/{repo}/fork/detach`
+
+**Stop being a fork**
+
+The repository keeps its history and stands alone: it no longer has a parent, and forks made from it now start their own network with it at the root. Admins only.
+
+| About      |                                           |
+| ---------- | ----------------------------------------- |
+| Safety     | `destructive`, not safe to repeat blindly |
+| Needs      | a token                                   |
+| Scopes     | `repo:write`                              |
+| Rate limit | `write` pool, 1 unit                      |
+| Dry run    | `?dry_run=true`                           |
+| Success    | `200`, a `repo`                           |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/northwind/gitfs/fork/detach" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=114;t=60
+```
+
+```json
+{
+  "object": "repo",
+  "id": "rep_01m6tq6r80rnn4pa92",
+  "owner": "northwind",
+  "name": "gitfs",
+  "full_name": "northwind/gitfs",
+  "description": "Git over object storage. Mount any bucket as a repository and clone it from anywhere.",
+  "visibility": "public",
+  "default_branch": "main",
+  "stars": 0,
+  "stars_today": 0,
+  "forks": 0,
+  "fork": false,
+  "parent": null,
+  "upstream": null,
+  "install": null,
+  "category": null,
+  "language": "Rust",
+  "languages": [
+    {
+      "name": "Rust",
+      "percent": 88.4
+    },
+    {
+      "name": "Shell",
+      "percent": 7.1
+    },
+    "…and 1 more"
+  ],
+  "license": "MIT",
+  "website": null,
+  "docs_url": null,
+  "maintainers": ["dana"],
+  "declined_models": [],
+  "auto_land": false,
+  "github_bot_writes": true,
+  "vouched": [],
+  "denounced": [],
+  "open_changes": 0,
+  "open_issues": 0,
+  "url": "https://api.cobaltforge.dev/v1/repos/northwind/gitfs",
+  "html_url": "https://cobaltforge.dev/northwind/gitfs",
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 2
+}
+```
+
+### `repos.forks.sync`
+
+`POST /repos/{owner}/{repo}/fork/sync`
+
+**Bring a fork's branch up to its parent's**
+
+Moves the fork's branch to where the parent's branch of the same name is, when that is a fast-forward. Default: the parent's default branch. A fork with commits its parent does not have is refused with `invalid_state`: bring them into the parent with a change, or reset the branch.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `repo:write`            |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `fork_sync`    |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member   | Type                                      | Notes |
+| -------- | ----------------------------------------- | ----- |
+| `branch` | string (up to 250 characters, at least 1) |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/northwind/gitfs/fork/sync" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=115;t=60
+```
+
+```json
+{
+  "object": "fork_sync",
+  "branch": "main",
+  "parent": "dana/gitfs",
+  "before": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+  "after": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+  "outcome": "unchanged"
+}
+```
+
+### `repos.forks.list`
+
+`GET /repos/{owner}/{repo}/forks`
+
+**Forks of a repository**
+
+Newest first. Only forks you can read are listed.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | none                                       |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a list of `repo`                    |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name     | Type                     | Notes                                                              |
+| -------- | ------------------------ | ------------------------------------------------------------------ |
+| `limit`  | integer (min 1, max 200) | Default `50`. Items per page, 1 to 200. Larger values are clamped. |
+| `cursor` | string                   | `next_cursor` from the previous page, exactly as returned          |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`cursor_mismatch`](/docs/api/errors#cursor_mismatch), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/forks" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"GN6656liqs32O2tb"
+ratelimit: "read";r=1196;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "repo",
+      "id": "rep_01m6tq6r80rnn4pa92",
+      "owner": "northwind",
+      "name": "gitfs",
+      "full_name": "northwind/gitfs",
+      "description": "Git over object storage. Mount any bucket as a repository and clone it from anywhere.",
+      "visibility": "public",
+      "default_branch": "main",
+      "stars": 0,
+      "stars_today": 0,
+      "forks": 0,
+      "fork": true,
+      "parent": "dana/gitfs",
+      "upstream": null,
+      "install": null,
+      "category": null,
+      "language": "Rust",
+      "languages": [
+        {
+          "name": "Rust",
+          "percent": 88.4
+        },
+        {
+          "name": "Shell",
+          "percent": 7.1
+        },
+        "…and 1 more"
+      ],
+      "license": "MIT",
+      "website": null,
+      "docs_url": null,
+      "maintainers": ["dana"],
+      "declined_models": [],
+      "auto_land": false,
+      "github_bot_writes": true,
+      "vouched": [],
+      "denounced": [],
+      "open_changes": 0,
+      "open_issues": 0,
+      "url": "https://api.cobaltforge.dev/v1/repos/northwind/gitfs",
+      "html_url": "https://cobaltforge.dev/northwind/gitfs",
+      "created_at": "2026-11-07T10:00:00.000Z",
+      "updated_at": "2026-11-07T10:00:00.000Z",
+      "version": 1
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `repos.fork`
+
+`POST /repos/{owner}/{repo}/forks`
+
+**Fork a repository**
+
+A copy of every branch and tag, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `repo:write`            |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `201`, a `repo`         |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member       | Type                  | Notes                                           |
+| ------------ | --------------------- | ----------------------------------------------- |
+| `owner`      | string                | Account handle. Default: the account you act as |
+| `name`       | string (pattern)      | Default: the parent's name                      |
+| `visibility` | `public` or `private` | Default: the parent's                           |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`plan_required`](/docs/api/errors#plan_required), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/forks" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"owner":"northwind","name":"gitfs"}'
+```
+
+```http
+HTTP/1.1 201
+location: https://api.cobaltforge.dev/v1/repos/northwind/gitfs
+cb-outcome: created
+ratelimit: "write";r=116;t=60
+```
+
+```json
+{
+  "object": "repo",
+  "id": "rep_01m6tq6r80rnn4pa92",
+  "owner": "northwind",
+  "name": "gitfs",
+  "full_name": "northwind/gitfs",
+  "description": "Git over object storage. Mount any bucket as a repository and clone it from anywhere.",
+  "visibility": "public",
+  "default_branch": "main",
+  "stars": 0,
+  "stars_today": 0,
+  "forks": 0,
+  "fork": true,
+  "parent": "dana/gitfs",
+  "upstream": null,
+  "install": null,
+  "category": null,
+  "language": "Rust",
+  "languages": [
+    {
+      "name": "Rust",
+      "percent": 88.4
+    },
+    {
+      "name": "Shell",
+      "percent": 7.1
+    },
+    "…and 1 more"
+  ],
+  "license": "MIT",
+  "website": null,
+  "docs_url": null,
+  "maintainers": ["dana"],
+  "declined_models": [],
+  "auto_land": false,
+  "github_bot_writes": true,
+  "vouched": [],
+  "denounced": [],
+  "open_changes": 0,
+  "open_issues": 0,
+  "url": "https://api.cobaltforge.dev/v1/repos/northwind/gitfs",
+  "html_url": "https://cobaltforge.dev/northwind/gitfs",
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 1
 }
 ```
 
@@ -2058,7 +2442,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/dotfiles/provider" \
 ```http
 HTTP/1.1 200
 etag: W/"ESIh5qratFCOWTXn"
-ratelimit: "read";r=1193;t=60
+ratelimit: "read";r=1192;t=60
 ```
 
 ```json
@@ -2127,7 +2511,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/adopt?dry_
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=87;t=60
+ratelimit: "write";r=84;t=60
 ```
 
 ```json
@@ -2193,7 +2577,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues" \
 ```http
 HTTP/1.1 200
 etag: W/"-yzDtHfX1v170u9c"
-ratelimit: "read";r=1185;t=60
+ratelimit: "read";r=1184;t=60
 ```
 
 ```json
@@ -2268,7 +2652,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5" \
 ```http
 HTTP/1.1 200
 etag: W/"zVDEFZdDEdG5el1D"
-ratelimit: "read";r=1184;t=60
+ratelimit: "read";r=1183;t=60
 ```
 
 ```json
@@ -2336,7 +2720,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5/comments"
 ```http
 HTTP/1.1 200
 etag: W/"EWjKdlq5i3dUu-mN"
-ratelimit: "read";r=1183;t=60
+ratelimit: "read";r=1182;t=60
 ```
 
 ```json
@@ -2402,7 +2786,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls" \
 ```http
 HTTP/1.1 200
 etag: W/"fPOGpW7FTWDftIDO"
-ratelimit: "read";r=1189;t=60
+ratelimit: "read";r=1188;t=60
 ```
 
 ```json
@@ -2513,7 +2897,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3" \
 ```http
 HTTP/1.1 200
 etag: W/"zzU4UiH3f5BLZIgc"
-ratelimit: "read";r=1188;t=60
+ratelimit: "read";r=1187;t=60
 ```
 
 ```json
@@ -2587,7 +2971,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/comments" 
 ```http
 HTTP/1.1 200
 etag: W/"-T5pdBz8ghkxVSQN"
-ratelimit: "read";r=1186;t=60
+ratelimit: "read";r=1185;t=60
 ```
 
 ```json
@@ -2654,7 +3038,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/patch" \
 ```http
 HTTP/1.1 200
 etag: W/"BZwLBoWIL2mtZGLk"
-ratelimit: "read";r=1187;t=60
+ratelimit: "read";r=1186;t=60
 ```
 
 ```json
@@ -2710,7 +3094,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/refresh" \
 ```http
 HTTP/1.1 202
 location: https://gitlab.com/dana.okafor/zine
-ratelimit: "write";r=88;t=60
+ratelimit: "write";r=85;t=60
 ```
 
 ```json
@@ -2776,7 +3160,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/releases" \
 ```http
 HTTP/1.1 200
 etag: W/"wb-zs-BpY1H1O62y"
-ratelimit: "read";r=1182;t=60
+ratelimit: "read";r=1181;t=60
 ```
 
 ```json
@@ -3507,6 +3891,8 @@ ratelimit: "write";r=14;t=60
   "stars": 0,
   "stars_today": 0,
   "forks": 0,
+  "fork": false,
+  "parent": null,
   "upstream": null,
   "install": null,
   "category": null,

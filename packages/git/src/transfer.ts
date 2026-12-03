@@ -161,3 +161,65 @@ function indexOf(hay: Uint8Array, needle: Uint8Array): number {
   }
   return -1
 }
+
+/**
+ * Point `ref` in `to` at `sha`, a commit of `from`, bringing the objects it
+ * needs. `old` is what `to` has there now (null for none); when it is a
+ * commit `from` also has, only what is new is sent. The caller checks that
+ * this is a fast-forward; the target refuses if `ref` moved meanwhile.
+ */
+export async function pushRef(
+  from: Endpoint,
+  to: Endpoint,
+  ref: string,
+  old: string | null,
+  sha: string,
+  o: { fetch?: Fetch } = {},
+): Promise<void> {
+  if (old === sha) return
+  const f: Fetch = o.fetch ?? ((u, i) => fetch(u, i))
+  const ask = concat([
+    pkt(`want ${sha} ofs-delta no-progress\n`),
+    FLUSH,
+    ...(old ? [pkt(`have ${old}\n`)] : []),
+    pkt('done\n'),
+  ])
+  const up = await f(`${from.url}/git-upload-pack`, {
+    method: 'POST',
+    headers: {
+      authorization: from.authorization,
+      'content-type': 'application/x-git-upload-pack-request',
+      accept: 'application/x-git-upload-pack-result',
+      'user-agent': 'git/cobalt',
+    },
+    body: ask as BodyInit,
+  })
+  if (!up.ok) throw new Error(`upload-pack answered ${up.status}`)
+  const got = new Uint8Array(await up.arrayBuffer())
+  const start = indexOf(got, enc.encode('PACK'))
+  if (start < 0) throw new Error('upload-pack sent no pack')
+  const send = concat([
+    pkt(`${old ?? ZERO} ${sha} ${ref}\0report-status ofs-delta\n`),
+    FLUSH,
+    got.subarray(start),
+  ])
+  const down = await f(`${to.url}/git-receive-pack`, {
+    method: 'POST',
+    headers: {
+      authorization: to.authorization,
+      'content-type': 'application/x-git-receive-pack-request',
+      accept: 'application/x-git-receive-pack-result',
+      'user-agent': 'git/cobalt',
+    },
+    body: send as BodyInit,
+  })
+  if (!down.ok) throw new Error(`receive-pack answered ${down.status}`)
+  const report = readPkts(new Uint8Array(await down.arrayBuffer()))
+    .lines.filter((l): l is string => l !== null)
+    .map((l) => l.trim())
+  const unpack = report.find((l) => l.startsWith('unpack '))
+  if (unpack && unpack !== 'unpack ok')
+    throw new Error(`push failed: ${unpack}`)
+  const refused = report.filter((l) => l.startsWith('ng '))
+  if (refused.length) throw new Error(`push refused: ${refused.join('; ')}`)
+}

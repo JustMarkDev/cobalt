@@ -76,6 +76,7 @@ export abstract class DomainPresent extends DomainAccess {
         r.starsTodayBase +
         r.starTimes.filter((t) => t > this.now() - 86_400_000).length,
       forks: r.forks,
+      ...this.forkFields(r),
       upstream: r.upstream,
       install: r.install,
       category: r.category,
@@ -100,6 +101,17 @@ export abstract class DomainPresent extends DomainAccess {
       created_at: iso(r.created),
       updated_at: iso(r.updated),
       version: r.version,
+    }
+  }
+
+  protected forkFields(r: RepoRec) {
+    const parent = r.forkedFrom ? this.reposById.get(r.forkedFrom) : undefined
+    return {
+      fork: r.forkedFrom !== undefined,
+      parent:
+        parent && parent.visibility === 'public'
+          ? `${parent.owner}/${parent.name}`
+          : null,
     }
   }
 

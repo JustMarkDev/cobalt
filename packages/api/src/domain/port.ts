@@ -235,9 +235,34 @@ export interface DomainPort {
       description?: string
       visibility: 'public' | 'private'
       maintainers?: Array<string>
+      /** `owner/name` this repository is a fork of: its history is copied. */
+      forkOf?: string
     },
     dry: Dry,
   ) => Promise<{ repo: Out<typeof S.Repo>; created: boolean }>
+  /** Forks of a repository you can read, newest first. */
+  listForks: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    q: { after: CursorPosition | null; limit: number },
+  ) => Promise<{
+    items: Array<Out<typeof S.Repo>>
+    next: CursorPosition | null
+  }>
+  /** Stop being a fork: the repository keeps its history and stands alone. */
+  detachFork: (
+    owner: string,
+    name: string,
+    p: Principal,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Repo>>
+  /** The fork's parent, for syncing: its `owner/name` and default branch. */
+  forkParent: (
+    owner: string,
+    name: string,
+    p: Principal,
+  ) => Promise<{ full: string; defaultBranch: string } | null>
   updateRepo: (
     owner: string,
     name: string,

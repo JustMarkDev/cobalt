@@ -158,6 +158,10 @@ export default defineSchema({
     stars: v.number(),
     starsTodayBase: v.number(),
     forks: v.number(),
+    /** The repository this one was forked from; absent for a root. */
+    forkedFrom: v.optional(v.id('repos')),
+    /** The root of its fork network; absent for a root. */
+    networkRoot: v.optional(v.id('repos')),
     upstream: v.union(
       v.null(),
       v.object({
@@ -216,7 +220,9 @@ export default defineSchema({
       'publicId',
     ])
     .index('by_created_and_publicId', ['created', 'publicId'])
-    .index('by_updated', ['updated']),
+    .index('by_updated', ['updated'])
+    .index('by_forkedFrom_and_created', ['forkedFrom', 'created'])
+    .index('by_networkRoot', ['networkRoot']),
 
   repoCounters: defineTable({
     repoId: v.id('repos'),

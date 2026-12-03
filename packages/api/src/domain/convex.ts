@@ -330,7 +330,30 @@ export class ConvexDomain implements DomainPort {
       p,
     )
     if (dry) return r
-    if (!link || r.created)
+    if (input.forkOf) {
+      if (r.created)
+        try {
+          if (!this.svc.git.fork)
+            throw apiError(
+              'backend_unavailable',
+              'Forking needs git storage, which is not set up here.',
+            )
+          await this.svc.git.fork(
+            input.forkOf,
+            r.repo.id,
+            r.repo.default_branch,
+          )
+        } catch (e) {
+          await this.deleteRepo(
+            r.repo.owner,
+            r.repo.name,
+            p,
+            r.repo.full_name,
+            false,
+          ).catch(() => undefined)
+          throw e
+        }
+    } else if (!link || r.created)
       try {
         await this.svc.git.provision?.(r.repo.id, link)
       } catch (e) {
@@ -350,6 +373,13 @@ export class ConvexDomain implements DomainPort {
     }
     return r
   }
+
+  listForks: Port['listForks'] = (owner, name, p, q) =>
+    this.q('repos:listForks', { owner, name, ...q, at: this.now() }, p)
+  forkParent: Port['forkParent'] = (owner, name, p) =>
+    this.q('repos:forkParent', { owner, name }, p)
+  detachFork: Port['detachFork'] = (owner, name, p, dry) =>
+    this.m('repos:detachFork', { owner, name, at: this.now(), dry }, p)
 
   updateRepo: Port['updateRepo'] = async (
     owner,

@@ -7,6 +7,7 @@ import { useSignInGate } from './auth'
 import { Avatar } from './bits'
 import { WatchButton } from './watch-button'
 import { ActivitySheet } from './activity-sheet'
+import { ForkButton, ForkedFrom } from './forks'
 import type { Repo } from '~/lib/model/data'
 import { PageTransition } from '~/components/motion'
 import { LinkTabs } from '~/components/ui/tabs'
@@ -155,6 +156,7 @@ export function RepoHeader({
         <div className="flex flex-wrap items-center gap-2">
           <ActivitySheet repo={repo} />
           <WatchButton owner={repo.owner} repo={repo.name} />
+          <ForkButton repo={repo} />
           <Button
             aria-pressed={starred}
             disabled={star === undefined}
@@ -181,6 +183,7 @@ export function RepoHeader({
           </Button>
         </div>
       </div>
+      <ForkedFrom repo={repo} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch">
         <LinkTabs
           className="max-sm:order-2"

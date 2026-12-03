@@ -100,6 +100,13 @@ export const Repo = named(
     stars: z.number().int(),
     stars_today: z.number().int().describe('Stars in the last 24 hours'),
     forks: z.number().int(),
+    fork: z.boolean().describe('Whether it was forked from another repository'),
+    parent: z
+      .string()
+      .nullable()
+      .describe(
+        'The `owner/name` it was forked from. Null when it is not a fork or the parent is private. A fork whose parent is deleted, or that is detached, stands alone',
+      ),
     upstream: obj({
       host: z.enum(['github', 'gitlab', 'codeberg', 'gitea']),
       slug: z.string().describe('`owner/name` there'),
@@ -1924,6 +1931,21 @@ export const Watch = named(
       .describe(
         'What reaches you: this level, else the repository’s, else participating',
       ),
+  }),
+)
+
+export const ForkSync = named(
+  'ForkSync',
+  obj({
+    object: z.literal('fork_sync'),
+    branch: z.string(),
+    parent: z.string().describe('The `owner/name` it was synced from'),
+    before: z
+      .string()
+      .nullable()
+      .describe("Where the fork's branch was; null when it had none"),
+    after: z.string().nullable(),
+    outcome: z.enum(['updated', 'unchanged']),
   }),
 )
 

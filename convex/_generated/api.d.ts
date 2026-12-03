@@ -65,6 +65,7 @@ import type * as lib_changes from "../lib/changes.js";
 import type * as lib_contribute from "../lib/contribute.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_events from "../lib/events.js";
+import type * as lib_forks from "../lib/forks.js";
 import type * as lib_functions from "../lib/functions.js";
 import type * as lib_grants from "../lib/grants.js";
 import type * as lib_idempotency from "../lib/idempotency.js";
@@ -156,6 +157,7 @@ declare const fullApi: ApiFromModules<{
   "lib/contribute": typeof lib_contribute;
   "lib/errors": typeof lib_errors;
   "lib/events": typeof lib_events;
+  "lib/forks": typeof lib_forks;
   "lib/functions": typeof lib_functions;
   "lib/grants": typeof lib_grants;
   "lib/idempotency": typeof lib_idempotency;

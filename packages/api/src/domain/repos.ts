@@ -3,6 +3,7 @@ import { receiptFor } from '../receipt'
 import { newId } from '../ids'
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
+import { assertForkVisibility } from '../forks'
 import { allowsPrivate } from '../plans'
 import type { CursorPosition, Page } from '../cursor'
 import type { Principal } from '../auth'
@@ -18,6 +19,10 @@ import type {
   Viewer,
 } from './records'
 import { DomainAccounts } from './accounts'
+
+const fail = (code: string, detail: string, more?: object): never => {
+  throw apiError(code as never, detail, more)
+}
 
 export abstract class DomainRepos extends DomainAccounts {
   private assertPrivateAllowed(
@@ -44,10 +49,14 @@ export abstract class DomainRepos extends DomainAccounts {
       description?: string
       visibility: 'public' | 'private'
       maintainers?: Array<string>
+      forkOf?: string
     },
     dry: boolean,
   ) {
     const owner = input.owner ?? p.actingAs
+    const [srcOwner = '', srcName = ''] = (input.forkOf ?? '').split('/')
+    const src = input.forkOf ? this.resolve(srcOwner, srcName, p) : null
+    if (src) assertForkVisibility(src.visibility, input.visibility, fail)
     const acct = this.accounts.get(owner)
     if (!acct) throw apiError('not_found', `No account ${owner}.`)
     const role = owner === p.handle ? 'owner' : acct.members.get(p.handle)
@@ -121,7 +130,18 @@ export abstract class DomainRepos extends DomainAccounts {
     const existing =
       this.repos.get(`${owner}/${input.name}`) ??
       this.byLower(`${owner}/${input.name}`.toLowerCase())
+    if (existing && src && existing.forkedFrom !== src.id)
+      fail(
+        'invalid_state',
+        `${owner}/${input.name} already exists and is not a fork of ${src.owner}/${src.name}.`,
+        { hint: 'Fork it under another name.' },
+      )
     if (existing) return { repo: this.presentRepo(existing), created: false }
+    if (src && !this.svc.git.fork)
+      fail(
+        'backend_unavailable',
+        'Forking needs git storage, which is not set up here.',
+      )
     if (dry)
       return {
         repo: this.presentRepo(
@@ -135,15 +155,37 @@ export abstract class DomainRepos extends DomainAccounts {
         ),
         created: true,
       }
+    const id = newId('repo', this.now())
+    if (src)
+      await this.svc.git.fork!(
+        `${src.owner}/${src.name}`,
+        id,
+        src.defaultBranch,
+      )
     const rec = this.seedRepo(owner, input.name, {
-      id: newId('repo', this.now()),
-      description: input.description ?? '',
+      id,
+      description: input.description ?? src?.description ?? '',
       visibility: input.visibility,
       created: this.now(),
       maintainers: [...maintainers],
       collaborators: [...maintainers],
+      ...(src
+        ? {
+            languages: src.languages.map(
+              ([n, pc]) => [n, pc] as [string, number],
+            ),
+            license: src.license,
+          }
+        : {}),
     })
     rec.maintainerGrants = new Set(maintainers)
+    if (src) {
+      rec.forkedFrom = src.id
+      rec.networkRoot = src.networkRoot ?? src.id
+      rec.defaultBranch = src.defaultBranch
+      src.forks++
+      src.version++
+    }
     this.accessRevision++
     const lower = `${owner}/${input.name}`.toLowerCase()
     this.aliases.delete(lower)
@@ -165,6 +207,72 @@ export abstract class DomainRepos extends DomainAccounts {
       url: this.repoUrl(rec),
     })
     return { repo: this.presentRepo(rec), created: true }
+  }
+
+  async listForks(
+    owner: string,
+    name: string,
+    p: Viewer,
+    q: { after: CursorPosition | null; limit: number },
+  ) {
+    const repo = this.resolve(owner, name, p)
+    const all = [...this.repos.values()]
+      .filter((r) => r.forkedFrom === repo.id && this.canRead(r, p))
+      .sort((a, b) => b.created - a.created || (a.id < b.id ? 1 : -1))
+    const start = q.after ? all.findIndex((r) => r.id === q.after!.id) + 1 : 0
+    const page = all.slice(start, start + q.limit)
+    const last = page.at(-1)
+    return {
+      items: page.map((r) => this.presentRepo(r)),
+      next:
+        last && all.length > start + q.limit
+          ? { key: last.created, id: last.id }
+          : null,
+    }
+  }
+
+  async forkParent(owner: string, name: string, p: Principal) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const parent = repo.forkedFrom
+      ? this.reposById.get(repo.forkedFrom)
+      : undefined
+    if (!parent || !this.canRead(parent, p)) return null
+    return {
+      full: `${parent.owner}/${parent.name}`,
+      defaultBranch: parent.defaultBranch,
+    }
+  }
+
+  async detachFork(owner: string, name: string, p: Principal, dry: boolean) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    if (!repo.forkedFrom)
+      fail('invalid_state', `${repo.owner}/${repo.name} is not a fork.`)
+    if (dry) return this.presentRepo({ ...repo, forkedFrom: undefined })
+    const parent = this.reposById.get(repo.forkedFrom!)
+    if (parent) {
+      parent.forks = Math.max(0, parent.forks - 1)
+      parent.version++
+    }
+    this.unlinkFork(repo)
+    return this.presentRepo(repo)
+  }
+
+  /** `repo` stops being a fork; it becomes the root of what was forked from it. */
+  protected unlinkFork(repo: RepoRec) {
+    const oldRoot = repo.networkRoot
+    repo.forkedFrom = undefined
+    repo.networkRoot = undefined
+    repo.version++
+    const under = (r: RepoRec): boolean => {
+      for (let x: RepoRec | undefined = r, i = 0; x && i < 100; i++) {
+        if (x.forkedFrom === repo.id) return true
+        x = x.forkedFrom ? this.reposById.get(x.forkedFrom) : undefined
+      }
+      return false
+    }
+    for (const r of this.repos.values())
+      if (r.networkRoot === oldRoot && under(r)) r.networkRoot = repo.id
   }
 
   async updateRepo(
@@ -280,6 +388,11 @@ export abstract class DomainRepos extends DomainAccounts {
           ? new Set(nextMaintainers)
           : repo.maintainers,
       })
+    const parent = repo.forkedFrom
+      ? this.reposById.get(repo.forkedFrom)
+      : undefined
+    if (parent && body.visibility)
+      assertForkVisibility(parent.visibility, body.visibility, fail)
     const changed: Array<string> = []
     if (
       body.description !== undefined &&
@@ -543,6 +656,13 @@ export abstract class DomainRepos extends DomainAccounts {
         },
       )
     if (dry) return { deleted: false, full }
+    // Forks are their owners': they stay, and stand alone.
+    for (const r of this.repos.values())
+      if (r.forkedFrom === repo.id) this.unlinkFork(r)
+    const parent = repo.forkedFrom
+      ? this.reposById.get(repo.forkedFrom)
+      : undefined
+    if (parent) parent.forks = Math.max(0, parent.forks - 1)
     this.emit(
       repo,
       'repo.deleted',

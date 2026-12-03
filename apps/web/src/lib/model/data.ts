@@ -70,6 +70,10 @@ export type Repo = {
   stars: number
   starsToday: number
   forks: number
+  /** Forked from another repository */
+  fork?: boolean
+  /** `owner/name` it was forked from, when that is public */
+  parent?: string | null
   license: string
   updated: string
   source: Source

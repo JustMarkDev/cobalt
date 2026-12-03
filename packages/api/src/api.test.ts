@@ -101,6 +101,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'ssh_keys.list': '/user/keys',
   'ssh_keys.public': '/accounts/dana/keys',
   'security_log.list': '/user/security-log',
+  'repos.forks.list': '/repos/dana/gitfs/forks',
   'triggers.list': `${REPO}/triggers`,
   'runners.list': '/runners',
   'access_rules.list': `${REPO}/access-rules`,

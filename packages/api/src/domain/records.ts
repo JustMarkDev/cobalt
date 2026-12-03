@@ -285,6 +285,10 @@ export type RepoRec = {
   starTimes: Array<number>
   starsTodayBase: number
   forks: number
+  /** The repository this one was forked from; undefined for a root. */
+  forkedFrom?: string
+  /** The root of its fork network; undefined for a root. */
+  networkRoot?: string
   upstream: {
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea'
     slug: string

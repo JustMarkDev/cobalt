@@ -87,6 +87,9 @@ export function gitWith(files: Record<string, string>): GitData {
     commit: (repo, sha) => base.commit(repo, sha),
     diff: (repo, sha, b) => base.diff(repo, sha, b),
     setRepo: (repo, id) => base.setRepo(repo, id),
+    fork: (from, id, branch) => base.fork!(from, id, branch),
+    syncBranch: (from, to, branch, old, sha) =>
+      base.syncBranch!(from, to, branch, old, sha),
     dropRepo: (repo) => base.dropRepo(repo),
     storeOf: (repo) => base.storeOf(repo),
   }

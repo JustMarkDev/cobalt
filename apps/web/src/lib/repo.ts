@@ -42,6 +42,8 @@ export function toRepo(r: ApiRepo, releases?: Array<Release>): Repo {
     stars: r.stars,
     starsToday: r.stars_today,
     forks: r.forks,
+    fork: r.fork,
+    parent: r.parent,
     license: r.license ?? '',
     updated: timeAgo(r.updated_at),
     source: sourceOf(r),
