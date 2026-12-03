@@ -2451,7 +2451,7 @@ export type TriggerSet = {
   recent: Array<{
     trigger: string
     event_sequence: number
-    state: 'started' | 'failed' | 'capped'
+    state: 'started' | 'failed' | 'capped' | 'waiting'
     run: number | null
     error: string | null
     /** RFC 3339 time, UTC */
@@ -2804,6 +2804,15 @@ export interface Operations {
   }
   /** Abandon a change (`POST /repos/{owner}/{repo}/changes/{number}/abandon`) */
   'changes.abandon': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** Let a first-time contributor's change run its pipelines (`POST /repos/{owner}/{repo}/changes/{number}/runs/approve`) */
+  'changes.approve_runs': {
     input: {
       owner: string
       repo: string
@@ -6153,6 +6162,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'destructive',
   },
+  'changes.approve_runs': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/runs/approve',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes',
@@ -8807,6 +8827,10 @@ export interface Client extends Core {
       input: Operations['changes.abandon']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.abandon']['output']>
+    approve_runs: (
+      input: Operations['changes.approve_runs']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.approve_runs']['output']>
     create: (
       input: Operations['changes.create']['input'],
       options?: RequestOptions,

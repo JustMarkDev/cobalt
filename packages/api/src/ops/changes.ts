@@ -319,6 +319,35 @@ export const createChange = defineOp({
     }),
 })
 
+export const approveRuns = defineOp({
+  ...write,
+  id: 'changes.approve_runs',
+  summary: "Let a first-time contributor's change run its pipelines",
+  description:
+    "A change from a fork by someone with no write access and no landed change here waits before its pipelines run, under the `fork-first-time` rule (on by default; turn it off in the repository's rules). Someone with write access approves once; the runs that waited start, and later patch sets run without asking. Written to the audit log.",
+  tags: ['changes'],
+  method: 'POST',
+  path: '/repos/{owner}/{repo}/changes/{number}/runs/approve',
+  params: changeParams,
+  scopes: ['pulls:write'],
+  idempotent: true,
+  response: S.Change,
+  errors: ['not_found', 'forbidden', 'invalid_state', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run((d) =>
+        d.approveRuns(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.number,
+          ctx.principal!,
+          ctx.dryRun,
+        ),
+      )
+    }),
+})
+
 export const updateChange = defineOp({
   ...write,
   id: 'changes.update',
@@ -1405,6 +1434,7 @@ export const putSeen = defineOp({
 })
 
 export const changeOps = [
+  approveRuns,
   getGuide,
   putGuide,
   getSeen,

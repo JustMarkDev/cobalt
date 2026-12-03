@@ -1,3 +1,4 @@
+import { firstTimeRequirement } from './first-time'
 import type { z } from 'zod'
 import type * as S from './schemas'
 import { globMatcher } from './glob'
@@ -39,6 +40,10 @@ type Change = {
   /** A change from a fork: its `owner/name` and its branch there. */
   headRepoName?: string
   headBranch?: string
+  /** From a fork, by someone new here when it was opened. */
+  firstTime?: boolean
+  /** Who approved its runs, when they had to wait. */
+  runsApprovedBy?: string
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -196,6 +201,8 @@ export function evaluateRules(
     blocking: open.map((f) => f.id),
   })
   out.push(reviewedRequirement(approvals, objections))
+  const first = firstTimeRequirement(c)
+  if (first) out.push(first)
   const lines = Object.values(head.files).reduce((n, f) => n + f.add + f.del, 0)
   for (const r of cfg.customRules ?? [])
     out.push(customRequirement(r, c, assume, approvals, lines))

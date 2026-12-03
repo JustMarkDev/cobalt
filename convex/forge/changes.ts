@@ -1,3 +1,5 @@
+import { startsRuns } from '@cobaltforge/api/triggers'
+import { audit } from '../lib/audit'
 import { changeTitle } from '@cobaltforge/api/lifecycles'
 import { assertMayTouch, hiddenChangeNumbers } from '../lib/accessRules'
 import { pathRefusal, touchedFiles } from '@cobaltforge/api/paths'
@@ -46,7 +48,7 @@ import {
 import type { LandingStepRec } from '@cobaltforge/api/landing'
 import { readLandedPolicy } from '../lib/policyFile'
 import { readLandedTriggers } from '../lib/triggerFile'
-import { dispatchTriggers } from './triggers'
+import { dispatchTriggers, startWaitingRuns } from './triggers'
 import { issueRefs } from '@cobaltforge/api/references'
 import { fileKey, presentSeen } from '@cobaltforge/api/seen'
 import { checkGuide, presentGuide } from '@cobaltforge/api/guides'
@@ -166,6 +168,14 @@ async function commit(
     true,
     event.via,
   )
+  // Landing dispatches by itself, after it reads the trigger file it lands.
+  if (event.type !== 'change.landed' && startsRuns(event.type, event.changes))
+    await dispatchTriggers(ctx, fresh, l.rec, {
+      type: event.type,
+      actor: event.by.handle,
+      model: (event.via ?? (await viaOf(ctx))).model,
+      sequence: (await counters(ctx, fresh)).rev,
+    })
 }
 
 async function autoLandReady(
@@ -667,6 +677,10 @@ export const create = mutation({
             headRepo: fork._id,
             headRepoName: `${fork.owner}/${fork.name}`,
             headBranch: a.fromFork.branch,
+            ...((await canWrite(ctx, repo, p)) ||
+            (await hasLanded(ctx, repo, p.handle))
+              ? {}
+              : { firstTime: true }),
           }
         : {}),
       patchSets: [
@@ -1528,6 +1542,11 @@ async function doLand(
   c.state = 'landed'
   c.landed = Date.now()
   touch(c)
+  if (!(await hasLanded(ctx, repo, c.author.handle)))
+    await ctx.db.insert('landers', {
+      repoId: repo._id,
+      handle: c.author.handle,
+    })
   await commit(ctx, repo, l, was, {
     type: 'change.landed',
     by,
@@ -2923,5 +2942,69 @@ export const fromFork = query({
         })
     }
     return out(out_)
+  },
+})
+
+/** Whether someone has had a change land here: they are not new. */
+async function hasLanded(ctx: QueryCtx, repo: Doc<'repos'>, handle: string) {
+  if (
+    await ctx.db
+      .query('landers')
+      .withIndex('by_repoId_and_handle', (q) =>
+        q.eq('repoId', repo._id).eq('handle', handle),
+      )
+      .first()
+  )
+    return true
+  // Changes that landed before landers were kept: the newest are enough.
+  for (const c of await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_updated_and_publicId', (q) =>
+      q.eq('repoId', repo._id),
+    )
+    .order('desc')
+    .take(500))
+    if (c.state === 'landed' && c.author.handle === handle) return true
+  return false
+}
+
+export const approveRuns = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    ref: v.string(),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    const l = await loadChange(ctx, repo, a.ref, p)
+    const c = l.rec
+    const at = Date.now()
+    if (!c.headRepoName || !c.firstTime)
+      fail(
+        'invalid_state',
+        `#${c.number} is not a first-time contributor's change from a fork; its runs need no approval.`,
+      )
+    if (c.runsApprovedBy) return out(await shown(ctx, repo, c, p, at))
+    const by = await actorFor(ctx, p.handle)
+    c.runsApprovedBy = p.handle
+    touch(c)
+    await commit(ctx, repo, l, c.state, {
+      type: 'change.runs_approved',
+      by,
+      changes: ['runs_approved_by'],
+    })
+    await audit(
+      ctx,
+      repo.ownerId,
+      p,
+      'change.runs_approved',
+      `${repo.owner}/${repo.name}#${c.number}`,
+      { from: c.headRepoName, author: c.author.handle },
+    )
+    await startWaitingRuns(ctx, repo, c, p.handle)
+    return finish(a.dry, await shown(ctx, repo, c, p, at))
   },
 })

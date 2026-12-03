@@ -13,6 +13,7 @@ describe("a repository's policy", () => {
       'ci-evidence',
       'findings',
       'reviewed',
+      'fork-first-time',
     ])
     const findings = set.rules.find((r: { id: string }) => r.id === 'findings')
     expect(findings.mode).toBe('enforce')

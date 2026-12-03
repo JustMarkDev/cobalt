@@ -15,6 +15,7 @@ import { cn } from 'cn'
 import { Chip, EmptyState, Panel, ReceiptNote, Seg, Tile } from './bits'
 import {
   EditChange,
+  FirstTimeBanner,
   LifecycleButtons,
   NewChangeForm,
   ReviewForm,
@@ -846,6 +847,8 @@ function ChangeDetail({
           </div>
         </div>
       </div>
+
+      <FirstTimeBanner at={at} />
 
       <StateTabs
         label="Change"

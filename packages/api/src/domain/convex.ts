@@ -376,6 +376,8 @@ export class ConvexDomain implements DomainPort {
 
   listForks: Port['listForks'] = (owner, name, p, q) =>
     this.q('repos:listForks', { owner, name, ...q, at: this.now() }, p)
+  approveRuns: Port['approveRuns'] = (owner, name, ref, p, dry) =>
+    this.m('changes:approveRuns', { owner, name, ref, dry }, p)
   networkOf: Port['networkOf'] = (owner, name, p) =>
     this.q('repos:networkOf', { owner, name }, p)
   forkParent: Port['forkParent'] = (owner, name, p) =>

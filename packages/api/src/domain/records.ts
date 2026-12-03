@@ -150,6 +150,8 @@ export type ChangeRec = {
   headRepo?: string
   headRepoName?: string
   headBranch?: string
+  firstTime?: boolean
+  runsApprovedBy?: string
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -289,6 +291,8 @@ export type RepoRec = {
   starTimes: Array<number>
   starsTodayBase: number
   forks: number
+  /** Bumped when a trigger run already listed changes state. */
+  triggerRunsRev?: number
   /** The repository this one was forked from; undefined for a root. */
   forkedFrom?: string
   /** The root of its fork network; undefined for a root. */
@@ -496,9 +500,11 @@ export type TriggerRunRec = {
   eventSequence: number
   runId: string | null
   run: number | null
-  state: 'started' | 'failed' | 'capped'
+  state: 'started' | 'failed' | 'capped' | 'waiting'
   error: string | null
   at: number
+  /** A run that waits for approval: the change it is for. */
+  change?: number
 }
 
 export type RunnerRec = {

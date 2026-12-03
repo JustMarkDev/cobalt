@@ -11,6 +11,9 @@ import { out } from '../lib/errors'
 import { counters } from '../lib/events'
 import { urls } from '../lib/present'
 import { loadTriggers } from '../lib/triggerFile'
+import { loadPolicy } from '../lib/changes'
+import { FIRST_TIME_RULE, runsWait } from '@cobaltforge/api/first-time'
+import { policyRules } from '@cobaltforge/api/policy-builtins'
 import { notify } from './notifications'
 import { startPipelineForEvent } from './pipelines'
 import type { ChangeRec } from '../lib/changeTypes'
@@ -53,6 +56,27 @@ export async function dispatchTriggers(
     labels: c.labels,
   })
   const at = Date.now()
+  const policy = await loadPolicy(ctx, repo)
+  const mode =
+    policy.ruleModes.get(FIRST_TIME_RULE) ??
+    policyRules.find((r) => r.id === FIRST_TIME_RULE)?.mode ??
+    'enforce'
+  if (runsWait(mode, c)) {
+    for (const t of start)
+      if (!(await ran(ctx, repo, t.id, e.sequence)))
+        await ctx.db.insert('triggerRuns', {
+          repoId: repo._id,
+          triggerId: t.id,
+          eventSequence: e.sequence,
+          runId: null,
+          run: null,
+          state: 'waiting',
+          error: `Waits for a maintainer to approve runs for #${c.number}.`,
+          at,
+          change: c.number,
+        })
+    return
+  }
   for (const t of capped)
     if (!(await ran(ctx, repo, t.id, e.sequence)))
       await ctx.db.insert('triggerRuns', {
@@ -99,6 +123,58 @@ export async function dispatchTriggers(
         title: `Trigger ${t.id} did not start ${t.run}: ${why}`,
         repo: full,
         path: `/${full}/settings?section=workflow`,
+      })
+    }
+  }
+  const n = await counters(ctx, repo)
+  await ctx.db.patch('repoCounters', n._id, {
+    triggersRev: (n.triggersRev ?? 0) + 1,
+  })
+}
+
+/** After a maintainer approves runs for a change: start the ones that waited. */
+export async function startWaitingRuns(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  c: ChangeRec,
+  actor: string,
+) {
+  const doc = await loadTriggers(ctx, repo)
+  const set = doc ? (JSON.parse(doc.triggersJson) as Array<Trigger>) : []
+  const head = c.patchSets[c.patchSets.length - 1]
+  const waiting = (
+    await ctx.db
+      .query('triggerRuns')
+      .withIndex('by_repoId_and_at', (q) => q.eq('repoId', repo._id))
+      .order('desc')
+      .take(500)
+  ).filter((r) => r.state === 'waiting' && r.change === c.number)
+  for (const r of waiting) {
+    const t = set.find((x) => x.id === r.triggerId)
+    if (!t) {
+      await ctx.db.patch('triggerRuns', r._id, {
+        state: 'failed',
+        error: `Trigger ${r.triggerId} is gone.`,
+      })
+      continue
+    }
+    try {
+      const run = await startPipelineForEvent(ctx, repo, {
+        workflow: t.run,
+        branch: c.base,
+        sha: head.sha,
+        actor,
+      })
+      await ctx.db.patch('triggerRuns', r._id, {
+        state: 'started',
+        runId: run.id,
+        run: run.number,
+        error: null,
+      })
+    } catch (err) {
+      await ctx.db.patch('triggerRuns', r._id, {
+        state: 'failed',
+        error: err instanceof Error ? err.message : String(err),
       })
     }
   }

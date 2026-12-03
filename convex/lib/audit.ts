@@ -24,6 +24,7 @@ export type AuditAction =
   | 'repo.updated'
   | 'repo.deleted'
   | 'repo.policy_changed'
+  | 'change.runs_approved'
   | 'policy.rule_set'
   | 'policy.rule_removed'
   | 'plan.changed'

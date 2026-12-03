@@ -14,7 +14,7 @@ import { Button } from '~/components/ui/button'
 import { Field, Input, Textarea } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
 import { manages, useAccounts, useMe } from '~/lib/auth/accounts'
-import { useOp, useWrite } from '~/lib/forge'
+import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 
 type At = { owner: string; repo: string; number: string }
 
@@ -495,5 +495,55 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
         </Button>
       </form>
     </Panel>
+  )
+}
+
+/**
+ * A first-time contributor's change from a fork: its runs wait. Someone who
+ * can write approves them here.
+ */
+export function FirstTimeBanner({ at }: { at: At }) {
+  const l = useOpMaybe('changes.landability', at)
+  const perm = useOpMaybe('repos.permission', {
+    owner: at.owner,
+    repo: at.repo,
+  })
+  const write = useWrite()
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const req = l?.requirements.find((r) => r.id === 'fork-first-time')
+  if (!req || req.state === 'pass') return null
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/8 px-4 py-3 text-sm"
+    >
+      <p className="min-w-0 flex-1">
+        <span className="font-medium">First-time contributor.</span>{' '}
+        {req.detail}
+      </p>
+      {perm?.write ? (
+        <Button
+          size="sm"
+          variant="brand"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true)
+            setError(null)
+            void write('changes.approve_runs', at).then((r) => {
+              setBusy(false)
+              if (r.error) setError(r.error.message)
+            })
+          }}
+        >
+          {busy ? 'Approving…' : 'Approve runs'}
+        </Button>
+      ) : (
+        <span className="text-xs text-muted-foreground">
+          A maintainer approves them.
+        </span>
+      )}
+      <ErrorLine error={error} />
+    </div>
   )
 }

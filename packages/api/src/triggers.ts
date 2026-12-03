@@ -15,7 +15,7 @@ export function presentTriggers(
     triggerId: string
     eventSequence: number
     run: number | null
-    state: 'started' | 'failed' | 'capped'
+    state: 'started' | 'failed' | 'capped' | 'waiting'
     error: string | null
     at: number
   }>,
@@ -60,4 +60,16 @@ export function presentTriggers(
         at: new Date(r.at).toISOString(),
       })),
   }
+}
+
+/**
+ * Change events that start a repository's triggers: a change opening, a new
+ * patch set, and a land.
+ */
+export function startsRuns(type: string, changes: ReadonlyArray<string>) {
+  return (
+    type === 'change.opened' ||
+    type === 'change.landed' ||
+    (type === 'change.updated' && changes.includes('head.patch_set'))
+  )
 }

@@ -479,13 +479,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports/batch" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=99;t=60
+ratelimit: "write";r=98;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_tzl0k2v7rmwf",
+  "id": "imj_zhw2lypgrcgt",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -533,20 +533,20 @@ ratelimit: "write";r=99;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_xhsgoqb9wane" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_5rn7hcq1iemw" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"uNrPegdMhtonAENw"
+etag: W/"VW1vJsfyW_-GDY_M"
 ratelimit: "read";r=1191;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_xhsgoqb9wane",
+  "id": "imj_5rn7hcq1iemw",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -664,7 +664,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/providers/gitlab?dry_run=true" \
 ```http
 HTTP/1.1 204
 cb-dry-run: true
-ratelimit: "write";r=83;t=60
+ratelimit: "write";r=82;t=60
 ```
 
 ### `providers.oauth.start`
@@ -711,7 +711,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=88;t=60
+ratelimit: "write";r=87;t=60
 ```
 
 ```json
@@ -767,7 +767,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=87;t=60
+ratelimit: "write";r=86;t=60
 ```
 
 ```json
@@ -2511,7 +2511,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/adopt?dry_
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=84;t=60
+ratelimit: "write";r=83;t=60
 ```
 
 ```json
@@ -3094,7 +3094,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/refresh" \
 ```http
 HTTP/1.1 202
 location: https://gitlab.com/dana.okafor/zine
-ratelimit: "write";r=85;t=60
+ratelimit: "write";r=84;t=60
 ```
 
 ```json

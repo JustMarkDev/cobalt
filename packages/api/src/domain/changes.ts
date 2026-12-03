@@ -431,6 +431,12 @@ export abstract class DomainChanges extends DomainIssues {
             headRepo: fork.id,
             headRepoName: `${fork.owner}/${fork.name}`,
             headBranch: body.fromFork.branch,
+            ...(!this.canWrite(repo, p) &&
+            ![...repo.changes.values()].some(
+              (x) => x.state === 'landed' && x.author.handle === p!.handle,
+            )
+              ? { firstTime: true }
+              : {}),
           }
         : {}),
       patchSets: [],

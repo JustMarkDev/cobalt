@@ -1,3 +1,4 @@
+import { FIRST_TIME_RULE, runsWait } from '../first-time'
 import { createHash } from 'node:crypto'
 import { newId } from '../ids'
 import { apiError } from '../problem'
@@ -200,6 +201,70 @@ export abstract class DomainPolicy extends DomainPipelines {
     )
   }
 
+  async approveRuns(
+    owner: string,
+    name: string,
+    ref: string,
+    p: Principal,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const c = this.getChangeRec(repo, ref, p)
+    if (!c.headRepoName || !c.firstTime)
+      throw apiError(
+        'invalid_state',
+        `#${c.number} is not a first-time contributor's change from a fork; its runs need no approval.`,
+      )
+    if (c.runsApprovedBy) return this.presentChange(repo, c, p)
+    if (dry)
+      return this.presentChange(repo, { ...c, runsApprovedBy: p.handle }, p)
+    const by = this.asActor(p)
+    this.touchChange(repo, c, () => {
+      c.runsApprovedBy = p.handle
+    })
+    this.changeEvent(repo, c, 'change.runs_approved', by, ['runs_approved_by'])
+    const head = this.head(c)
+    for (const r of repo.triggerRuns?.values() ?? []) {
+      if (r.state !== 'waiting' || r.change !== c.number) continue
+      const t = repo.triggers?.set.find((x) => x.id === r.triggerId)
+      if (!t) {
+        r.state = 'failed'
+        r.error = `Trigger ${r.triggerId} is gone.`
+        continue
+      }
+      try {
+        const run = this.startPipelineForEvent(repo, t.run, {
+          branch: c.base,
+          sha: head.sha,
+          actor: p.handle,
+        })
+        Object.assign(r, {
+          state: 'started',
+          runId: run.id,
+          run: run.number,
+          error: null,
+        })
+      } catch (err) {
+        r.state = 'failed'
+        r.error =
+          (err as { detail?: string }).detail ??
+          (err instanceof Error ? err.message : String(err))
+      }
+    }
+    repo.triggerRunsRev = (repo.triggerRunsRev ?? 0) + 1
+    return this.presentChange(repo, c, p)
+  }
+
+  protected override changeTriggers(
+    repo: RepoRec,
+    c: ChangeRec,
+    event: EventRecord,
+    sequence: number,
+  ) {
+    if (event.type !== 'change.landed')
+      this.dispatchTriggers(repo, c, event, sequence)
+  }
+
   protected dispatchTriggers(
     repo: RepoRec,
     c: ChangeRec,
@@ -220,6 +285,21 @@ export abstract class DomainPolicy extends DomainPipelines {
     const at = this.now()
     const record = (r: TriggerRunRec) =>
       runs.set(`${r.triggerId}:${r.eventSequence}`, r)
+    if (runsWait(this.modeOf(repo, FIRST_TIME_RULE), c)) {
+      for (const t of start)
+        if (!runs.has(`${t.id}:${sequence}`))
+          record({
+            triggerId: t.id,
+            eventSequence: sequence,
+            runId: null,
+            run: null,
+            state: 'waiting',
+            error: `Waits for a maintainer to approve runs for #${c.number}.`,
+            at,
+            change: c.number,
+          })
+      return
+    }
     for (const t of capped)
       if (!runs.has(`${t.id}:${sequence}`))
         record({
@@ -381,7 +461,7 @@ export abstract class DomainPolicy extends DomainPipelines {
 
   async triggersVersion(owner: string, name: string, p: Viewer) {
     const repo = this.resolve(owner, name, p)
-    return `${repo.id}.t${repo.triggers?.rev ?? 0}.${repo.triggerRuns?.size ?? 0}.${this.accessRevision}`
+    return `${repo.id}.t${repo.triggers?.rev ?? 0}.${repo.triggerRuns?.size ?? 0}.${repo.triggerRunsRev ?? 0}.${this.accessRevision}`
   }
 
   protected readPolicyFile(

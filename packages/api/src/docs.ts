@@ -1051,6 +1051,18 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       body: {},
     })
     await call('repos.detach', 'POST', '/repos/northwind/gitfs/fork/detach')
+    await call(null, 'POST', `${R}/forks`, { session: 'stranger', body: {} })
+    const fromFork = (
+      await call(null, 'POST', `${R}/changes`, {
+        session: 'stranger',
+        body: { branch: 'main', head_repo: 'stranger/gitfs' },
+      })
+    ).json as Json
+    await call(
+      'changes.approve_runs',
+      'POST',
+      `${R}/changes/${fromFork.number}/runs/approve`,
+    )
     await call('milestones.create', 'POST', `${R}/milestones`, {
       body: { title: 'v1.0', due_on: '2027-01-15' },
     })

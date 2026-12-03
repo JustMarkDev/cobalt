@@ -57,6 +57,8 @@ export type ChangeRec = {
   headRepo?: string
   headRepoName?: string
   headBranch?: string
+  firstTime?: boolean
+  runsApprovedBy?: string
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>

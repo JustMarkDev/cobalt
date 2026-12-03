@@ -1213,6 +1213,17 @@ export interface DomainPort {
     change: Out<typeof S.Change>
     outcome: 'created' | 'patch_set_added' | 'unchanged'
   }>
+  /**
+   * A maintainer lets a first-time contributor's change from a fork run its
+   * pipelines; the runs that waited start.
+   */
+  approveRuns: (
+    owner: string,
+    name: string,
+    ref: string,
+    p: Principal,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Change>>
   /** The id of the root of a repository's fork network (its own for a root). */
   networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (

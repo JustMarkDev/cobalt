@@ -1019,7 +1019,7 @@ export const TriggerSet = named(
         obj({
           trigger: z.string(),
           event_sequence: z.number().int(),
-          state: z.enum(['started', 'failed', 'capped']),
+          state: z.enum(['started', 'failed', 'capped', 'waiting']),
           run: z.number().int().nullable(),
           error: z.string().nullable(),
           at: ts,

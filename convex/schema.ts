@@ -284,6 +284,12 @@ export default defineSchema({
     detail: v.union(v.null(), v.string()),
   }).index('by_accountId_and_at', ['accountId', 'at']),
 
+  /** Who has had a change land in a repository: not new there any more. */
+  landers: defineTable({
+    repoId: v.id('repos'),
+    handle: v.string(),
+  }).index('by_repoId_and_handle', ['repoId', 'handle']),
+
   watches: defineTable({
     repoId: v.id('repos'),
     handle: v.string(),
@@ -485,6 +491,8 @@ export default defineSchema({
     headRepoId: v.optional(v.id('repos')),
     headRepoName: v.optional(v.string()),
     headBranch: v.optional(v.string()),
+    firstTime: v.optional(v.boolean()),
+    runsApprovedBy: v.optional(v.string()),
     stackId: v.union(v.null(), v.string()),
     labels: v.array(v.string()),
     mirrors: v.array(
@@ -609,9 +617,12 @@ export default defineSchema({
       v.literal('started'),
       v.literal('failed'),
       v.literal('capped'),
+      v.literal('waiting'),
     ),
     error: v.union(v.null(), v.string()),
     at: v.number(),
+    /** A run that waits for approval: the change it is for. */
+    change: v.optional(v.number()),
   })
     .index('by_repoId_and_triggerId_and_eventSequence', [
       'repoId',

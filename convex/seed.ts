@@ -77,6 +77,7 @@ export async function load(ctx: MutationCtx, w: World) {
       policy,
       pipelines,
       releases,
+      triggers: _triggers,
       ...fields
     } = r
     let ownerId = accountIds.get(r.owner)
@@ -130,6 +131,23 @@ export async function load(ctx: MutationCtx, w: World) {
       await insertRelease(ctx, id, JSON.parse(json) as Release)
     for (const json of [...pipelines].reverse())
       await insertRun(ctx, repoDoc, JSON.parse(json) as PipelineRun)
+    if (r.triggers) {
+      const t = JSON.parse(r.triggers) as {
+        files: Record<string, string>
+        sha: string
+        set: unknown
+        errors: unknown
+        rev: number
+      }
+      await ctx.db.insert('repoTriggers', {
+        repoId: id,
+        sourceText: JSON.stringify(t.files),
+        sourceSha: t.sha,
+        triggersJson: JSON.stringify(t.set),
+        errors: JSON.stringify(t.errors),
+        rev: t.rev,
+      })
+    }
     if (policy)
       await ctx.db.insert('repoPolicy', {
         repoId: id,

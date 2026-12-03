@@ -176,6 +176,8 @@ export async function hydrate(
           headRepo: doc.headRepoId,
           headRepoName: doc.headRepoName,
           headBranch: doc.headBranch,
+          ...(doc.firstTime ? { firstTime: true } : {}),
+          ...(doc.runsApprovedBy ? { runsApprovedBy: doc.runsApprovedBy } : {}),
         }
       : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
@@ -287,6 +289,8 @@ function changeFields(rec: ChangeRec) {
           headRepoId: rec.headRepo as Id<'repos'>,
           headRepoName: rec.headRepoName,
           headBranch: rec.headBranch,
+          firstTime: rec.firstTime,
+          runsApprovedBy: rec.runsApprovedBy,
         }
       : {}),
     stackId: rec.stackId,
