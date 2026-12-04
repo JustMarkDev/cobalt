@@ -1,4 +1,6 @@
+import type { NotificationKind } from './records'
 import { patchSetFilesFromGit } from '../patch-set-files'
+import { ownersForChange } from '../codeowners'
 import { changeTitle } from '../lifecycles'
 import type { EventRecord } from '../events'
 import { assertWithinPaths, touchedFiles } from '../paths'
@@ -406,6 +408,7 @@ export abstract class DomainChanges extends DomainIssues {
         addresses: body.addresses,
         ...(real ? { files: real.files } : {}),
       })
+      this.askOwners(repo, existing)
       return {
         change: this.presentChange(repo, existing, p),
         outcome: 'patch_set_added' as const,
@@ -472,6 +475,7 @@ export abstract class DomainChanges extends DomainIssues {
       }
     repo.nextNumber++
     this.seedChange(repo, c)
+    this.askOwners(repo, c)
     this.changeEvent(repo, c, 'change.opened', by, ['state'])
     return {
       change: this.presentChange(repo, c, p),
@@ -480,6 +484,45 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   protected shaCounter = 0
+
+  abstract notify(
+    handle: string,
+    n: {
+      kind: NotificationKind
+      title: string
+      repo: string | null
+      path: string
+    },
+  ): unknown
+
+  /**
+   * Ask the code owners of what the change touches to review it, once each:
+   * people the repository's CODEOWNERS names, teams expanded.
+   */
+  protected askOwners(repo: RepoRec, c: ChangeRec) {
+    const { reviewers } = ownersForChange(
+      repo.codeowners,
+      touchedFiles(this.head(c)),
+      c.author.handle,
+    )
+    const had = new Set((c.requested ?? []).map((a) => a.handle))
+    const added = reviewers.filter(
+      (h) => !had.has(h) && this.accounts.get(h)?.kind === 'person',
+    )
+    if (!added.length) return
+    c.requested = [
+      ...(c.requested ?? []),
+      ...added.map((h) => this.actorFor(h)),
+    ]
+    const full = `${repo.owner}/${repo.name}`
+    for (const h of added)
+      this.notify(h, {
+        kind: 'review',
+        title: `${c.author.handle} asks for your review on #${c.number} ${c.title}: you own files it changes`,
+        repo: full,
+        path: `/${full}/changes?n=${c.number}`,
+      })
+  }
 
   /** The branch's head (or `sha`) and the files it changes from `base`, from git. */
   protected async branchFiles(

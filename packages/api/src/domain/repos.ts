@@ -4,6 +4,7 @@ import { newId } from '../ids'
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
 import { assertForkVisibility } from '../forks'
+import type { StoredCodeowners } from '../codeowners'
 import { allowsPrivate } from '../plans'
 import type { CursorPosition, Page } from '../cursor'
 import type { Principal } from '../auth'
@@ -229,6 +230,26 @@ export abstract class DomainRepos extends DomainAccounts {
           ? { key: last.created, id: last.id }
           : null,
     }
+  }
+
+  async getCodeowners(owner: string, name: string, p: Viewer) {
+    return this.resolve(owner, name, p).codeowners ?? null
+  }
+
+  async putCodeowners(
+    owner: string,
+    name: string,
+    p: Viewer,
+    value: StoredCodeowners | null,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    if (JSON.stringify(repo.codeowners ?? null) === JSON.stringify(value))
+      return
+    repo.codeowners = value
+    // What changes need moved: their requirements are read again.
+    repo.policyRev = (repo.policyRev ?? 0) + 1
+    for (const c of repo.changes.values()) c.version++
+    repo.changeRev++
   }
 
   async networkOf(owner: string, name: string, p: Viewer) {

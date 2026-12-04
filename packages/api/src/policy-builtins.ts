@@ -33,6 +33,13 @@ export const policyRules: ReadonlyArray<{
     requires: ['1 approval from an account other than the author'],
   },
   {
+    id: 'codeowners',
+    name: 'Code owners approve what they own',
+    mode: 'dry-run',
+    when: 'a change touching files CODEOWNERS names owners for',
+    requires: ['for each owned file, an approval from one of its owners'],
+  },
+  {
     id: 'fork-first-time',
     name: 'Runs for a first-time contributor wait for a maintainer',
     mode: 'enforce',

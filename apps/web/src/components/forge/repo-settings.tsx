@@ -892,6 +892,54 @@ function Denounced({
   )
 }
 
+function CodeownersPanel({ repo }: { repo: Repo }) {
+  const c = useOp('codeowners.get', { owner: repo.owner, repo: repo.name })
+  return (
+    <div>
+      <Title title="Code owners">
+        Read from <code>.github/CODEOWNERS</code>, <code>CODEOWNERS</code> or{' '}
+        <code>docs/CODEOWNERS</code> on the default branch. A change touching
+        owned files asks their owners to review it; the <code>codeowners</code>{' '}
+        rule above decides whether it waits for them.
+      </Title>
+      {!c.path ? (
+        <p className="text-sm text-muted-foreground">
+          No CODEOWNERS file on {repo.defaultBranch}.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            <code>{c.path}</code> at <code>{c.sha?.slice(0, 7)}</code>,{' '}
+            {c.rules.length} {c.rules.length === 1 ? 'rule' : 'rules'}.
+          </p>
+          {c.errors.length > 0 && (
+            <ul className="space-y-1 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
+              {c.errors.map((e) => (
+                <li key={`${e.line}:${e.message}`}>
+                  Line {e.line}: {e.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="divide-y rounded-xl border text-sm">
+            {c.rules.map((r) => (
+              <li key={r.line} className="flex gap-4 px-4 py-2">
+                <span className="w-8 shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {r.line}
+                </span>
+                <code className="w-48 shrink-0 truncate">{r.pattern}</code>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {r.owners.length ? r.owners.join(' ') : 'no owner'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function RepoSettings({
   repo,
   section,
@@ -936,6 +984,7 @@ export function RepoSettings({
           {current === 'rules' && (
             <Stack>
               <PoliciesPage repo={repo} />
+              <CodeownersPanel repo={repo} />
               <AccessPage repo={repo} />
             </Stack>
           )}

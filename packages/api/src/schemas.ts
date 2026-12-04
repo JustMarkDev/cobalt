@@ -1942,6 +1942,33 @@ export const Watch = named(
   }),
 )
 
+export const Codeowners = named(
+  'Codeowners',
+  obj({
+    object: z.literal('codeowners'),
+    path: z
+      .string()
+      .nullable()
+      .describe(
+        'Where the file was found: `.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`. Null when there is none',
+      ),
+    sha: z
+      .string()
+      .nullable()
+      .describe('The default branch commit it was read at'),
+    rules: z.array(
+      obj({
+        line: z.number().int(),
+        pattern: z.string(),
+        owners: z
+          .array(z.string())
+          .describe('`@handle` or `@org/team`. Empty: the path has no owner'),
+      }),
+    ),
+    errors: z.array(obj({ line: z.number().int(), message: z.string() })),
+  }),
+)
+
 export const ForkSync = named(
   'ForkSync',
   obj({

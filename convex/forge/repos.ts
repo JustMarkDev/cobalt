@@ -1,5 +1,6 @@
 import { assertForkVisibility } from '@cobaltforge/api/forks'
 import { forgetForkLinks, unlinkFork } from '../lib/forks'
+import { codeownersOf } from '../lib/codeowners'
 import { v } from 'convex/values'
 import { audit } from '../lib/audit'
 import { normalizeModels } from '@cobaltforge/api/via'
@@ -1310,5 +1311,52 @@ export const networkOf = query({
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
     return out(repo.networkRoot ?? repo._id)
+  },
+})
+
+export const getCodeowners = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
+    return out(await codeownersOf(ctx, repo))
+  },
+})
+
+/** Keep CODEOWNERS as the API read it from git. Only the API writes it. */
+export const putCodeowners = mutation({
+  args: { owner: v.string(), name: v.string(), value: v.string() },
+  returns: v.null(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, null, 'read').catch(
+      async () => {
+        const r = await repoByKey(ctx, `${a.owner}/${a.name}`)
+        if (!r) fail('not_found', `No repository ${a.owner}/${a.name}.`)
+        return r
+      },
+    )
+    const value = a.value === 'null' ? undefined : a.value
+    const doc = await ctx.db
+      .query('repoPolicy')
+      .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
+      .unique()
+    if ((doc?.codeowners ?? undefined) === value) return null
+    if (doc) await ctx.db.patch('repoPolicy', doc._id, { codeowners: value })
+    else
+      await ctx.db.insert('repoPolicy', {
+        repoId: repo._id,
+        ruleModes: [],
+        customRules: '[]',
+        exceptions: '[]',
+        ...(value ? { codeowners: value } : {}),
+      })
+    // Requirements are read again.
+    const c = await counters(ctx, repo)
+    await ctx.db.patch('repoCounters', c._id, {
+      policyRev: c.policyRev + 1,
+      changeRev: c.changeRev + 1,
+    })
+    return null
   },
 })

@@ -155,6 +155,7 @@ export abstract class DomainPresent extends DomainAccess {
       customRules: repo.customRules,
       landing: repo.landing,
       isMaintainer: (h) => repo.maintainers.has(h),
+      codeowners: repo.codeowners ?? null,
       now: this.now(),
     }
   }

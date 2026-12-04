@@ -59,6 +59,7 @@ export type ChangeRec = {
   headBranch?: string
   firstTime?: boolean
   runsApprovedBy?: string
+  requested?: Array<ActorRec>
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>

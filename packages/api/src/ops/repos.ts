@@ -1,3 +1,4 @@
+import { refreshCodeowners } from '../codeowners-read'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
@@ -498,7 +499,43 @@ export const repoPermission = defineOp({
     }),
 })
 
+export const getCodeowners = defineOp({
+  id: 'codeowners.get',
+  summary: 'The CODEOWNERS file, read',
+  description:
+    'Read from the default branch at its newest commit: `.github/CODEOWNERS`, then `CODEOWNERS`, then `docs/CODEOWNERS`. The last rule that matches a file names its owners. A change touching owned files asks those owners to review it, and the `codeowners` policy rule (dry run by default) waits for one approval from the owners of each file. Errors say the line: email owners, negated patterns, character ranges, and people or teams that cannot be found.',
+  tags: ['repositories'],
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/codeowners',
+  params: repoParams,
+  auth: 'optional',
+  pool: 'read',
+  safety: 'read',
+  idempotent: true,
+  response: S.Codeowners,
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const c = yield* run((d) =>
+        refreshCodeowners(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
+      return {
+        object: 'codeowners' as const,
+        path: c?.path ?? null,
+        sha: c?.sha ?? null,
+        rules: (c?.rules ?? []).map((r) => ({
+          line: r.line,
+          pattern: r.pattern,
+          owners: r.owners.map((o) => `@${o}`),
+        })),
+        errors: c?.errors ?? [],
+      }
+    }),
+})
+
 export const repoOps = [
+  getCodeowners,
   repoPermission,
   listAccounts,
   getAccount,

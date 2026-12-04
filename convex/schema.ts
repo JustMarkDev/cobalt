@@ -493,6 +493,9 @@ export default defineSchema({
     headBranch: v.optional(v.string()),
     firstTime: v.optional(v.boolean()),
     runsApprovedBy: v.optional(v.string()),
+    requested: v.optional(
+      v.array(v.object({ id: v.string(), handle: v.string() })),
+    ),
     stackId: v.union(v.null(), v.string()),
     labels: v.array(v.string()),
     mirrors: v.array(
@@ -586,6 +589,8 @@ export default defineSchema({
     sourceSha: v.optional(v.string()),
     sourceText: v.optional(v.string()),
     errors: v.optional(v.string()),
+    /** CODEOWNERS as last read from the default branch: StoredCodeowners JSON. */
+    codeowners: v.optional(v.string()),
   }).index('by_repoId', ['repoId']),
 
   repoAccessRules: defineTable({

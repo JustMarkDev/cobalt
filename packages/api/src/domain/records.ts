@@ -1,3 +1,4 @@
+import type { StoredCodeowners } from '../codeowners'
 import type { PlanId } from '../plans'
 import type { SecretBox } from '../secret-box'
 import type { Receipt } from '../via'
@@ -152,6 +153,7 @@ export type ChangeRec = {
   headBranch?: string
   firstTime?: boolean
   runsApprovedBy?: string
+  requested?: Array<ActorRec>
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -291,6 +293,8 @@ export type RepoRec = {
   starTimes: Array<number>
   starsTodayBase: number
   forks: number
+  /** The CODEOWNERS file, as last read from the default branch. */
+  codeowners?: StoredCodeowners | null
   /** Bumped when a trigger run already listed changes state. */
   triggerRunsRev?: number
   /** The repository this one was forked from; undefined for a root. */

@@ -18,6 +18,7 @@ import {
   repoTopic,
 } from './common'
 import { apiError } from '../problem'
+import { refreshCodeowners } from '../codeowners-read'
 import type { DomainPort } from '../domain/port'
 import type { Principal } from '../auth'
 
@@ -278,6 +279,13 @@ export const createChange = defineOp({
       const { run } = yield* Domain
       const { head_repo, ...body } = ctx.body
       const r = yield* run(async (d) => {
+        // Its owners are asked from CODEOWNERS as the default branch has it.
+        await refreshCodeowners(
+          d,
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.principal,
+        ).catch(() => null)
         if (!head_repo)
           return d.createChange(
             ctx.params.owner,

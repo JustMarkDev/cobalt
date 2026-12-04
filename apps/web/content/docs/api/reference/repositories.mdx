@@ -485,7 +485,7 @@ ratelimit: "write";r=98;t=60
 ```json
 {
   "object": "import_job",
-  "id": "imj_zhw2lypgrcgt",
+  "id": "imj_lvpq89z9eqis",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -533,20 +533,20 @@ ratelimit: "write";r=98;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_5rn7hcq1iemw" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_snsgkqi2jszp" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"VW1vJsfyW_-GDY_M"
-ratelimit: "read";r=1191;t=60
+etag: W/"_bFcBnWt6z2VBnfk"
+ratelimit: "read";r=1190;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_5rn7hcq1iemw",
+  "id": "imj_snsgkqi2jszp",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -597,7 +597,7 @@ curl "https://api.cobaltforge.dev/v1/providers" \
 ```http
 HTTP/1.1 200
 etag: W/"Qv0DUGugjpJOzQo6"
-ratelimit: "read";r=1190;t=60
+ratelimit: "read";r=1189;t=60
 ```
 
 ```json
@@ -835,7 +835,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1189;t=60
+ratelimit: "read";r=1188;t=60
 ```
 
 ```json
@@ -891,7 +891,7 @@ curl "https://api.cobaltforge.dev/v1/providers/audit" \
 ```http
 HTTP/1.1 200
 etag: W/"-n4H3utghGFeuKof"
-ratelimit: "read";r=1180;t=60
+ratelimit: "read";r=1179;t=60
 ```
 
 ```json
@@ -1560,6 +1560,56 @@ ratelimit: "write";r=54;t=60
   "created_by": "dana",
   "created_at": "2026-11-07T10:00:00.000Z",
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/access-rules/deal"
+}
+```
+
+### `codeowners.get`
+
+`GET /repos/{owner}/{repo}/codeowners`
+
+**The CODEOWNERS file, read**
+
+Read from the default branch at its newest commit: `.github/CODEOWNERS`, then `CODEOWNERS`, then `docs/CODEOWNERS`. The last rule that matches a file names its owners. A change touching owned files asks those owners to review it, and the `codeowners` policy rule (dry run by default) waits for one approval from the owners of each file. Errors say the line: email owners, negated patterns, character ranges, and people or teams that cannot be found.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | none                                       |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `codeowners`                      |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/codeowners" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"ugzh0JCFsT81rIcB"
+ratelimit: "read";r=1195;t=60
+```
+
+```json
+{
+  "object": "codeowners",
+  "path": null,
+  "sha": null,
+  "rules": [],
+  "errors": []
 }
 ```
 
@@ -2442,7 +2492,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/dotfiles/provider" \
 ```http
 HTTP/1.1 200
 etag: W/"ESIh5qratFCOWTXn"
-ratelimit: "read";r=1192;t=60
+ratelimit: "read";r=1191;t=60
 ```
 
 ```json
@@ -2577,7 +2627,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues" \
 ```http
 HTTP/1.1 200
 etag: W/"-yzDtHfX1v170u9c"
-ratelimit: "read";r=1184;t=60
+ratelimit: "read";r=1183;t=60
 ```
 
 ```json
@@ -2652,7 +2702,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5" \
 ```http
 HTTP/1.1 200
 etag: W/"zVDEFZdDEdG5el1D"
-ratelimit: "read";r=1183;t=60
+ratelimit: "read";r=1182;t=60
 ```
 
 ```json
@@ -2720,7 +2770,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5/comments"
 ```http
 HTTP/1.1 200
 etag: W/"EWjKdlq5i3dUu-mN"
-ratelimit: "read";r=1182;t=60
+ratelimit: "read";r=1181;t=60
 ```
 
 ```json
@@ -2786,7 +2836,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls" \
 ```http
 HTTP/1.1 200
 etag: W/"fPOGpW7FTWDftIDO"
-ratelimit: "read";r=1188;t=60
+ratelimit: "read";r=1187;t=60
 ```
 
 ```json
@@ -2897,7 +2947,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3" \
 ```http
 HTTP/1.1 200
 etag: W/"zzU4UiH3f5BLZIgc"
-ratelimit: "read";r=1187;t=60
+ratelimit: "read";r=1186;t=60
 ```
 
 ```json
@@ -2971,7 +3021,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/comments" 
 ```http
 HTTP/1.1 200
 etag: W/"-T5pdBz8ghkxVSQN"
-ratelimit: "read";r=1185;t=60
+ratelimit: "read";r=1184;t=60
 ```
 
 ```json
@@ -3038,7 +3088,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/patch" \
 ```http
 HTTP/1.1 200
 etag: W/"BZwLBoWIL2mtZGLk"
-ratelimit: "read";r=1186;t=60
+ratelimit: "read";r=1185;t=60
 ```
 
 ```json
@@ -3160,7 +3210,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/releases" \
 ```http
 HTTP/1.1 200
 etag: W/"wb-zs-BpY1H1O62y"
-ratelimit: "read";r=1181;t=60
+ratelimit: "read";r=1180;t=60
 ```
 
 ```json

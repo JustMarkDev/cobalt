@@ -1,3 +1,4 @@
+import { askOwners } from '../lib/codeowners'
 import { startsRuns } from '@cobaltforge/api/triggers'
 import { audit } from '../lib/audit'
 import { changeTitle } from '@cobaltforge/api/lifecycles'
@@ -645,6 +646,7 @@ export const create = mutation({
         addresses: a.addresses,
       })
       withinPaths(l.rec.patchSets[l.rec.patchSets.length - 1], p.paths)
+      await askOwners(ctx, repo, l.rec)
       await commit(ctx, repo, l, was, patchSetEvent(by, addressed))
       return finish(a.dry, {
         change: await shown(ctx, repo, l.rec, p, at),
@@ -721,6 +723,7 @@ export const create = mutation({
       touchedFiles(rec.patchSets[0]),
     )
     const l = { rec, parts: new Map() } as unknown as Loaded
+    await askOwners(ctx, repo, rec)
     await commit(ctx, repo, l, null, {
       type: 'change.opened',
       by,

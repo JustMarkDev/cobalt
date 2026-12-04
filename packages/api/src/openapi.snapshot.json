@@ -12617,6 +12617,101 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/codeowners": {
+      "get": {
+        "operationId": "codeowners.get",
+        "summary": "The CODEOWNERS file, read",
+        "description": "Read from the default branch at its newest commit: `.github/CODEOWNERS`, then `CODEOWNERS`, then `docs/CODEOWNERS`. The last rule that matches a file names its owners. A change touching owned files asks those owners to review it, and the `codeowners` policy rule (dry run by default) waits for one approval from the owners of each file. Errors say the line: email owners, negated patterns, character ranges, and people or teams that cannot be found.",
+        "tags": [
+          "repositories"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Codeowners"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "internal",
+          "invalid_request",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/context": {
       "get": {
         "operationId": "repos.context",
@@ -37307,6 +37402,84 @@
           "state",
           "closes",
           "url"
+        ]
+      },
+      "Codeowners": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "codeowners"
+          },
+          "path": {
+            "description": "Where the file was found: `.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`. Null when there is none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha": {
+            "description": "The default branch commit it was read at",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "owners": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "`@handle` or `@org/team`. Empty: the path has no owner"
+                }
+              },
+              "required": [
+                "line",
+                "pattern",
+                "owners"
+              ]
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line",
+                "message"
+              ]
+            }
+          }
+        },
+        "required": [
+          "object",
+          "path",
+          "sha",
+          "rules",
+          "errors"
         ]
       },
       "Context": {

@@ -1,4 +1,7 @@
 import { firstTimeRequirement } from './first-time'
+import { codeownersRequirement, ownedFiles } from './codeowners'
+import { touchedFiles } from './paths'
+import type { StoredCodeowners } from './codeowners'
 import type { z } from 'zod'
 import type * as S from './schemas'
 import { globMatcher } from './glob'
@@ -44,6 +47,8 @@ type Change = {
   firstTime?: boolean
   /** Who approved its runs, when they had to wait. */
   runsApprovedBy?: string
+  /** People asked to review it: the code owners of what it touches. */
+  requested?: Array<ActorRec>
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -101,6 +106,8 @@ export type PolicyConfig = {
   customRules?: ReadonlyArray<CustomRuleRec>
   landing?: Landing
   isMaintainer: (handle: string) => boolean
+  /** The repository's CODEOWNERS, as last read: input to the codeowners rule. */
+  codeowners?: Pick<StoredCodeowners, 'rules' | 'teams'> | null
   now: number
 }
 
@@ -203,6 +210,15 @@ export function evaluateRules(
   out.push(reviewedRequirement(approvals, objections))
   const first = firstTimeRequirement(c)
   if (first) out.push(first)
+  if (cfg.codeowners) {
+    const stored = cfg.codeowners
+    const owners = codeownersRequirement(
+      ownedFiles(stored.rules, touchedFiles(head)),
+      approvals,
+      (t) => stored.teams[t] ?? [],
+    )
+    if (owners) out.push(owners)
+  }
   const lines = Object.values(head.files).reduce((n, f) => n + f.add + f.del, 0)
   for (const r of cfg.customRules ?? [])
     out.push(customRequirement(r, c, assume, approvals, lines))
@@ -442,12 +458,23 @@ export function presentChange(a: {
     stats: { files: Object.keys(head.files).length, additions, deletions },
     checks: checksSummary(c),
     policy: { state: policyState(a.reqs), blocking: unmetCount(a.reqs) },
-    reviewers: a.reviews.map((r) => ({
-      actor: presentActor(r.actor),
-      state: r.state,
-      patch_set: r.patchSet,
-      carries_to_head: r.carries,
-    })),
+    reviewers: [
+      ...a.reviews.map((r) => ({
+        actor: presentActor(r.actor),
+        state: r.state,
+        patch_set: r.patchSet,
+        carries_to_head: r.carries,
+      })),
+      // Asked, and not answered yet.
+      ...(c.requested ?? [])
+        .filter((x) => !a.reviews.some((r) => r.actor.handle === x.handle))
+        .map((x) => ({
+          actor: presentActor(x),
+          state: 'pending' as const,
+          patch_set: null,
+          carries_to_head: false,
+        })),
+    ],
     mirrors: c.mirrors,
     labels: c.labels,
     evidence_count: c.evidence?.length ?? 0,

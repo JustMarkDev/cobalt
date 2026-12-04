@@ -1047,6 +1047,7 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       body: { owner: 'northwind', name: 'gitfs' },
     })
     await call('repos.forks.list', 'GET', `${R}/forks`)
+    await call('codeowners.get', 'GET', `${R}/codeowners`)
     await call('repos.forks.sync', 'POST', '/repos/northwind/gitfs/fork/sync', {
       body: {},
     })
@@ -1358,7 +1359,7 @@ const pages: Array<{
       'The repositories you can see, creating, changing, transferring and importing one, accounts on git providers and what is linked to them, stars, releases and the one-call context for starting work.',
     icon: 'FolderIcon',
     match: (id) =>
-      /^(repos|stars|releases|imports|github|providers|access_rules)\./.test(
+      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners)\./.test(
         id,
       ),
   },

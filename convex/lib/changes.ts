@@ -1,3 +1,4 @@
+import type { StoredCodeowners } from '@cobaltforge/api/codeowners'
 import { v } from 'convex/values'
 import { seesChange } from './accessRules'
 import {
@@ -180,6 +181,7 @@ export async function hydrate(
           ...(doc.runsApprovedBy ? { runsApprovedBy: doc.runsApprovedBy } : {}),
         }
       : {}),
+    ...(doc.requested?.length ? { requested: doc.requested } : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
     reviews: lists.review as Array<ReviewRec>,
     findings: lists.finding as Array<FindingRec>,
@@ -293,6 +295,7 @@ function changeFields(rec: ChangeRec) {
           runsApprovedBy: rec.runsApprovedBy,
         }
       : {}),
+    ...(rec.requested?.length ? { requested: rec.requested } : {}),
     stackId: rec.stackId,
     labels: rec.labels,
     mirrors: rec.mirrors,
@@ -412,6 +415,9 @@ export class ChangeView {
       exceptions: this.policy.exceptions.filter((e) => !isOrgRule(e.rule)),
       landing: this.policy.landing,
       isMaintainer: (h) => maintainers.has(h),
+      codeowners: this.policy.doc?.codeowners
+        ? (JSON.parse(this.policy.doc.codeowners) as StoredCodeowners)
+        : null,
       now: this.now,
     })
   }

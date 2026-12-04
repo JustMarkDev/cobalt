@@ -1,3 +1,5 @@
+import { askOwners } from '../lib/codeowners'
+import { dispatchTriggers } from './triggers'
 import { v } from 'convex/values'
 import { tally } from '../lib/stats'
 import { internalMutation } from '../_generated/server'
@@ -7,7 +9,7 @@ import { mutation } from '../lib/functions'
 import { system } from '../lib/actor'
 import { out } from '../lib/errors'
 import { markStale } from '../lib/usage'
-import { emit } from '../lib/events'
+import { counters, emit } from '../lib/events'
 import {
   branchOwner,
   fileStatsValidator,
@@ -108,6 +110,7 @@ async function record(
         for (const r of c.reviews) r.carries = false
         c.updated = Math.max(Date.now(), c.updated + 1)
         c.version++
+        await askOwners(ctx, repo, c)
         await saveChange(ctx, l)
         await emit(
           ctx,
@@ -119,6 +122,13 @@ async function record(
           null,
           ['changeRev'],
         )
+        // A pushed patch set starts what the repository's triggers say.
+        await dispatchTriggers(ctx, repo, c, {
+          type: 'change.updated',
+          actor: pusher.handle,
+          model: via.model,
+          sequence: (await counters(ctx, repo)).rev,
+        })
         result = 'patch_set_added'
       }
     }

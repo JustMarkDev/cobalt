@@ -316,6 +316,24 @@ export type CheckRun = {
   updated_at: string
 }
 
+export type Codeowners = {
+  object: 'codeowners'
+  /** Where the file was found: `.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`. Null when there is none */
+  path: string | null
+  /** The default branch commit it was read at */
+  sha: string | null
+  rules: Array<{
+    line: number
+    pattern: string
+    /** `@handle` or `@org/team`. Empty: the path has no owner */
+    owners: Array<string>
+  }>
+  errors: Array<{
+    line: number
+    message: string
+  }>
+}
+
 export type Confirmation = {
   object: 'confirmation'
   /** Starts with cnf_ */
@@ -3071,6 +3089,14 @@ export interface Operations {
       }
     }
     output: CheckRun
+  }
+  /** The CODEOWNERS file, read (`GET /repos/{owner}/{repo}/codeowners`) */
+  'codeowners.get': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: Codeowners
   }
   /** Comment on an issue (`POST /repos/{owner}/{repo}/issues/{number}/comments`) */
   'comments.create': {
@@ -6371,6 +6397,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'codeowners.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/codeowners',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'comments.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/issues/{number}/comments',
@@ -8907,6 +8944,12 @@ export interface Client extends Core {
       input: Operations['checks.report']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['checks.report']['output']>
+  }
+  codeowners: {
+    get: (
+      input: Operations['codeowners.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['codeowners.get']['output']>
   }
   comments: {
     create: (

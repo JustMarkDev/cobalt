@@ -7,6 +7,7 @@ import type { Pre } from '../registry'
 import type * as S from '../schemas'
 import type { ForgeOps } from '../forge/ports'
 import type { WatchLevel } from '../watching'
+import type { StoredCodeowners } from '../codeowners'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
 import type { GuideBody } from '../guides'
@@ -1224,6 +1225,19 @@ export interface DomainPort {
     p: Principal,
     dry: Dry,
   ) => Promise<Out<typeof S.Change>>
+  /** The CODEOWNERS file a repository keeps, as last read; null for none. */
+  getCodeowners: (
+    owner: string,
+    name: string,
+    p: Viewer,
+  ) => Promise<StoredCodeowners | null>
+  /** Keep what was read from git: derived from the code, so a reader may. */
+  putCodeowners: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    value: StoredCodeowners | null,
+  ) => Promise<void>
   /** The id of the root of a repository's fork network (its own for a root). */
   networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (

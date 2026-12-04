@@ -13,6 +13,7 @@ describe("a repository's policy", () => {
       'ci-evidence',
       'findings',
       'reviewed',
+      'codeowners',
       'fork-first-time',
     ])
     const findings = set.rules.find((r: { id: string }) => r.id === 'findings')
