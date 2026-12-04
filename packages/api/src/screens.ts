@@ -118,6 +118,7 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
             milestone:
               i.milestone === 'none' ? ('none' as const) : Number(i.milestone),
           }),
+      ...(i.parent === undefined ? {} : { parent: Number(i.parent) }),
       ...(i.sort === 'oldest' ? { sort: 'oldest' as const } : {}),
       after: c.after,
       limit: c.limit,
@@ -132,6 +133,7 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
       i.assignee,
       i.milestone === undefined ? undefined : String(i.milestone),
       i.sort === 'oldest' ? 'oldest' : undefined,
+      i.parent === undefined ? undefined : String(i.parent),
     ],
   },
   'issues.get': {

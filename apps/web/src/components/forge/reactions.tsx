@@ -1,8 +1,11 @@
 import * as React from 'react'
-import { LockSimpleIcon, SmileyIcon } from '@phosphor-icons/react'
+import { FlagIcon, LockSimpleIcon, SmileyIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
 import { useSignInGate } from './auth'
 import { Button } from '~/components/ui/button'
+import { Modal } from '~/components/ui/dialog'
+import { Field, Textarea } from '~/components/ui/input'
+import { Select, SelectItem } from '~/components/ui/select'
 import { Dropdown, MenuItem } from '~/components/ui/menu'
 import { authClient } from '~/lib/auth/client'
 import { useOpMaybe, useWrite } from '~/lib/forge'
@@ -86,8 +89,108 @@ export function ReactionBar({ at, subject }: { at: At; subject: string }) {
           })}
         </div>
       </Dropdown>
+      {session && <ReportButton at={at} subject={subject} />}
       {error && <span className="text-xs text-danger">{error}</span>}
     </div>
+  )
+}
+
+const REPORT_REASONS = [
+  ['spam', 'Spam'],
+  ['abuse', 'Abuse or harassment'],
+  ['off-topic', 'Off-topic'],
+  ['other', 'Something else'],
+] as const
+type ReportReason = (typeof REPORT_REASONS)[number][0]
+
+/** Tell the maintainers something here is wrong. */
+export function ReportButton({ at, subject }: { at: At; subject: string }) {
+  const [open, setOpen] = React.useState(false)
+  const [reason, setReason] = React.useState<ReportReason>('spam')
+  const [note, setNote] = React.useState('')
+  const [state, setState] = React.useState('idle')
+  const write = useWrite()
+  return (
+    <>
+      <Button
+        size="icon-sm"
+        variant="ghost"
+        aria-label="Report"
+        title="Report"
+        onClick={() => {
+          setOpen(true)
+          setState('idle')
+        }}
+      >
+        <FlagIcon />
+      </Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Report"
+        description="The owners and admins of this repository see it. They are told who sent it."
+      >
+        {state === 'sent' ? (
+          <div className="space-y-4 text-sm">
+            <p>Sent. Thanks for telling them.</p>
+            <div className="flex justify-end">
+              <Button onClick={() => setOpen(false)}>Close</Button>
+            </div>
+          </div>
+        ) : (
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault()
+              void write('reports.create', {
+                ...at,
+                body: { subject, reason, note },
+              }).then((r) => setState(r.error ? r.error.message : 'sent'))
+            }}
+          >
+            <Field label="Why">
+              <Select
+                value={reason}
+                onValueChange={(v) =>
+                  setReason(
+                    REPORT_REASONS.find(([k]) => k === v)?.[0] ?? 'other',
+                  )
+                }
+              >
+                {REPORT_REASONS.map(([k, label]) => (
+                  <SelectItem key={k} value={k}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Note" hint="Optional. What should they look at?">
+              <Textarea
+                value={note}
+                rows={3}
+                maxLength={2000}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Field>
+            <div className="flex items-center justify-end gap-3">
+              {state !== 'idle' && (
+                <span className="mr-auto text-sm text-danger">{state}</span>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="brand">
+                Send report
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+    </>
   )
 }
 

@@ -82,6 +82,10 @@ export type Repo = {
   install?: string
   website?: string
   docs?: string
+  /** What the project is about, for Discover */
+  topics?: Array<string>
+  /** Who may interact, while a limit holds */
+  interactionLimit?: { level: string; expiresAt: string; by: string } | null
 }
 
 export const categories = [

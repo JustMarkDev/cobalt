@@ -1,3 +1,4 @@
+import { MAX_TOPICS, TOPIC } from './topics'
 import { z } from 'zod'
 import { repoCategories } from './schemas'
 
@@ -28,6 +29,19 @@ export const bodies = {
         'People who can approve core-path changes. A maintainer also has repository write access: adding one grants it, and removing one revokes the write access that maintainer list granted unless the person has another grant.',
       ),
     category: z.enum(repoCategories).nullable().optional(),
+    topics: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(TOPIC, 'Lowercase letters, digits and dashes; up to 35'),
+      )
+      .max(MAX_TOPICS)
+      .optional()
+      .describe(
+        `What the project is about, for Discover. At most ${MAX_TOPICS}`,
+      ),
     website: webAddress.nullable().optional(),
     docs_url: webAddress.nullable().optional(),
     install: z.string().min(1).max(1000).nullable().optional(),

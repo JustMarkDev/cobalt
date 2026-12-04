@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { securityActions, sshKeyTypes } from './ssh-keys'
 import { LOCK_REASONS, REACTIONS } from './reactions'
+import { LIMIT_LEVELS, REPORT_REASONS } from './moderation'
 
 const obj = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape)
 const named = <T extends z.ZodType>(id: string, schema: T): T =>
@@ -136,6 +137,20 @@ export const Repo = named(
       .enum(repoCategories)
       .nullable()
       .describe('Where Discover lists it. Set by its owners'),
+    topics: z
+      .array(z.string())
+      .describe(
+        'What the project is about, set by its owners. Discover filters by them',
+      ),
+    interaction_limit: obj({
+      level: z.enum(LIMIT_LEVELS),
+      expires_at: ts,
+      by: z.string(),
+    })
+      .nullable()
+      .describe(
+        'A temporary limit on who may open, comment or react: accounts older than a day, people who contributed, or collaborators. Null when there is none',
+      ),
     language: z
       .string()
       .nullable()
@@ -2007,6 +2022,33 @@ export const Reactions = named(
         }),
       )
       .describe('Reactions given, in the fixed order; none listed at zero'),
+  }),
+)
+
+export const Block = named(
+  'Block',
+  obj({
+    object: z.literal('block'),
+    account: z.string().describe('Who blocks: a person or an organization'),
+    handle: z.string().describe('Who is blocked'),
+    by: z.string(),
+    created_at: ts,
+  }),
+)
+
+export const Report = named(
+  'Report',
+  obj({
+    object: z.literal('report'),
+    id: id('rpt'),
+    repo: z.string(),
+    subject: z.string().describe('`issue:N`, `change:N`, or a comment on one'),
+    reason: z.enum(REPORT_REASONS),
+    note: z.string(),
+    by: z.string(),
+    state: z.enum(['open', 'resolved', 'dismissed']),
+    resolved_by: z.string().nullable(),
+    created_at: ts,
   }),
 )
 

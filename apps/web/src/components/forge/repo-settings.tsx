@@ -12,6 +12,7 @@ import { PoliciesPage } from './repo-policies'
 import { AccessPage } from './repo-access'
 import { AutomationsPage, RepoRunnersPage } from './repo-automations'
 import { SecretsPage } from './repo-secrets'
+import { ModerationPage } from './repo-moderation'
 import { slugOf } from './repo-shell'
 import type { Host, Mirror } from '~/lib/model/hub'
 import type { Repo } from '~/lib/model/data'
@@ -29,6 +30,7 @@ import { timeAgo } from '~/lib/repo'
 const sections = [
   ['general', 'General'],
   ['rules', 'Rules'],
+  ['moderation', 'Moderation'],
   ['workflow', 'Workflow'],
   ['connections', 'Connections'],
   ['secrets', 'Secrets'],
@@ -76,6 +78,7 @@ function General({ repo }: { repo: Repo }) {
   const navigate = useNavigate()
   const [description, setDescription] = React.useState(repo.description)
   const [install, setInstall] = React.useState(repo.install ?? '')
+  const [topics, setTopics] = React.useState((repo.topics ?? []).join(', '))
   const [visibility, setVisibility] = React.useState<'public' | 'private'>(
     repo.visibility ?? 'public',
   )
@@ -113,6 +116,19 @@ function General({ repo }: { repo: Repo }) {
             }}
           />
         </Field>
+        <Field
+          label="Topics"
+          hint="What the project is about, separated by commas. Lowercase letters, digits and dashes; up to 20. People find them on Discover."
+        >
+          <Input
+            value={topics}
+            placeholder="fuse, object-storage, rust"
+            onChange={(e) => {
+              setTopics(e.target.value)
+              setSaved(false)
+            }}
+          />
+        </Field>
         <Field label="Visibility">
           <Select
             value={visibility}
@@ -139,6 +155,10 @@ function General({ repo }: { repo: Repo }) {
                   description,
                   visibility,
                   install: install.trim() === '' ? null : install.trim(),
+                  topics: topics
+                    .split(/[,\s]+/)
+                    .map((t) => t.trim())
+                    .filter(Boolean),
                 },
               }).then((r) => {
                 setError(r.error?.message ?? '')
@@ -988,6 +1008,7 @@ export function RepoSettings({
               <AccessPage repo={repo} />
             </Stack>
           )}
+          {current === 'moderation' && <ModerationPage repo={repo} />}
           {current === 'workflow' && (
             <Stack>
               <div>

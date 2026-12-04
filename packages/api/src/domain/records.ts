@@ -1,5 +1,6 @@
 import type { StoredCodeowners } from '../codeowners'
 import type { LockRec } from '../reactions'
+import type { LimitRec, ReportReason } from '../moderation'
 import type { PlanId } from '../plans'
 import type { SecretBox } from '../secret-box'
 import type { Receipt } from '../via'
@@ -47,6 +48,8 @@ export type AccountRec = {
   members: Map<string, Role>
   invites: Map<string, InviteRec>
   plan?: PlanId
+  /** People blocked from this account's repositories. */
+  blocked?: Map<string, { by: string; at: number }>
 }
 
 export type InviteRec = {
@@ -300,6 +303,17 @@ export type RepoRec = {
   forks: number
   /** The CODEOWNERS file, as last read from the default branch. */
   codeowners?: StoredCodeowners | null
+  interactionLimit?: LimitRec
+  reports?: Array<{
+    id: string
+    subject: string
+    reason: ReportReason
+    note: string
+    by: string
+    state: 'open' | 'resolved' | 'dismissed'
+    resolvedBy: string | null
+    at: number
+  }>
   /** Reactions by subject (`issue:N`, `change:N/comment:ID`…). */
   reactions?: Map<string, Array<{ reaction: string; handle: string }>>
   /** Bumped when a trigger run already listed changes state. */
@@ -318,6 +332,7 @@ export type RepoRec = {
     checks: 'pass' | 'fail' | null
   }
   category: RepoCategory | null
+  topics?: Array<string>
   languages: Array<[name: string, percent: number]>
   license: string | null
   website: string | null

@@ -1,4 +1,6 @@
 import * as React from 'react'
+import { BlocksPanel } from './blocks-panel'
+import { useMe } from '~/lib/auth/accounts'
 import {
   useInfiniteQuery,
   useQuery,
@@ -64,8 +66,19 @@ export function SecurityPanel() {
       <TwoFactorSection />
       <SshKeysSection />
       <SessionsSection />
+      <MyBlocks />
       <SecurityLog />
     </div>
+  )
+}
+
+function MyBlocks() {
+  const me = useMe()
+  if (!me) return null
+  return (
+    <React.Suspense fallback={null}>
+      <BlocksPanel account={me.handle} who="you" />
+    </React.Suspense>
   )
 }
 

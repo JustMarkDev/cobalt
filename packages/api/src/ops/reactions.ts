@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
 import { LOCK_REASONS, REACTIONS, SUBJECT } from '../reactions'
-import { repoParams } from './common'
+import { mayInteract, repoParams } from './common'
 
 const subject = z
   .string()
@@ -50,8 +50,8 @@ const write = {
   idempotent: true,
   dryRun: true,
   response: S.Reactions,
-  errors: ['not_found', 'invalid_state', 'moved'] as Array<
-    'not_found' | 'invalid_state' | 'moved'
+  errors: ['not_found', 'forbidden', 'invalid_state', 'moved'] as Array<
+    'not_found' | 'forbidden' | 'invalid_state' | 'moved'
   >,
 }
 
@@ -66,6 +66,9 @@ export const addReaction = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       return yield* run((d) =>
         d.react(
           ctx.params.owner,

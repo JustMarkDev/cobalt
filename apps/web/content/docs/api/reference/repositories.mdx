@@ -408,6 +408,8 @@ ratelimit: "write";r=33;t=60
   },
   "install": null,
   "category": null,
+  "topics": [],
+  "interaction_limit": null,
   "language": "Shell",
   "languages": [
     {
@@ -479,13 +481,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports/batch" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=91;t=60
+ratelimit: "write";r=86;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_xuqtllxmscp4",
+  "id": "imj_70u5vwj0waoj",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -533,20 +535,20 @@ ratelimit: "write";r=91;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_rx0n8wiuu0r1" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_idijhhtqhna4" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"qzbs6B9GoF3-9w10"
-ratelimit: "read";r=1189;t=60
+etag: W/"tIuimbHVxptNqNKA"
+ratelimit: "read";r=1187;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_rx0n8wiuu0r1",
+  "id": "imj_idijhhtqhna4",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -597,7 +599,7 @@ curl "https://api.cobaltforge.dev/v1/providers" \
 ```http
 HTTP/1.1 200
 etag: W/"Qv0DUGugjpJOzQo6"
-ratelimit: "read";r=1188;t=60
+ratelimit: "read";r=1186;t=60
 ```
 
 ```json
@@ -664,7 +666,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/providers/gitlab?dry_run=true" \
 ```http
 HTTP/1.1 204
 cb-dry-run: true
-ratelimit: "write";r=75;t=60
+ratelimit: "write";r=70;t=60
 ```
 
 ### `providers.oauth.start`
@@ -711,7 +713,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=80;t=60
+ratelimit: "write";r=75;t=60
 ```
 
 ```json
@@ -767,7 +769,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=79;t=60
+ratelimit: "write";r=74;t=60
 ```
 
 ```json
@@ -835,7 +837,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1187;t=60
+ratelimit: "read";r=1185;t=60
 ```
 
 ```json
@@ -891,7 +893,7 @@ curl "https://api.cobaltforge.dev/v1/providers/audit" \
 ```http
 HTTP/1.1 200
 etag: W/"-n4H3utghGFeuKof"
-ratelimit: "read";r=1178;t=60
+ratelimit: "read";r=1176;t=60
 ```
 
 ```json
@@ -958,7 +960,7 @@ curl "https://api.cobaltforge.dev/v1/repos?limit=2" \
 
 ```http
 HTTP/1.1 200
-etag: W/"QwOCeAIFhUqKGaUq"
+etag: W/"pyBzBN3SqbfmQ-lp"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -983,6 +985,8 @@ ratelimit: "read";r=1197;t=60
       "upstream": null,
       "install": null,
       "category": null,
+      "topics": [],
+      "interaction_limit": null,
       "language": null,
       "languages": [],
       "license": null,
@@ -1019,6 +1023,8 @@ ratelimit: "read";r=1197;t=60
       "upstream": null,
       "install": null,
       "category": null,
+      "topics": [],
+      "interaction_limit": null,
       "language": null,
       "languages": [],
       "license": null,
@@ -1115,6 +1121,8 @@ ratelimit: "write";r=79;t=60
   "upstream": null,
   "install": null,
   "category": null,
+  "topics": [],
+  "interaction_limit": null,
   "language": null,
   "languages": [],
   "license": null,
@@ -1248,6 +1256,8 @@ ratelimit: "read";r=1196;t=60
   "upstream": null,
   "install": "curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh",
   "category": "Developer tools",
+  "topics": [],
+  "interaction_limit": null,
   "language": "Rust",
   "languages": [
     {
@@ -1319,6 +1329,7 @@ Owners of the account and admins of the organization only. Send `If-Match` with 
 | `default_branch`    | string (up to 200 characters, at least 1)                              |                                                                                                                                                                                                                            |
 | `maintainers`       | array of string                                                        | People who can approve core-path changes. A maintainer also has repository write access: adding one grants it, and removing one revokes the write access that maintainer list granted unless the person has another grant. |
 | `category`          | `Developer tools` or `Apps` or `Infrastructure` or `Databases` or null |                                                                                                                                                                                                                            |
+| `topics`            | array of string (pattern)                                              | What the project is about, for Discover. At most 20                                                                                                                                                                        |
 | `website`           | string (up to 300 characters, pattern) or null                         |                                                                                                                                                                                                                            |
 | `docs_url`          | string (up to 300 characters, pattern) or null                         |                                                                                                                                                                                                                            |
 | `install`           | string (up to 1000 characters, at least 1) or null                     |                                                                                                                                                                                                                            |
@@ -1364,6 +1375,8 @@ ratelimit: "write";r=15;t=60
   "upstream": null,
   "install": null,
   "category": null,
+  "topics": [],
+  "interaction_limit": null,
   "language": null,
   "languages": [],
   "license": null,
@@ -1682,6 +1695,8 @@ ratelimit: "read";r=1195;t=60
     "upstream": null,
     "install": "curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh",
     "category": "Developer tools",
+    "topics": [],
+    "interaction_limit": null,
     "language": "Rust",
     "languages": [
       {
@@ -1883,7 +1898,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/northwind/gitfs/fork/detach" 
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=107;t=60
+ratelimit: "write";r=102;t=60
 ```
 
 ```json
@@ -1904,6 +1919,8 @@ ratelimit: "write";r=107;t=60
   "upstream": null,
   "install": null,
   "category": null,
+  "topics": [],
+  "interaction_limit": null,
   "language": "Rust",
   "languages": [
     {
@@ -1986,7 +2003,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/northwind/gitfs/fork/sync" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=108;t=60
+ratelimit: "write";r=103;t=60
 ```
 
 ```json
@@ -2043,7 +2060,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/forks" \
 
 ```http
 HTTP/1.1 200
-etag: W/"GN6656liqs32O2tb"
+etag: W/"0zZ7iaDg46xaTU4S"
 ratelimit: "read";r=1196;t=60
 ```
 
@@ -2068,6 +2085,8 @@ ratelimit: "read";r=1196;t=60
       "upstream": null,
       "install": null,
       "category": null,
+      "topics": [],
+      "interaction_limit": null,
       "language": "Rust",
       "languages": [
         {
@@ -2179,6 +2198,8 @@ ratelimit: "write";r=116;t=60
   "upstream": null,
   "install": null,
   "category": null,
+  "topics": [],
+  "interaction_limit": null,
   "language": "Rust",
   "languages": [
     {
@@ -2283,6 +2304,211 @@ ratelimit: "heavy";r=115;t=60
     "landed": 1,
     "abandoned": 0
   }
+}
+```
+
+### `repos.interaction_limit.remove`
+
+`DELETE /repos/{owner}/{repo}/interaction-limit`
+
+**Lift an interaction limit**
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `repo`         |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/interaction-limit" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=107;t=60
+```
+
+```json
+{
+  "object": "repo",
+  "id": "rep_01m3kkw4m0zvf3zfc9",
+  "owner": "dana",
+  "name": "gitfs",
+  "full_name": "dana/gitfs",
+  "description": "Git over object storage. Mount any bucket as a repository and clone it from anywhere.",
+  "visibility": "public",
+  "default_branch": "main",
+  "stars": 2140,
+  "stars_today": 84,
+  "forks": 119,
+  "fork": false,
+  "parent": null,
+  "upstream": null,
+  "install": "curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh",
+  "category": "Developer tools",
+  "topics": [],
+  "interaction_limit": null,
+  "language": "Rust",
+  "languages": [
+    {
+      "name": "Rust",
+      "percent": 88.4
+    },
+    {
+      "name": "Shell",
+      "percent": 7.1
+    },
+    "…and 1 more"
+  ],
+  "license": "MIT",
+  "website": "https://gitfs.dev",
+  "docs_url": "https://gitfs.dev/docs",
+  "maintainers": ["dana", "hollis"],
+  "declined_models": [],
+  "auto_land": false,
+  "github_bot_writes": true,
+  "vouched": ["hollis", "ines"],
+  "denounced": [],
+  "open_changes": 5,
+  "open_issues": 3,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs",
+  "html_url": "https://cobaltforge.dev/dana/gitfs",
+  "created_at": "2026-09-28T09:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 4
+}
+```
+
+### `repos.interaction_limit.set`
+
+`PUT /repos/{owner}/{repo}/interaction-limit`
+
+**Limit who can interact, for a while**
+
+Until it expires, people without write access are held to the level: `existing_users` turns away accounts newer than a day, `contributors` everyone who has not landed a change here, `collaborators` everyone without write access. Applies to opening issues and changes, comments, reviews and reactions. Owners and admins only. Written to the audit log.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `repo`         |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member     | Type                                                                   | Notes                        |
+| ---------- | ---------------------------------------------------------------------- | ---------------------------- |
+| `level`    | `existing_users` or `contributors` or `collaborators`                  | Required.                    |
+| `duration` | `one_day` or `three_days` or `one_week` or `one_month` or `six_months` | Required. How long, from now |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/interaction-limit" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"level":"existing_users","duration":"one_week"}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=108;t=60
+```
+
+```json
+{
+  "object": "repo",
+  "id": "rep_01m3kkw4m0zvf3zfc9",
+  "owner": "dana",
+  "name": "gitfs",
+  "full_name": "dana/gitfs",
+  "description": "Git over object storage. Mount any bucket as a repository and clone it from anywhere.",
+  "visibility": "public",
+  "default_branch": "main",
+  "stars": 2140,
+  "stars_today": 84,
+  "forks": 119,
+  "fork": false,
+  "parent": null,
+  "upstream": null,
+  "install": "curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh",
+  "category": "Developer tools",
+  "topics": [],
+  "interaction_limit": {
+    "level": "existing_users",
+    "expires_at": "2026-11-14T10:00:00.000Z",
+    "by": "dana"
+  },
+  "language": "Rust",
+  "languages": [
+    {
+      "name": "Rust",
+      "percent": 88.4
+    },
+    {
+      "name": "Shell",
+      "percent": 7.1
+    },
+    "…and 1 more"
+  ],
+  "license": "MIT",
+  "website": "https://gitfs.dev",
+  "docs_url": "https://gitfs.dev/docs",
+  "maintainers": ["dana", "hollis"],
+  "declined_models": [],
+  "auto_land": false,
+  "github_bot_writes": true,
+  "vouched": ["hollis", "ines"],
+  "denounced": [],
+  "open_changes": 5,
+  "open_issues": 3,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs",
+  "html_url": "https://cobaltforge.dev/dana/gitfs",
+  "created_at": "2026-09-28T09:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 3
 }
 ```
 
@@ -2492,7 +2718,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/dotfiles/provider" \
 ```http
 HTTP/1.1 200
 etag: W/"ESIh5qratFCOWTXn"
-ratelimit: "read";r=1190;t=60
+ratelimit: "read";r=1188;t=60
 ```
 
 ```json
@@ -2561,7 +2787,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/adopt?dry_
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=76;t=60
+ratelimit: "write";r=71;t=60
 ```
 
 ```json
@@ -2627,7 +2853,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues" \
 ```http
 HTTP/1.1 200
 etag: W/"-yzDtHfX1v170u9c"
-ratelimit: "read";r=1182;t=60
+ratelimit: "read";r=1180;t=60
 ```
 
 ```json
@@ -2702,7 +2928,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5" \
 ```http
 HTTP/1.1 200
 etag: W/"zVDEFZdDEdG5el1D"
-ratelimit: "read";r=1181;t=60
+ratelimit: "read";r=1179;t=60
 ```
 
 ```json
@@ -2770,7 +2996,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5/comments"
 ```http
 HTTP/1.1 200
 etag: W/"EWjKdlq5i3dUu-mN"
-ratelimit: "read";r=1180;t=60
+ratelimit: "read";r=1178;t=60
 ```
 
 ```json
@@ -2836,7 +3062,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls" \
 ```http
 HTTP/1.1 200
 etag: W/"fPOGpW7FTWDftIDO"
-ratelimit: "read";r=1186;t=60
+ratelimit: "read";r=1184;t=60
 ```
 
 ```json
@@ -2947,7 +3173,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3" \
 ```http
 HTTP/1.1 200
 etag: W/"zzU4UiH3f5BLZIgc"
-ratelimit: "read";r=1185;t=60
+ratelimit: "read";r=1183;t=60
 ```
 
 ```json
@@ -3021,7 +3247,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/comments" 
 ```http
 HTTP/1.1 200
 etag: W/"-T5pdBz8ghkxVSQN"
-ratelimit: "read";r=1183;t=60
+ratelimit: "read";r=1181;t=60
 ```
 
 ```json
@@ -3088,7 +3314,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/patch" \
 ```http
 HTTP/1.1 200
 etag: W/"BZwLBoWIL2mtZGLk"
-ratelimit: "read";r=1184;t=60
+ratelimit: "read";r=1182;t=60
 ```
 
 ```json
@@ -3144,7 +3370,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/refresh" \
 ```http
 HTTP/1.1 202
 location: https://gitlab.com/dana.okafor/zine
-ratelimit: "write";r=77;t=60
+ratelimit: "write";r=72;t=60
 ```
 
 ```json
@@ -3210,7 +3436,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/releases" \
 ```http
 HTTP/1.1 200
 etag: W/"wb-zs-BpY1H1O62y"
-ratelimit: "read";r=1179;t=60
+ratelimit: "read";r=1177;t=60
 ```
 
 ```json
@@ -3946,6 +4172,8 @@ ratelimit: "write";r=14;t=60
   "upstream": null,
   "install": null,
   "category": null,
+  "topics": [],
+  "interaction_limit": null,
   "language": null,
   "languages": [],
   "license": null,

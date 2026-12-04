@@ -61,6 +61,14 @@ export function toRepo(r: ApiRepo, releases?: Array<Release>): Repo {
     install: r.install ?? undefined,
     website: r.website ?? undefined,
     docs: r.docs_url ?? undefined,
+    topics: r.topics,
+    interactionLimit: r.interaction_limit
+      ? {
+          level: r.interaction_limit.level,
+          expiresAt: r.interaction_limit.expires_at,
+          by: r.interaction_limit.by,
+        }
+      : null,
   }
 }
 

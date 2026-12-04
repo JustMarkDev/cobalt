@@ -4,6 +4,7 @@ import { newId } from '../ids'
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
 import { assertForkVisibility } from '../forks'
+import { normalizeTopics } from '../topics'
 import type { StoredCodeowners } from '../codeowners'
 import { allowsPrivate } from '../plans'
 import type { CursorPosition, Page } from '../cursor'
@@ -312,6 +313,7 @@ export abstract class DomainRepos extends DomainAccounts {
       default_branch?: string
       maintainers?: Array<string>
       category?: RepoCategory | null
+      topics?: Array<string>
       website?: string | null
       docs_url?: string | null
       install?: string | null
@@ -397,6 +399,10 @@ export abstract class DomainRepos extends DomainAccounts {
         visibility: body.visibility ?? repo.visibility,
         defaultBranch: body.default_branch ?? repo.defaultBranch,
         category: body.category === undefined ? repo.category : body.category,
+        topics:
+          body.topics === undefined
+            ? repo.topics
+            : normalizeTopics(body.topics),
         website: body.website === undefined ? repo.website : body.website,
         docsUrl: body.docs_url === undefined ? repo.docsUrl : body.docs_url,
         install: body.install === undefined ? repo.install : body.install,
@@ -439,6 +445,14 @@ export abstract class DomainRepos extends DomainAccounts {
     ) {
       repo.defaultBranch = body.default_branch
       changed.push('default_branch')
+    }
+    if (
+      body.topics !== undefined &&
+      JSON.stringify(normalizeTopics(body.topics)) !==
+        JSON.stringify(repo.topics ?? [])
+    ) {
+      repo.topics = normalizeTopics(body.topics)
+      changed.push('topics')
     }
     if (body.category !== undefined && body.category !== repo.category) {
       repo.category = body.category

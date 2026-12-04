@@ -1,5 +1,6 @@
 import { presentSubIssues } from '../sub-issues'
 import { presentLock } from '../reactions'
+import { presentLimit } from '../moderation'
 import {
   changeActions,
   checksSummary,
@@ -82,6 +83,8 @@ export abstract class DomainPresent extends DomainAccess {
       upstream: r.upstream,
       install: r.install,
       category: r.category,
+      topics: [...(r.topics ?? [])],
+      interaction_limit: presentLimit(r.interactionLimit, this.now()),
       language: r.languages[0]?.[0] ?? null,
       languages: r.languages.map(([name, percent]) => ({ name, percent })),
       license: r.license,

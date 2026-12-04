@@ -116,6 +116,17 @@ export type BatchResult = {
   }>
 }
 
+export type Block = {
+  object: 'block'
+  /** Who blocks: a person or an organization */
+  account: string
+  /** Who is blocked */
+  handle: string
+  by: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+}
+
 export type Change = {
   object: 'change'
   /** Starts with chg_ */
@@ -2049,6 +2060,15 @@ export type Repo = {
   install: string | null
   /** Where Discover lists it. Set by its owners */
   category: 'Developer tools' | 'Apps' | 'Infrastructure' | 'Databases' | null
+  /** What the project is about, set by its owners. Discover filters by them */
+  topics: Array<string>
+  /** A temporary limit on who may open, comment or react: accounts older than a day, people who contributed, or collaborators. Null when there is none */
+  interaction_limit: {
+    level: 'existing_users' | 'contributors' | 'collaborators'
+    /** RFC 3339 time, UTC */
+    expires_at: string
+    by: string
+  } | null
   /** The language most of the code is in */
   language: string | null
   /** Share of the code by language, largest first. Read from the default branch */
@@ -2147,6 +2167,22 @@ export type RepoRef = {
   id: string
   full_name: string
   url: string
+}
+
+export type Report = {
+  object: 'report'
+  /** Starts with rpt_ */
+  id: string
+  repo: string
+  /** `issue:N`, `change:N`, or a comment on one */
+  subject: string
+  reason: 'spam' | 'abuse' | 'off-topic' | 'other'
+  note: string
+  by: string
+  state: 'open' | 'resolved' | 'dismissed'
+  resolved_by: string | null
+  /** RFC 3339 time, UTC */
+  created_at: string
 }
 
 export type Requirement = {
@@ -2781,6 +2817,34 @@ export interface Operations {
   'authorizations.revoke': {
     input: {
       id: string
+    }
+    output: void
+  }
+  /** Block someone (`PUT /accounts/{account}/blocks/{handle}`) */
+  'blocks.add': {
+    input: {
+      account: string
+      handle: string
+    }
+    output: void
+  }
+  /** People an account has blocked (`GET /accounts/{account}/blocks`) */
+  'blocks.list': {
+    input: {
+      account: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Block>
+      has_more: false
+      next_cursor: null
+    }
+  }
+  /** Unblock someone (`DELETE /accounts/{account}/blocks/{handle}`) */
+  'blocks.remove': {
+    input: {
+      account: string
+      handle: string
     }
     output: void
   }
@@ -5064,6 +5128,47 @@ export interface Operations {
     }
     output: Release
   }
+  /** Report an issue, a change or a comment (`POST /repos/{owner}/{repo}/reports`) */
+  'reports.create': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** `issue:N`, `change:N`, or a comment on one */
+        subject: string
+        reason: 'spam' | 'abuse' | 'off-topic' | 'other'
+        /** What is wrong, for the maintainers */
+        note?: string
+      }
+    }
+    output: Report
+  }
+  /** Reports filed in a repository (`GET /repos/{owner}/{repo}/reports`) */
+  'reports.list': {
+    input: {
+      owner: string
+      repo: string
+      state?: 'open' | 'resolved' | 'dismissed' | 'all'
+    }
+    output: {
+      object: 'list'
+      data: Array<Report>
+      has_more: false
+      next_cursor: null
+    }
+  }
+  /** Close a report (`PATCH /repos/{owner}/{repo}/reports/{id}`) */
+  'reports.resolve': {
+    input: {
+      owner: string
+      repo: string
+      id: string
+      body: {
+        state: 'resolved' | 'dismissed'
+      }
+    }
+    output: Report
+  }
   /** Everything needed to start work, in one request (`GET /repos/{owner}/{repo}/context`) */
   'repos.context': {
     input: {
@@ -5185,6 +5290,32 @@ export interface Operations {
       repo: string
     }
     output: RepoInsights
+  }
+  /** Lift an interaction limit (`DELETE /repos/{owner}/{repo}/interaction-limit`) */
+  'repos.interaction_limit.remove': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: Repo
+  }
+  /** Limit who can interact, for a while (`PUT /repos/{owner}/{repo}/interaction-limit`) */
+  'repos.interaction_limit.set': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        level: 'existing_users' | 'contributors' | 'collaborators'
+        /** How long, from now */
+        duration:
+          | 'one_day'
+          | 'three_days'
+          | 'one_week'
+          | 'one_month'
+          | 'six_months'
+      }
+    }
+    output: Repo
   }
   /** Repositories you can see (`GET /repos`) */
   'repos.list': {
@@ -5390,6 +5521,8 @@ export interface Operations {
           | 'Infrastructure'
           | 'Databases'
           | null
+        /** What the project is about, for Discover. At most 20 */
+        topics?: Array<string>
         website?: string | null
         docs_url?: string | null
         install?: string | null
@@ -6264,6 +6397,39 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: false,
     safety: 'destructive',
+  },
+  'blocks.add': {
+    method: 'PUT',
+    path: '/accounts/{account}/blocks/{handle}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'blocks.list': {
+    method: 'GET',
+    path: '/accounts/{account}/blocks',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'blocks.remove': {
+    method: 'DELETE',
+    path: '/accounts/{account}/blocks/{handle}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'change_comments.address': {
     method: 'POST',
@@ -8059,6 +8225,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'reports.create': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/reports',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'reports.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/reports',
+    query: ['state'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'reports.resolve': {
+    method: 'PATCH',
+    path: '/repos/{owner}/{repo}/reports/{id}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'repos.context': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/context',
@@ -8168,6 +8367,28 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'repos.interaction_limit.remove': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/interaction-limit',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repos.interaction_limit.set': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/interaction-limit',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'repos.list': {
     method: 'GET',
@@ -9058,6 +9279,20 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['authorizations.revoke']['output']>
   }
+  blocks: {
+    add: (
+      input: Operations['blocks.add']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['blocks.add']['output']>
+    list: (
+      input: Operations['blocks.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['blocks.list']['output']>
+    remove: (
+      input: Operations['blocks.remove']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['blocks.remove']['output']>
+  }
   change_comments: {
     address: (
       input: Operations['change_comments.address']['input'],
@@ -9798,6 +10033,20 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['releases.update']['output']>
   }
+  reports: {
+    create: (
+      input: Operations['reports.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reports.create']['output']>
+    list: (
+      input: Operations['reports.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reports.list']['output']>
+    resolve: (
+      input: Operations['reports.resolve']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reports.resolve']['output']>
+  }
   repos: {
     context: (
       input: Operations['repos.context']['input'],
@@ -9864,6 +10113,16 @@ export interface Client extends Core {
         input: Operations['repos.forks.sync']['input'],
         options?: RequestOptions,
       ) => Promise<Operations['repos.forks.sync']['output']>
+    }
+    interaction_limit: {
+      remove: (
+        input: Operations['repos.interaction_limit.remove']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.interaction_limit.remove']['output']>
+      set: (
+        input: Operations['repos.interaction_limit.set']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.interaction_limit.set']['output']>
     }
     provider: {
       adopt: (

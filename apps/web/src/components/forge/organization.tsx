@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { BlocksPanel } from './blocks-panel'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { PlusIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { CopyAddress, EmptyState, Tile } from './bits'
@@ -174,12 +175,19 @@ export function OrgPage({
   )
 }
 
-export type OrgSection = 'general' | 'members' | 'plan' | 'policies' | 'audit'
+export type OrgSection =
+  | 'general'
+  | 'members'
+  | 'plan'
+  | 'policies'
+  | 'blocked'
+  | 'audit'
 export const orgSections: Array<[OrgSection, string]> = [
   ['general', 'General'],
   ['members', 'Members'],
   ['plan', 'Plan'],
   ['policies', 'Policies'],
+  ['blocked', 'Blocked'],
   ['audit', 'Audit log'],
 ]
 
@@ -246,6 +254,16 @@ export function OrgSettings({
         <OrgPlan handle={org.handle} choice={choice} />
       ) : section === 'policies' ? (
         <OrgPolicies handle={org.handle} />
+      ) : section === 'blocked' ? (
+        role === 'owner' || role === 'admin' ? (
+          <React.Suspense fallback={null}>
+            <BlocksPanel account={org.handle} who={org.name} />
+          </React.Suspense>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Owners and admins manage who is blocked.
+          </p>
+        )
       ) : (
         <OrgAudit handle={org.handle} role={role} />
       )}

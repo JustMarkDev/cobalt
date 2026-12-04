@@ -13,6 +13,7 @@ import {
   expandSchema,
   fp,
   listOf,
+  mayInteract,
   pageShape,
   repoParams,
   repoTopic,
@@ -277,6 +278,9 @@ export const createChange = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const { head_repo, ...body } = ctx.body
       const r = yield* run(async (d) => {
         // Its owners are asked from CODEOWNERS as the default branch has it.
@@ -624,6 +628,9 @@ export const createReview = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const r = yield* run(async (d) => {
         const out = await d.review(
           ctx.params.owner,
@@ -1196,10 +1203,13 @@ export const createReviewComment = defineOp({
   body: bodies['change_comments.create'],
   response: S.ChangeComment,
   status: 201,
-  errors: ['not_found', 'moved'],
+  errors: ['forbidden', 'not_found', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const c = yield* run((d) =>
         d.createReviewComment(
           ctx.params.owner,

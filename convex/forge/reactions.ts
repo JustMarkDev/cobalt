@@ -23,7 +23,7 @@ const missing = (subject: string): never =>
   })
 
 /** What a subject names here, and the lock on its conversation. */
-async function subjectOf(
+export async function subjectOf(
   ctx: QueryCtx,
   repo: Doc<'repos'>,
   subject: string,

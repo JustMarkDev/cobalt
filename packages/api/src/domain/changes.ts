@@ -3,6 +3,8 @@ import { patchSetFilesFromGit } from '../patch-set-files'
 import { ownersForChange } from '../codeowners'
 import { assertUnlocked, parseSubject, presentReactions } from '../reactions'
 import type { LockReason, Reaction } from '../reactions'
+import { LIMIT_DURATIONS, interactionRefusal } from '../moderation'
+import type { LimitDuration, LimitLevel, ReportReason } from '../moderation'
 import { changeTitle } from '../lifecycles'
 import type { EventRecord } from '../events'
 import { assertWithinPaths, touchedFiles } from '../paths'
@@ -555,6 +557,188 @@ export abstract class DomainChanges extends DomainIssues {
       repo.changeRev++
     }
     return presentReactions(subject, next, p.handle)
+  }
+
+  async interactionRefusal(owner: string, name: string, p: Principal) {
+    const repo = this.resolve(owner, name, p)
+    const acct = this.accounts.get(repo.owner)
+    const me = this.accounts.get(p.handle)
+    return interactionRefusal({
+      repo: `${repo.owner}/${repo.name}`,
+      owner: repo.owner,
+      canWrite: this.canWrite(repo, p),
+      blocked: acct?.blocked?.has(p.handle.toLowerCase()) ?? false,
+      limit: repo.interactionLimit,
+      now: this.now(),
+      accountCreated: me?.created ?? null,
+      contributed: [...repo.changes.values()].some(
+        (c) => c.state === 'landed' && c.author.handle === p.handle,
+      ),
+    })
+  }
+
+  async setInteractionLimit(
+    owner: string,
+    name: string,
+    p: Principal,
+    limit: { level: LimitLevel; duration: LimitDuration } | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    const next = limit
+      ? {
+          level: limit.level,
+          expires: this.now() + LIMIT_DURATIONS[limit.duration],
+          by: p.handle,
+        }
+      : undefined
+    if (dry) return this.presentRepo({ ...repo, interactionLimit: next })
+    repo.interactionLimit = next
+    repo.version++
+    this.emit(
+      repo,
+      'repo.updated',
+      this.asActor(p),
+      { object: 'repo', id: repo.id, number: null },
+      ['interaction_limit'],
+      null,
+    )
+    return this.presentRepo(repo)
+  }
+
+  /** The account whose blocks `p` may manage: their own, or one they administer. */
+  private blockingAccount(account: string, p: Principal) {
+    const a = this.accounts.get(account)
+    if (!a) throw apiError('not_found', `No account ${account}.`)
+    const role = a.handle === p.handle ? 'owner' : a.members.get(p.handle)
+    if (role !== 'owner' && role !== 'admin')
+      throw apiError(
+        'forbidden',
+        `Only ${account} or its owners and admins manage its blocks.`,
+      )
+    return a
+  }
+
+  async listBlocks(account: string, p: Principal) {
+    const a = this.blockingAccount(account, p)
+    return [...(a.blocked ?? [])].map(([handle, b]) => ({
+      object: 'block' as const,
+      account: a.handle,
+      handle,
+      by: b.by,
+      created_at: new Date(b.at).toISOString(),
+    }))
+  }
+
+  async setBlock(
+    account: string,
+    handle: string,
+    p: Principal,
+    on: boolean,
+    dry: boolean,
+  ) {
+    const a = this.blockingAccount(account, p)
+    const h = handle.toLowerCase()
+    if (on && this.accounts.get(h)?.kind !== 'person')
+      throw apiError('not_found', `No person ${handle}.`)
+    if (on && (h === a.handle || a.members.has(h)))
+      throw apiError(
+        'invalid_request',
+        `${handle} belongs to ${a.handle}; they cannot be blocked from it.`,
+      )
+    if (dry) return
+    a.blocked ??= new Map()
+    if (on) {
+      if (!a.blocked.has(h)) a.blocked.set(h, { by: p.handle, at: this.now() })
+    } else a.blocked.delete(h)
+    this.accessRevision++
+  }
+
+  private presentReport(
+    repo: RepoRec,
+    r: NonNullable<RepoRec['reports']>[number],
+  ) {
+    return {
+      object: 'report' as const,
+      id: r.id,
+      repo: `${repo.owner}/${repo.name}`,
+      subject: r.subject,
+      reason: r.reason,
+      note: r.note,
+      by: r.by,
+      state: r.state,
+      resolved_by: r.resolvedBy,
+      created_at: new Date(r.at).toISOString(),
+    }
+  }
+
+  async createReport(
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { subject: string; reason: ReportReason; note: string },
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    this.subjectOf(repo, body.subject, p)
+    const at = this.now()
+    const r = {
+      id: newId('report', at),
+      subject: body.subject,
+      reason: body.reason,
+      note: body.note,
+      by: p.handle,
+      state: 'open' as const,
+      resolvedBy: null,
+      at,
+    }
+    if (!dry) {
+      repo.reports = [...(repo.reports ?? []), r]
+      const full = `${repo.owner}/${repo.name}`
+      for (const h of repo.maintainers)
+        if (h !== p.handle)
+          this.notify(h, {
+            kind: 'mention',
+            title: `${p.handle} reported ${body.subject} in ${full} as ${body.reason}`,
+            repo: full,
+            path: `/${full}/settings?section=moderation`,
+          })
+    }
+    return this.presentReport(repo, r)
+  }
+
+  async listReports(
+    owner: string,
+    name: string,
+    p: Principal,
+    state: 'open' | 'resolved' | 'dismissed' | 'all',
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    return (repo.reports ?? [])
+      .filter((r) => state === 'all' || r.state === state)
+      .sort((a, b) => b.at - a.at)
+      .map((r) => this.presentReport(repo, r))
+  }
+
+  async resolveReport(
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    state: 'resolved' | 'dismissed',
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    const r = (repo.reports ?? []).find((x) => x.id === id)
+    if (!r) throw apiError('not_found', `No report ${id}.`)
+    if (dry)
+      return this.presentReport(repo, { ...r, state, resolvedBy: p.handle })
+    r.state = state
+    r.resolvedBy = p.handle
+    return this.presentReport(repo, r)
   }
 
   async setLock(

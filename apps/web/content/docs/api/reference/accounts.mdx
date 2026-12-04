@@ -150,6 +150,150 @@ ratelimit: "write";r=29;t=60
 }
 ```
 
+### `blocks.list`
+
+`GET /accounts/{account}/blocks`
+
+**People an account has blocked**
+
+| About      |                          |
+| ---------- | ------------------------ |
+| Safety     | `read`, safe to repeat   |
+| Needs      | a token                  |
+| Scopes     | none                     |
+| Rate limit | `read` pool, 1 unit      |
+| Success    | `200`, a list of `block` |
+
+**Path parameters**
+
+| Name      | Type   | Notes |
+| --------- | ------ | ----- |
+| `account` | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/accounts/dana/blocks" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"i_JeEHa-St0Azn3G"
+ratelimit: "read";r=1193;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "block",
+      "account": "dana",
+      "handle": "stranger",
+      "by": "dana",
+      "created_at": "2026-11-07T10:00:00.000Z"
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `blocks.remove`
+
+`DELETE /accounts/{account}/blocks/{handle}`
+
+**Unblock someone**
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `204`, no body          |
+
+**Path parameters**
+
+| Name      | Type   | Notes |
+| --------- | ------ | ----- |
+| `account` | string |       |
+| `handle`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/dana/blocks/stranger" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=105;t=60
+```
+
+### `blocks.add`
+
+`PUT /accounts/{account}/blocks/{handle}`
+
+**Block someone**
+
+They can no longer open issues or changes, comment, review or react in the account's repositories. Members of the account cannot be blocked from it. Written to the audit log.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `204`, no body          |
+
+**Path parameters**
+
+| Name      | Type   | Notes |
+| --------- | ------ | ----- |
+| `account` | string |       |
+| `handle`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/accounts/dana/blocks/stranger" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=106;t=60
+```
+
 ### `accounts.get`
 
 `GET /accounts/{handle}`

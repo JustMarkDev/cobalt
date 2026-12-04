@@ -176,6 +176,10 @@ export default defineSchema({
     ),
     install: v.union(v.null(), v.string()),
     category: v.union(v.null(), v.string()),
+    topics: v.optional(v.array(v.string())),
+    interactionLimit: v.optional(
+      v.object({ level: v.string(), expires: v.number(), by: v.string() }),
+    ),
     languages: v.array(v.array(v.union(v.string(), v.number()))),
     license: v.union(v.null(), v.string()),
     website: v.union(v.null(), v.string()),
@@ -283,6 +287,32 @@ export default defineSchema({
     userAgent: v.union(v.null(), v.string()),
     detail: v.union(v.null(), v.string()),
   }).index('by_accountId_and_at', ['accountId', 'at']),
+
+  /** People blocked from an account's repositories. */
+  blocks: defineTable({
+    accountId: v.id('accounts'),
+    handle: v.string(),
+    by: v.string(),
+    at: v.number(),
+  }).index('by_accountId_and_handle', ['accountId', 'handle']),
+
+  reports: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    subject: v.string(),
+    reason: v.string(),
+    note: v.string(),
+    by: v.string(),
+    state: v.union(
+      v.literal('open'),
+      v.literal('resolved'),
+      v.literal('dismissed'),
+    ),
+    resolvedBy: v.union(v.null(), v.string()),
+    at: v.number(),
+  })
+    .index('by_repoId_and_at', ['repoId', 'at'])
+    .index('by_publicId', ['publicId']),
 
   reactions: defineTable({
     repoId: v.id('repos'),

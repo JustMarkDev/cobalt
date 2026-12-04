@@ -194,10 +194,26 @@ export function AboutPanel({
         repo.license ||
         repo.website ||
         repo.docs ||
+        repo.topics?.length ||
         Object.values(community).some(Boolean)) && (
         <Section title="Details">
           {repo.description && (
             <p className="text-sm text-muted-foreground">{repo.description}</p>
+          )}
+          {!!repo.topics?.length && (
+            <ul aria-label="Topics" className="flex flex-wrap gap-1.5">
+              {repo.topics.map((t) => (
+                <li key={t}>
+                  <Link
+                    to="/discover"
+                    search={{ topic: t }}
+                    className="inline-flex h-6 items-center rounded-full bg-brand/10 px-2.5 text-xs font-medium text-brand focus-ring hover:bg-brand/20"
+                  >
+                    {t}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           )}
           <ul className="space-y-2 empty:hidden">
             {release && (

@@ -15,6 +15,8 @@ export function urls() {
 }
 
 import { iso } from './time'
+import { presentLimit } from '@cobaltforge/api/moderation'
+import type { LimitRec } from '@cobaltforge/api/moderation'
 
 export { iso }
 
@@ -108,6 +110,11 @@ export async function presentRepo(
     upstream: x.upstream,
     install: x.install,
     category: x.category,
+    topics: [...(x.topics ?? [])],
+    interaction_limit: presentLimit(
+      x.interactionLimit as LimitRec | undefined,
+      Date.now(),
+    ),
     language: (x.languages[0]?.[0] as string | undefined) ?? null,
     languages: x.languages.map(([name, percent]) => ({
       name: name as string,

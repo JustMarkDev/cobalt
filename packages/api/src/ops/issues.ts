@@ -11,7 +11,15 @@ import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { issueMarkdown } from '../markdown'
-import { afterOf, fp, listOf, pageShape, repoParams, repoTopic } from './common'
+import {
+  afterOf,
+  fp,
+  listOf,
+  mayInteract,
+  pageShape,
+  repoParams,
+  repoTopic,
+} from './common'
 
 const issueParams = repoParams.extend({
   number: z.coerce.number().int().min(1).describe('The issue number'),
@@ -158,6 +166,9 @@ export const createIssue = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const r = yield* run((d) =>
         d.createIssue(
           ctx.params.owner,
@@ -442,10 +453,13 @@ export const createComment = defineOp({
   body: bodies['comments.create'],
   response: S.IssueComment,
   status: 201,
-  errors: ['not_found', 'moved'],
+  errors: ['forbidden', 'not_found', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const c = yield* run((d) =>
         d.createComment(
           ctx.params.owner,

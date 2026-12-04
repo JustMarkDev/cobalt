@@ -1,4 +1,5 @@
 import { assertForkVisibility } from '@cobaltforge/api/forks'
+import { normalizeTopics } from '@cobaltforge/api/topics'
 import { forgetForkLinks, unlinkFork } from '../lib/forks'
 import { codeownersOf } from '../lib/codeowners'
 import { v } from 'convex/values'
@@ -274,6 +275,7 @@ export const update = mutation({
       default_branch: v.optional(v.string()),
       maintainers: v.optional(v.array(v.string())),
       category: nullable(v.string()),
+      topics: v.optional(v.array(v.string())),
       website: nullable(v.string()),
       docs_url: nullable(v.string()),
       install: nullable(v.string()),
@@ -351,6 +353,14 @@ export const update = mutation({
     set('visibility', body.visibility, 'visibility')
     set('defaultBranch', body.default_branch, 'default_branch')
     set('category', body.category, 'category')
+    if (
+      body.topics !== undefined &&
+      JSON.stringify(normalizeTopics(body.topics)) !==
+        JSON.stringify(repo.topics ?? [])
+    ) {
+      patch.topics = normalizeTopics(body.topics)
+      changed.push('topics')
+    }
     set('website', body.website, 'website')
     set('docsUrl', body.docs_url, 'docs_url')
     set('install', body.install, 'install')

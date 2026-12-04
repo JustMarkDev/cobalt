@@ -406,6 +406,37 @@ export class ConvexDomain implements DomainPort {
       p,
     )
   }
+  interactionRefusal: Port['interactionRefusal'] = (owner, name, p) =>
+    this.q('moderation:refusal', { owner, name }, p)
+  setInteractionLimit: Port['setInteractionLimit'] = (
+    owner,
+    name,
+    p,
+    limit,
+    dry,
+  ) =>
+    this.m(
+      'moderation:setLimit',
+      {
+        owner,
+        name,
+        level: limit?.level ?? null,
+        duration: limit?.duration ?? null,
+        dry,
+      },
+      p,
+    )
+  listBlocks: Port['listBlocks'] = (account, p) =>
+    this.q('moderation:listBlocks', { account }, p)
+  setBlock: Port['setBlock'] = async (account, handle, p, on, dry) => {
+    await this.m('moderation:setBlock', { account, handle, on, dry }, p)
+  }
+  createReport: Port['createReport'] = (owner, name, p, body, dry) =>
+    this.m('moderation:createReport', { owner, name, ...body, dry }, p)
+  listReports: Port['listReports'] = (owner, name, p, state) =>
+    this.q('moderation:listReports', { owner, name, state }, p)
+  resolveReport: Port['resolveReport'] = (owner, name, id, p, state, dry) =>
+    this.m('moderation:resolveReport', { owner, name, id, state, dry }, p)
   networkOf: Port['networkOf'] = (owner, name, p) =>
     this.q('repos:networkOf', { owner, name }, p)
   forkParent: Port['forkParent'] = (owner, name, p) =>

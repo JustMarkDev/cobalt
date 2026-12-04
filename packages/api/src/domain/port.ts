@@ -9,6 +9,7 @@ import type { ForgeOps } from '../forge/ports'
 import type { WatchLevel } from '../watching'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
+import type { LimitDuration, LimitLevel, ReportReason } from '../moderation'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
 import type { GuideBody } from '../guides'
@@ -276,6 +277,7 @@ export interface DomainPort {
       default_branch?: string
       maintainers?: Array<string>
       category?: Out<typeof S.Repo>['category'] | null
+      topics?: Array<string>
       website?: string | null
       docs_url?: string | null
       install?: string | null
@@ -1267,6 +1269,51 @@ export interface DomainPort {
     reason: LockReason | null,
     dry: Dry,
   ) => Promise<void>
+  /** Why `p` may not open, comment or react here, or null. */
+  interactionRefusal: (
+    owner: string,
+    name: string,
+    p: Principal,
+  ) => Promise<string | null>
+  setInteractionLimit: (
+    owner: string,
+    name: string,
+    p: Principal,
+    limit: { level: LimitLevel; duration: LimitDuration } | null,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Repo>>
+  listBlocks: (
+    account: string,
+    p: Principal,
+  ) => Promise<Array<Out<typeof S.Block>>>
+  setBlock: (
+    account: string,
+    handle: string,
+    p: Principal,
+    on: boolean,
+    dry: Dry,
+  ) => Promise<void>
+  createReport: (
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { subject: string; reason: ReportReason; note: string },
+    dry: Dry,
+  ) => Promise<Out<typeof S.Report>>
+  listReports: (
+    owner: string,
+    name: string,
+    p: Principal,
+    state: 'open' | 'resolved' | 'dismissed' | 'all',
+  ) => Promise<Array<Out<typeof S.Report>>>
+  resolveReport: (
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    state: 'resolved' | 'dismissed',
+    dry: Dry,
+  ) => Promise<Out<typeof S.Report>>
   /** The id of the root of a repository's fork network (its own for a root). */
   networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (

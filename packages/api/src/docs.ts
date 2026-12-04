@@ -1070,6 +1070,31 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       body: { reason: 'too heated' },
     })
     await call('changes.unlock', 'DELETE', `${R}/changes/216/lock`)
+    await call('repos.interaction_limit.set', 'PUT', `${R}/interaction-limit`, {
+      body: { level: 'existing_users', duration: 'one_week' },
+    })
+    await call(
+      'repos.interaction_limit.remove',
+      'DELETE',
+      `${R}/interaction-limit`,
+    )
+    await call('blocks.add', 'PUT', '/accounts/dana/blocks/stranger')
+    await call('blocks.list', 'GET', '/accounts/dana/blocks')
+    await call('blocks.remove', 'DELETE', '/accounts/dana/blocks/stranger')
+    const report = (
+      await call('reports.create', 'POST', `${R}/reports`, {
+        session: 'stranger',
+        body: {
+          subject: `issue:${heated.number}`,
+          reason: 'off-topic',
+          note: 'Belongs in discussions.',
+        },
+      })
+    ).json as Json
+    await call('reports.list', 'GET', `${R}/reports`)
+    await call('reports.resolve', 'PATCH', `${R}/reports/${report.id}`, {
+      body: { state: 'resolved' },
+    })
     await call('repos.forks.sync', 'POST', '/repos/northwind/gitfs/fork/sync', {
       body: {},
     })
@@ -1370,7 +1395,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks)\./.test(
         id,
       ),
   },
@@ -1426,7 +1451,8 @@ const pages: Array<{
     description:
       'List, open, edit, assign and close issues; their labels and comments.',
     icon: 'ListBulletsIcon',
-    match: (id) => /^(issues|labels|comments|milestones|reactions)\./.test(id),
+    match: (id) =>
+      /^(issues|labels|comments|milestones|reactions|reports)\./.test(id),
   },
   {
     file: 'events',
