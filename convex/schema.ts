@@ -289,6 +289,14 @@ export default defineSchema({
   }).index('by_accountId_and_at', ['accountId', 'at']),
 
   /** People blocked from an account's repositories. */
+  profileVersions: defineTable({
+    accountId: v.id('accounts'),
+    version: v.number(),
+    source: v.string(),
+    by: v.string(),
+    at: v.number(),
+  }).index('by_accountId_and_version', ['accountId', 'version']),
+
   blocks: defineTable({
     accountId: v.id('accounts'),
     handle: v.string(),

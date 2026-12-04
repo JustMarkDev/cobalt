@@ -406,6 +406,22 @@ export class ConvexDomain implements DomainPort {
       p,
     )
   }
+  getProfileDocument: Port['getProfileDocument'] = (handle, p) =>
+    this.q('profiles:get', { handle }, p)
+  putProfileDocument: Port['putProfileDocument'] = (
+    handle,
+    p,
+    source,
+    base,
+    dry,
+  ) =>
+    this.m(
+      'profiles:put',
+      { handle, source, ...(base === undefined ? {} : { base }), dry },
+      p,
+    )
+  listProfileVersions: Port['listProfileVersions'] = (handle, p) =>
+    this.q('profiles:versions', { handle }, p)
   interactionRefusal: Port['interactionRefusal'] = (owner, name, p) =>
     this.q('moderation:refusal', { owner, name }, p)
   setInteractionLimit: Port['setInteractionLimit'] = (

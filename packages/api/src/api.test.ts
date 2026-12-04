@@ -105,6 +105,8 @@ const SHAPE_PATHS: Record<string, string> = {
   'codeowners.get': '/repos/dana/gitfs/codeowners',
   'reactions.list': '/repos/dana/gitfs/reactions?subject=change:216',
   'blocks.list': '/accounts/dana/blocks',
+  'profile_md.get': '/accounts/dana/profile.md',
+  'profile_md.versions': '/accounts/dana/profile.md/versions',
   'reports.list': '/repos/dana/gitfs/reports',
   'triggers.list': `${REPO}/triggers`,
   'runners.list': '/runners',

@@ -759,3 +759,33 @@ describe('remotes', () => {
       expect(slugOfRemote(url, hosts)).toBe(slug)
   })
 })
+
+describe('cb profile', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cb-profile-test-'))
+
+  test('edit --file saves a good file, refuses a bad one by pointer', async () => {
+    const bad = join(dir, 'bad.md')
+    await Bun.write(
+      bad,
+      '---\nlinks:\n  - label: Site\n    url: http://x.dev\n---\n',
+    )
+    const r = await cb('profile', 'edit', '--file', bad)
+    expect(r.code).toBe(2)
+    const e = JSON.parse(r.err).error
+    expect(e.code).toBe('invalid_request')
+    expect(e.message).toContain('/frontmatter/links/0/url')
+    expect(e.hint).toContain(bad)
+
+    const good = join(dir, 'good.md')
+    await Bun.write(good, '---\nstatus: Shipping\n---\nHello from the CLI.\n')
+    const dry = await cb('profile', 'edit', '--file', good, '--dry-run')
+    expect(JSON.parse(dry.out).markdown).toBe('Hello from the CLI.')
+    const saved = JSON.parse((await cb('profile', 'edit', '--file', good)).out)
+    expect(saved).toMatchObject({ status: 'Shipping', handle: 'dana' })
+    const view = JSON.parse((await cb('profile', 'view')).out)
+    expect(view.version).toBe(saved.version)
+    const history = JSON.parse((await cb('profile', 'history')).out)
+    expect(history[0].version).toBe(saved.version)
+    rmSync(dir, { recursive: true, force: true })
+  })
+})

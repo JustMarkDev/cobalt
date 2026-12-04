@@ -1687,6 +1687,39 @@ export type Profile = {
   activity_hidden: boolean
 }
 
+export type ProfileDocument = {
+  object: 'profile_document'
+  handle: string
+  /** 0 until the account first writes its profile.md */
+  version: number
+  /** The file. Until it is first written, one made from the name and bio */
+  source: string
+  /** From the file, else the account name */
+  name: string
+  bio: string
+  status: string | null
+  links: Array<{
+    label: string
+    url: string
+  }>
+  /** `owner/name`, in order; only those you can see */
+  pinned: Array<string>
+  show_achievements: boolean
+  /** The body, after the frontmatter */
+  markdown: string
+  updated_at: string | null
+  updated_by: string | null
+}
+
+export type ProfileVersion = {
+  object: 'profile_version'
+  version: number
+  source: string
+  by: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+}
+
 export type Provenance = {
   object: 'provenance'
   path: string
@@ -4920,6 +4953,38 @@ export interface Operations {
     }
     output: AccountPreferences
   }
+  /** An account's profile.md (`GET /accounts/{handle}/profile.md`) */
+  'profile_md.get': {
+    input: {
+      handle: string
+    }
+    output: ProfileDocument
+  }
+  /** Write your profile.md (`PUT /accounts/{handle}/profile.md`) */
+  'profile_md.put': {
+    input: {
+      handle: string
+      body: {
+        /** The whole file */
+        source: string
+        /** The version you edited. If someone wrote since, the write is refused with version_mismatch */
+        base_version?: number
+      }
+    }
+    output: ProfileDocument
+  }
+  /** Every profile.md written (`GET /accounts/{handle}/profile.md/versions`) */
+  'profile_md.versions': {
+    input: {
+      handle: string
+    }
+    output: {
+      object: 'list'
+      data: Array<ProfileVersion>
+      has_more: false
+      next_cursor: null
+    }
+  }
   /** What you connected, imported and unlinked (`GET /providers/audit`) */
   'providers.audit': {
     input: Record<string, never>
@@ -8071,6 +8136,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'profile_md.get': {
+    method: 'GET',
+    path: '/accounts/{handle}/profile.md',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'profile_md.put': {
+    method: 'PUT',
+    path: '/accounts/{handle}/profile.md',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'profile_md.versions': {
+    method: 'GET',
+    path: '/accounts/{handle}/profile.md/versions',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'providers.audit': {
     method: 'GET',
     path: '/providers/audit',
@@ -9966,6 +10064,20 @@ export interface Client extends Core {
       input: Operations['preferences.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['preferences.update']['output']>
+  }
+  profile_md: {
+    get: (
+      input: Operations['profile_md.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['profile_md.get']['output']>
+    put: (
+      input: Operations['profile_md.put']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['profile_md.put']['output']>
+    versions: (
+      input: Operations['profile_md.versions']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['profile_md.versions']['output']>
   }
   providers: {
     audit: (

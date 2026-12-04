@@ -56,6 +56,7 @@ export const TABLES: Record<TableNames, string> = {
   reactions: 'wipe: with its repository',
   reports: 'wipe: with its repository',
   blocks: 'wipe: by accountId',
+  profileVersions: 'wipe: by accountId',
   securityEvents: 'wipe: by accountId',
   teams: 'none: belong to organizations',
   teamMembers: 'wipe: by handle',
@@ -432,6 +433,18 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
       await ctx.db
         .query('sshKeys')
         .withIndex('by_accountId', (q) => q.eq('accountId', account._id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'profileVersions',
+      await ctx.db
+        .query('profileVersions')
+        .withIndex('by_accountId_and_version', (q) =>
+          q.eq('accountId', account._id),
+        )
         .take(BATCH),
     ),
   )

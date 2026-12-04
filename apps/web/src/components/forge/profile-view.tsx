@@ -5,6 +5,7 @@ import { convexQuery } from '@convex-dev/react-query'
 import {
   GitCommitIcon,
   GitMergeIcon,
+  LinkSimpleIcon,
   MagnifyingGlassIcon,
   RocketLaunchIcon,
 } from '@phosphor-icons/react'
@@ -13,6 +14,7 @@ import { useSignInGate } from './auth'
 import { CopyAddress, EmptyState, LangDot, Tile } from './bits'
 import { RepoCard, RepoRow } from './repo-card'
 import { ContributionGraph } from './repo-shell'
+import { MarkdownBody } from './markdown'
 import { profileTabs } from './profile-tabs'
 import type { LinkProps } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
@@ -95,6 +97,7 @@ export function ProfileView({
 }) {
   const { data } = useQuery(convexQuery(api.profiles.get, { handle }))
   const profile = useOpMaybe('accounts.profile', { handle })
+  const doc = useOpMaybe('profile_md.get', { handle })
   const write = useWrite()
   const Name = embedded ? 'h2' : 'h1'
   const { data: session } = authClient.useSession()
@@ -165,8 +168,30 @@ export function ProfileView({
           <Name className="text-xl font-semibold tracking-tight">{name}</Name>
           <CopyAddress handle={handle} />
         </div>
+        {doc?.status && (
+          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            {doc.status}
+          </p>
+        )}
         {bio && <p className="text-sm">{bio}</p>}
         {now && <p className="text-sm text-muted-foreground">Now: {now}</p>}
+        {!!doc?.links.length && (
+          <ul className="space-y-1.5 text-sm">
+            {doc.links.map((l) => (
+              <li key={l.url} className="flex items-center gap-2">
+                <LinkSimpleIcon className="size-4 shrink-0 text-muted-foreground" />
+                <a
+                  href={l.url}
+                  rel="me noopener noreferrer nofollow"
+                  target="_blank"
+                  className="truncate hover:underline"
+                >
+                  {l.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
         {isMe ? (
           <Button
             className="w-full"
@@ -224,6 +249,27 @@ export function ProfileView({
 
         {tab === 'overview' && (
           <div className="space-y-10">
+            {doc?.markdown && (
+              <section
+                aria-label="profile.md"
+                className="surface rounded-2xl border bg-card p-5"
+              >
+                <MarkdownBody
+                  source={doc.markdown}
+                  html={false}
+                  className="[&>:first-child]:mt-0 [&>:last-child]:mb-0"
+                />
+              </section>
+            )}
+            {!!doc?.pinned.length && (
+              <Block title="Pinned">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {doc.pinned.map((full) => (
+                    <PinnedRepo key={full} full={full} />
+                  ))}
+                </div>
+              </Block>
+            )}
             <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
               {[
                 [
@@ -326,6 +372,14 @@ export function ProfileView({
       </div>
     </div>
   )
+}
+
+/** A repository pinned in profile.md; it may belong to anyone. */
+function PinnedRepo({ full }: { full: string }) {
+  const [owner, repo] = full.split('/')
+  const r = useOpMaybe('repos.get', { owner, repo })
+  if (!r) return null
+  return <RepoCard repo={toRepo(r)} />
 }
 
 function Repositories({ projects }: { projects: Array<Repo> }) {

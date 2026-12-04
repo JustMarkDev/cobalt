@@ -36,6 +36,7 @@ import { authClient } from '~/lib/auth/client'
 import { startGithubLink } from '~/lib/github-link'
 import { startProviderLink } from '~/lib/provider-link'
 import { liveProviders } from '~/components/forge/provider-picker'
+import { ProfileMdEditor } from '~/components/forge/profile-md-editor'
 
 const sections = [
   ['profile', 'Profile', UserIcon],
@@ -106,6 +107,7 @@ function Settings() {
         {current === 'profile' && (
           <>
             <ProfileSettings />
+            <MyProfileMd />
             <DownloadTarget />
           </>
         )}
@@ -236,14 +238,23 @@ function Field({
 
 const input = cn(field, 'h-9 disabled:opacity-60')
 
+function MyProfileMd() {
+  const me = useMe()
+  if (!me) return null
+  return (
+    <div className="mt-10 max-w-3xl">
+      <React.Suspense fallback={null}>
+        <ProfileMdEditor handle={me.handle} />
+      </React.Suspense>
+    </div>
+  )
+}
+
 function ProfileSettings() {
   const { data: session } = authClient.useSession()
   const handle = session?.user.handle ?? ''
-  const account = useOpMaybe('accounts.get', { handle }, !!handle)
-  if (!session || account === undefined) return null
-  return (
-    <ProfileForm key={handle} user={session.user} bio={account?.bio ?? ''} />
-  )
+  if (!session) return null
+  return <ProfileForm key={handle} user={session.user} />
 }
 
 type Problem = { field: 'name' | 'email' | 'handle' | 'bio'; message: string }
@@ -254,21 +265,19 @@ const problemField: Record<string, Problem['field']> = {
   ADDRESS_TAKEN: 'handle',
 }
 
-function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
-  const write = useWrite()
+function ProfileForm({ user }: { user: AuthUser }) {
   const [saved, setSaved] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [name, setName] = React.useState(user.name)
   const [email, setEmail] = React.useState(user.email)
   const [address, setAddress] = React.useState(user.handle)
-  const [bio, setBio] = React.useState(savedBio)
   const [problem, setProblem] = React.useState<Problem | null>(null)
   const emailChanged = email.trim().toLowerCase() !== user.email
 
   const save = async () => {
     setSaving(true)
     setProblem(null)
-    const { data, error } = await authClient.updateUser({
+    const { error } = await authClient.updateUser({
       name,
       email,
       handle: address,
@@ -280,17 +289,6 @@ function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
         message: error.message,
       })
       return
-    }
-    if (bio.trim() !== savedBio) {
-      const r = await write('accounts.update', {
-        handle: data?.user.handle ?? address,
-        body: { bio: bio.trim() },
-      })
-      if (r.error) {
-        setSaving(false)
-        setProblem({ field: 'bio', message: r.error.message })
-        return
-      }
     }
     setSaving(false)
     setSaved(true)
@@ -363,18 +361,6 @@ function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
                 className="h-full min-w-0 flex-1 bg-transparent px-3 text-foreground outline-none"
               />
             </span>
-          </Field>
-          <Field label="Bio" error={errorOf('bio')}>
-            <textarea
-              value={bio}
-              maxLength={300}
-              rows={2}
-              onChange={(e) => {
-                setBio(e.target.value)
-                touch()
-              }}
-              className={cn(field, 'block resize-none py-2')}
-            />
           </Field>
         </Card>
         <div className="flex items-center justify-end gap-3">

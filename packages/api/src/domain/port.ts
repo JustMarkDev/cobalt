@@ -1314,6 +1314,22 @@ export interface DomainPort {
     state: 'resolved' | 'dismissed',
     dry: Dry,
   ) => Promise<Out<typeof S.Report>>
+  getProfileDocument: (
+    handle: string,
+    p: Viewer,
+  ) => Promise<Out<typeof S.ProfileDocument>>
+  /** Throws invalid_request with a pointer per problem; name and bio follow. */
+  putProfileDocument: (
+    handle: string,
+    p: Principal,
+    source: string,
+    base: number | undefined,
+    dry: Dry,
+  ) => Promise<Out<typeof S.ProfileDocument>>
+  listProfileVersions: (
+    handle: string,
+    p: Principal,
+  ) => Promise<Array<Out<typeof S.ProfileVersion>>>
   /** The id of the root of a repository's fork network (its own for a root). */
   networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (

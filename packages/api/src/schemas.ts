@@ -2303,6 +2303,45 @@ export const Profile = named(
   }),
 )
 
+export const ProfileDocument = named(
+  'ProfileDocument',
+  obj({
+    object: z.literal('profile_document'),
+    handle: z.string(),
+    version: z
+      .number()
+      .int()
+      .describe('0 until the account first writes its profile.md'),
+    source: z
+      .string()
+      .describe(
+        'The file. Until it is first written, one made from the name and bio',
+      ),
+    name: z.string().describe('From the file, else the account name'),
+    bio: z.string(),
+    status: z.string().nullable(),
+    links: z.array(obj({ label: z.string(), url: z.string() })),
+    pinned: z
+      .array(z.string())
+      .describe('`owner/name`, in order; only those you can see'),
+    show_achievements: z.boolean(),
+    markdown: z.string().describe('The body, after the frontmatter'),
+    updated_at: ts.nullable(),
+    updated_by: z.string().nullable(),
+  }),
+)
+
+export const ProfileVersion = named(
+  'ProfileVersion',
+  obj({
+    object: z.literal('profile_version'),
+    version: z.number().int(),
+    source: z.string(),
+    by: z.string(),
+    created_at: ts,
+  }),
+)
+
 export const NotificationPreferences = named(
   'NotificationPreferences',
   obj({

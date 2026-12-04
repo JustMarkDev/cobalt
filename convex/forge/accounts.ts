@@ -1,4 +1,6 @@
 import { v } from 'convex/values'
+import { withNameAndBio } from '@cobaltforge/api/profile-md'
+import { lastProfile } from '../lib/profiles'
 import { tally, track } from '../lib/stats'
 import { newId, randomSource, seededId } from '@cobaltforge/api/ids'
 import { RESERVED_HANDLES, isValidHandle } from '@cobaltforge/api/handles'
@@ -80,7 +82,7 @@ async function membership(ctx: QueryCtx, org: Doc<'accounts'>, handle: string) {
     .unique()
 }
 
-async function editable(ctx: QueryCtx, handle: string, p: Actor) {
+export async function editable(ctx: QueryCtx, handle: string, p: Actor) {
   const a = await accountByHandle(ctx, handle)
   if (!a) fail('not_found', `No account ${handle}.`)
   if (p.repos)
@@ -223,6 +225,16 @@ export const update = mutation({
       updated: Date.now(),
       version: a.version + 1,
     })
+    // The file is the source of truth: keep it saying the same.
+    const last = await lastProfile(ctx, a._id)
+    if (last)
+      await ctx.db.insert('profileVersions', {
+        accountId: a._id,
+        version: last.version + 1,
+        source: withNameAndBio(last.source, next),
+        by: p.handle,
+        at: Date.now(),
+      })
     await audit(ctx, a, p, 'organization.updated', a.handle, {
       name: next.name !== a.name ? next.name : undefined,
       bio: next.bio !== a.bio ? true : undefined,

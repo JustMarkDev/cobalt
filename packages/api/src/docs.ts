@@ -1078,6 +1078,19 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       'DELETE',
       `${R}/interaction-limit`,
     )
+    await call('profile_md.put', 'PUT', '/accounts/dana/profile.md', {
+      body: {
+        source:
+          '---\nname: Dana Okafor\nbio: Builds gitfs\nstatus: Reviewing changes until Friday\nlinks:\n  - label: Site\n    url: https://gitfs.dev\npinned: [dana/gitfs]\n---\nI work on **gitfs**: git over object storage.\n',
+        base_version: 0,
+      },
+    })
+    await call('profile_md.get', 'GET', '/accounts/dana/profile.md')
+    await call(
+      'profile_md.versions',
+      'GET',
+      '/accounts/dana/profile.md/versions',
+    )
     await call('blocks.add', 'PUT', '/accounts/dana/blocks/stranger')
     await call('blocks.list', 'GET', '/accounts/dana/blocks')
     await call('blocks.remove', 'DELETE', '/accounts/dana/blocks/stranger')
@@ -1395,7 +1408,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md)\./.test(
         id,
       ),
   },

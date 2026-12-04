@@ -50,6 +50,8 @@ export type AccountRec = {
   plan?: PlanId
   /** People blocked from this account's repositories. */
   blocked?: Map<string, { by: string; at: number }>
+  /** Every profile.md written, oldest first. */
+  profile?: Array<{ version: number; source: string; by: string; at: number }>
 }
 
 export type InviteRec = {
