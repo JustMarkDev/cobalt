@@ -1,3 +1,5 @@
+import type { LockRec } from './reactions'
+import { presentLock } from './reactions'
 import { firstTimeRequirement } from './first-time'
 import { codeownersRequirement, ownedFiles } from './codeowners'
 import { touchedFiles } from './paths'
@@ -49,6 +51,7 @@ type Change = {
   runsApprovedBy?: string
   /** People asked to review it: the code owners of what it touches. */
   requested?: Array<ActorRec>
+  locked?: LockRec
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -440,6 +443,7 @@ export function presentChange(a: {
     base: c.base,
     branch: c.headBranch ?? c.branch,
     head_repo: c.headRepoName ?? null,
+    locked: presentLock(c.locked),
     patch_set_count: c.patchSets.length,
     head: {
       patch_set: head.n,

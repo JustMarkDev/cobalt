@@ -14,6 +14,7 @@ import { Chip, EmptyState, Panel, SectionLabel, Seg, Tile } from './bits'
 import { slugOf } from './repo-shell'
 import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
+import { LockButton, LockedBanner, ReactionBar } from './reactions'
 import type { Repo } from '~/lib/model/data'
 import type { Label, Milestone } from '@cobaltforge/sdk'
 import { useCanWrite } from './file-editor'
@@ -661,6 +662,12 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
               repo={repo.name}
               subject={`issue:${issue.number}`}
             />
+            <LockButton
+              at={{ owner: repo.owner, repo: repo.name }}
+              kind="issue"
+              number={issue.number}
+              locked={issue.locked !== null}
+            />
             {issue.state === 'open' && (
               <HandOff
                 repo={slugOf(repo)}
@@ -673,6 +680,7 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
             )}
           </div>
         </div>
+        <LockedBanner locked={issue.locked} />
         {thread.map((c) => (
           <Panel key={c.id} className="overflow-hidden">
             <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2 text-sm">
@@ -680,8 +688,16 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
               <b className="font-medium">{c.who}</b>
               <span className="text-muted-foreground">{timeAgo(c.when)}</span>
             </div>
-            <div className="px-4 py-3">
+            <div className="space-y-3 px-4 py-3">
               <MarkdownBody source={c.text} compact />
+              <ReactionBar
+                at={{ owner: repo.owner, repo: repo.name }}
+                subject={
+                  c.id === 'body'
+                    ? `issue:${issue.number}`
+                    : `issue:${issue.number}/comment:${c.id}`
+                }
+              />
             </div>
           </Panel>
         ))}

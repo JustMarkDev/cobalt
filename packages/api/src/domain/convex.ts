@@ -387,6 +387,25 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
   }
+  listReactions: Port['listReactions'] = (owner, name, subject, p) =>
+    this.q('reactions:list', { owner, name, subject }, p)
+  react: Port['react'] = (owner, name, subject, reaction, on, p, dry) =>
+    this.m('reactions:set', { owner, name, subject, reaction, on, dry }, p)
+  setLock: Port['setLock'] = async (
+    owner,
+    name,
+    kind,
+    number,
+    p,
+    reason,
+    dry,
+  ) => {
+    await this.m(
+      'reactions:setLock',
+      { owner, name, kind, number, reason, dry },
+      p,
+    )
+  }
   networkOf: Port['networkOf'] = (owner, name, p) =>
     this.q('repos:networkOf', { owner, name }, p)
   forkParent: Port['forkParent'] = (owner, name, p) =>

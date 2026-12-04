@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { securityActions, sshKeyTypes } from './ssh-keys'
+import { LOCK_REASONS, REACTIONS } from './reactions'
 
 const obj = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape)
 const named = <T extends z.ZodType>(id: string, schema: T): T =>
@@ -85,6 +86,16 @@ export const repoCategories = [
   'Infrastructure',
   'Databases',
 ] as const
+
+const Lock = obj({
+  reason: z.enum(LOCK_REASONS),
+  by: z.string().describe('Who locked it'),
+  at: ts,
+})
+  .nullable()
+  .describe(
+    'When locked: only people with write access comment, and why. Null when open to everyone who can read',
+  )
 
 export const Repo = named(
   'Repo',
@@ -351,6 +362,7 @@ export const Change = named(
       .describe(
         'The fork `owner/name` the change comes from; null when it comes from a branch of this repository',
       ),
+    locked: Lock,
     patch_set_count: z.number().int(),
     head: obj({
       patch_set: z.number().int(),
@@ -536,6 +548,7 @@ export const Issue = named(
     })
       .nullable()
       .describe('Progress of its sub-issues; null when it has none'),
+    locked: Lock,
     created_at: ts,
     updated_at: ts,
     version: z.number().int(),
@@ -1977,6 +1990,23 @@ export const Codeowners = named(
       }),
     ),
     errors: z.array(obj({ line: z.number().int(), message: z.string() })),
+  }),
+)
+
+export const Reactions = named(
+  'Reactions',
+  obj({
+    object: z.literal('reactions'),
+    subject: z.string(),
+    counts: z
+      .array(
+        obj({
+          reaction: z.enum(REACTIONS),
+          count: z.number().int(),
+          mine: z.boolean().describe('Whether you reacted this way'),
+        }),
+      )
+      .describe('Reactions given, in the fixed order; none listed at zero'),
   }),
 )
 

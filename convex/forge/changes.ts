@@ -1,4 +1,5 @@
 import { askOwners } from '../lib/codeowners'
+import { assertUnlocked } from '@cobaltforge/api/reactions'
 import { startsRuns } from '@cobaltforge/api/triggers'
 import { audit } from '../lib/audit'
 import { changeTitle } from '@cobaltforge/api/lifecycles'
@@ -2006,6 +2007,12 @@ export const createReviewComment = mutation({
     const repo = await resolve(ctx, a.owner, a.name, p)
     const l = await loadChange(ctx, repo, a.ref, p)
     const c = l.rec
+    assertUnlocked(
+      (code, detail, more) => fail(code, detail, more),
+      c.locked,
+      await canWrite(ctx, repo, p),
+      `#${c.number}`,
+    )
     const comments = (c.comments ??= [])
     const latest = c.patchSets[c.patchSets.length - 1].n
     let file = a.file ?? null

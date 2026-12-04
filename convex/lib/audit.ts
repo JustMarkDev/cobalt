@@ -25,6 +25,8 @@ export type AuditAction =
   | 'repo.deleted'
   | 'repo.policy_changed'
   | 'change.runs_approved'
+  | 'conversation.locked'
+  | 'conversation.unlocked'
   | 'policy.rule_set'
   | 'policy.rule_removed'
   | 'plan.changed'

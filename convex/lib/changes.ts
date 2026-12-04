@@ -1,4 +1,5 @@
 import type { StoredCodeowners } from '@cobaltforge/api/codeowners'
+import type { LockRec } from '@cobaltforge/api/reactions'
 import { v } from 'convex/values'
 import { seesChange } from './accessRules'
 import {
@@ -182,6 +183,7 @@ export async function hydrate(
         }
       : {}),
     ...(doc.requested?.length ? { requested: doc.requested } : {}),
+    ...(doc.locked ? { locked: doc.locked as LockRec } : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
     reviews: lists.review as Array<ReviewRec>,
     findings: lists.finding as Array<FindingRec>,
@@ -296,6 +298,7 @@ function changeFields(rec: ChangeRec) {
         }
       : {}),
     ...(rec.requested?.length ? { requested: rec.requested } : {}),
+    locked: rec.locked,
     stackId: rec.stackId,
     labels: rec.labels,
     mirrors: rec.mirrors,

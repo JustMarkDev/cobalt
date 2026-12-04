@@ -1,4 +1,5 @@
 import { presentSubIssues } from '../sub-issues'
+import { presentLock } from '../reactions'
 import {
   changeActions,
   checksSummary,
@@ -331,6 +332,7 @@ export abstract class DomainPresent extends DomainAccess {
       milestone: i.milestone ?? null,
       parent: i.parent ?? null,
       sub_issues: this.subIssuesOf(repo, i.number),
+      locked: presentLock(i.locked),
       created_at: iso(i.created),
       updated_at: iso(i.updated),
       version: i.version,

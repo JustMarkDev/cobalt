@@ -103,6 +103,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'security_log.list': '/user/security-log',
   'repos.forks.list': '/repos/dana/gitfs/forks',
   'codeowners.get': '/repos/dana/gitfs/codeowners',
+  'reactions.list': '/repos/dana/gitfs/reactions?subject=change:216',
   'triggers.list': `${REPO}/triggers`,
   'runners.list': '/runners',
   'access_rules.list': `${REPO}/access-rules`,

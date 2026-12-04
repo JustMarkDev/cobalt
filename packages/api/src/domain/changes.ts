@@ -1,6 +1,8 @@
 import type { NotificationKind } from './records'
 import { patchSetFilesFromGit } from '../patch-set-files'
 import { ownersForChange } from '../codeowners'
+import { assertUnlocked, parseSubject, presentReactions } from '../reactions'
+import type { LockReason, Reaction } from '../reactions'
 import { changeTitle } from '../lifecycles'
 import type { EventRecord } from '../events'
 import { assertWithinPaths, touchedFiles } from '../paths'
@@ -68,6 +70,14 @@ import type { Anchor } from '../anchors'
 import type { ProvenanceFacts } from './port'
 
 type Entry = z.infer<typeof S.TimelineEntry>
+
+const lockFail = (
+  code: 'invalid_state',
+  detail: string,
+  more?: Record<string, unknown>,
+): never => {
+  throw apiError(code, detail, more)
+}
 
 export abstract class DomainChanges extends DomainIssues {
   async autoLandCandidate(owner: string, name: string, ref: string) {
@@ -484,6 +494,99 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   protected shaCounter = 0
+
+  /** Whether a subject names something here: an issue, a change, or a comment on one. */
+  protected subjectOf(repo: RepoRec, subject: string, p: Viewer) {
+    const s = parseSubject(subject)
+    const missing = () =>
+      apiError('not_found', `Nothing here is ${subject}.`, {
+        hint: 'Name issue:N, change:N, or issue:N/comment:ID or change:N/comment:ID.',
+      })
+    if (!s) throw missing()
+    if (s.kind === 'issue') {
+      const i = repo.issues.get(s.number)
+      if (!i) throw missing()
+      if (s.comment && !(i.comments ?? []).some((x) => x.id === s.comment))
+        throw missing()
+      return { s, lock: i.locked }
+    }
+    const c = repo.changes.get(s.number)
+    if (!c || !this.seesChange(repo, c, p)) throw missing()
+    if (s.comment && !(c.comments ?? []).some((x) => x.id === s.comment))
+      throw missing()
+    return { s, lock: c.locked }
+  }
+
+  async listReactions(owner: string, name: string, subject: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    this.subjectOf(repo, subject, p)
+    return presentReactions(
+      subject,
+      repo.reactions?.get(subject) ?? [],
+      p?.handle ?? null,
+    )
+  }
+
+  async react(
+    owner: string,
+    name: string,
+    subject: string,
+    reaction: Reaction,
+    on: boolean,
+    p: Principal,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    const { lock } = this.subjectOf(repo, subject, p)
+    assertUnlocked(lockFail, lock, this.canWrite(repo, p), subject)
+    const rows = repo.reactions?.get(subject) ?? []
+    const has = rows.some(
+      (r) => r.reaction === reaction && r.handle === p.handle,
+    )
+    const next = on
+      ? has
+        ? rows
+        : [...rows, { reaction, handle: p.handle }]
+      : rows.filter((r) => !(r.reaction === reaction && r.handle === p.handle))
+    if (!dry && next !== rows) {
+      repo.reactions ??= new Map()
+      repo.reactions.set(subject, next)
+      repo.issueRev++
+      repo.changeRev++
+    }
+    return presentReactions(subject, next, p.handle)
+  }
+
+  async setLock(
+    owner: string,
+    name: string,
+    kind: 'issue' | 'change',
+    number: number,
+    p: Principal,
+    reason: LockReason | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    const target =
+      kind === 'issue' ? repo.issues.get(number) : repo.changes.get(number)
+    if (!target) throw apiError('not_found', `No ${kind} #${number} here.`)
+    if ((target.locked?.reason ?? null) === reason) return
+    if (dry) return
+    if (reason) target.locked = { reason, by: p.handle, at: this.now() }
+    else delete target.locked
+    target.version++
+    if (kind === 'issue') repo.issueRev++
+    else repo.changeRev++
+    this.emit(
+      repo,
+      `${kind}.${reason ? 'locked' : 'unlocked'}`,
+      this.asActor(p),
+      { object: kind, id: target.id, number },
+      ['locked'],
+      reason ? { reason } : null,
+    )
+  }
 
   abstract notify(
     handle: string,
@@ -1699,6 +1802,7 @@ export abstract class DomainChanges extends DomainIssues {
   ) {
     const repo = this.resolve(owner, name, p)
     const c = this.getChangeRec(repo, ref, p)
+    assertUnlocked(lockFail, c.locked, this.canWrite(repo, p), `#${c.number}`)
     const latest = c.patchSets.at(-1)!.n
     let file = body.file ?? null
     let line = body.line ?? null

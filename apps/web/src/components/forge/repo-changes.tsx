@@ -31,6 +31,7 @@ import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
 import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
+import { LockButton, LockedBanner, ReactionBar } from './reactions'
 import { idleLanding, landingReducer, landingView } from '~/lib/landing-state'
 import {
   LandingCard,
@@ -832,6 +833,12 @@ function ChangeDetail({
                 repo={repo.name}
                 subject={`change:${api.number}`}
               />
+              <LockButton
+                at={{ owner: repo.owner, repo: repo.name }}
+                kind="change"
+                number={api.number}
+                locked={api.locked !== null}
+              />
               <LifecycleButtons
                 at={at}
                 api={api}
@@ -849,6 +856,11 @@ function ChangeDetail({
       </div>
 
       <FirstTimeBanner at={at} />
+      <LockedBanner locked={api.locked} />
+      <ReactionBar
+        at={{ owner: repo.owner, repo: repo.name }}
+        subject={`change:${api.number}`}
+      />
 
       <StateTabs
         label="Change"

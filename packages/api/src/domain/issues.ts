@@ -11,6 +11,7 @@ import {
 } from '../milestones'
 import type { Fail } from '../milestones'
 import { assertParent } from '../sub-issues'
+import { assertUnlocked } from '../reactions'
 
 const fail: Fail = (code, detail, more) => {
   throw apiError(code, detail, more)
@@ -664,6 +665,7 @@ export abstract class DomainIssues extends DomainTeams {
   ) {
     const repo = this.resolve(owner, name, p)
     const i = this.issueOf(repo, n)
+    assertUnlocked(fail, i.locked, this.canWrite(repo, p), `#${i.number}`)
     const at = this.now()
     const by = this.asActor(p!)
     const c: CommentRec = {

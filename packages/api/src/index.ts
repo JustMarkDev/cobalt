@@ -35,6 +35,7 @@ import { fileOps } from './ops/files'
 import { watchOps } from './ops/watches'
 import { securityOps } from './ops/security'
 import { forkOps } from './ops/forks'
+import { reactionOps } from './ops/reactions'
 import { accessOps } from './ops/access'
 import { policyRuleOps } from './ops/policy-rules'
 import { integrationOps } from './ops/integrations'
@@ -96,6 +97,7 @@ export const operations: ReadonlyArray<Op> = [
   ...watchOps,
   ...securityOps,
   ...forkOps,
+  ...reactionOps,
   ...releaseOps,
   ...pipelineOps,
   ...triggerOps,

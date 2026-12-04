@@ -133,6 +133,14 @@ export type Change = {
   branch: string
   /** The fork `owner/name` the change comes from; null when it comes from a branch of this repository */
   head_repo: string | null
+  /** When locked: only people with write access comment, and why. Null when open to everyone who can read */
+  locked: {
+    reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+    /** Who locked it */
+    by: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   patch_set_count: number
   head: {
     patch_set: number
@@ -1021,6 +1029,14 @@ export type Issue = {
     total: number
     closed: number
   } | null
+  /** When locked: only people with write access comment, and why. Null when open to everyone who can read */
+  locked: {
+    reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+    /** Who locked it */
+    by: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   /** RFC 3339 time, UTC */
   created_at: string
   /** RFC 3339 time, UTC */
@@ -1812,6 +1828,26 @@ export type PublicSshKey = {
     | 'sk-ecdsa-sha2-nistp256@openssh.com'
     | 'ssh-rsa'
   fingerprint: string
+}
+
+export type Reactions = {
+  object: 'reactions'
+  subject: string
+  /** Reactions given, in the fixed order; none listed at zero */
+  counts: Array<{
+    reaction:
+      | '+1'
+      | '-1'
+      | 'laugh'
+      | 'hooray'
+      | 'confused'
+      | 'heart'
+      | 'rocket'
+      | 'eyes'
+    count: number
+    /** Whether you reacted this way */
+    mine: boolean
+  }>
 }
 
 export type Reference = {
@@ -2966,6 +3002,19 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Lock a change's conversation (`PUT /repos/{owner}/{repo}/changes/{number}/lock`) */
+  'changes.lock': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** Shown on the conversation */
+        reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+      }
+    }
+    output: Change
+  }
   /** Take a draft out of draft (`POST /repos/{owner}/{repo}/changes/{number}/ready`) */
   'changes.mark_ready': {
     input: {
@@ -3050,6 +3099,15 @@ export interface Operations {
       has_more: boolean
       next_cursor: string | null
     }
+  }
+  /** Unlock a change's conversation (`DELETE /repos/{owner}/{repo}/changes/{number}/lock`) */
+  'changes.unlock': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
   }
   /** Edit title, description or labels (`PATCH /repos/{owner}/{repo}/changes/{number}`) */
   'changes.update': {
@@ -3906,6 +3964,19 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Lock an issue's conversation (`PUT /repos/{owner}/{repo}/issues/{number}/lock`) */
+  'issues.lock': {
+    input: {
+      owner: string
+      repo: string
+      number: number
+      body: {
+        /** Shown on the conversation */
+        reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+      }
+    }
+    output: Issue
+  }
   /** Who is looking at an issue (`GET /repos/{owner}/{repo}/issues/{number}/presence`) */
   'issues.presence.get': {
     input: {
@@ -3962,6 +4033,15 @@ export interface Operations {
       has_more: boolean
       next_cursor: string | null
     }
+  }
+  /** Unlock an issue's conversation (`DELETE /repos/{owner}/{repo}/issues/{number}/lock`) */
+  'issues.unlock': {
+    input: {
+      owner: string
+      repo: string
+      number: number
+    }
+    output: Issue
   }
   /** Edit an issue, or close or reopen it (`PATCH /repos/{owner}/{repo}/issues/{number}`) */
   'issues.update': {
@@ -4847,6 +4927,56 @@ export interface Operations {
       }
     }
     output: ProviderRepoPage
+  }
+  /** React (`PUT /repos/{owner}/{repo}/reactions`) */
+  'reactions.add': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` */
+        subject: string
+        reaction:
+          | '+1'
+          | '-1'
+          | 'laugh'
+          | 'hooray'
+          | 'confused'
+          | 'heart'
+          | 'rocket'
+          | 'eyes'
+      }
+    }
+    output: Reactions
+  }
+  /** Reactions to an issue, a change or a comment (`GET /repos/{owner}/{repo}/reactions`) */
+  'reactions.list': {
+    input: {
+      owner: string
+      repo: string
+      /** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` */
+      subject: string
+    }
+    output: Reactions
+  }
+  /** Take a reaction back (`DELETE /repos/{owner}/{repo}/reactions`) */
+  'reactions.remove': {
+    input: {
+      owner: string
+      repo: string
+      /** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` */
+      subject: string
+      reaction:
+        | '+1'
+        | '-1'
+        | 'laugh'
+        | 'hooray'
+        | 'confused'
+        | 'heart'
+        | 'rocket'
+        | 'eyes'
+    }
+    output: Reactions
   }
   /** Publish a release (`POST /repos/{owner}/{repo}/releases`) */
   'releases.create': {
@@ -6300,6 +6430,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'changes.lock': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/changes/{number}/lock',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.mark_ready': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes/{number}/ready',
@@ -6376,6 +6517,17 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'changes.unlock': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/changes/{number}/lock',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'changes.update': {
     method: 'PATCH',
@@ -7082,6 +7234,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'issues.lock': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/issues/{number}/lock',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'issues.presence.get': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/issues/{number}/presence',
@@ -7125,6 +7288,17 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'issues.unlock': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/issues/{number}/lock',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'issues.update': {
     method: 'PATCH',
@@ -7796,6 +7970,39 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'reactions.add': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/reactions',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'reactions.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/reactions',
+    query: ['subject'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'reactions.remove': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/reactions',
+    query: ['subject', 'reaction'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'releases.create': {
     method: 'POST',
@@ -8902,6 +9109,10 @@ export interface Client extends Core {
       input: Operations['changes.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.list']['output']>
+    lock: (
+      input: Operations['changes.lock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.lock']['output']>
     mark_ready: (
       input: Operations['changes.mark_ready']['input'],
       options?: RequestOptions,
@@ -8914,6 +9125,10 @@ export interface Client extends Core {
       input: Operations['changes.timeline']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.timeline']['output']>
+    unlock: (
+      input: Operations['changes.unlock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.unlock']['output']>
     update: (
       input: Operations['changes.update']['input'],
       options?: RequestOptions,
@@ -9244,6 +9459,10 @@ export interface Client extends Core {
       input: Operations['issues.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['issues.list']['output']>
+    lock: (
+      input: Operations['issues.lock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['issues.lock']['output']>
     templates: (
       input: Operations['issues.templates']['input'],
       options?: RequestOptions,
@@ -9252,6 +9471,10 @@ export interface Client extends Core {
       input: Operations['issues.timeline']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['issues.timeline']['output']>
+    unlock: (
+      input: Operations['issues.unlock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['issues.unlock']['output']>
     update: (
       input: Operations['issues.update']['input'],
       options?: RequestOptions,
@@ -9538,6 +9761,20 @@ export interface Client extends Core {
         options?: RequestOptions,
       ) => Promise<Operations['providers.repos.list']['output']>
     }
+  }
+  reactions: {
+    add: (
+      input: Operations['reactions.add']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reactions.add']['output']>
+    list: (
+      input: Operations['reactions.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reactions.list']['output']>
+    remove: (
+      input: Operations['reactions.remove']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reactions.remove']['output']>
   }
   releases: {
     create: (

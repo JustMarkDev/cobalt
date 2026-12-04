@@ -4,6 +4,8 @@ import { v } from 'convex/values'
 import { assertMayContribute } from '../lib/contribute'
 import { newId } from '@cobaltforge/api/ids'
 import { assertParent } from '@cobaltforge/api/sub-issues'
+import { assertUnlocked } from '@cobaltforge/api/reactions'
+import type { LockRec } from '@cobaltforge/api/reactions'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { bodyOf } from '../lib/input'
@@ -61,6 +63,11 @@ const color = v.union(
 )
 
 const failWith: Fail = (code, detail, more) => fail(code, detail, more)
+const lockFail = (
+  code: 'invalid_state',
+  detail: string,
+  more?: Record<string, unknown>,
+): never => fail(code, detail, more)
 
 async function milestoneRow(ctx: QueryCtx, repo: Doc<'repos'>, n: number) {
   return await ctx.db
@@ -801,6 +808,12 @@ export const createComment = mutation({
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, args.owner, args.name, p)
     const i = await issueOf(ctx, repo, args.number)
+    assertUnlocked(
+      lockFail,
+      i.locked as LockRec | undefined,
+      await canWrite(ctx, repo, p),
+      `#${i.number}`,
+    )
     const at = Date.now()
     const by = await actorFor(ctx, p.handle)
     const id = await ctx.db.insert('issueComments', {

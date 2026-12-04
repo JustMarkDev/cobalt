@@ -1,4 +1,5 @@
 import type { StoredCodeowners } from '../codeowners'
+import type { LockRec } from '../reactions'
 import type { PlanId } from '../plans'
 import type { SecretBox } from '../secret-box'
 import type { Receipt } from '../via'
@@ -154,6 +155,7 @@ export type ChangeRec = {
   firstTime?: boolean
   runsApprovedBy?: string
   requested?: Array<ActorRec>
+  locked?: LockRec
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -222,6 +224,7 @@ export type IssueRec = {
   closedAs?: 'completed' | 'not_planned' | 'duplicate' | null
   /** The issue it is a sub-issue of. */
   parent?: number
+  locked?: LockRec
   /** The number of its milestone, if it has one */
   milestone?: number | null
   comments?: Array<CommentRec>
@@ -297,6 +300,8 @@ export type RepoRec = {
   forks: number
   /** The CODEOWNERS file, as last read from the default branch. */
   codeowners?: StoredCodeowners | null
+  /** Reactions by subject (`issue:N`, `change:N/comment:ID`…). */
+  reactions?: Map<string, Array<{ reaction: string; handle: string }>>
   /** Bumped when a trigger run already listed changes state. */
   triggerRunsRev?: number
   /** The repository this one was forked from; undefined for a root. */

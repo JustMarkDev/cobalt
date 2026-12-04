@@ -284,6 +284,18 @@ export default defineSchema({
     detail: v.union(v.null(), v.string()),
   }).index('by_accountId_and_at', ['accountId', 'at']),
 
+  reactions: defineTable({
+    repoId: v.id('repos'),
+    subject: v.string(),
+    reaction: v.string(),
+    handle: v.string(),
+  }).index('by_repoId_and_subject_and_reaction_and_handle', [
+    'repoId',
+    'subject',
+    'reaction',
+    'handle',
+  ]),
+
   /** Who has had a change land in a repository: not new there any more. */
   landers: defineTable({
     repoId: v.id('repos'),
@@ -431,6 +443,9 @@ export default defineSchema({
     /** On a parent: how many sub-issues it has, and how many are closed. */
     subTotal: v.optional(v.number()),
     subClosed: v.optional(v.number()),
+    locked: v.optional(
+      v.object({ reason: v.string(), by: v.string(), at: v.number() }),
+    ),
     milestone: v.optional(v.union(v.null(), v.number())),
     commentCount: v.number(),
     created: v.number(),
@@ -498,6 +513,9 @@ export default defineSchema({
     headBranch: v.optional(v.string()),
     firstTime: v.optional(v.boolean()),
     runsApprovedBy: v.optional(v.string()),
+    locked: v.optional(
+      v.object({ reason: v.string(), by: v.string(), at: v.number() }),
+    ),
     requested: v.optional(
       v.array(v.object({ id: v.string(), handle: v.string() })),
     ),

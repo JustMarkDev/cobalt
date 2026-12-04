@@ -8,6 +8,7 @@ import type * as S from '../schemas'
 import type { ForgeOps } from '../forge/ports'
 import type { WatchLevel } from '../watching'
 import type { StoredCodeowners } from '../codeowners'
+import type { LockReason, Reaction } from '../reactions'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
 import type { GuideBody } from '../guides'
@@ -1240,6 +1241,31 @@ export interface DomainPort {
     name: string,
     p: Viewer,
     value: StoredCodeowners | null,
+  ) => Promise<void>
+  listReactions: (
+    owner: string,
+    name: string,
+    subject: string,
+    p: Viewer,
+  ) => Promise<Out<typeof S.Reactions>>
+  react: (
+    owner: string,
+    name: string,
+    subject: string,
+    reaction: Reaction,
+    on: boolean,
+    p: Principal,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Reactions>>
+  /** Lock or unlock an issue's or change's conversation. Owners and admins. */
+  setLock: (
+    owner: string,
+    name: string,
+    kind: 'issue' | 'change',
+    number: number,
+    p: Principal,
+    reason: LockReason | null,
+    dry: Dry,
   ) => Promise<void>
   /** The id of the root of a repository's fork network (its own for a root). */
   networkOf: (owner: string, name: string, p: Viewer) => Promise<string>

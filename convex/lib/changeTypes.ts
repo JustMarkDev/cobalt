@@ -1,3 +1,4 @@
+import type { LockRec } from '@cobaltforge/api/reactions'
 import type {
   ActorRec,
   CheckRec,
@@ -60,6 +61,7 @@ export type ChangeRec = {
   firstTime?: boolean
   runsApprovedBy?: string
   requested?: Array<ActorRec>
+  locked?: LockRec
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>

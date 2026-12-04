@@ -38,6 +38,7 @@ import type * as forge_policy from "../forge/policy.js";
 import type * as forge_presence from "../forge/presence.js";
 import type * as forge_providers from "../forge/providers.js";
 import type * as forge_pushes from "../forge/pushes.js";
+import type * as forge_reactions from "../forge/reactions.js";
 import type * as forge_releases from "../forge/releases.js";
 import type * as forge_repos from "../forge/repos.js";
 import type * as forge_runners from "../forge/runners.js";
@@ -130,6 +131,7 @@ declare const fullApi: ApiFromModules<{
   "forge/presence": typeof forge_presence;
   "forge/providers": typeof forge_providers;
   "forge/pushes": typeof forge_pushes;
+  "forge/reactions": typeof forge_reactions;
   "forge/releases": typeof forge_releases;
   "forge/repos": typeof forge_repos;
   "forge/runners": typeof forge_runners;

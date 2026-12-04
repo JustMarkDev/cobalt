@@ -1048,6 +1048,28 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     })
     await call('repos.forks.list', 'GET', `${R}/forks`)
     await call('codeowners.get', 'GET', `${R}/codeowners`)
+    await call('reactions.add', 'PUT', `${R}/reactions`, {
+      body: { subject: 'change:216', reaction: 'rocket' },
+    })
+    await call('reactions.list', 'GET', `${R}/reactions?subject=change:216`)
+    await call(
+      'reactions.remove',
+      'DELETE',
+      `${R}/reactions?subject=change:216&reaction=rocket`,
+    )
+    const heated = (
+      await call(null, 'POST', `${R}/issues`, {
+        body: { title: 'Rename the mount flag' },
+      })
+    ).json as Json
+    await call('issues.lock', 'PUT', `${R}/issues/${heated.number}/lock`, {
+      body: { reason: 'resolved' },
+    })
+    await call('issues.unlock', 'DELETE', `${R}/issues/${heated.number}/lock`)
+    await call('changes.lock', 'PUT', `${R}/changes/216/lock`, {
+      body: { reason: 'too heated' },
+    })
+    await call('changes.unlock', 'DELETE', `${R}/changes/216/lock`)
     await call('repos.forks.sync', 'POST', '/repos/northwind/gitfs/fork/sync', {
       body: {},
     })
@@ -1404,7 +1426,7 @@ const pages: Array<{
     description:
       'List, open, edit, assign and close issues; their labels and comments.',
     icon: 'ListBulletsIcon',
-    match: (id) => /^(issues|labels|comments|milestones)\./.test(id),
+    match: (id) => /^(issues|labels|comments|milestones|reactions)\./.test(id),
   },
   {
     file: 'events',
