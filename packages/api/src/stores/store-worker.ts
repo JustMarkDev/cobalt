@@ -1,9 +1,10 @@
 import type { GitAdmin } from '@cobaltforge/git/admin'
 import type { BlobStore } from '../uploads'
+import type { LfsStore } from './lfs-store'
 import type { ConvexCall } from './convex'
 
 type Claimed = {
-  sweeps: Array<{ id: string; kind: 'git' | 'blob'; key: string }>
+  sweeps: Array<{ id: string; kind: 'git' | 'blob' | 'lfs'; key: string }>
   measure: Array<string>
 }
 
@@ -22,16 +23,18 @@ export class StoreWorker {
       secret: string
       git?: GitAdmin
       blobs?: BlobStore
+      lfs?: LfsStore
       batch?: number
       onError?: (e: unknown) => void
     },
   ) {}
 
   async tick(): Promise<Tick> {
-    const { call, secret, git, blobs } = this.o
-    const kinds: Array<'git' | 'blob'> = []
+    const { call, secret, git, blobs, lfs } = this.o
+    const kinds: Array<'git' | 'blob' | 'lfs'> = []
     if (git) kinds.push('git')
     if (blobs?.delete) kinds.push('blob')
+    if (lfs) kinds.push('lfs')
     const claimed = (await call('storeWorker:claim', {
       secret,
       kinds,
@@ -43,6 +46,7 @@ export class StoreWorker {
     for (const s of claimed.sweeps) {
       try {
         if (s.kind === 'git') await git!.deleteStore(s.key)
+        else if (s.kind === 'lfs') await lfs!.deleteAll(s.key)
         else await blobs!.delete!(s.key)
         done.push(s.id)
         result.deleted++

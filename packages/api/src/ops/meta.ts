@@ -5,6 +5,7 @@ import { Domain, Raw, defineOp } from '../registry'
 import * as S from '../schemas'
 import { ApiError, apiError, errorCatalog } from '../problem'
 import { pools } from '../limiter'
+import { apiRateOf, planNames, planOrder } from '../plans'
 import {
   API_VERSION,
   BATCH_LIMIT,
@@ -99,6 +100,11 @@ export const limitsOp = defineOp({
         limit: p.limit,
         window_seconds: p.windowMs / 1000,
       })),
+      plan_multipliers: planOrder.map((plan) => ({
+        plan,
+        name: planNames[plan],
+        multiplier: apiRateOf(plan),
+      })),
       page: PAGE,
       concurrency: { per_token_per_node: 20 },
       body_bytes: BODY_LIMIT,
@@ -119,24 +125,27 @@ export const principalOp = defineOp({
   path: '/auth/principal',
   auth: 'required',
   response: S.Principal,
-  handler: (ctx) => {
-    const p = ctx.principal!
-    return Effect.succeed({
-      object: 'principal' as const,
-      token: p.tokenId,
-      login: p.handle,
-      acting_as: p.actingAs,
-      device: p.device,
-      scopes: [...p.scopes].sort(),
-      repos: p.repos ? [...p.repos] : null,
-      expires_at: new Date(p.expiresAt).toISOString(),
-      pools: Object.entries(pools).map(([name, q]) => ({
-        name,
-        limit: q.limit,
-        window_seconds: q.windowMs / 1000,
-      })),
-    })
-  },
+  handler: (ctx) =>
+    Effect.promise(async () => {
+      const p = ctx.principal!
+      const times = await ctx.rateMultiplier()
+      return {
+        object: 'principal' as const,
+        token: p.tokenId,
+        login: p.handle,
+        acting_as: p.actingAs,
+        device: p.device,
+        scopes: [...p.scopes].sort(),
+        repos: p.repos ? [...p.repos] : null,
+        expires_at: new Date(p.expiresAt).toISOString(),
+        rate_multiplier: times,
+        pools: Object.entries(pools).map(([name, q]) => ({
+          name,
+          limit: name === 'anonymous' ? q.limit : q.limit * times,
+          window_seconds: q.windowMs / 1000,
+        })),
+      }
+    }),
 })
 
 export function openapiOp(spec: () => unknown): Op {

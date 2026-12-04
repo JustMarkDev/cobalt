@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import { carriesSecrets, compressDynamic, serveBuilt } from './compress'
 import { withSecurityHeaders } from './security-headers'
+import { BIG_BODY, isBigBody, limitBody } from './body-limit'
 
 type Handler = { fetch: (request: Request) => Response | Promise<Response> }
 
@@ -38,7 +39,15 @@ function builtFile(pathname: string) {
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
-  async fetch(request) {
+  // Wide open here; `limitBody` holds everything but pushes and LFS files to
+  // the old default.
+  maxRequestBodySize: BIG_BODY,
+  async fetch(incoming) {
+    const checked = isBigBody(new URL(incoming.url), incoming.method)
+      ? incoming
+      : limitBody(incoming)
+    if (checked instanceof Response) return withSecurityHeaders(checked)
+    const request = checked
     if (request.method === 'GET' || request.method === 'HEAD') {
       const { pathname } = new URL(request.url)
       const file = builtFile(pathname)

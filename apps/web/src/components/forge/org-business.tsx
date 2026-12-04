@@ -10,14 +10,7 @@ import { Field, Input } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
 import { Segmented } from '~/components/ui/tabs'
 import type { Role } from '~/lib/auth/accounts'
-import {
-  YEARLY_MONTHS,
-  money,
-  organizationPlans,
-  planName,
-  price,
-  size,
-} from '~/lib/pricing'
+import { money, organizationPlans, planName, pool, size } from '~/lib/pricing'
 
 const card = 'space-y-4 surface rounded-2xl border bg-card p-5'
 
@@ -54,7 +47,6 @@ function message(e: unknown): string {
 export type Choice = {
   plan: 'team' | 'business'
   seats: number
-  cycle: 'month' | 'year'
 }
 
 export function OrgPlan({
@@ -132,15 +124,11 @@ function Choose({
   choice: Partial<Choice>
 }) {
   const [plan, setPlan] = React.useState<Choice['plan']>(choice.plan ?? 'team')
-  const [cycle, setCycle] = React.useState<Choice['cycle']>(
-    choice.cycle ?? 'year',
-  )
   const [seats, setSeats] = React.useState(
     Math.max(members, choice.seats ?? members),
   )
   const currency = useEurope() ? '€' : '$'
   const p = organizationPlans.find((x) => x.id === plan)!
-  const one = price(p, cycle)
   return (
     <section className={card}>
       <h2 className="text-lg font-semibold">Choose a plan</h2>
@@ -153,15 +141,6 @@ function Choose({
             x.id as Choice['plan'],
             x.name,
           ])}
-        />
-        <Segmented
-          label="Billing"
-          value={cycle}
-          onChange={setCycle}
-          options={[
-            ['year', 'Yearly'],
-            ['month', 'Monthly'],
-          ]}
         />
       </div>
       <Field
@@ -181,19 +160,17 @@ function Choose({
       </Field>
       <p className="text-sm">
         <span className="text-2xl font-semibold tabular-nums">
-          {money(one.total * seats, currency)}
+          {money(p.monthly * seats, currency)}
         </span>{' '}
         <span className="text-muted-foreground">
-          / {cycle === 'year' ? 'year' : 'month'}, for{' '}
-          {size(p.limits.storageGb * seats)} and{' '}
-          {size(p.limits.transferGb * seats)} of transfer a month
-          {cycle === 'year' &&
-            `. ${YEARLY_MONTHS} months for 12, you save ${money(p.monthly * (12 - YEARLY_MONTHS) * seats, currency)}`}
+          / month, for {size(p.limits.storageGb + p.seat.storageGb * seats)} of
+          storage and {size(p.limits.transferGb + p.seat.transferGb * seats)} of
+          transfer a month ({pool(p.limits.storageGb, p.seat.storageGb)} and{' '}
+          {pool(p.limits.transferGb, p.seat.transferGb)})
         </span>
       </p>
       <CheckoutButton
         plan={plan}
-        cycle={cycle}
         account={handle}
         seats={seats}
         variant="brand"

@@ -3,7 +3,14 @@ import { createGitHttp } from './git-http'
 import { apiError } from './problem'
 import { sampleTokens } from './sample'
 import { harness } from './testing'
+import { concat, pkt } from '@cobaltforge/git/transfer'
 import type { GitRemotes } from '@cobaltforge/git/remote'
+
+// A push that only deletes a branch: commands and no pack.
+const deleteOnly = concat([
+  pkt(`${'a'.repeat(40)} ${'0'.repeat(40)} refs/heads/old\0 report-status\n`),
+  new TextEncoder().encode('0000'),
+]) as BodyInit
 
 function setup(beforeGit?: (full: string, write: boolean) => Promise<void>) {
   const h = harness()
@@ -40,7 +47,7 @@ function setup(beforeGit?: (full: string, write: boolean) => Promise<void>) {
       new Request(`https://cb.test${path}`, {
         method,
         headers: token ? { authorization: basic(token) } : {},
-        body: method === 'POST' ? 'pack' : undefined,
+        body: method === 'POST' ? deleteOnly : undefined,
       }),
     )
   return { call, opened, sent }

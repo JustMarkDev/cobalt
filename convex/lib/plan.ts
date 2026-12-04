@@ -1,5 +1,7 @@
 import {
+  GB,
   allowsPrivate,
+  capsOf,
   effectivePlan,
   limitsFor,
   overQuota,
@@ -29,7 +31,7 @@ export async function planOf(
   return effectivePlan(sub, grants, now)
 }
 
-// The seats an account pays for: an organization on Team or Business has its
+// The seats an account pays for: an organization on Team 5× or Team 10× has its
 // allowance times this. A grant or Free counts as one seat.
 export async function seatsOf(
   ctx: Ctx,
@@ -63,7 +65,7 @@ export async function assertMayHavePrivate(ctx: Ctx, owner: Doc<'accounts'>) {
       'plan_required',
       `${owner.handle} is an organization on the Free plan, which is for public repositories.`,
       {
-        hint: 'Move the organization to Team or Business to keep it private. See /pricing.',
+        hint: 'Move the organization to Team 5× or Team 10× to keep it private. See /pricing.',
         extra: { plan },
       },
     )
@@ -104,6 +106,35 @@ export async function assertPushAllowed(ctx: Ctx, repo: Doc<'repos'>) {
   )
   if (!state.writable && state.why === 'quota')
     failQuota(`${repo.owner}/${repo.name}`, quota)
+}
+
+/**
+ * What one push may bring in: no object over the plan's object size, and no
+ * more pack than the repository and the account have room for. The sizes are
+ * the last measured ones, so this is a guard and not an exact ledger.
+ */
+export async function pushLimitsOf(
+  ctx: Ctx,
+  repo: Doc<'repos'>,
+): Promise<{ maxObjectBytes: number; maxPackBytes: number }> {
+  const effective = await planOf(ctx, repo.ownerId)
+  const caps = capsOf(effective.plan)
+  const limits = await limitsOf(ctx, repo.ownerId, effective)
+  const size = await ctx.db
+    .query('repoSizes')
+    .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
+    .unique()
+  const usage = await usageOf(ctx, repo.ownerId)
+  return {
+    maxObjectBytes: caps.objectBytes,
+    maxPackBytes: Math.max(
+      0,
+      Math.min(
+        caps.repoBytes - (size?.bytes ?? 0),
+        limits.storageGb * GB - usage.storageBytes,
+      ),
+    ),
+  }
 }
 
 function failQuota(what: string, quota: Quota | null): never {

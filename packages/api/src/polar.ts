@@ -110,22 +110,10 @@ export async function verifyStandardWebhook(
   return ok ? null : 'The signature does not match.'
 }
 
-export const polarProducts: Record<
-  PaidPlanId,
-  { month: string; year: string }
-> = {
-  solo: {
-    month: '547cfbcd-f154-4bca-9733-238a2b98bbe2',
-    year: '6f9ec21f-f79c-4d39-ae7c-a545aea7310c',
-  },
-  team: {
-    month: 'f7efe543-12aa-4a72-8338-e9264fa5762d',
-    year: '8ffab6ad-9379-4480-abed-4cfaa9f1a86f',
-  },
-  business: {
-    month: '994cba1f-480e-4f9c-9cc1-6f52c77c5685',
-    year: '31e5dd1b-5120-4d58-8139-37b321101261',
-  },
-}
+// Pro is one product. Team 5x and Team 10x are read from the environment
+// (`POLAR_PRODUCT_TEAM_5X`, `POLAR_PRODUCT_TEAM_10X`) so the prices live in
+// Polar, and a deployment that has not created them says so instead of
+// charging an old price. Billing is monthly only.
+export const polarProSolo = 'b89a02d5-8e24-4def-85a5-d1b68e11fc13'
 
 export { perSeat } from './plans'

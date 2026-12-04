@@ -398,7 +398,21 @@ describe('the erasure', () => {
         .withIndex('by_key', (q) => q.eq('key', 'bob/theirs'))
         .unique(),
     )
+    const aliceRepo = await t.run(async (ctx) =>
+      ctx.db
+        .query('repos')
+        .withIndex('by_key', (q) => q.eq('key', 'alice/mine'))
+        .unique(),
+    )
     await t.run(async (ctx) => {
+      await ctx.db.insert('lfsObjects', {
+        repoId: aliceRepo!._id,
+        oid: 'a'.repeat(64),
+        size: 1_000,
+        ready: true,
+        created: START,
+      })
+      await ctx.db.insert('repoLfs', { repoId: aliceRepo!._id, bytes: 1_000 })
       await ctx.db.insert('issues', {
         repoId: bobRepo!._id,
         publicId: 'iss_1',
@@ -526,6 +540,8 @@ describe('the erasure', () => {
         .withIndex('by_key', (q) => q.eq('key', 'alice/mine'))
         .unique()
       expect(left).toBeNull()
+      expect(await ctx.db.query('lfsObjects').collect()).toEqual([])
+      expect(await ctx.db.query('repoLfs').collect()).toEqual([])
       expect(
         await ctx.db
           .query('follows')
@@ -596,7 +612,11 @@ describe('the erasure', () => {
     const rows = (
       await t.run((ctx) => ctx.db.query('sweeps').collect())
     ).filter((r) => r.kind !== 'provider')
-    expect(rows.map((r) => r.kind).sort()).toEqual(['blob', 'git'])
+    expect(rows.map((r) => r.kind).sort()).toEqual(['blob', 'git', 'lfs'])
+    // The LFS files are found by the same opaque store id as the Git history.
+    expect(rows.find((r) => r.kind === 'lfs')?.key).toBe(
+      rows.find((r) => r.kind === 'git')?.key,
+    )
     expect(rows.find((r) => r.kind === 'blob')?.key).toBe('upl_alice1')
     expect(JSON.stringify(rows)).not.toContain('alice/')
   })
@@ -631,7 +651,7 @@ describe('the erasure', () => {
     const claimed = await t
       .mutation(api.storeWorker.claim, {
         secret: process.env.API_STORE_SECRET ?? 'x'.repeat(32),
-        kinds: ['git', 'blob'],
+        kinds: ['git', 'blob', 'lfs'],
         measure: false,
         max: 50,
       })
@@ -812,7 +832,7 @@ describe('the store worker', () => {
     await t.mutation(api.storeWorker.reportSize, {
       secret: SECRET,
       storeId: repo.storeId,
-      bytes: 300_000_000,
+      bytes: 600_000_000,
     })
     expect(await publish('v2')).toBe('read_only')
     expect(
@@ -841,22 +861,225 @@ describe('the store worker', () => {
     await t.mutation(api.storeWorker.addTransfer, {
       secret: SECRET,
       storeId: repo.storeId,
-      bytes: 600_000_000,
+      bytes: 1_200_000_000,
     })
     await t.mutation(api.storeWorker.addTransfer, {
       secret: SECRET,
       storeId: repo.storeId,
-      bytes: 600_000_000,
+      bytes: 1_200_000_000,
     })
     const alice = as('user_alice')
     let usage = JSON.parse(await alice.query(api.plans.mine, {})).usage
     expect(usage).toMatchObject({
-      transferBytes: 1_200_000_000,
+      transferBytes: 2_400_000_000,
       quota: 'transfer',
     })
     setSystemTime(new Date(START + 40 * DAY))
     usage = JSON.parse(await alice.query(api.plans.mine, {})).usage
     expect(usage).toMatchObject({ transferBytes: 0, quota: null })
+  })
+
+  test('what a push may bring in follows the plan, the repository and the room left', async () => {
+    const { t, as, repo } = await withRepo()
+    const alice = as('user_alice')
+    const access = async () =>
+      JSON.parse(
+        await alice.query(api.forge.repos.gitAccess, {
+          owner: 'alice',
+          name: 'mine',
+          need: 'write',
+        }),
+      )
+    // Free: 50 MB an object, and 500 MB of history in a repository.
+    expect((await access()).pushLimits).toEqual({
+      maxObjectBytes: 50_000_000,
+      maxPackBytes: 500_000_000,
+    })
+    // What is already there is subtracted.
+    await t.mutation(api.storeWorker.reportSize, {
+      secret: SECRET,
+      storeId: repo.storeId,
+      bytes: 200_000_000,
+    })
+    expect((await access()).pushLimits.maxPackBytes).toBe(300_000_000)
+    // Reading asks for nothing, and brings no limits.
+    expect(
+      JSON.parse(
+        await alice.query(api.forge.repos.gitAccess, {
+          owner: 'alice',
+          name: 'mine',
+          need: 'read',
+        }),
+      ).pushLimits,
+    ).toBeNull()
+    // Past the Free allowance the push is refused before it starts.
+    await t.mutation(api.storeWorker.reportSize, {
+      secret: SECRET,
+      storeId: repo.storeId,
+      bytes: 600_000_000,
+    })
+    expect(
+      await codeOf(
+        alice.query(api.forge.repos.gitAccess, {
+          owner: 'alice',
+          name: 'mine',
+          need: 'write',
+        }),
+      ),
+    ).toBe('read_only')
+    // Pro raises the object size and the room; the old size no longer blocks.
+    await t.mutation(internal.plans.setSubscription, {
+      handle: 'alice',
+      plan: 'solo',
+      status: 'active',
+    })
+    expect((await access()).pushLimits).toEqual({
+      maxObjectBytes: 100_000_000,
+      maxPackBytes: 4_400_000_000,
+    })
+  })
+
+  describe('Git LFS records', () => {
+    const oid = (n: number) => n.toString(16).padStart(64, '0')
+
+    async function lfs() {
+      const w = await withRepo()
+      const alice = w.as('user_alice')
+      const where = { owner: 'alice', name: 'mine' }
+      const call = async (
+        fn: 'batch' | 'object' | 'stored',
+        args: Record<string, unknown>,
+      ): Promise<any> => {
+        const a = { ...where, ...args } as never
+        const out =
+          fn === 'batch'
+            ? await alice.mutation(api.forge.lfs.batch, a)
+            : fn === 'object'
+              ? await alice.mutation(api.forge.lfs.object, a)
+              : await alice.mutation(api.forge.lfs.stored, a)
+        return JSON.parse(out)
+      }
+      const batch = (
+        operation: 'upload' | 'download',
+        objects: Array<{ oid: string; size: number }>,
+      ) => call('batch', { operation, objects })
+      const usage = async () =>
+        JSON.parse(await alice.query(api.plans.mine, {})).usage
+      return { ...w, alice, call, batch, usage }
+    }
+
+    test('an upload is expected, then held when its bytes have arrived, and counts for the account', async () => {
+      const { batch, call, usage, t, repo } = await lfs()
+      const asked = await batch('upload', [{ oid: oid(1), size: 40_000_000 }])
+      expect(asked.storeId).toBe(repo.storeId)
+      expect(asked.verdicts).toEqual([
+        { oid: oid(1), size: 40_000_000, act: 'upload' },
+      ])
+      // Pending: it is known, and it takes no room yet.
+      expect((await usage()).storageBytes).toBe(0)
+      expect(
+        await call('object', { oid: oid(1), operation: 'upload' }),
+      ).toMatchObject({ found: true, ready: false, size: 40_000_000 })
+      expect(
+        await call('object', { oid: oid(1), operation: 'download' }),
+      ).toMatchObject({ found: false })
+
+      expect(await call('stored', { oid: oid(1) })).toEqual({
+        ok: true,
+        message: '',
+      })
+      const held = await t.run((ctx) => ctx.db.query('repoLfs').collect())
+      expect(held.map((r) => r.bytes)).toEqual([40_000_000])
+      expect(await usage()).toMatchObject({
+        storageBytes: 40_000_000,
+        pushBytes: 40_000_000,
+      })
+      // And asking again finds it there.
+      expect(
+        (await batch('upload', [{ oid: oid(1), size: 40_000_000 }])).verdicts,
+      ).toEqual([{ oid: oid(1), size: 40_000_000, act: 'have' }])
+    })
+
+    test('a download counts as transfer; limits do not stop it', async () => {
+      const { batch, call, usage } = await lfs()
+      await batch('upload', [{ oid: oid(1), size: 5_000_000 }])
+      await call('stored', { oid: oid(1) })
+      const got = await call('object', { oid: oid(1), operation: 'download' })
+      expect(got).toMatchObject({ found: true, size: 5_000_000 })
+      await call('object', { oid: oid(1), operation: 'download' })
+      expect((await usage()).transferBytes).toBe(10_000_000)
+      expect(
+        (await batch('download', [{ oid: oid(2), size: 5 }])).verdicts[0],
+      ).toMatchObject({ error: { code: 404 } })
+    })
+
+    test('Free stops a file over 256 MB, and a repository past 500 MB, and a pro plan raises both', async () => {
+      const { batch, call, t } = await lfs()
+      expect(
+        (await batch('upload', [{ oid: oid(1), size: 300_000_000 }]))
+          .verdicts[0],
+      ).toMatchObject({ error: { code: 422 } })
+      for (const n of [2, 3])
+        await batch('upload', [{ oid: oid(n), size: 200_000_000 }]).then(() =>
+          call('stored', { oid: oid(n) }),
+        )
+      expect(
+        (await batch('upload', [{ oid: oid(4), size: 200_000_000 }]))
+          .verdicts[0],
+      ).toMatchObject({ error: { code: 507 } })
+      await t.mutation(internal.plans.setSubscription, {
+        handle: 'alice',
+        plan: 'solo',
+        status: 'active',
+      })
+      expect(
+        (await batch('upload', [{ oid: oid(1), size: 300_000_000 }]))
+          .verdicts[0],
+      ).toMatchObject({ act: 'upload' })
+    })
+
+    test('two uploads that each fit, but not together, are caught when the second arrives', async () => {
+      const { batch, call, t } = await lfs()
+      await batch('upload', [
+        { oid: oid(1), size: 250_000_000 },
+        { oid: oid(2), size: 250_000_000 },
+      ])
+      // Free: 500 MB for the repository, so both fit. A third takes the room.
+      await batch('upload', [{ oid: oid(3), size: 250_000_000 }])
+      for (const n of [1, 2])
+        expect(await call('stored', { oid: oid(n) })).toMatchObject({
+          ok: true,
+        })
+      expect(await call('stored', { oid: oid(3) })).toMatchObject({
+        ok: false,
+      })
+      const rows = await t.run((ctx) => ctx.db.query('lfsObjects').collect())
+      expect(rows.map((r) => r.oid).sort()).toEqual([oid(1), oid(2)])
+    })
+
+    test('a file that was never asked for is not stored', async () => {
+      const { call } = await lfs()
+      expect(await call('stored', { oid: oid(7) })).toMatchObject({ ok: false })
+    })
+
+    test('a push is refused before the batch when the account is past its Free allowance', async () => {
+      const { alice, t, repo } = await lfs()
+      await t.mutation(api.storeWorker.reportSize, {
+        secret: SECRET,
+        storeId: repo.storeId,
+        bytes: 600_000_000,
+      })
+      expect(
+        await codeOf(
+          alice.mutation(api.forge.lfs.batch, {
+            owner: 'alice',
+            name: 'mine',
+            operation: 'upload',
+            objects: [{ oid: oid(1), size: 5 }],
+          }),
+        ),
+      ).toBe('read_only')
+    })
   })
 
   test('the size of a repository that is gone is forgotten', async () => {
@@ -1058,6 +1281,8 @@ describe('paying for a plan', () => {
     calls = []
     process.env.POLAR_ACCESS_TOKEN = 'polar_oat_secret'
     process.env.SITE_URL = 'https://example.test'
+    process.env.POLAR_PRODUCT_TEAM_5X = 'prod_team_5x'
+    process.env.POLAR_PRODUCT_TEAM_10X = 'prod_team_10x'
     globalThis.fetch = ((url: string | URL, init?: RequestInit) => {
       calls.push({
         url: String(url),
@@ -1075,13 +1300,14 @@ describe('paying for a plan', () => {
   afterEach(() => {
     globalThis.fetch = real
     delete process.env.POLAR_ACCESS_TOKEN
+    delete process.env.POLAR_PRODUCT_TEAM_5X
+    delete process.env.POLAR_PRODUCT_TEAM_10X
   })
 
   test('opens a checkout with the plan, the paying address and the currency', async () => {
     const { as } = await world()
     const url = await as('user_alice').action(api.billing.checkout, {
       plan: 'team',
-      cycle: 'year',
       seats: 3,
       currency: 'eur',
     })
@@ -1090,7 +1316,7 @@ describe('paying for a plan', () => {
     expect(calls[0].url).toBe('https://api.polar.sh/v1/checkouts/')
     expect(calls[0].auth).toBe('Bearer polar_oat_secret')
     expect(calls[0].body).toMatchObject({
-      products: ['8ffab6ad-9379-4480-abed-4cfaa9f1a86f'],
+      products: ['prod_team_5x'],
       metadata: { account: 'alice', plan: 'team' },
       customer_email: 'alice@mail.test',
       seats: 3,
@@ -1123,7 +1349,6 @@ describe('paying for a plan', () => {
     }) as unknown as typeof fetch
     const url = await as('user_alice').action(api.billing.checkout, {
       plan: 'solo',
-      cycle: 'month',
     })
     expect(url).toBe('https://polar.sh/checkout/c_1')
     expect(calls).toHaveLength(2)
@@ -1134,7 +1359,6 @@ describe('paying for a plan', () => {
     const { as } = await world()
     await as('user_alice').action(api.billing.checkout, {
       plan: 'solo',
-      cycle: 'month',
     })
     expect(calls[0].body).not.toHaveProperty('seats')
   })
@@ -1145,7 +1369,6 @@ describe('paying for a plan', () => {
       await codeOf(
         as('user_bob').action(api.billing.checkout, {
           plan: 'solo',
-          cycle: 'month',
           account: 'alice',
         }),
       ),
@@ -1154,7 +1377,6 @@ describe('paying for a plan', () => {
       await codeOf(
         convexTest(schema, modules).action(api.billing.checkout, {
           plan: 'solo',
-          cycle: 'month',
         }),
       ),
     ).toBe('unauthenticated')
@@ -1172,7 +1394,6 @@ describe('paying for a plan', () => {
       await codeOf(
         as('user_alice').action(api.billing.checkout, {
           plan: 'team',
-          cycle: 'month',
         }),
       ),
     ).toBe('conflict')
@@ -1196,7 +1417,33 @@ describe('paying for a plan', () => {
       await codeOf(
         as('user_alice').action(api.billing.checkout, {
           plan: 'solo',
-          cycle: 'month',
+        }),
+      ),
+    ).toBe('unavailable')
+    expect(calls).toHaveLength(0)
+  })
+
+  test('Team 10x and Pro each open their own product, and billing is monthly', async () => {
+    const { as } = await world()
+    await as('user_alice').action(api.billing.checkout, {
+      plan: 'business',
+      seats: 2,
+    })
+    await as('user_alice').action(api.billing.checkout, { plan: 'solo' })
+    expect(
+      calls.map((c) => (c.body as { products: Array<string> }).products),
+    ).toEqual([['prod_team_10x'], ['b89a02d5-8e24-4def-85a5-d1b68e11fc13']])
+    expect(calls[0].body).toMatchObject({ seats: 2 })
+  })
+
+  test('a Team plan whose Polar product is not named says paying is not set up, and sends nothing', async () => {
+    const { as } = await world()
+    delete process.env.POLAR_PRODUCT_TEAM_5X
+    expect(
+      await codeOf(
+        as('user_alice').action(api.billing.checkout, {
+          plan: 'team',
+          seats: 3,
         }),
       ),
     ).toBe('unavailable')

@@ -21,7 +21,11 @@ export async function usageOf(
       .query('repoSizes')
       .withIndex('by_repoId', (q) => q.eq('repoId', r._id))
       .unique()
-    storageBytes += size?.bytes ?? 0
+    const lfs = await ctx.db
+      .query('repoLfs')
+      .withIndex('by_repoId', (q) => q.eq('repoId', r._id))
+      .unique()
+    storageBytes += (size?.bytes ?? 0) + (lfs?.bytes ?? 0)
   }
   const month = await ctx.db
     .query('accountUsage')
