@@ -10,6 +10,7 @@ import {
   presentMilestone,
 } from '../milestones'
 import type { Fail } from '../milestones'
+import { assertParent } from '../sub-issues'
 
 const fail: Fail = (code, detail, more) => {
   throw apiError(code, detail, more)
@@ -48,6 +49,7 @@ export abstract class DomainIssues extends DomainTeams {
       author?: string
       assignee?: string
       milestone?: number | 'none'
+      parent?: number
       sort?: 'newest' | 'oldest'
       after: CursorPosition | null
       limit: number
@@ -68,7 +70,8 @@ export abstract class DomainIssues extends DomainTeams {
         (q.milestone === undefined ||
           (q.milestone === 'none'
             ? !i.milestone
-            : i.milestone === q.milestone)),
+            : i.milestone === q.milestone)) &&
+        (q.parent === undefined || i.parent === q.parent),
     })
     return {
       items: page.items.map((i) => this.shownIssue(repo, i)),
@@ -101,6 +104,7 @@ export abstract class DomainIssues extends DomainTeams {
       labels?: Array<string>
       assignees?: Array<string>
       milestone?: number | null
+      parent?: number | null
     },
     dry: boolean,
   ) {
@@ -108,6 +112,13 @@ export abstract class DomainIssues extends DomainTeams {
     this.assertMayContribute(repo, p!, 'issue')
     const assignees = body.assignees && this.assignable(repo, body.assignees)
     if (body.milestone) this.openMilestone(repo, body.milestone)
+    if (body.parent)
+      assertParent(
+        fail,
+        { number: repo.nextNumber, hasChildren: false },
+        this.parentFacts(repo, body.parent),
+        body.parent,
+      )
     const same = repo.openIssueByTitle.get(body.title)
     if (same)
       return {
@@ -126,6 +137,7 @@ export abstract class DomainIssues extends DomainTeams {
       labels: body.labels ?? [],
       assignees: assignees ?? [],
       milestone: body.milestone ?? null,
+      ...(body.parent ? { parent: body.parent } : {}),
       comments: [],
       created: at,
       updated: at,
@@ -137,6 +149,8 @@ export abstract class DomainIssues extends DomainTeams {
       repo.nextNumber++
       repo.issueRev++
       this.seedIssue(repo, issue)
+      const up = issue.parent ? repo.issues.get(issue.parent) : undefined
+      if (up) up.version++
       this.emit(
         repo,
         'issue.created',
@@ -162,6 +176,7 @@ export abstract class DomainIssues extends DomainTeams {
       assignees?: Array<string>
       closed_as?: 'completed' | 'not_planned'
       milestone?: number | null
+      parent?: number | null
     },
     ifMatch: string | null,
     dry: boolean,
@@ -169,6 +184,18 @@ export abstract class DomainIssues extends DomainTeams {
     const repo = this.resolve(owner, name, p, 'write')
     const i = repo.issues.get(n)
     if (!i) throw apiError('not_found', `No issue #${n} in ${owner}/${name}.`)
+    if (body.parent && body.parent !== i.parent)
+      assertParent(
+        fail,
+        {
+          number: i.number,
+          hasChildren: [...repo.issues.values()].some(
+            (x) => x.parent === i.number,
+          ),
+        },
+        this.parentFacts(repo, body.parent),
+        body.parent,
+      )
     const assignees = body.assignees && this.assignable(repo, body.assignees)
     const closedAs = closedAsAfter(fail, i, body)
     if (body.milestone && body.milestone !== i.milestone)
@@ -188,6 +215,8 @@ export abstract class DomainIssues extends DomainTeams {
         handles(assignees) === handles(i.assignees)) &&
       (body.milestone === undefined ||
         (body.milestone ?? null) === (i.milestone ?? null)) &&
+      (body.parent === undefined ||
+        (body.parent ?? null) === (i.parent ?? null)) &&
       closedAs === (i.state === 'closed' ? (i.closedAs ?? null) : null)
     if (same) return this.presentIssue(repo, i)
     if (!dry) {
@@ -200,9 +229,23 @@ export abstract class DomainIssues extends DomainTeams {
       if (body.state !== undefined && body.state !== i.state) {
         i.state = body.state
         i.closed = body.state === 'closed' ? this.now() : null
+        // Its parent's progress moved.
+        const up = i.parent ? repo.issues.get(i.parent) : undefined
+        if (up) up.version++
       }
       i.closedAs = closedAs
       if (body.milestone !== undefined) i.milestone = body.milestone
+      if (body.parent !== undefined) {
+        const was = i.parent
+        if (body.parent === null) delete i.parent
+        else i.parent = body.parent
+        // Their progress moved.
+        for (const x of [was, i.parent])
+          if (x) {
+            const q = repo.issues.get(x)
+            if (q) q.version++
+          }
+      }
       if (i.state === 'open' && !repo.openIssueByTitle.has(i.title))
         repo.openIssueByTitle.set(i.title, i)
       i.updated = this.now()
@@ -228,6 +271,11 @@ export abstract class DomainIssues extends DomainTeams {
       state: body.state ?? i.state,
       closedAs,
       milestone: body.milestone === undefined ? i.milestone : body.milestone,
+      ...(body.parent === undefined
+        ? {}
+        : body.parent === null
+          ? { parent: undefined }
+          : { parent: body.parent }),
       closed:
         body.state === 'closed'
           ? this.now()
@@ -397,6 +445,14 @@ export abstract class DomainIssues extends DomainTeams {
     repo.issueRev++
     repo.labels.delete(l.name.toLowerCase())
     repo.labelRev++
+  }
+
+  protected parentFacts(repo: RepoRec, n: number) {
+    const parent = repo.issues.get(n)
+    if (!parent) return null
+    let children = 0
+    for (const x of repo.issues.values()) if (x.parent === n) children++
+    return { number: n, parent: parent.parent ?? null, children }
   }
 
   protected milestonesOf(repo: RepoRec): Map<number, MilestoneRec> {

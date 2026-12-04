@@ -24,6 +24,7 @@ import {
   LabelsEditor,
   MilestoneEditor,
   MilestonesView,
+  SubIssuesSection,
   labelTone,
 } from './issue-tools'
 import { Select, SelectItem } from '~/components/ui/select'
@@ -369,6 +370,12 @@ function IssueRows({
                     assigned to {i.assignees.map((a) => a.handle).join(', ')}
                   </span>
                 )}
+                {i.sub_issues && (
+                  <span className="tabular-nums">
+                    {i.sub_issues.closed}/{i.sub_issues.total} sub-issues done
+                  </span>
+                )}
+                {i.parent !== null && <span>sub-issue of #{i.parent}</span>}
               </p>
             </div>
             {i.comments > 0 && (
@@ -806,6 +813,7 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
             <span className="text-muted-foreground">None</span>
           )}
         </div>
+        <SubIssuesSection at={at} issue={issue} canWrite={canClose} />
       </aside>
     </div>
   )

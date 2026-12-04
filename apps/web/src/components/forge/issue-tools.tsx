@@ -9,12 +9,13 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { EmptyState, Panel, Tile } from './bits'
+import { EmptyState, Panel, SectionLabel, Tile } from './bits'
+import { Link } from '@tanstack/react-router'
 import type { Issue, Label, Milestone } from '@cobaltforge/sdk'
 import type { Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
-import { Field, Input, Textarea } from '~/components/ui/input'
+import { Field, Input, Textarea, field } from '~/components/ui/input'
 import { useMe } from '~/lib/auth/accounts'
 import { useOp, useWrite } from '~/lib/forge'
 
@@ -802,5 +803,159 @@ function MilestoneForm({
         </Button>
       </div>
     </form>
+  )
+}
+
+/**
+ * Sub-issues, one level: on a sub-issue, its parent; on any other issue,
+ * its sub-issues with their progress, a way to add one, and to make this one
+ * a sub-issue of another.
+ */
+export function SubIssuesSection({
+  at,
+  issue,
+  canWrite,
+}: {
+  at: At
+  issue: Issue
+  canWrite: boolean
+}) {
+  const repo = { owner: at.owner, repo: at.repo }
+  const children = useOp('issues.list', {
+    ...repo,
+    parent: issue.number,
+    state: 'all',
+    limit: 100,
+  }).data
+  const write = useWrite()
+  const { send, error } = useIssueWrite(at)
+  const [title, setTitle] = React.useState('')
+  const [parent, setParent] = React.useState('')
+  const [busy, setBusy] = React.useState(false)
+  const [problem, setProblem] = React.useState<string | null>(null)
+  const link = (n: number) => ({
+    to: '/$handle/$repo/$tab' as const,
+    params: { handle: at.owner, repo: at.repo, tab: 'issues' },
+    search: { n },
+  })
+  if (issue.parent)
+    return (
+      <div className="space-y-2">
+        <SectionLabel>Parent</SectionLabel>
+        <Link {...link(issue.parent)} className="block text-sm hover:underline">
+          #{issue.parent}
+        </Link>
+        {canWrite && (
+          <button
+            type="button"
+            className="text-xs text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground"
+            onClick={() => void send({ parent: null })}
+          >
+            Stop being a sub-issue
+          </button>
+        )}
+        <ErrorLine error={error} />
+      </div>
+    )
+  const done = issue.sub_issues?.closed ?? 0
+  const total = issue.sub_issues?.total ?? 0
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <SectionLabel>Sub-issues</SectionLabel>
+        {total > 0 && (
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {done} of {total} closed
+          </span>
+        )}
+      </div>
+      {total > 0 && (
+        <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full bg-success"
+            style={{ width: `${(done / total) * 100}%` }}
+          />
+        </div>
+      )}
+      {children.length > 0 ? (
+        <ul className="space-y-1 text-sm">
+          {children.map((c) => (
+            <li key={c.id} className="flex items-center gap-2">
+              <span
+                aria-label={c.state}
+                className={cn(
+                  'size-2 shrink-0 rounded-full',
+                  c.state === 'open' ? 'bg-success' : 'bg-muted-foreground/50',
+                )}
+              />
+              <Link
+                {...link(c.number)}
+                className="min-w-0 flex-1 truncate hover:underline"
+              >
+                #{c.number} {c.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">None</p>
+      )}
+      {canWrite && (
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!title.trim()) return
+            setBusy(true)
+            setProblem(null)
+            void write('issues.create', {
+              ...repo,
+              body: { title: title.trim(), parent: issue.number },
+            }).then((r) => {
+              setBusy(false)
+              if (r.error) return setProblem(r.error.message)
+              setTitle('')
+            })
+          }}
+        >
+          <input
+            aria-label="New sub-issue title"
+            placeholder="Add a sub-issue"
+            value={title}
+            maxLength={300}
+            onChange={(e) => setTitle(e.target.value)}
+            className={cn(field, 'h-8 min-w-0 flex-1 text-sm')}
+            disabled={busy}
+          />
+          <Button type="submit" size="sm" disabled={busy || !title.trim()}>
+            Add
+          </Button>
+        </form>
+      )}
+      {canWrite && total === 0 && (
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            const n = Number(parent.replace(/^#/, ''))
+            if (!Number.isInteger(n) || n < 1) return
+            void send({ parent: n }).then(() => setParent(''))
+          }}
+        >
+          <input
+            aria-label="Make this a sub-issue of"
+            placeholder="Sub-issue of #"
+            value={parent}
+            inputMode="numeric"
+            onChange={(e) => setParent(e.target.value)}
+            className={cn(field, 'h-8 min-w-0 flex-1 text-sm')}
+          />
+          <Button type="submit" size="sm" disabled={!parent.trim()}>
+            Set
+          </Button>
+        </form>
+      )}
+      <ErrorLine error={problem ?? error} />
+    </div>
   )
 }

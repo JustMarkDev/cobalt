@@ -426,6 +426,11 @@ export default defineSchema({
       ),
     ),
     /** The number of its milestone; absent on issues from before milestones */
+    /** The issue it is a sub-issue of. */
+    parent: v.optional(v.number()),
+    /** On a parent: how many sub-issues it has, and how many are closed. */
+    subTotal: v.optional(v.number()),
+    subClosed: v.optional(v.number()),
     milestone: v.optional(v.union(v.null(), v.number())),
     commentCount: v.number(),
     created: v.number(),

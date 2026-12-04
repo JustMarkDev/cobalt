@@ -592,9 +592,9 @@ export class ConvexDomain implements DomainPort {
       if (String(now.version) !== String(ifMatch).replace(/"/g, ''))
         return local(body, ifMatch)
     }
-    // Assignees are kept here: they are cobalt people. The close reason and
+    // Assignees are kept here: they are cobalt people; so are sub-issues. The close reason and
     // the milestone (matched by title) go to GitHub and come back.
-    const { assignees, milestone, closed_as, ...rest } = body
+    const { assignees, milestone, closed_as, parent, ...rest } = body
     const there = {
       ...rest,
       ...(closed_as ? { closedAs: closed_as } : {}),
@@ -620,7 +620,11 @@ export class ConvexDomain implements DomainPort {
         .catch((e: unknown) => {
           throw synced.problem(e)
         })
-    const here = assignees ? { assignees } : {}
+    // Sub-issues are cobalt's: GitHub's are not the same thing.
+    const here = {
+      ...(assignees ? { assignees } : {}),
+      ...(parent === undefined ? {} : { parent }),
+    }
     if (Object.keys(here).length) return local(here, null)
     return this.getIssue(owner, name, n, p)
   }

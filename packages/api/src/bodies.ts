@@ -86,6 +86,12 @@ export const bodies = {
       .nullable()
       .optional()
       .describe('The number of an open milestone'),
+    parent: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Open it as a sub-issue of this issue'),
   }),
   'issues.update': z.strictObject({
     title: z.string().min(1).max(300).optional(),
@@ -111,6 +117,15 @@ export const bodies = {
       .optional()
       .describe(
         'The number of a milestone; null takes it out of its milestone',
+      ),
+    parent: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one',
       ),
   }),
   'milestones.create': z.strictObject({

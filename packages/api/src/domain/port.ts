@@ -387,6 +387,7 @@ export interface DomainPort {
       author?: string
       assignee?: string
       milestone?: number | 'none'
+      parent?: number
       sort?: 'newest' | 'oldest'
     },
   ) => Promise<Page<Pre>>
@@ -413,6 +414,7 @@ export interface DomainPort {
       labels?: Array<string>
       assignees?: Array<string>
       milestone?: number | null
+      parent?: number | null
     },
     dry: Dry,
   ) => Promise<{
@@ -432,6 +434,7 @@ export interface DomainPort {
       assignees?: Array<string>
       closed_as?: 'completed' | 'not_planned'
       milestone?: number | null
+      parent?: number | null
     },
     ifMatch: IfMatch,
     dry: Dry,

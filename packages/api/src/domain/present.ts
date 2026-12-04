@@ -1,3 +1,4 @@
+import { presentSubIssues } from '../sub-issues'
 import {
   changeActions,
   checksSummary,
@@ -328,10 +329,36 @@ export abstract class DomainPresent extends DomainAccess {
       closed_at: i.closed ? iso(i.closed) : null,
       closed_as: i.state === 'closed' ? (i.closedAs ?? null) : null,
       milestone: i.milestone ?? null,
+      parent: i.parent ?? null,
+      sub_issues: this.subIssuesOf(repo, i.number),
       created_at: iso(i.created),
       updated_at: iso(i.updated),
       version: i.version,
     }
+  }
+
+  private readonly subCounts = new WeakMap<
+    RepoRec,
+    { rev: number; counts: Map<number, { total: number; closed: number }> }
+  >()
+
+  /** Progress of an issue's sub-issues, counted once per issue revision. */
+  protected subIssuesOf(repo: RepoRec, n: number) {
+    let memo = this.subCounts.get(repo)
+    if (memo?.rev !== repo.issueRev) {
+      const counts = new Map<number, { total: number; closed: number }>()
+      for (const x of repo.issues.values()) {
+        if (!x.parent) continue
+        const c = counts.get(x.parent) ?? { total: 0, closed: 0 }
+        c.total++
+        if (x.state === 'closed') c.closed++
+        counts.set(x.parent, c)
+      }
+      memo = { rev: repo.issueRev, counts }
+      this.subCounts.set(repo, memo)
+    }
+    const c = memo.counts.get(n)
+    return c ? presentSubIssues(c.total, c.closed) : null
   }
 
   protected presentOp(o: OperationRec): z.infer<typeof S.Operation> {

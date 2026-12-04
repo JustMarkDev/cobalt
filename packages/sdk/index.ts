@@ -1014,6 +1014,13 @@ export type Issue = {
   closed_as: 'completed' | 'not_planned' | 'duplicate' | null
   /** The number of its milestone, or null */
   milestone: number | null
+  /** The issue it is a sub-issue of, or null */
+  parent: number | null
+  /** Progress of its sub-issues; null when it has none */
+  sub_issues: {
+    total: number
+    closed: number
+  } | null
   /** RFC 3339 time, UTC */
   created_at: string
   /** RFC 3339 time, UTC */
@@ -3846,6 +3853,8 @@ export interface Operations {
         assignees?: Array<string>
         /** The number of an open milestone */
         milestone?: number | null
+        /** Open it as a sub-issue of this issue */
+        parent?: number
       }
     }
     output: Issue
@@ -3881,6 +3890,8 @@ export interface Operations {
       assignee?: string
       /** A milestone number, or `none` for issues in no milestone */
       milestone?: 'none' | number
+      /** Only the sub-issues of this issue */
+      parent?: number
       /** By number: newest or oldest first */
       sort?: 'newest' | 'oldest'
       /** Comma list of fields to return, dotted for nested. `object` and `id` always stay. */
@@ -3969,6 +3980,8 @@ export interface Operations {
         closed_as?: 'completed' | 'not_planned'
         /** The number of a milestone; null takes it out of its milestone */
         milestone?: number | null
+        /** Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one */
+        parent?: number | null
       }
     }
     output: Issue
@@ -7057,6 +7070,7 @@ const OPERATIONS = {
       'author',
       'assignee',
       'milestone',
+      'parent',
       'sort',
       'fields',
       'wait',

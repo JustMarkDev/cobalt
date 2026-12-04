@@ -220,6 +220,8 @@ export type IssueRec = {
   labels: Array<string>
   assignees?: Array<ActorRec>
   closedAs?: 'completed' | 'not_planned' | 'duplicate' | null
+  /** The issue it is a sub-issue of. */
+  parent?: number
   /** The number of its milestone, if it has one */
   milestone?: number | null
   comments?: Array<CommentRec>

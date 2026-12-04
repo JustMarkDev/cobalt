@@ -95,6 +95,7 @@ Open by default, newest number first.
 | `author`    | string                                            | Handle of the author                                                                               |
 | `assignee`  | string (up to 39 characters)                      | Handle of someone assigned                                                                         |
 | `milestone` | `"none"` or integer (min 1, max 9007199254740991) | A milestone number, or `none` for issues in no milestone                                           |
+| `parent`    | integer (min 1, max 9007199254740991)             | Only the sub-issues of this issue                                                                  |
 | `sort`      | `newest` or `oldest`                              | Default `"newest"`. By number: newest or oldest first                                              |
 | `fields`    | string                                            | Comma list of fields to return, dotted for nested. `object` and `id` always stay.                  |
 | `wait`      | integer (min 0, max 30)                           | With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. |
@@ -146,6 +147,8 @@ ratelimit: "read";r=1185;t=60
       "closed_at": null,
       "closed_as": null,
       "milestone": null,
+      "parent": null,
+      "sub_issues": null,
       "created_at": "2026-10-28T09:00:00.000Z",
       "updated_at": "2026-10-29T09:00:00.000Z",
       "version": 1
@@ -176,13 +179,15 @@ ratelimit: "read";r=1185;t=60
       "closed_at": "2026-10-29T09:00:00.000Z",
       "closed_as": null,
       "milestone": null,
+      "parent": null,
+      "sub_issues": null,
       "created_at": "2026-10-28T09:00:00.000Z",
       "updated_at": "2026-10-29T09:00:00.000Z",
       "version": 1
     }
   ],
   "has_more": true,
-  "next_cursor": "c_WzcsImlzc18wMW02MHZzcG0wdnplZW14ZjAiLCIxNzZwcnpiIl0"
+  "next_cursor": "c_WzcsImlzc18wMW02MHZzcG0wdnplZW14ZjAiLCI0amRqdXYiXQ"
 }
 ```
 
@@ -225,6 +230,7 @@ Naturally idempotent: an open issue with the same title is returned instead of a
 | `labels`    | array of string (up to 50 characters)         |                                                         |
 | `assignees` | array of string (up to 39 characters)         | Handles of people or agents who can read the repository |
 | `milestone` | integer (min 1, max 9007199254740991) or null | The number of an open milestone                         |
+| `parent`    | integer (min 1, max 9007199254740991)         | Open it as a sub-issue of this issue                    |
 
 **Errors**
 
@@ -274,6 +280,8 @@ ratelimit: "write";r=108;t=60
   "closed_at": null,
   "closed_as": null,
   "milestone": null,
+  "parent": null,
+  "sub_issues": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 1
@@ -361,6 +369,8 @@ ratelimit: "read";r=1184;t=60
   "closed_at": null,
   "closed_as": null,
   "milestone": null,
+  "parent": null,
+  "sub_issues": null,
   "created_at": "2026-10-28T09:00:00.000Z",
   "updated_at": "2026-10-29T09:00:00.000Z",
   "version": 1
@@ -400,15 +410,16 @@ Send If-Match with the ETag you read. `state: closed` closes, as `completed` unl
 
 **Request body**
 
-| Member      | Type                                          | Notes                                                                                       |
-| ----------- | --------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `title`     | string (up to 300 characters, at least 1)     |                                                                                             |
-| `body`      | string (up to 65536 characters)               |                                                                                             |
-| `labels`    | array of string (up to 50 characters)         |                                                                                             |
-| `state`     | `open` or `closed`                            |                                                                                             |
-| `assignees` | array of string (up to 39 characters)         | Replaces who is assigned. `[]` unassigns everyone                                           |
-| `closed_as` | `completed` or `not_planned`                  | Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue |
-| `milestone` | integer (min 1, max 9007199254740991) or null | The number of a milestone; null takes it out of its milestone                               |
+| Member      | Type                                          | Notes                                                                                                                                                  |
+| ----------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`     | string (up to 300 characters, at least 1)     |                                                                                                                                                        |
+| `body`      | string (up to 65536 characters)               |                                                                                                                                                        |
+| `labels`    | array of string (up to 50 characters)         |                                                                                                                                                        |
+| `state`     | `open` or `closed`                            |                                                                                                                                                        |
+| `assignees` | array of string (up to 39 characters)         | Replaces who is assigned. `[]` unassigns everyone                                                                                                      |
+| `closed_as` | `completed` or `not_planned`                  | Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue                                                            |
+| `milestone` | integer (min 1, max 9007199254740991) or null | The number of a milestone; null takes it out of its milestone                                                                                          |
+| `parent`    | integer (min 1, max 9007199254740991) or null | Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one |
 
 **Errors**
 
@@ -462,6 +473,8 @@ ratelimit: "write";r=107;t=60
   "closed_at": "2026-11-07T10:00:00.000Z",
   "closed_as": "completed",
   "milestone": null,
+  "parent": null,
+  "sub_issues": null,
   "created_at": "2026-10-28T09:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 2

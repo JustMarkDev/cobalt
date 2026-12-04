@@ -3,6 +3,7 @@ import { tally } from '../lib/stats'
 import { v } from 'convex/values'
 import { assertMayContribute } from '../lib/contribute'
 import { newId } from '@cobaltforge/api/ids'
+import { assertParent } from '@cobaltforge/api/sub-issues'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { bodyOf } from '../lib/input'
@@ -162,6 +163,55 @@ async function milestoneFromProvider(
   return number
 }
 
+type InParent = { parent?: number; state: 'open' | 'closed' } | null
+
+/** A sub-issue joined, left or changed state: its parent's counts follow. */
+async function moveParent(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  was: InParent,
+  now: InParent,
+) {
+  const a = was?.parent ?? null
+  const b = now?.parent ?? null
+  if (a === b && was?.state === now?.state) return
+  const bump = async (n: number, state: 'open' | 'closed', by: number) => {
+    const parent = await ctx.db
+      .query('issues')
+      .withIndex('by_repoId_and_number', (q) =>
+        q.eq('repoId', repo._id).eq('number', n),
+      )
+      .unique()
+    if (!parent) return
+    await ctx.db.patch('issues', parent._id, {
+      subTotal: Math.max(0, (parent.subTotal ?? 0) + by),
+      subClosed: Math.max(
+        0,
+        (parent.subClosed ?? 0) + (state === 'closed' ? by : 0),
+      ),
+      version: parent.version + 1,
+    })
+  }
+  if (a !== null && was) await bump(a, was.state, -1)
+  if (b !== null && now) await bump(b, now.state, 1)
+}
+
+async function parentFacts(ctx: QueryCtx, repo: Doc<'repos'>, n: number) {
+  const parent = await ctx.db
+    .query('issues')
+    .withIndex('by_repoId_and_number', (q) =>
+      q.eq('repoId', repo._id).eq('number', n),
+    )
+    .unique()
+  return parent
+    ? {
+        number: n,
+        parent: parent.parent ?? null,
+        children: parent.subTotal ?? 0,
+      }
+    : null
+}
+
 const shownMilestone = (m: Doc<'milestones'>) =>
   presentMilestone(
     { ...m, id: m.publicId },
@@ -185,6 +235,7 @@ export const list = query({
     author: v.optional(v.string()),
     assignee: v.optional(v.string()),
     milestone: v.optional(v.union(v.number(), v.literal('none'))),
+    parent: v.optional(v.number()),
     sort: v.optional(v.union(v.literal('newest'), v.literal('oldest'))),
     after: position,
     limit: v.number(),
@@ -233,7 +284,8 @@ export const list = query({
           (args.milestone === undefined ||
             (args.milestone === 'none'
               ? !i.milestone
-              : i.milestone === args.milestone)),
+              : i.milestone === args.milestone)) &&
+          (args.parent === undefined || i.parent === args.parent),
       },
     )
     return out({
@@ -291,6 +343,7 @@ export const create = mutation({
     labels: v.optional(v.array(v.string())),
     assignees: v.optional(v.array(v.string())),
     milestone: v.optional(v.union(v.null(), v.number())),
+    parent: v.optional(v.union(v.null(), v.number())),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -303,6 +356,7 @@ export const create = mutation({
         labels: given.labels,
         assignees: given.assignees,
         milestone: given.milestone,
+        ...(given.parent ? { parent: given.parent } : {}),
       })),
     }
     const p = await signedIn(ctx)
@@ -311,6 +365,13 @@ export const create = mutation({
     const assignees =
       args.assignees && (await assignable(ctx, repo, args.assignees))
     if (args.milestone) await openMilestone(ctx, repo, args.milestone)
+    if (args.parent)
+      assertParent(
+        failWith,
+        { number: (await counters(ctx, repo)).nextNumber, hasChildren: false },
+        await parentFacts(ctx, repo, args.parent),
+        args.parent,
+      )
     const same = await openWithTitle(ctx, repo, args.title)
     if (same)
       return out({ issue: presentIssue(repo, same), outcome: 'unchanged' })
@@ -332,6 +393,7 @@ export const create = mutation({
       labels: args.labels ?? [],
       assignees: assignees ?? [],
       milestone: args.milestone ?? null,
+      ...(args.parent ? { parent: args.parent } : {}),
       commentCount: 0,
       created: at,
       updated: at,
@@ -340,6 +402,7 @@ export const create = mutation({
     })
     const issue = (await ctx.db.get('issues', id))!
     await moveMilestone(ctx, repo, null, issue)
+    await moveParent(ctx, repo, null, issue)
     await syncAssignees(ctx, issue)
     await recountLabels(ctx, repo._id, null, issue)
     await bumpIssues(ctx, repo, 1)
@@ -372,6 +435,7 @@ export const update = mutation({
         v.union(v.literal('completed'), v.literal('not_planned')),
       ),
       milestone: v.optional(v.union(v.null(), v.number())),
+      parent: v.optional(v.union(v.null(), v.number())),
     }),
     fields: v.array(v.string()),
     ifMatch: v.optional(v.union(v.null(), v.string())),
@@ -391,6 +455,13 @@ export const update = mutation({
     const closedAs = closedAsAfter(failWith, i, body)
     if (body.milestone && body.milestone !== i.milestone)
       await openMilestone(ctx, repo, body.milestone)
+    if (body.parent && body.parent !== i.parent)
+      assertParent(
+        failWith,
+        { number: i.number, hasChildren: (i.subTotal ?? 0) > 0 },
+        await parentFacts(ctx, repo, body.parent),
+        body.parent,
+      )
     const handles = (a: Array<{ handle: string }> | undefined) =>
       (a ?? []).map((x) => x.handle).join(',')
     assertMatch(ifMatch, `${i.publicId}.${i.version}`, () =>
@@ -406,6 +477,8 @@ export const update = mutation({
         handles(assignees) === handles(i.assignees)) &&
       (body.milestone === undefined ||
         (body.milestone ?? null) === (i.milestone ?? null)) &&
+      (body.parent === undefined ||
+        (body.parent ?? null) === (i.parent ?? null)) &&
       closedAs === (i.state === 'closed' ? (i.closedAs ?? null) : null)
     if (same) return out(presentIssue(repo, i))
     const at = Date.now()
@@ -424,9 +497,11 @@ export const update = mutation({
     }
     next.closedAs = closedAs ?? undefined
     if (body.milestone !== undefined) next.milestone = body.milestone
+    if (body.parent !== undefined) next.parent = body.parent ?? undefined
     await ctx.db.patch('issues', i._id, next)
     const after = (await ctx.db.get('issues', i._id))!
     await moveMilestone(ctx, repo, i, after)
+    await moveParent(ctx, repo, i, after)
     await syncAssignees(ctx, after)
     await recountLabels(ctx, repo._id, i, after)
     const opened =
@@ -1140,6 +1215,7 @@ export const importIssue = mutation({
           version: had.version + 1,
         })
         await moveMilestone(ctx, repo, had, { ...had, ...fields })
+        await moveParent(ctx, repo, had, { ...had, ...fields })
         await recountLabels(ctx, repo._id, had, fields)
         await bumpIssues(
           ctx,

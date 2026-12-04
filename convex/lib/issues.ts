@@ -1,4 +1,5 @@
 import { fail } from './errors'
+import { presentSubIssues } from '@cobaltforge/api/sub-issues'
 import { accountByHandle, isMember, teamLevel } from './access'
 import { actorOut, iso, repoRef, repoUrl, urls } from './present'
 import type { ActorRef } from './events'
@@ -28,6 +29,8 @@ export function presentIssue(
     closed_at: x.closed ? iso(x.closed) : null,
     closed_as: x.state === 'closed' ? (x.closedAs ?? null) : null,
     milestone: x.milestone ?? null,
+    parent: x.parent ?? null,
+    sub_issues: presentSubIssues(x.subTotal ?? 0, x.subClosed ?? 0),
     created_at: iso(x.created),
     updated_at: iso(x.updated),
     version: x.version,

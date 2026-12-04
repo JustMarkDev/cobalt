@@ -44,6 +44,12 @@ export const listIssues = defineOp({
       .union([z.literal('none'), z.coerce.number().int().min(1)])
       .optional()
       .describe('A milestone number, or `none` for issues in no milestone'),
+    parent: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Only the sub-issues of this issue'),
     sort: z
       .enum(['newest', 'oldest'])
       .default('newest')
@@ -69,6 +75,7 @@ export const listIssues = defineOp({
         q.assignee,
         q.milestone === undefined ? undefined : String(q.milestone),
         q.sort === 'newest' ? undefined : q.sort,
+        q.parent === undefined ? undefined : `p${q.parent}`,
       )
       const page = yield* run((d) =>
         d.listIssues(ctx.params.owner, ctx.params.repo, ctx.principal, {
@@ -77,6 +84,7 @@ export const listIssues = defineOp({
           author: q.author,
           ...(q.assignee ? { assignee: q.assignee } : {}),
           ...(q.milestone === undefined ? {} : { milestone: q.milestone }),
+          ...(q.parent === undefined ? {} : { parent: q.parent }),
           ...(q.sort === 'oldest' ? { sort: 'oldest' as const } : {}),
           after: afterOf(q.cursor, f),
           limit: q.limit,

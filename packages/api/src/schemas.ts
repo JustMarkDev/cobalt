@@ -525,6 +525,17 @@ export const Issue = named(
       .int()
       .nullable()
       .describe('The number of its milestone, or null'),
+    parent: z
+      .number()
+      .int()
+      .nullable()
+      .describe('The issue it is a sub-issue of, or null'),
+    sub_issues: obj({
+      total: z.number().int(),
+      closed: z.number().int(),
+    })
+      .nullable()
+      .describe('Progress of its sub-issues; null when it has none'),
     created_at: ts,
     updated_at: ts,
     version: z.number().int(),

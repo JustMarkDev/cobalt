@@ -17709,6 +17709,19 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "parent": {
+                    "description": "Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one",
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -18137,6 +18150,17 @@
             }
           },
           {
+            "name": "parent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the sub-issues of this issue",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
             "name": "sort",
             "in": "query",
             "required": false,
@@ -18351,6 +18375,12 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "parent": {
+                    "description": "Open it as a sub-issue of this issue",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -38905,6 +38935,46 @@
             ],
             "description": "The number of its milestone, or null"
           },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The issue it is a sub-issue of, or null"
+          },
+          "sub_issues": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "total": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "closed": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "total",
+                  "closed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Progress of its sub-issues; null when it has none"
+          },
           "created_at": {
             "type": "string",
             "description": "RFC 3339 time, UTC"
@@ -38936,6 +39006,8 @@
           "closed_at",
           "closed_as",
           "milestone",
+          "parent",
+          "sub_issues",
           "created_at",
           "updated_at",
           "version"
