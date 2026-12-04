@@ -1,5 +1,5 @@
 import { v } from 'convex/values'
-import { perSeat, polarProducts } from '@cobaltforge/api/polar'
+import { perSeat, polarProSolo } from '@cobaltforge/api/polar'
 import { internal } from './_generated/api'
 import { action, env, internalQuery } from './_generated/server'
 import { signedIn } from './lib/actor'
@@ -8,6 +8,20 @@ import { accountByHandle, roleIn } from './lib/access'
 import type { ActionCtx } from './_generated/server'
 
 const POLAR = 'https://api.polar.sh/v1'
+
+// The Polar product for a plan. Team 5x and Team 10x are created in Polar and
+// named in the deployment's environment; until they are, paying for them is
+// not available rather than charged at a price nobody chose.
+function productFor(plan: 'solo' | 'team' | 'business'): string {
+  const id =
+    plan === 'solo'
+      ? polarProSolo
+      : plan === 'team'
+        ? env.POLAR_PRODUCT_TEAM_5X
+        : env.POLAR_PRODUCT_TEAM_10X
+  if (!id) fail('unavailable', 'Paying is not set up yet.')
+  return id
+}
 
 const paid = v.union(
   v.literal('solo'),
@@ -119,7 +133,6 @@ const payer = (ctx: ActionCtx, account: string | undefined) =>
 export const checkout = action({
   args: {
     plan: paid,
-    cycle: v.union(v.literal('month'), v.literal('year')),
     seats: v.optional(v.number()),
     currency: v.optional(v.union(v.literal('eur'), v.literal('usd'))),
     account: v.optional(v.string()),
@@ -136,7 +149,7 @@ export const checkout = action({
       ? Math.min(10_000, Math.max(1, Math.floor(a.seats ?? who.members)))
       : undefined
     const session = {
-      products: [polarProducts[a.plan][a.cycle]],
+      products: [productFor(a.plan)],
       metadata: { account: who.handle, plan: a.plan },
       external_customer_id: who.id,
       allow_trial: false,

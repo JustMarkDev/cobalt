@@ -7,7 +7,13 @@ import { Field, Input, Textarea } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
 import { authClient } from '~/lib/auth/client'
 
-export function ContactSales({ children }: { children: React.ReactNode }) {
+export function ContactSales({
+  children,
+  ...button
+}: { children: React.ReactNode } & Omit<
+  React.ComponentProps<typeof Button>,
+  'children' | 'onClick'
+>) {
   const { data: session } = authClient.useSession()
   const [open, setOpen] = React.useState(false)
   const [email, setEmail] = React.useState('')
@@ -39,7 +45,9 @@ export function ContactSales({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      <Button onClick={onOpen}>{children}</Button>
+      <Button {...button} onClick={onOpen}>
+        {children}
+      </Button>
       <Modal
         open={open}
         onClose={close}

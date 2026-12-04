@@ -40,6 +40,8 @@ type Env = {
   readonly MAIL_FROM_TEAM: string | undefined;
   readonly NIGHTMAIL_API_KEY: string | undefined;
   readonly POLAR_ACCESS_TOKEN: string | undefined;
+  readonly POLAR_PRODUCT_TEAM_10X: string | undefined;
+  readonly POLAR_PRODUCT_TEAM_5X: string | undefined;
   readonly POLAR_WEBHOOK_SECRET: string | undefined;
   readonly POSTHOG_API_HOST: string | undefined;
   readonly POSTHOG_HOST: string | undefined;

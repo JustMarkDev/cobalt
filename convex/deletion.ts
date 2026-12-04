@@ -114,8 +114,10 @@ export const TABLES: Record<TableNames, string> = {
   planGrants: 'wipe: by accountId',
   retiredHandles: 'none: hashes',
   repoSizes: 'wipe: with its repository',
+  lfsObjects: 'wipe: with its repository; the files go with an lfs sweep',
+  repoLfs: 'wipe: with its repository',
   accountUsage: 'wipe: by accountId',
-  sweeps: 'none: opaque store and upload ids, drained by the store worker',
+  sweeps: 'none: opaque store, LFS and upload ids, drained by the store worker',
 }
 
 export const retiredHash = (handle: string): string =>
@@ -638,6 +640,26 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
   await add(
     drop(
       ctx,
+      'lfsObjects',
+      await ctx.db
+        .query('lfsObjects')
+        .withIndex('by_repoId_and_oid', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'repoLfs',
+      await ctx.db
+        .query('repoLfs')
+        .withIndex('by_repoId', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
       'repoCounters',
       await ctx.db
         .query('repoCounters')
@@ -946,6 +968,7 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
     await ctx.db.delete('remoteRepos', r._id)
   }
   await queueSweep(ctx, 'git', repo.storeId)
+  await queueSweep(ctx, 'lfs', repo.storeId)
   await ctx.db.delete('repos', id)
   await syncGrants(ctx, id)
   return true

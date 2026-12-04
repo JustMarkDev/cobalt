@@ -30,7 +30,6 @@ export function billingMessage(e: unknown): string {
 
 type Props = {
   plan: PaidPlanId
-  cycle: 'month' | 'year'
   children: React.ReactNode
   variant?: React.ComponentProps<typeof Button>['variant']
   // An organization to buy the plan for, and how many seats.
@@ -40,7 +39,6 @@ type Props = {
 
 export function CheckoutButton({
   plan,
-  cycle,
   children,
   variant,
   account,
@@ -57,6 +55,7 @@ export function CheckoutButton({
         size="lg"
         variant={variant}
         disabled={isLoading}
+        className="w-full"
         render={<Link to="/sign-up" search={{ redirect: '/pricing' }} />}
         nativeButton={false}
       >
@@ -70,7 +69,6 @@ export function CheckoutButton({
       window.location.assign(
         await checkout({
           plan,
-          cycle,
           currency: europe ? 'eur' : 'usd',
           ...(account ? { account } : {}),
           ...(seats ? { seats } : {}),

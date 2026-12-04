@@ -1,0 +1,52 @@
+---
+icon: HardDriveIcon
+title: Large files
+description: What a push may bring in, what Git LFS keeps for you, and how each plan limits both.
+---
+
+Git keeps every version of every file for ever, so a big file costs space on every clone. cobalt stops files that are too big for Git before they are stored, and keeps big files for you in Git LFS.
+
+## Git LFS
+
+[Git LFS](https://git-lfs.com) keeps a small pointer in your history and the file itself beside it. It works on every plan, with the same token you use for Git.
+
+```bash
+git lfs install
+git lfs track "*.psd"
+git add .gitattributes design.psd
+git commit -m "Add the design"
+git push origin main
+```
+
+The files go up before the push, and come down when you check a branch out. Nothing else changes. If a push is refused because of one big file that is already in your history, move it into LFS in the commits that hold it:
+
+```bash
+git lfs migrate import --include="*.psd" --everything
+```
+
+LFS files count toward the storage of the account that owns the repository. Downloading one counts as transfer. Locking files is not supported.
+
+## What each plan allows
+
+| Plan     | One Git object | Git history in a repository | One LFS file | LFS in a repository |
+| -------- | -------------- | --------------------------- | ------------ | ------------------- |
+| Free     | 50 MB          | 500 MB                      | 256 MB       | 500 MB              |
+| Pro      | 100 MB         | 5 GB                        | 2 GB         | 10 GB               |
+| Team 5×  | 100 MB         | 10 GB                       | 5 GB         | 25 GB               |
+| Team 10× | 250 MB         | 25 GB                       | 5 GB         | 100 GB              |
+
+An object is one file in one version. The limit is checked on the push, as the pack streams in, so a file that is too big is refused before it is stored and nothing is kept. A delta that makes a big object counts as the big object.
+
+On Team 5× and Team 10× the room for the whole account is the plan's base plus a share for every seat. See [pricing](/pricing) for the numbers.
+
+## When something is refused
+
+A push that has an object over the limit, or more than the repository has room for, is refused in full, and git prints why:
+
+```text
+remote: dana/gitfs: this push has a blob of 63.2 MB, and the most one object may be is 50 MB.
+remote: Keep big files out of Git history with Git LFS: git lfs track "<pattern>", then commit it again.
+ ! [remote rejected] main -> main (file too large)
+```
+
+A file that Git LFS may not store is refused when the client asks to upload it: a `422` for a file bigger than the plan's LFS file size, a `507` when the repository or the account has no room left. Free accounts that are past their storage allowance cannot push until they free space or upgrade. Clones and fetches keep working.

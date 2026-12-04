@@ -10,7 +10,6 @@ export const Route = createFileRoute('/organizations/$handle/$section')({
     ...(typeof s.seats === 'number' && s.seats >= 1
       ? { seats: Math.min(500, Math.floor(s.seats)) }
       : {}),
-    ...(s.cycle === 'month' || s.cycle === 'year' ? { cycle: s.cycle } : {}),
   }),
   component: OrganizationSettings,
 })

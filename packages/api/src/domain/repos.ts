@@ -3,7 +3,9 @@ import { receiptFor } from '../receipt'
 import { newId } from '../ids'
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
-import { allowsPrivate } from '../plans'
+import { GB, allowsPrivate, capsOf, limitsFor } from '../plans'
+import { judgeLfs } from '../lfs-rules'
+import type { LfsObject } from '../lfs-rules'
 import type { CursorPosition, Page } from '../cursor'
 import type { Principal } from '../auth'
 import type { PlanId } from '../plans'
@@ -30,7 +32,7 @@ export abstract class DomainRepos extends DomainAccounts {
         'plan_required',
         `${acct.handle} is an organization on the Free plan, which is for public repositories.`,
         {
-          hint: 'Move the organization to Team or Business to keep it private. See /pricing.',
+          hint: 'Move the organization to Team 5× or Team 10× to keep it private. See /pricing.',
           extra: { plan: acct.plan },
         },
       )
@@ -614,10 +616,119 @@ export abstract class DomainRepos extends DomainAccounts {
 
   gitAccess(owner: string, name: string, p: Viewer, need: 'read' | 'write') {
     const repo = this.resolve(owner, name, p, need)
+    const caps = capsOf(this.accounts.get(repo.owner)?.plan ?? 'business')
     return Promise.resolve({
       storeId: repo.storeId,
       defaultBranch: repo.defaultBranch,
+      pushLimits: {
+        maxObjectBytes: caps.objectBytes,
+        maxPackBytes: caps.repoBytes,
+      },
     })
+  }
+
+  // Git LFS files by store, then by id. Here they only have a size; the bytes
+  // are the LFS store's.
+  readonly lfsFiles = new Map<
+    string,
+    Map<string, { size: number; ready: boolean }>
+  >()
+
+  private lfsHeld(storeId: string) {
+    let n = 0
+    for (const f of this.lfsFiles.get(storeId)?.values() ?? [])
+      if (f.ready) n += f.size
+    return n
+  }
+
+  private lfsPlan(owner: string) {
+    const plan = this.accounts.get(owner)?.plan ?? 'business'
+    return { caps: capsOf(plan), limits: limitsFor(plan, 1) }
+  }
+
+  lfsBatch(
+    owner: string,
+    name: string,
+    p: Viewer,
+    operation: 'upload' | 'download',
+    objects: ReadonlyArray<LfsObject>,
+  ) {
+    const repo = this.resolve(
+      owner,
+      name,
+      p,
+      operation === 'upload' ? 'write' : 'read',
+    )
+    const files = this.lfsFiles.get(repo.storeId) ?? new Map()
+    this.lfsFiles.set(repo.storeId, files)
+    const { caps, limits } = this.lfsPlan(repo.owner)
+    let account = 0
+    for (const r of this.repos.values())
+      if (r.owner === repo.owner) account += this.lfsHeld(r.storeId)
+    const verdicts = judgeLfs({
+      operation,
+      objects: objects.slice(0, 1000),
+      stored: files,
+      caps: { fileBytes: caps.lfsFileBytes, repoBytes: caps.lfsRepoBytes },
+      repoBytes: this.lfsHeld(repo.storeId),
+      roomBytes: limits.storageGb * GB - account,
+    })
+    if (operation === 'upload')
+      for (const v of verdicts)
+        if ('act' in v && v.act === 'upload' && !files.get(v.oid)?.ready)
+          files.set(v.oid, { size: v.size, ready: false })
+    return Promise.resolve({ storeId: repo.storeId, verdicts })
+  }
+
+  lfsObject(
+    owner: string,
+    name: string,
+    p: Viewer,
+    oid: string,
+    operation: 'upload' | 'download',
+  ) {
+    const repo = this.resolve(
+      owner,
+      name,
+      p,
+      operation === 'upload' ? 'write' : 'read',
+    )
+    const row = this.lfsFiles.get(repo.storeId)?.get(oid)
+    const found = !!row && (operation === 'upload' || row.ready)
+    return Promise.resolve({
+      storeId: repo.storeId,
+      found,
+      size: found ? row.size : 0,
+      ready: !!row?.ready,
+    })
+  }
+
+  lfsStored(owner: string, name: string, p: Viewer, oid: string) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const row = this.lfsFiles.get(repo.storeId)?.get(oid)
+    if (!row)
+      return Promise.resolve({
+        ok: false,
+        message: 'This upload was not asked for.',
+      })
+    if (!row.ready) {
+      const { caps, limits } = this.lfsPlan(repo.owner)
+      let account = 0
+      for (const r of this.repos.values())
+        if (r.owner === repo.owner) account += this.lfsHeld(r.storeId)
+      if (
+        this.lfsHeld(repo.storeId) + row.size > caps.lfsRepoBytes ||
+        account + row.size > limits.storageGb * GB
+      ) {
+        this.lfsFiles.get(repo.storeId)?.delete(oid)
+        return Promise.resolve({
+          ok: false,
+          message: 'There is no longer room for this file.',
+        })
+      }
+      row.ready = true
+    }
+    return Promise.resolve({ ok: true, message: '' })
   }
 
   async getRepo(owner: string, name: string, p: Viewer) {

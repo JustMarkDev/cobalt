@@ -1,33 +1,30 @@
 import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { CheckIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import type { Plan } from '~/lib/pricing'
 import { CheckoutButton, useEurope } from '~/components/forge/checkout-button'
 import { ContactSales } from '~/components/forge/contact-sales'
 import { Button } from '~/components/ui/button'
 import { Segmented } from '~/components/ui/tabs'
 import {
-  YEARLY_MONTHS,
+  PRIVATE_ON_FREE,
+  bullets,
+  enterpriseBullets,
   freeLimits,
+  limitRows,
+  megabytes,
   money,
-  organizationPlans,
-  personalPlans,
-  price,
+  pro,
+  rate,
   size,
+  team10,
+  team5,
 } from '~/lib/pricing'
 
 export const Route = createFileRoute('/pricing')({
   head: () => ({ meta: [{ title: 'Pricing · cobalt' }] }),
   component: Pricing,
 })
-
-type Cycle = 'month' | 'year'
-type Who = 'personal' | 'organization'
-
-const businessAdds = [
-  'An audit log of who changed what, kept for a year',
-  'Policies set once for every repository',
-]
 
 const reasons: Array<[string, string]> = [
   [
@@ -47,23 +44,27 @@ const reasons: Array<[string, string]> = [
 const questions: Array<[string, string]> = [
   [
     'Can I keep private repositories on Free?',
-    `Yes, on your own account, as long as everything fits in ${size(freeLimits.storageGb)}. An organization needs Team or Business for private repositories; on Free it can host public ones.`,
+    `Yes, on your own account, for as long as cobalt is in public beta and everything fits in ${size(freeLimits.storageGb)}. An organization needs Team 5× or Team 10× for private repositories; on Free it can host public ones.`,
   ],
   [
     'Who needs a seat?',
-    'Everyone who belongs to an organization on Team or Business, people and agents alike. You choose how many seats to buy, and storage and transfer grow with them, shared by the whole organization.',
+    'Everyone who belongs to an organization on Team 5× or Team 10×, people and agents alike. You choose how many seats to buy. Each seat adds to the organization’s storage and transfer, on top of the plan’s base amount, and the whole organization shares them.',
   ],
   [
-    'My team is small but has a large codebase. What should we pick?',
-    `Business. A seat on Business comes with ${size(organizationPlans[1].limits.storageGb)} instead of ${size(organizationPlans[0].limits.storageGb)}, so two people with a big repository do not have to buy seats they do not use.`,
+    'Team 5× or Team 10×?',
+    `Pick Team 10× when your repositories are large, when you push big files, or when your agents and scripts make a lot of API calls. It allows ${size(team10.limits.repoGb)} repositories, ${megabytes(team10.limits.objectMb)} Git objects and ${rate(team10.limits.apiRate)} the API rate limits. Team 5× is for most teams.`,
+  ],
+  [
+    'Is Git LFS supported?',
+    'Yes, on every plan. Each repository has an LFS allowance and a largest file, both in the table above. LFS storage counts toward the account’s storage, and downloads count as transfer.',
   ],
   [
     'What counts as transfer?',
-    'Data leaving cobalt: clones, fetches and mirror pushes. Release downloads do not count.',
+    'Data leaving cobalt: clones, fetches, LFS downloads and mirror pushes. Release downloads do not count.',
   ],
   [
     'What happens if I go over?',
-    'On Free, pushes pause until you make room; nothing is deleted. On a paid plan nothing stops.',
+    'On Free, pushes pause until you make room; nothing is deleted. On a paid plan the account is never paused. A single push that is past your plan’s repository, Git object or LFS file size is refused with a message that says which limit it hit.',
   ],
   [
     'Which currency will I pay in?',
@@ -75,74 +76,155 @@ const questions: Array<[string, string]> = [
   ],
 ]
 
+const columns = ['Free', 'Pro', 'Team 5×', 'Team 10×']
+
 function Pricing() {
-  const [who, setWho] = React.useState<Who>('personal')
-  const [cycle, setCycle] = React.useState<Cycle>('year')
-  const [seats, setSeats] = React.useState(3)
+  const [tier, setTier] = React.useState<'team' | 'business'>('team')
   const currency = useEurope() ? '€' : '$'
+  const team = tier === 'team' ? team5 : team10
   return (
     <div className="space-y-24">
-      <header className="mx-auto max-w-2xl space-y-8 text-center">
+      <header className="mx-auto max-w-2xl space-y-4 text-center">
         <h1 className="text-4xl font-semibold tracking-tight text-balance">
           Start free. Pay as your code and your team grow.
         </h1>
-        <div className="flex flex-wrap justify-center gap-3">
-          <Segmented
-            label="Who the plans are for"
-            value={who}
-            onChange={setWho}
-            options={[
-              ['personal', 'Personal'],
-              ['organization', 'Organizations'],
-            ]}
-          />
-          <Segmented
-            label="Billing"
-            value={cycle}
-            onChange={setCycle}
-            options={[
-              ['year', 'Yearly'],
-              ['month', 'Monthly'],
-            ]}
-          />
-        </div>
+        <p className="text-balance text-muted-foreground">
+          Private repositories are free during the public beta. Paid plans add
+          room and higher API rate limits.
+        </p>
       </header>
 
-      <section className="-mt-12 space-y-6">
-        {who === 'personal' ? (
-          <div className="mx-auto grid max-w-3xl grid-cols-1 gap-5 md:grid-cols-2">
-            <FreeCard currency={currency} />
-            {personalPlans.map((p) => (
-              <PaidCard
-                key={p.id}
-                plan={p}
-                cycle={cycle}
-                seats={1}
-                currency={currency}
-                onYearly={() => setCycle('year')}
-              />
-            ))}
-          </div>
-        ) : (
-          <>
-            <Seats seats={seats} onChange={setSeats} />
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
-              {organizationPlans.map((p) => (
-                <PaidCard
-                  key={p.id}
-                  plan={p}
-                  cycle={cycle}
-                  seats={seats}
-                  currency={currency}
-                  onYearly={() => setCycle('year')}
+      <section className="-mt-12 grid grid-cols-1 gap-x-5 gap-y-5 md:grid-cols-2 xl:grid-cols-4">
+        <PlanCard
+          name="Free"
+          price={`${currency}0`}
+          unit="per month"
+          blurb="For public projects and trying cobalt."
+          items={bullets(
+            freeLimits,
+            { storageGb: 0, transferGb: 0, pushGb: 0 },
+            {
+              privateRepos: PRIVATE_ON_FREE,
+            },
+          )}
+          action={
+            <Button
+              size="lg"
+              variant="outline"
+              className="w-full"
+              render={<Link to="/sign-up" />}
+              nativeButton={false}
+            >
+              Create account
+            </Button>
+          }
+        />
+        <PlanCard
+          name="Pro"
+          featured
+          price={money(pro.monthly, currency)}
+          unit="per month"
+          blurb="For individuals with private work."
+          items={bullets(pro.limits, pro.seat, {
+            privateRepos: 'Private repositories',
+          })}
+          action={
+            <CheckoutButton plan={pro.id} variant="brand">
+              Start with Pro
+            </CheckoutButton>
+          }
+        />
+        <PlanCard
+          name="Team"
+          price={money(team.monthly, currency)}
+          unit="per seat / month"
+          blurb="For organizations, billed per seat."
+          switcher={
+            <Segmented
+              label="How much room a seat has"
+              value={tier}
+              onChange={setTier}
+              options={[
+                ['team', '5×'],
+                ['business', '10×'],
+              ]}
+            />
+          }
+          items={bullets(team.limits, team.seat, {
+            privateRepos: 'Private repositories',
+          })}
+          action={
+            <Button
+              size="lg"
+              variant="outline"
+              className="w-full"
+              render={
+                <Link
+                  to="/organizations/new"
+                  search={{ plan: tier, seats: 3 }}
                 />
+              }
+              nativeButton={false}
+            >
+              Start a team
+            </Button>
+          }
+        />
+        <PlanCard
+          name="Enterprise"
+          price="Custom"
+          blurb="Custom terms and invoicing."
+          items={enterpriseBullets()}
+          action={
+            <ContactSales size="lg" variant="outline" className="w-full">
+              Contact sales
+            </ContactSales>
+          }
+        />
+      </section>
+
+      <section className="-mt-8 space-y-5">
+        <h2 className="text-2xl font-semibold tracking-tight">Plan limits</h2>
+        <div className="surface overflow-x-auto rounded-2xl border bg-card">
+          <table className="w-full min-w-[40rem] table-fixed border-collapse text-left text-sm">
+            <caption className="sr-only">What each plan allows</caption>
+            <thead>
+              <tr className="border-b">
+                <th
+                  scope="col"
+                  className="p-4 font-medium text-muted-foreground"
+                >
+                  Limit
+                </th>
+                {columns.map((c) => (
+                  <th key={c} scope="col" className="p-4 font-semibold">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {limitRows().map(([label, cells]) => (
+                <tr key={label}>
+                  <th
+                    scope="row"
+                    className="p-4 font-normal text-muted-foreground"
+                  >
+                    {label}
+                  </th>
+                  {cells.map((c, i) => (
+                    <td key={columns[i]} className="p-4 tabular-nums">
+                      {c}
+                    </td>
+                  ))}
+                </tr>
               ))}
-              <EnterpriseCard />
-            </div>
-          </>
-        )}
-        <p className="mx-auto max-w-[68ch] text-center text-sm text-balance text-muted-foreground">
-          A year is {YEARLY_MONTHS} months for 12. Prices exclude tax.
+            </tbody>
+          </table>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Prices are in {currency === '€' ? 'euros' : 'US dollars'}. Checkout
+          shows the final price, the seats and the tax before you pay.
         </p>
       </section>
 
@@ -183,230 +265,65 @@ function Pricing() {
   )
 }
 
-const cardClass = (featured?: boolean) =>
-  cn(
-    'surface flex flex-col gap-6 rounded-2xl bg-card',
-    featured
-      ? 'border-2 border-brand-ink p-[calc(1.75rem-1px)] dark:border-brand/45'
-      : 'border p-7',
-  )
-
-function Limits({
-  rows,
-  note,
+// A plan is nine rows of the page's grid (name, price, blurb, button, five
+// limits), so the same row sits at the same height in every card, whatever
+// wraps or is missing in another one.
+function PlanCard({
+  name,
+  price,
+  unit,
+  blurb,
+  items,
+  action,
+  switcher,
+  featured,
 }: {
-  rows: Array<[string, string]>
-  note?: string
+  name: string
+  price: string
+  unit?: string
+  blurb: string
+  items: Array<string>
+  action: React.ReactNode
+  switcher?: React.ReactNode
+  featured?: boolean
 }) {
   return (
-    <div className="space-y-2">
-      <dl className="well space-y-2 rounded-xl border bg-muted/60 p-4 text-sm">
-        {rows.map(([k, v]) => (
-          <div key={k} className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">{k}</dt>
-            <dd className="text-right font-medium">{v}</dd>
-          </div>
-        ))}
-      </dl>
-      {note && <p className="text-xs text-muted-foreground">{note}</p>}
-    </div>
-  )
-}
-
-function FreeCard({ currency }: { currency: '$' | '€' }) {
-  return (
-    <article className={cardClass()}>
-      <h2 className="text-lg font-semibold">Free</h2>
-      <div>
-        <span className="text-5xl font-semibold tracking-tight">
-          {currency}0
+    <article
+      className={cn(
+        'surface row-span-9 grid grid-rows-subgrid gap-y-0 rounded-2xl bg-card',
+        featured
+          ? 'border-2 border-brand-ink p-[calc(1.5rem-1px)] dark:border-brand/45'
+          : 'border p-6',
+      )}
+    >
+      <div className="flex h-9 items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{name}</h2>
+        {switcher}
+      </div>
+      <p className="flex items-baseline gap-x-2 pt-4">
+        <span className="text-4xl font-semibold tracking-tight tabular-nums">
+          {price}
         </span>
-        <p className="mt-2 text-sm text-muted-foreground">No card needed</p>
-      </div>
-      <Button
-        size="lg"
-        variant="outline"
-        render={<Link to="/sign-up" />}
-        nativeButton={false}
-      >
-        Sign up free
-      </Button>
-      <Limits
-        rows={[
-          ['Repositories', 'Public and private'],
-          ['Storage', size(freeLimits.storageGb)],
-          ['Transfer', `${size(freeLimits.transferGb)} a month`],
-        ]}
-      />
-    </article>
-  )
-}
-
-function PaidCard({
-  plan,
-  cycle,
-  seats,
-  currency,
-  onYearly,
-}: {
-  plan: Plan
-  cycle: Cycle
-  seats: number
-  currency: '$' | '€'
-  onYearly: () => void
-}) {
-  const n = plan.perSeat ? seats : 1
-  const one = price(plan, cycle)
-  const cents = (x: number) => Math.round(x * 100) / 100
-  // What a month costs, discounted when paid by the year.
-  const monthly = cents(one.monthly * n)
-  const saving = plan.monthly * (12 - YEARLY_MONTHS) * n
-  const perSeat = plan.perSeat
-    ? `${money(cents(one.monthly), currency)} per seat a month. `
-    : ''
-  return (
-    <article className={cardClass(plan.featured)}>
-      <h2 className="text-lg font-semibold">{plan.name}</h2>
-      <div>
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-5xl font-semibold tracking-tight tabular-nums">
-            {money(monthly, currency)}
-          </span>
-          <span className="text-sm text-muted-foreground">/ month</span>
-          {cycle === 'year' && (
-            <s
-              className="text-lg text-muted-foreground tabular-nums"
-              aria-label={`instead of ${money(plan.monthly * n, currency)}`}
-            >
-              {money(plan.monthly * n, currency)}
-            </s>
-          )}
-        </p>
-        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {cycle === 'year' ? (
-            <>
-              <span className="rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold text-success">
-                Save {money(saving, currency)} a year
-              </span>
-              {perSeat}
-              Billed {money(one.total * n, currency)} yearly
-            </>
-          ) : (
-            <>
-              {perSeat}
-              <button
-                type="button"
-                onClick={onYearly}
-                className="font-medium text-brand-ink underline-offset-4 hover:underline"
-              >
-                Save {money(saving, currency)} a year, paying yearly
-              </button>
-            </>
-          )}
-        </p>
-      </div>
-      {plan.id !== 'solo' ? (
-        <Button
-          size="lg"
-          variant={plan.featured ? 'brand' : 'outline'}
-          render={
-            <Link
-              to="/organizations/new"
-              search={{ plan: plan.id, seats: n, cycle }}
-            />
-          }
-          nativeButton={false}
-        >
-          Choose {plan.name}
-        </Button>
-      ) : (
-        <CheckoutButton
-          plan={plan.id}
-          cycle={cycle}
-          variant={plan.featured ? 'brand' : 'outline'}
-        >
-          Choose {plan.name}
-        </CheckoutButton>
-      )}
-      <Limits
-        rows={[
-          ['Repositories', 'Public and private'],
-          ['Storage', size(plan.limits.storageGb * n)],
-          ['Transfer', `${size(plan.limits.transferGb * n)} a month`],
-        ]}
-        note={
-          plan.perSeat
-            ? `For ${n} ${n === 1 ? 'seat' : 'seats'}, shared by the whole organization.`
-            : undefined
-        }
-      />
-      {plan.id === 'business' && (
-        <ul className="space-y-1.5 text-sm text-muted-foreground">
-          {businessAdds.map((x) => (
-            <li key={x}>{x}</li>
-          ))}
-        </ul>
-      )}
-    </article>
-  )
-}
-
-function EnterpriseCard() {
-  return (
-    <article className={cardClass()}>
-      <h2 className="text-lg font-semibold">Enterprise</h2>
-      <p className="text-sm text-muted-foreground">
-        Everything in Business, with room and seats priced for your volume, a
-        yearly contract and invoices.
+        {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
       </p>
-      <div className="mt-auto">
-        <ContactSales>Talk to us</ContactSales>
-      </div>
+      <p className="pt-2 pb-6 text-sm text-muted-foreground">{blurb}</p>
+      <div className="pb-6">{action}</div>
+      {items.map((x, i) => (
+        <p
+          key={x}
+          className={cn(
+            'flex items-start gap-2.5 py-2.5 text-sm',
+            i === 0 ? 'border-t pt-5' : '',
+          )}
+        >
+          <CheckIcon
+            aria-hidden
+            weight="bold"
+            className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+          />
+          {x}
+        </p>
+      ))}
     </article>
-  )
-}
-
-function Seats({
-  seats,
-  onChange,
-}: {
-  seats: number
-  onChange: (n: number) => void
-}) {
-  const set = (n: number) => onChange(Math.min(500, Math.max(1, n)))
-  return (
-    <div className="flex items-center justify-center gap-3">
-      <label htmlFor="seats" className="text-sm text-muted-foreground">
-        Seats
-      </label>
-      <div className="inline-flex items-center overflow-hidden rounded-xl border bg-card">
-        <button
-          type="button"
-          aria-label="One seat fewer"
-          onClick={() => set(seats - 1)}
-          disabled={seats <= 1}
-          className="grid size-10 place-items-center text-lg hover:bg-muted disabled:opacity-40"
-        >
-          −
-        </button>
-        <input
-          id="seats"
-          type="number"
-          min={1}
-          max={500}
-          value={seats}
-          onChange={(e) => set(Number(e.target.value) || 1)}
-          className="w-14 bg-transparent text-center font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-        />
-        <button
-          type="button"
-          aria-label="One seat more"
-          onClick={() => set(seats + 1)}
-          className="grid size-10 place-items-center text-lg hover:bg-muted"
-        >
-          +
-        </button>
-      </div>
-    </div>
   )
 }

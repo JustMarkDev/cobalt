@@ -11,7 +11,6 @@ export const Route = createFileRoute('/organizations/new')({
     ...(typeof s.seats === 'number' && s.seats >= 1
       ? { seats: Math.min(500, Math.floor(s.seats)) }
       : {}),
-    ...(s.cycle === 'month' || s.cycle === 'year' ? { cycle: s.cycle } : {}),
   }),
   component: NewOrganization,
 })
@@ -27,9 +26,7 @@ function NewOrganization() {
         </PageTitle>
         <NewOrganizationForm
           choice={
-            choice.plan
-              ? { cycle: 'year', seats: 3, ...choice, plan: choice.plan }
-              : null
+            choice.plan ? { seats: 3, ...choice, plan: choice.plan } : null
           }
         />
       </div>

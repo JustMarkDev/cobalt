@@ -32,7 +32,12 @@ import { knownActor } from '../lib/issues'
 import { bumpAcl } from './accounts'
 import { bumpAccess } from '../lib/acl'
 import { syncGrants } from '../lib/grants'
-import { assertMayHavePrivate, assertNotPendingDeletion } from '../lib/plan'
+import {
+  assertMayHavePrivate,
+  assertNotPendingDeletion,
+  assertPushAllowed,
+  pushLimitsOf,
+} from '../lib/plan'
 import { dropRepoHooks } from './webhooks'
 import type { Actor } from '../lib/actor'
 import type { Doc } from '../_generated/dataModel'
@@ -792,7 +797,12 @@ export const gitAccess = query({
       await actorOf(ctx),
       args.need,
     )
-    return out({ storeId: r.storeId, defaultBranch: r.defaultBranch })
+    if (args.need === 'write') await assertPushAllowed(ctx, r)
+    return out({
+      storeId: r.storeId,
+      defaultBranch: r.defaultBranch,
+      pushLimits: args.need === 'write' ? await pushLimitsOf(ctx, r) : null,
+    })
   },
 })
 

@@ -27,6 +27,8 @@ import type * as forge_inbox from "../forge/inbox.js";
 import type * as forge_insights from "../forge/insights.js";
 import type * as forge_integrations from "../forge/integrations.js";
 import type * as forge_issues from "../forge/issues.js";
+import type * as forge_lfs from "../forge/lfs.js";
+import type * as forge_limits from "../forge/limits.js";
 import type * as forge_live from "../forge/live.js";
 import type * as forge_notifications from "../forge/notifications.js";
 import type * as forge_oauth from "../forge/oauth.js";
@@ -116,6 +118,8 @@ declare const fullApi: ApiFromModules<{
   "forge/insights": typeof forge_insights;
   "forge/integrations": typeof forge_integrations;
   "forge/issues": typeof forge_issues;
+  "forge/lfs": typeof forge_lfs;
+  "forge/limits": typeof forge_limits;
   "forge/live": typeof forge_live;
   "forge/notifications": typeof forge_notifications;
   "forge/oauth": typeof forge_oauth;
