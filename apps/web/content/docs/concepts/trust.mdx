@@ -14,6 +14,10 @@ A finding is a problem on a line of a change: severity, file, line, and what to 
 
 **AI review.** A runner with the `reviewer` label reviews each new patch set with a local agent (`opencode`, or your `CB_REVIEW_COMMAND`), as a careful engineer and a security reviewer, and posts what it finds with its category and CWE. The finding is signed by the runner and carries how it got there, like any other.
 
+## Signed commits
+
+Sign commits with the SSH key you push with: `git config gpg.format ssh`, `git config user.signingkey ~/.ssh/id_ed25519.pub`, `git config commit.gpgsign true`, and add the key in **Settings, Security**. A commit read by itself (`GET /v1/repos/{owner}/{repo}/git/commits/{sha}`) carries a `verification`: `verified` when its signature matches and the key belongs to an account here (which it names), `unverified` with the reason otherwise, or `unsigned`. OpenPGP signatures are recognised but not checked yet. With `signed: true` under `trust.require`, a change lands only when every commit it adds is verified, and landing one earns its author the **Verified** badge.
+
 ## Dependencies
 
 The lockfiles at the tip of the default branch (`package-lock.json`, `bun.lock`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`, `go.mod`, `poetry.lock`, pinned `requirements.txt`, `Gemfile.lock`) say which exact versions the repository builds with. Each is looked up in [OSV](https://osv.dev), the open database of advisories, which is sent only package names and versions. **Trust** lists the versions with an advisory, worst first, and the version that fixes each. A server can turn OSV off with `CB_OSV=off`; it then says nothing is known, rather than that nothing was found.
