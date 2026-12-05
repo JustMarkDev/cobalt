@@ -181,6 +181,15 @@ function Dependencies({ repo, canWrite }: { repo: Repo; canWrite: boolean }) {
   const r = useOp('dependencies.list', { owner: repo.owner, repo: repo.name })
   if (!r.sha)
     return <p className="text-sm text-muted-foreground">No commits yet.</p>
+  if (!r.lockfiles.length)
+    return (
+      <p className="text-sm text-muted-foreground">
+        No lockfile on {r.branch} at {r.sha.slice(0, 7)}, so no dependency
+        versions are known. package-lock.json, bun.lock, pnpm-lock.yaml,
+        yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt and
+        Gemfile.lock are read.
+      </p>
+    )
   if (r.osv === 'unavailable')
     return (
       <p className="text-sm text-muted-foreground">
