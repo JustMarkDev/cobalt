@@ -52,9 +52,9 @@ export const BADGES = [
   },
 ] as const
 export type BadgeId = (typeof BADGES)[number]['id']
+export const BADGE_IDS = BADGES.map((b) => b.id) as [BadgeId, ...Array<BadgeId>]
 /** The badges someone can earn today, in catalogue order. */
 const SHOWN = BADGES.filter((b) => !('waits' in b && b.waits))
-export const BADGE_IDS = SHOWN.map((b) => b.id) as [BadgeId, ...Array<BadgeId>]
 
 export const REVIEWS_FOR_REVIEWER = 10
 export const LANDS_FOR_MAINTAINER = 10
