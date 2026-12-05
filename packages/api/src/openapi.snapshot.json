@@ -17434,7 +17434,7 @@
                   "subject": {
                     "type": "string",
                     "pattern": "^(#?\\d+|run:\\d+|dep:(npm|crates\\.io|PyPI|Go|RubyGems):\\S{1,214})$",
-                    "description": "An issue or change number, run:N for a pipeline run, or dep:<ecosystem>:<name> to update a dependency"
+                    "description": "An issue or change number, `run:N` for a pipeline run, or `dep:<ecosystem>:<name>` to update a dependency"
                   },
                   "to": {
                     "default": "t3",
