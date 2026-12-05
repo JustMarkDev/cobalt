@@ -1515,7 +1515,13 @@ export class ConvexDomain implements DomainPort {
     const full = await this.repoAccess(owner, name, p, 'write')
     let sha: string | undefined
     try {
-      sha = (await this.svc.git.commits(full, 1))[0]?.sha
+      sha = (
+        await this.svc.git.commits(
+          full,
+          1,
+          body.branch ? { ref: body.branch } : undefined,
+        )
+      )[0]?.sha
     } catch {}
     let runsOn:
       | { jobs: Record<string, Array<string>>; warnings: Array<string> }
@@ -2080,6 +2086,7 @@ export class ConvexDomain implements DomainPort {
       base: string
       state: string
       head: { sha: string }
+      head_repo?: string | null
       policy?: { landing?: { strategy?: 'squash' | 'merge' | 'rebase' } }
     }>(
       'changes:get',
@@ -2087,8 +2094,20 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
     if (c.state !== 'landed') return null
+    // A change from a fork shows the fork's branch; its commits are here,
+    // on the branch they were copied to.
+    let source = c.branch
+    if (c.head_repo) {
+      const [fo = '', fn = ''] = c.head_repo.split('/')
+      const fork = await this.q<{ id: string }>(
+        'repos:get',
+        { owner: fo, name: fn, at: this.now() },
+        'system',
+      )
+      source = `fork/${fork.id}/${c.branch}`
+    }
     const r = await this.svc.git.merge(e.repo, {
-      source: c.branch,
+      source,
       sha: c.head.sha,
       target: c.base,
       strategy: c.policy?.landing?.strategy ?? 'squash',

@@ -302,8 +302,11 @@ export abstract class DomainPipelines extends DomainReleases {
     let sha = last.sha
     try {
       sha =
-        (await this.svc.git.commits(`${repo.owner}/${repo.name}`, 1))[0]?.sha ??
-        sha
+        (
+          await this.svc.git.commits(`${repo.owner}/${repo.name}`, 1, {
+            ref: branch,
+          })
+        )[0]?.sha ?? sha
     } catch {}
     const r = this.queuedFrom(repo, last, p!.handle)
     r.branch = branch
