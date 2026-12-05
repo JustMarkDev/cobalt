@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { internalMutation, mutation } from './_generated/server'
+import { backfillAll } from './forge/achievements'
 import { system } from './lib/actor'
 import { out } from './lib/errors'
 import type { World } from '@cobaltforge/api/world'
@@ -277,6 +278,8 @@ export async function load(ctx: MutationCtx, w: World) {
       repos: t.repos ? t.repos.map((n) => refs.get(n) ?? `n:${n}`) : null,
     })
   for (const a of w.authorizations) await ctx.db.insert('authorizations', a)
+  // Badges come from facts: read them off what was just loaded.
+  await backfillAll(ctx)
 }
 
 export const loadWorld = internalMutation({

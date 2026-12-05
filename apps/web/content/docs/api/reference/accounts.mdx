@@ -184,7 +184,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/blocks" \
 ```http
 HTTP/1.1 200
 etag: W/"i_JeEHa-St0Azn3G"
-ratelimit: "read";r=1191;t=60
+ratelimit: "read";r=1190;t=60
 ```
 
 ```json
@@ -423,6 +423,54 @@ ratelimit: "write";r=28;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 2
+}
+```
+
+### `achievements.list`
+
+`GET /accounts/{handle}/achievements`
+
+**A person's achievements**
+
+Badges earned from what they did, oldest catalogue entry first: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), verified, agent_assisted (a landed change with its agent declared), secret_hunter and fork_bridge (a change from their fork landed upstream). No points or ranks. `verified` and `secret_hunter` wait on signature checks and secret scanning, which are not built yet. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | none                                       |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `achievements`                    |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `handle` | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/accounts/dana/achievements" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"h15CWLJoNipSCBHU"
+ratelimit: "read";r=1192;t=60
+```
+
+```json
+{
+  "object": "achievements",
+  "handle": "dana",
+  "hidden": false,
+  "data": []
 }
 ```
 
@@ -1605,7 +1653,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/profile.md/versions" \
 ```http
 HTTP/1.1 200
 etag: W/"AwgVomajlYV_MDcx"
-ratelimit: "read";r=1192;t=60
+ratelimit: "read";r=1191;t=60
 ```
 
 ```json

@@ -3,11 +3,19 @@ import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { convexQuery } from '@convex-dev/react-query'
 import {
+  AirplaneLandingIcon,
+  ChatCircleTextIcon,
   GitCommitIcon,
+  GitForkIcon,
   GitMergeIcon,
+  KeyIcon,
   LinkSimpleIcon,
   MagnifyingGlassIcon,
+  RobotIcon,
   RocketLaunchIcon,
+  SealCheckIcon,
+  StackIcon,
+  WrenchIcon,
 } from '@phosphor-icons/react'
 import { api } from '../../../../../convex/_generated/api'
 import { useSignInGate } from './auth'
@@ -98,6 +106,7 @@ export function ProfileView({
   const { data } = useQuery(convexQuery(api.profiles.get, { handle }))
   const profile = useOpMaybe('accounts.profile', { handle })
   const doc = useOpMaybe('profile_md.get', { handle })
+  const badges = useOpMaybe('achievements.list', { handle })
   const write = useWrite()
   const Name = embedded ? 'h2' : 'h1'
   const { data: session } = authClient.useSession()
@@ -261,6 +270,44 @@ export function ProfileView({
                 />
               </section>
             )}
+            {!!badges?.data.length && (
+              <Block
+                title="Achievements"
+                note={
+                  badges.hidden
+                    ? 'Only you see these: show_achievements is false in your profile.md'
+                    : undefined
+                }
+              >
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {badges.data.map((b) => {
+                    const Icon = BADGE_ICONS[b.id]
+                    return (
+                      <li
+                        key={b.id}
+                        title={b.how}
+                        className="flex items-center gap-3 rounded-xl border bg-card p-3"
+                      >
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand/10 text-brand">
+                          <Icon className="size-5" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">
+                            {b.title}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {new Date(b.earned_at).toLocaleDateString('en', {
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </Block>
+            )}
             {!!doc?.pinned.length && (
               <Block title="Pinned">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -373,6 +420,17 @@ export function ProfileView({
     </div>
   )
 }
+
+const BADGE_ICONS = {
+  first_land: AirplaneLandingIcon,
+  stack_builder: StackIcon,
+  reviewer: ChatCircleTextIcon,
+  maintainer: WrenchIcon,
+  verified: SealCheckIcon,
+  agent_assisted: RobotIcon,
+  secret_hunter: KeyIcon,
+  fork_bridge: GitForkIcon,
+} as const
 
 /** A repository pinned in profile.md; it may belong to anyone. */
 function PinnedRepo({ full }: { full: string }) {

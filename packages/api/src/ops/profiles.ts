@@ -113,7 +113,32 @@ export const listProfileVersions = defineOp({
     }),
 })
 
+export const getAchievements = defineOp({
+  id: 'achievements.list',
+  summary: "A person's achievements",
+  description:
+    'Badges earned from what they did, oldest catalogue entry first: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), verified, agent_assisted (a landed change with its agent declared), secret_hunter and fork_bridge (a change from their fork landed upstream). No points or ranks. `verified` and `secret_hunter` wait on signature checks and secret scanning, which are not built yet. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.',
+  tags,
+  method: 'GET',
+  path: '/accounts/{handle}/achievements',
+  params,
+  auth: 'optional',
+  pool: 'read',
+  safety: 'read',
+  idempotent: true,
+  response: S.Achievements,
+  errors: ['not_found'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run((d) =>
+        d.getAchievements(ctx.params.handle, ctx.principal),
+      )
+    }),
+})
+
 export const profileOps = [
+  getAchievements,
   getProfileDocument,
   putProfileDocument,
   listProfileVersions,

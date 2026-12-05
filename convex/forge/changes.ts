@@ -89,6 +89,7 @@ import type {
   ReviewRec,
   ViaRec,
 } from '../lib/changeTypes'
+import { noteChange } from '../lib/achievements'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
@@ -147,6 +148,7 @@ async function commit(
     await tally(ctx, 'change.opened')
     l.doc = (await ctx.db.get('changes', await insertChange(ctx, repo, l.rec)))!
   } else await saveChange(ctx, l)
+  await noteChange(ctx, repo, l.rec)
   await syncIssueRefs(ctx, repo, l.doc._id, l.rec)
   const c = await counters(ctx, repo)
   const open =

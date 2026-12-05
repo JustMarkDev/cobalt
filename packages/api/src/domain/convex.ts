@@ -406,6 +406,8 @@ export class ConvexDomain implements DomainPort {
       p,
     )
   }
+  getAchievements: Port['getAchievements'] = (handle, p) =>
+    this.q('achievements:list', { handle }, p)
   getProfileDocument: Port['getProfileDocument'] = (handle, p) =>
     this.q('profiles:get', { handle }, p)
   putProfileDocument: Port['putProfileDocument'] = (

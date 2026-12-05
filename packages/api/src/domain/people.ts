@@ -1,5 +1,7 @@
 import { apiError } from '../problem'
 import { defaultProfile, parseProfile } from '../profile-md'
+import { earned, factsOfChange, presentAchievements } from '../achievements'
+import type { Fact } from '../achievements'
 import type * as S from '../schemas'
 import type { z } from 'zod'
 import type { Principal } from '../auth'
@@ -94,6 +96,28 @@ export abstract class DomainPeople extends DomainInsights {
       updated_at: last ? new Date(last.at).toISOString() : null,
       updated_by: last?.by ?? null,
     }
+  }
+
+  async getAchievements(handle: string, p: Viewer) {
+    const a = this.person(handle)
+    if (a.kind !== 'person') throw apiError('not_found', `No person ${handle}.`)
+    const facts: Array<Fact> = []
+    for (const repo of this.repos.values()) {
+      const owner = this.accounts.get(repo.owner)
+      for (const c of repo.changes.values())
+        facts.push(
+          ...factsOfChange(c, {
+            key: `${repo.owner}/${repo.name}`.toLowerCase(),
+            owner: owner?.kind === 'person' ? owner.handle : null,
+          }).filter((f) => f.handle === a.handle),
+        )
+    }
+    const last = a.profile?.at(-1)
+    const parsed = last ? parseProfile(last.source) : null
+    return presentAchievements(a.handle, earned(facts), {
+      hidden: parsed?.ok ? !parsed.profile.show_achievements : false,
+      self: p?.handle === a.handle,
+    })
   }
 
   async getProfileDocument(handle: string, p: Viewer) {

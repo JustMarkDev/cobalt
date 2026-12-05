@@ -1314,6 +1314,10 @@ export interface DomainPort {
     state: 'resolved' | 'dismissed',
     dry: Dry,
   ) => Promise<Out<typeof S.Report>>
+  getAchievements: (
+    handle: string,
+    p: Viewer,
+  ) => Promise<Out<typeof S.Achievements>>
   getProfileDocument: (
     handle: string,
     p: Viewer,

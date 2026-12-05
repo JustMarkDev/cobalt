@@ -1086,6 +1086,7 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       },
     })
     await call('profile_md.get', 'GET', '/accounts/dana/profile.md')
+    await call('achievements.list', 'GET', '/accounts/dana/achievements')
     await call(
       'profile_md.versions',
       'GET',
@@ -1408,7 +1409,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements)\./.test(
         id,
       ),
   },

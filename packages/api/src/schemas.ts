@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { securityActions, sshKeyTypes } from './ssh-keys'
 import { LOCK_REASONS, REACTIONS } from './reactions'
 import { LIMIT_LEVELS, REPORT_REASONS } from './moderation'
+import { BADGE_IDS } from './achievements'
 
 const obj = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape)
 const named = <T extends z.ZodType>(id: string, schema: T): T =>
@@ -2328,6 +2329,28 @@ export const ProfileDocument = named(
     markdown: z.string().describe('The body, after the frontmatter'),
     updated_at: ts.nullable(),
     updated_by: z.string().nullable(),
+  }),
+)
+
+export const Achievements = named(
+  'Achievements',
+  obj({
+    object: z.literal('achievements'),
+    handle: z.string(),
+    hidden: z
+      .boolean()
+      .describe(
+        'They hide them (show_achievements: false in profile.md). Others then get an empty list',
+      ),
+    data: z.array(
+      obj({
+        object: z.literal('achievement'),
+        id: z.enum(BADGE_IDS),
+        title: z.string(),
+        how: z.string().describe('What earned it'),
+        earned_at: ts,
+      }),
+    ),
   }),
 )
 

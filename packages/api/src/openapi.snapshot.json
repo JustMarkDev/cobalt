@@ -305,6 +305,91 @@
         "x-cb-secret-request": false
       }
     },
+    "/accounts/{handle}/achievements": {
+      "get": {
+        "operationId": "achievements.list",
+        "summary": "A person's achievements",
+        "description": "Badges earned from what they did, oldest catalogue entry first: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), verified, agent_assisted (a landed change with its agent declared), secret_hunter and fork_bridge (a change from their fork landed upstream). No points or ranks. `verified` and `secret_hunter` wait on signature checks and secret scanning, which are not built yet. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.",
+        "tags": [
+          "accounts"
+        ],
+        "parameters": [
+          {
+            "name": "handle",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "A person or organization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Achievements"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": []
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/accounts/{handle}/followers": {
       "get": {
         "operationId": "follows.followers",
@@ -34395,6 +34480,71 @@
           "handle",
           "by",
           "created_at"
+        ]
+      },
+      "Achievements": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "achievements"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "They hide them (show_achievements: false in profile.md). Others then get an empty list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "const": "achievement"
+                },
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "first_land",
+                    "stack_builder",
+                    "reviewer",
+                    "maintainer",
+                    "verified",
+                    "agent_assisted",
+                    "secret_hunter",
+                    "fork_bridge"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "how": {
+                  "type": "string",
+                  "description": "What earned it"
+                },
+                "earned_at": {
+                  "type": "string",
+                  "description": "RFC 3339 time, UTC"
+                }
+              },
+              "required": [
+                "object",
+                "id",
+                "title",
+                "how",
+                "earned_at"
+              ]
+            }
+          }
+        },
+        "required": [
+          "object",
+          "handle",
+          "hidden",
+          "data"
         ]
       },
       "AccountRef": {

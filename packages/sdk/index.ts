@@ -71,6 +71,30 @@ export type AccountRef = {
   html_url: string
 }
 
+export type Achievements = {
+  object: 'achievements'
+  handle: string
+  /** They hide them (show_achievements: false in profile.md). Others then get an empty list */
+  hidden: boolean
+  data: Array<{
+    object: 'achievement'
+    id:
+      | 'first_land'
+      | 'stack_builder'
+      | 'reviewer'
+      | 'maintainer'
+      | 'verified'
+      | 'agent_assisted'
+      | 'secret_hunter'
+      | 'fork_bridge'
+    title: string
+    /** What earned it */
+    how: string
+    /** RFC 3339 time, UTC */
+    earned_at: string
+  }>
+}
+
 export type Actor = {
   object: 'actor'
   /** Starts with acc_ */
@@ -2796,6 +2820,13 @@ export interface Operations {
       }
     }
     output: Account
+  }
+  /** A person's achievements (`GET /accounts/{handle}/achievements`) */
+  'achievements.list': {
+    input: {
+      handle: string
+    }
+    output: Achievements
   }
   /** Several requests in one (`POST /batch`) */
   'api.batch': {
@@ -6375,6 +6406,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'achievements.list': {
+    method: 'GET',
+    path: '/accounts/{handle}/achievements',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'api.batch': {
     method: 'POST',
     path: '/batch',
@@ -9338,6 +9380,12 @@ export interface Client extends Core {
       input: Operations['accounts.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['accounts.update']['output']>
+  }
+  achievements: {
+    list: (
+      input: Operations['achievements.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['achievements.list']['output']>
   }
   api: {
     batch: (

@@ -57,6 +57,8 @@ export const TABLES: Record<TableNames, string> = {
   reports: 'wipe: with its repository',
   blocks: 'wipe: by accountId',
   profileVersions: 'wipe: by accountId',
+  achievementFacts: 'wipe: by handle',
+  achievements: 'wipe: by handle',
   securityEvents: 'wipe: by accountId',
   teams: 'none: belong to organizations',
   teamMembers: 'wipe: by handle',
@@ -373,6 +375,26 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
       await ctx.db
         .query('connections')
         .withIndex('by_account_and_integration', (q) => q.eq('account', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'achievementFacts',
+      await ctx.db
+        .query('achievementFacts')
+        .withIndex('by_handle_and_kind_and_key', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'achievements',
+      await ctx.db
+        .query('achievements')
+        .withIndex('by_handle_and_badge', (q) => q.eq('handle', h))
         .take(BATCH),
     ),
   )

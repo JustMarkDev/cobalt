@@ -289,6 +289,29 @@ export default defineSchema({
   }).index('by_accountId_and_at', ['accountId', 'at']),
 
   /** People blocked from an account's repositories. */
+  achievementFacts: defineTable({
+    handle: v.string(),
+    kind: v.union(
+      v.literal('land'),
+      v.literal('review'),
+      v.literal('owned_land'),
+      v.literal('secret_removed'),
+    ),
+    key: v.string(),
+    at: v.number(),
+    agent: v.optional(v.boolean()),
+    fromFork: v.optional(v.boolean()),
+    stack: v.optional(v.union(v.null(), v.string())),
+    verified: v.optional(v.boolean()),
+    repo: v.optional(v.string()),
+  }).index('by_handle_and_kind_and_key', ['handle', 'kind', 'key']),
+
+  achievements: defineTable({
+    handle: v.string(),
+    badge: v.string(),
+    at: v.number(),
+  }).index('by_handle_and_badge', ['handle', 'badge']),
+
   profileVersions: defineTable({
     accountId: v.id('accounts'),
     version: v.number(),
