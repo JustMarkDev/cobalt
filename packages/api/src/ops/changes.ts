@@ -1,7 +1,7 @@
 import { settleRunsOn } from '../runs-on'
 import { CATEGORIES, readSarif } from '../sarif'
 import { CHECK_KINDS, PROOF_TOOLS, qualityOfReport } from '../quality'
-import { assertChangeHasNoSecrets } from '../push-protection'
+import { assertGitRequirements } from '../push-protection'
 import { tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
 import { z } from 'zod'
@@ -1150,7 +1150,7 @@ export const landChange = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       yield* run((d) =>
-        assertChangeHasNoSecrets(
+        assertGitRequirements(
           d,
           ctx.params.owner,
           ctx.params.repo,
@@ -1270,7 +1270,7 @@ export const landStack = defineOp({
       const { run } = yield* Domain
       yield* run(async (d) => {
         for (const n of Object.keys(ctx.body.expected_trees))
-          await assertChangeHasNoSecrets(
+          await assertGitRequirements(
             d,
             ctx.params.owner,
             ctx.params.repo,

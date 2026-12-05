@@ -226,7 +226,15 @@ async function autoLandReady(
   if (view.policyState(view.evaluate(c)) !== 'met') return null
   const head = c.patchSets[c.patchSets.length - 1]
   if (landingWaits(view.policy.landing, c.checks, head).length) return null
-  return { repo, l, by, base: c.base, sha: head.sha }
+  return {
+    repo,
+    l,
+    by,
+    base: c.base,
+    branch: c.branch,
+    sha: head.sha,
+    trust: view.policy.landing.trust,
+  }
 }
 
 export const autoLandCandidate = query({
@@ -241,7 +249,9 @@ export const autoLandCandidate = query({
             full: `${r.repo.owner}/${r.repo.name}`,
             by: r.by,
             base: r.base,
+            branch: r.branch,
             sha: r.sha,
+            ...(r.trust ? { trust: r.trust } : {}),
           }
         : null,
     )

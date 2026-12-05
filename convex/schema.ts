@@ -441,6 +441,13 @@ export default defineSchema({
     .index('by_repoId_and_fingerprint', ['repoId', 'fingerprint'])
     .index('by_publicId', ['publicId']),
 
+  /** The last dependency scan of a repository's default branch: DependencyScan JSON. */
+  dependencyScans: defineTable({
+    repoId: v.id('repos'),
+    sha: v.string(),
+    json: v.string(),
+  }).index('by_repoId', ['repoId']),
+
   secretBypasses: defineTable({
     repoId: v.id('repos'),
     publicId: v.string(),

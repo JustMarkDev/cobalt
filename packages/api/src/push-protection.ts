@@ -1,3 +1,4 @@
+import { vulnerabilitiesRequirement } from './dependency-scan'
 import { describeHit, scanDiff, scanText } from './secret-scan'
 import { apiError } from './problem'
 import type { SecretHit } from './secret-scan'
@@ -273,25 +274,65 @@ export async function changeHead(
     number: number
     state: string
     base: string
+    branch: string
     head: { sha: string }
   }
 }
 
-/** The change a landing would take, and whether a secret stops it. */
-export async function assertChangeHasNoSecrets(
+/**
+ * The rules that read git, which a store cannot: secrets in the diff, and
+ * when the policy asks, advisories in the lockfiles. Empty for a change that
+ * is no longer open.
+ */
+export async function gitRequirements(
+  d: DomainPort,
+  owner: string,
+  name: string,
+  ref: string,
+  p: Parameters<DomainPort['getChange']>[3],
+  trust: { vulnerabilities?: 'high' | 'any' } | undefined,
+): Promise<Array<Requirement>> {
+  const c = await changeHead(d, owner, name, ref, p)
+  if (c.state !== 'open' && c.state !== 'draft') return []
+  const full = `${owner}/${name}`
+  const out = [
+    await secretsRequirement(d, full, { base: c.base, sha: c.head.sha }),
+  ]
+  if (trust?.vulnerabilities)
+    out.push(
+      await vulnerabilitiesRequirement(
+        d,
+        full,
+        { sha: c.head.sha, branch: c.branch },
+        trust.vulnerabilities,
+      ),
+    )
+  return out
+}
+
+/** Before any landing: what the store does not know stops it too. */
+export async function assertGitRequirements(
   d: DomainPort,
   owner: string,
   name: string,
   ref: string,
   p: Parameters<DomainPort['getChange']>[3],
 ) {
-  const c = await changeHead(d, owner, name, ref, p)
-  const full = `${owner}/${name}`
-  const r = await secretsRequirement(d, full, { base: c.base, sha: c.head.sha })
-  if (r.state === 'fail')
-    throw apiError('policy_blocked', `#${c.number} cannot land: ${r.detail}`, {
-      extra: {
-        requirements: [{ id: r.id, state: r.state, needs: r.needs }],
+  const l = await d.landability(owner, name, ref, p)
+  const reqs = await gitRequirements(d, owner, name, ref, p, l.landing.trust)
+  const failed = reqs.filter((r) => r.state === 'fail' || r.state === 'pending')
+  if (failed.length)
+    throw apiError(
+      'policy_blocked',
+      `#${l.change} cannot land: ${failed.map((r) => r.detail).join(' ')}`,
+      {
+        extra: {
+          requirements: failed.map((r) => ({
+            id: r.id,
+            state: r.state,
+            needs: r.needs,
+          })),
+        },
       },
-    })
+    )
 }

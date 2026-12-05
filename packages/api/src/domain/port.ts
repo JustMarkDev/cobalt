@@ -11,7 +11,8 @@ import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
 import type { Planned } from '../actions'
 import type { FindingCategory } from '../sarif'
-import type { CheckQuality } from '../quality'
+import type { DependencyScan } from '../dependency-scan'
+import type { CheckQuality, TrustRequire } from '../quality'
 import type { SecretHit } from '../secret-scan'
 import type {
   Resolution,
@@ -1377,6 +1378,11 @@ export interface DomainPort {
     limit: number,
   ) => Promise<Array<CodeHit>>
 
+  /** System: the last dependency scan of the default branch, if any. */
+  getDependencyScan: (full: string) => Promise<DependencyScan | null>
+  putDependencyScan: (full: string, scan: DependencyScan) => Promise<void>
+  /** The DomainPort's clock, for records made outside a store. */
+  now: () => number
   /** System: record secrets found in a push; how many were new. */
   recordSecretAlerts: (
     full: string,
@@ -1468,7 +1474,14 @@ export interface DomainPort {
     owner: string,
     name: string,
     ref: string,
-  ) => Promise<{ full: string; by: string; base: string; sha: string } | null>
+  ) => Promise<{
+    full: string
+    by: string
+    base: string
+    branch: string
+    sha: string
+    trust?: TrustRequire
+  } | null>
   autoLand: (
     owner: string,
     name: string,

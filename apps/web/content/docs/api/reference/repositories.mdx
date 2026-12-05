@@ -481,13 +481,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports/batch" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=81;t=60
+ratelimit: "write";r=80;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_w1pwdpe040p5",
+  "id": "imj_g5abwy3llnun",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -535,20 +535,20 @@ ratelimit: "write";r=81;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_4knuqb0qrlwd" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_riwos3skgo1b" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"fPHreIXJb75lsG0A"
-ratelimit: "read";r=1182;t=60
+etag: W/"22UgAsocBCWPIjpt"
+ratelimit: "read";r=1181;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_4knuqb0qrlwd",
+  "id": "imj_riwos3skgo1b",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -599,7 +599,7 @@ curl "https://api.cobaltforge.dev/v1/providers" \
 ```http
 HTTP/1.1 200
 etag: W/"Qv0DUGugjpJOzQo6"
-ratelimit: "read";r=1181;t=60
+ratelimit: "read";r=1180;t=60
 ```
 
 ```json
@@ -666,7 +666,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/providers/gitlab?dry_run=true" \
 ```http
 HTTP/1.1 204
 cb-dry-run: true
-ratelimit: "write";r=65;t=60
+ratelimit: "write";r=64;t=60
 ```
 
 ### `providers.oauth.start`
@@ -713,7 +713,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=70;t=60
+ratelimit: "write";r=69;t=60
 ```
 
 ```json
@@ -769,7 +769,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=69;t=60
+ratelimit: "write";r=68;t=60
 ```
 
 ```json
@@ -837,7 +837,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1180;t=60
+ratelimit: "read";r=1179;t=60
 ```
 
 ```json
@@ -893,7 +893,7 @@ curl "https://api.cobaltforge.dev/v1/providers/audit" \
 ```http
 HTTP/1.1 200
 etag: W/"-n4H3utghGFeuKof"
-ratelimit: "read";r=1171;t=60
+ratelimit: "read";r=1170;t=60
 ```
 
 ```json
@@ -1671,7 +1671,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/code-index" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=105;t=60
+ratelimit: "write";r=104;t=60
 ```
 
 ```json
@@ -1965,6 +1965,118 @@ ratelimit: "read";r=1152;t=60
 }
 ```
 
+### `dependencies.list`
+
+`GET /repos/{owner}/{repo}/dependencies`
+
+**A repository's dependencies with known advisories**
+
+Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only package names and versions. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `dependency_report`               |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/dependencies" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"NAV7M61hrqKIVJGg"
+ratelimit: "read";r=1192;t=60
+```
+
+```json
+{
+  "object": "dependency_report",
+  "repo": "dana/gitfs",
+  "branch": "main",
+  "sha": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+  "scanned_at": "2026-11-07T10:00:00.000Z",
+  "lockfiles": [],
+  "dependencies": 0,
+  "osv": "unavailable",
+  "vulnerable": []
+}
+```
+
+### `dependencies.update`
+
+`POST /repos/{owner}/{repo}/dependencies/update`
+
+**Have your agent update a dependency**
+
+Queues the update for your own agent, a runner labelled `t3`, like a hand-off: it updates the dependency with the package manager, so the lockfile and the manifest agree, runs the tests and opens a draft change. Nothing lands by itself: the change goes through the repository's policy like any other. `agent` says whether such a runner exists; without one the job waits for it.
+
+| About      |                              |
+| ---------- | ---------------------------- |
+| Safety     | `write`, safe to repeat      |
+| Needs      | a token                      |
+| Scopes     | `repo:write`                 |
+| Rate limit | `write` pool, 1 unit         |
+| Success    | `202`, a `dependency_update` |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Request body**
+
+| Member      | Type                                                 | Notes     |
+| ----------- | ---------------------------------------------------- | --------- |
+| `ecosystem` | `npm` or `crates.io` or `PyPI` or `Go` or `RubyGems` | Required. |
+| `name`      | string (up to 214 characters, at least 1, pattern)   | Required. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/dependencies/update" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"ecosystem":"crates.io","name":"tokio"}'
+```
+
+```http
+HTTP/1.1 202
+ratelimit: "write";r=105;t=60
+```
+
+```json
+{
+  "object": "dependency_update",
+  "ecosystem": "crates.io",
+  "name": "tokio",
+  "run": null,
+  "agent": false
+}
+```
+
 ### `repos.detach`
 
 `POST /repos/{owner}/{repo}/fork/detach`
@@ -2008,7 +2120,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/northwind/gitfs/fork/detach" 
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=100;t=60
+ratelimit: "write";r=99;t=60
 ```
 
 ```json
@@ -2113,7 +2225,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/northwind/gitfs/fork/sync" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=101;t=60
+ratelimit: "write";r=100;t=60
 ```
 
 ```json
@@ -2828,7 +2940,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/dotfiles/provider" \
 ```http
 HTTP/1.1 200
 etag: W/"ESIh5qratFCOWTXn"
-ratelimit: "read";r=1183;t=60
+ratelimit: "read";r=1182;t=60
 ```
 
 ```json
@@ -2897,7 +3009,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/adopt?dry_
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=66;t=60
+ratelimit: "write";r=65;t=60
 ```
 
 ```json
@@ -2963,7 +3075,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues" \
 ```http
 HTTP/1.1 200
 etag: W/"-yzDtHfX1v170u9c"
-ratelimit: "read";r=1175;t=60
+ratelimit: "read";r=1174;t=60
 ```
 
 ```json
@@ -3038,7 +3150,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5" \
 ```http
 HTTP/1.1 200
 etag: W/"zVDEFZdDEdG5el1D"
-ratelimit: "read";r=1174;t=60
+ratelimit: "read";r=1173;t=60
 ```
 
 ```json
@@ -3106,7 +3218,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5/comments"
 ```http
 HTTP/1.1 200
 etag: W/"EWjKdlq5i3dUu-mN"
-ratelimit: "read";r=1173;t=60
+ratelimit: "read";r=1172;t=60
 ```
 
 ```json
@@ -3172,7 +3284,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls" \
 ```http
 HTTP/1.1 200
 etag: W/"fPOGpW7FTWDftIDO"
-ratelimit: "read";r=1179;t=60
+ratelimit: "read";r=1178;t=60
 ```
 
 ```json
@@ -3283,7 +3395,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3" \
 ```http
 HTTP/1.1 200
 etag: W/"zzU4UiH3f5BLZIgc"
-ratelimit: "read";r=1178;t=60
+ratelimit: "read";r=1177;t=60
 ```
 
 ```json
@@ -3357,7 +3469,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/comments" 
 ```http
 HTTP/1.1 200
 etag: W/"-T5pdBz8ghkxVSQN"
-ratelimit: "read";r=1176;t=60
+ratelimit: "read";r=1175;t=60
 ```
 
 ```json
@@ -3424,7 +3536,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/patch" \
 ```http
 HTTP/1.1 200
 etag: W/"BZwLBoWIL2mtZGLk"
-ratelimit: "read";r=1177;t=60
+ratelimit: "read";r=1176;t=60
 ```
 
 ```json
@@ -3480,7 +3592,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/refresh" \
 ```http
 HTTP/1.1 202
 location: https://gitlab.com/dana.okafor/zine
-ratelimit: "write";r=67;t=60
+ratelimit: "write";r=66;t=60
 ```
 
 ```json
@@ -3546,7 +3658,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/releases" \
 ```http
 HTTP/1.1 200
 etag: W/"wb-zs-BpY1H1O62y"
-ratelimit: "read";r=1172;t=60
+ratelimit: "read";r=1171;t=60
 ```
 
 ```json
@@ -4089,8 +4201,8 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts" \
 
 ```http
 HTTP/1.1 200
-etag: W/"ZBNsjWBDEYHCfIZS"
-ratelimit: "read";r=1184;t=60
+etag: W/"bYPI3_3rkM_1IYBS"
+ratelimit: "read";r=1183;t=60
 ```
 
 ```json
@@ -4099,7 +4211,7 @@ ratelimit: "read";r=1184;t=60
   "data": [
     {
       "object": "secret_alert",
-      "id": "sal_01m6tq6r80xchk6eba",
+      "id": "sal_01m6tq6r80pb081sm1",
       "repo": "dana/gitfs",
       "rule": "aws_access_key",
       "rule_name": "AWS access key ID",
@@ -4172,7 +4284,7 @@ ratelimit: "read";r=1184;t=60
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts/sal_01m6tq6r80xchk6eba/resolve" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts/sal_01m6tq6r80pb081sm1/resolve" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"resolution":"false_positive","note":"The documented example key."}'
@@ -4180,13 +4292,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts/sal_
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=92;t=60
+ratelimit: "write";r=91;t=60
 ```
 
 ```json
 {
   "object": "secret_alert",
-  "id": "sal_01m6tq6r80xchk6eba",
+  "id": "sal_01m6tq6r80pb081sm1",
   "repo": "dana/gitfs",
   "rule": "aws_access_key",
   "rule_name": "AWS access key ID",
@@ -4262,13 +4374,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-bypasses" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=94;t=60
+ratelimit: "write";r=93;t=60
 ```
 
 ```json
 {
   "object": "secret_bypass",
-  "id": "sby_01m6tq6r80qy37h29f",
+  "id": "sby_01m6tq6r80xchk6eba",
   "repo": "dana/gitfs",
   "fingerprint": "1a5d44a2dca19669d72edf4c4f1c27c4c1ca4b4408fbb17f6ce4ad452d78ddb3",
   "by": "dana",

@@ -109,6 +109,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'search.code': '/search/code?q=negcache',
   'repos.code_index.get': '/repos/dana/gitfs/code-index',
   'secret_alerts.list': '/repos/dana/gitfs/secret-alerts',
+  'dependencies.list': '/repos/dana/gitfs/dependencies',
   'achievements.list': '/accounts/dana/achievements',
   'profile_md.versions': '/accounts/dana/profile.md/versions',
   'reports.list': '/repos/dana/gitfs/reports',

@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { changeHead, secretsRequirement } from '../push-protection'
+import { gitRequirements } from '../push-protection'
 import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
@@ -320,19 +320,22 @@ export const landability = defineOp({
       return yield* run(async (d) => {
         const { owner, repo, number } = ctx.params
         const l = await d.landability(owner, repo, number, ctx.principal)
-        const c = await changeHead(d, owner, repo, number, ctx.principal)
-        if (c.state !== 'open' && c.state !== 'draft') return l
-        // The diff is read from git here, so the secrets rule joins the rest.
-        const r = await secretsRequirement(d, `${owner}/${repo}`, {
-          base: c.base,
-          sha: c.head.sha,
-        })
-        const blockers = r.state === 'fail' ? [...l.blockers, r] : l.blockers
+        const extra = await gitRequirements(
+          d,
+          owner,
+          repo,
+          number,
+          ctx.principal,
+          l.landing.trust,
+        )
+        const stops = extra.filter(
+          (x) => x.state === 'fail' || x.state === 'pending',
+        )
         return {
           ...l,
-          requirements: [...l.requirements, r],
-          blockers,
-          landable: l.landable && r.state !== 'fail',
+          requirements: [...l.requirements, ...extra],
+          blockers: [...l.blockers, ...stops],
+          landable: l.landable && !stops.length,
         }
       })
     }),

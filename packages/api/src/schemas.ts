@@ -1183,6 +1183,18 @@ export const Landing = named(
       .describe(
         '`{wait_checks: [...]}`, `{run_pipeline: name}` or `{webhook: url}`, in order',
       ),
+    trust: obj({
+      tests: z.boolean().optional(),
+      lint: z.boolean().optional(),
+      typecheck: z.boolean().optional(),
+      coverage: z.number().optional(),
+      proof: z.union([z.boolean(), z.array(z.enum(PROOF_TOOLS))]).optional(),
+      vulnerabilities: z.enum(['high', 'any']).optional(),
+    })
+      .optional()
+      .describe(
+        '`trust.require` in the policy file: what a change must show on the tree that lands. Absent when it asks for nothing',
+      ),
   }),
 )
 
@@ -3102,6 +3114,67 @@ export const SecretBypass = named(
     reason: z.string(),
     created_at: ts,
     expires_at: ts,
+  }),
+)
+
+const Advisory = obj({
+  id: z.string().describe('The OSV id, such as GHSA-… or RUSTSEC-…'),
+  aliases: z.array(z.string()).describe('Other ids for it, such as a CVE'),
+  summary: z.string(),
+  severity: z.enum(['critical', 'high', 'medium', 'low', 'unknown']),
+  fixed: z
+    .string()
+    .nullable()
+    .describe('The first version that fixes it, when OSV knows'),
+  url: z.string(),
+})
+
+export const DependencyReport = named(
+  'DependencyReport',
+  obj({
+    object: z.literal('dependency_report'),
+    repo: z.string(),
+    branch: z.string().nullable(),
+    sha: z.string().nullable().describe('The commit whose lockfiles were read'),
+    scanned_at: ts.nullable(),
+    lockfiles: z.array(z.string()),
+    dependencies: z.number().int().describe('Distinct packages and versions'),
+    osv: z
+      .enum(['ok', 'unavailable'])
+      .describe('`unavailable`: nothing is known, which is not nothing found'),
+    vulnerable: z.array(
+      obj({
+        ecosystem: z.string(),
+        name: z.string(),
+        version: z.string(),
+        file: z.string(),
+        transitive: z
+          .boolean()
+          .nullable()
+          .describe('A dependency of a dependency, when the lockfile says'),
+        severity: z.enum(['critical', 'high', 'medium', 'low', 'unknown']),
+        advisories: z.array(Advisory),
+      }),
+    ),
+  }),
+)
+
+export const DependencyUpdate = named(
+  'DependencyUpdate',
+  obj({
+    object: z.literal('dependency_update'),
+    ecosystem: z.string(),
+    name: z.string(),
+    run: z
+      .number()
+      .int()
+      .nullable()
+      .describe(
+        'The pipeline run that carries it, or null when already queued',
+      ),
+    agent: z
+      .boolean()
+      .describe('Whether a runner labelled t3 exists to take it'),
   }),
 )
 

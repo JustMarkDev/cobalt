@@ -1,3 +1,4 @@
+import type { Osv } from '../osv'
 import type { CheckQuality } from '../quality'
 import type { FindingCategory } from '../sarif'
 import type { SecretAlertRec, SecretBypassRec } from '../secret-alerts'
@@ -481,6 +482,8 @@ export type Attached = {
   github?: Github | null
   providers?: ProviderSync | null
   health?: Health
+  /** Advisories for dependencies (osv.dev); none when it is turned off. */
+  osv?: Osv | null
 }
 
 export type NotificationKind =

@@ -342,6 +342,7 @@ export const bodies = {
                 proof: z
                   .union([z.boolean(), z.array(z.enum(PROOF_TOOLS)).min(1)])
                   .optional(),
+                vulnerabilities: z.enum(['high', 'any']).optional(),
               })
               .optional()
               .describe(

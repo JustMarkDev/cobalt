@@ -295,3 +295,44 @@ export const allowances = query({
     return out(found)
   },
 })
+
+export const dependencyScan = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const sys = await system(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, sys)
+    const d = await ctx.db
+      .query('dependencyScans')
+      .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
+      .unique()
+    return out(d ? JSON.parse(d.json) : null)
+  },
+})
+
+export const putDependencyScan = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    sha: v.string(),
+    json: v.string(),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const sys = await system(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, sys)
+    const d = await ctx.db
+      .query('dependencyScans')
+      .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
+      .unique()
+    if (d)
+      await ctx.db.patch('dependencyScans', d._id, { sha: a.sha, json: a.json })
+    else
+      await ctx.db.insert('dependencyScans', {
+        repoId: repo._id,
+        sha: a.sha,
+        json: a.json,
+      })
+    return out(null)
+  },
+})

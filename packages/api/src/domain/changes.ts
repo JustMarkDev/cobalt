@@ -123,7 +123,9 @@ export abstract class DomainChanges extends DomainIssues {
       full: `${repo.owner}/${repo.name}`,
       by,
       base: c.base,
+      branch: c.branch,
       sha: this.head(c).sha,
+      ...(repo.landing?.trust ? { trust: repo.landing.trust } : {}),
     }
   }
 

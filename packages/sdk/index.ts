@@ -622,6 +622,50 @@ export type Delivery = {
   created_at: string
 }
 
+export type DependencyReport = {
+  object: 'dependency_report'
+  repo: string
+  branch: string | null
+  /** The commit whose lockfiles were read */
+  sha: string | null
+  scanned_at: string | null
+  lockfiles: Array<string>
+  /** Distinct packages and versions */
+  dependencies: number
+  /** `unavailable`: nothing is known, which is not nothing found */
+  osv: 'ok' | 'unavailable'
+  vulnerable: Array<{
+    ecosystem: string
+    name: string
+    version: string
+    file: string
+    /** A dependency of a dependency, when the lockfile says */
+    transitive: boolean | null
+    severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown'
+    advisories: Array<{
+      /** The OSV id, such as GHSA-… or RUSTSEC-… */
+      id: string
+      /** Other ids for it, such as a CVE */
+      aliases: Array<string>
+      summary: string
+      severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown'
+      /** The first version that fixes it, when OSV knows */
+      fixed: string | null
+      url: string
+    }>
+  }>
+}
+
+export type DependencyUpdate = {
+  object: 'dependency_update'
+  ecosystem: string
+  name: string
+  /** The pipeline run that carries it, or null when already queued */
+  run: number | null
+  /** Whether a runner labelled t3 exists to take it */
+  agent: boolean
+}
+
 export type Download = {
   object: 'download'
   release: string
@@ -1253,6 +1297,26 @@ export type Landing = {
   verify: 'before' | 'after'
   /** `{wait_checks: [...]}`, `{run_pipeline: name}` or `{webhook: url}`, in order */
   steps: Array<Record<string, unknown>>
+  /** `trust.require` in the policy file: what a change must show on the tree that lands. Absent when it asks for nothing */
+  trust?: {
+    tests?: boolean
+    lint?: boolean
+    typecheck?: boolean
+    coverage?: number
+    proof?:
+      | boolean
+      | Array<
+          | 'tla'
+          | 'dafny'
+          | 'lean'
+          | 'kani'
+          | 'coq'
+          | 'isabelle'
+          | 'fstar'
+          | 'other'
+        >
+    vulnerabilities?: 'high' | 'any'
+  }
 }
 
 export type Limits = {
@@ -3554,6 +3618,26 @@ export interface Operations {
     }
     output: Dashboard
   }
+  /** A repository's dependencies with known advisories (`GET /repos/{owner}/{repo}/dependencies`) */
+  'dependencies.list': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: DependencyReport
+  }
+  /** Have your agent update a dependency (`POST /repos/{owner}/{repo}/dependencies/update`) */
+  'dependencies.update': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        ecosystem: 'npm' | 'crates.io' | 'PyPI' | 'Go' | 'RubyGems'
+        name: string
+      }
+    }
+    output: DependencyUpdate
+  }
   /** Who did what with values (`GET /repos/{owner}/{repo}/env/audit`) */
   'env.audit': {
     input: {
@@ -4018,7 +4102,7 @@ export interface Operations {
       owner: string
       repo: string
       body: {
-        /** An issue or change number, or run:N for a pipeline run */
+        /** An issue or change number, run:N for a pipeline run, or dep:<ecosystem>:<name> to update a dependency */
         subject: string
         to?: 't3'
       }
@@ -5100,6 +5184,7 @@ export interface Operations {
                       | 'fstar'
                       | 'other'
                     >
+                vulnerabilities?: 'high' | 'any'
               }
             }
         >
@@ -7209,6 +7294,28 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'dependencies.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/dependencies',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'dependencies.update': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/dependencies/update',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'env.audit': {
     method: 'GET',
@@ -9951,6 +10058,16 @@ export interface Client extends Core {
       input?: Operations['dashboard.get']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['dashboard.get']['output']>
+  }
+  dependencies: {
+    list: (
+      input: Operations['dependencies.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['dependencies.list']['output']>
+    update: (
+      input: Operations['dependencies.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['dependencies.update']['output']>
   }
   env: {
     audit: (

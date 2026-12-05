@@ -120,15 +120,16 @@ trust:
     proof: [tla, dafny]
 ```
 
-| Key         | Values                       | Meaning                                                                                                           |
-| ----------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tests`     | `true`, `false`              | A `test` check passes on the tree that lands                                                                      |
-| `lint`      | `true`, `false`              | A `lint` check passes                                                                                             |
-| `typecheck` | `true`, `false`              | A `typecheck` check passes                                                                                        |
-| `coverage`  | 0–100                        | A `coverage` check reports at least this percent                                                                  |
-| `proof`     | `true`, or a list of provers | A `proof` check passes: any prover, or one of `tla`, `dafny`, `lean`, `kani`, `coq`, `isabelle`, `fstar`, `other` |
+| Key               | Values                       | Meaning                                                                                                            |
+| ----------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `tests`           | `true`, `false`              | A `test` check passes on the tree that lands                                                                       |
+| `lint`            | `true`, `false`              | A `lint` check passes                                                                                              |
+| `typecheck`       | `true`, `false`              | A `typecheck` check passes                                                                                         |
+| `coverage`        | 0–100                        | A `coverage` check reports at least this percent                                                                   |
+| `proof`           | `true`, or a list of provers | A `proof` check passes: any prover, or one of `tla`, `dafny`, `lean`, `kani`, `coq`, `isabelle`, `fstar`, `other`  |
+| `vulnerabilities` | `high`, `any`                | No dependency in the lockfiles of the tree that lands has an OSV advisory: of high or critical severity, or of any |
 
-Each becomes a requirement (`trust:tests`, `trust:lint`, `trust:typecheck`, `trust:coverage`, `trust:proof`) with a mode and exceptions like any rule. A check says what it is with `kind` when it reports (`POST /repos/{owner}/{repo}/changes/{n}/checks`, with `coverage` for a coverage check and `proof` for a proof); without one, its key and name are read (`eslint` is lint, `tsc` is typecheck, `codecov` is coverage, `apalache` and `kani` are proofs). Proofs run in your pipelines with your prover; cobalt keeps the result and the evidence you upload, and verifies nothing itself.
+Each becomes a requirement (`trust:tests`, `trust:lint`, `trust:typecheck`, `trust:coverage`, `trust:proof`, `trust:vulnerabilities`) with a mode and exceptions like any rule. A check says what it is with `kind` when it reports (`POST /repos/{owner}/{repo}/changes/{n}/checks`, with `coverage` for a coverage check and `proof` for a proof); without one, its key and name are read (`eslint` is lint, `tsc` is typecheck, `codecov` is coverage, `apalache` and `kani` are proofs). Proofs run in your pipelines with your prover; cobalt keeps the result and the evidence you upload, and verifies nothing itself.
 
 ## Protecting the rules
 

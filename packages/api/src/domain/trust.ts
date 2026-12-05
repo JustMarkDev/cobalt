@@ -10,6 +10,7 @@ import {
 import { DomainCode } from './code'
 import type { Resolution, SecretAlertRec } from '../secret-alerts'
 import type { SecretHit } from '../secret-scan'
+import type { DependencyScan } from '../dependency-scan'
 import type { Principal } from '../auth'
 import type { RepoRec, Viewer } from './records'
 
@@ -124,6 +125,16 @@ export abstract class DomainTrust extends DomainCode {
     }
     if (!dry) (repo.secretBypasses ??= []).push(b)
     return presentBypass(`${repo.owner}/${repo.name}`, b)
+  }
+
+  private depScans = new Map<string, DependencyScan>()
+
+  async getDependencyScan(full: string) {
+    return this.depScans.get(this.repoByFull(full).id) ?? null
+  }
+
+  async putDependencyScan(full: string, scan: DependencyScan) {
+    this.depScans.set(this.repoByFull(full).id, scan)
   }
 
   async secretAllowances(full: string, fingerprints: Array<string>) {

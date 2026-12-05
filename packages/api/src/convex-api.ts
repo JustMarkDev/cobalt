@@ -10,6 +10,8 @@ import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
 import { indexPending, indexRepo } from './code-index'
 import { guardPush, scanPush } from './push-protection'
+import { osvClient } from './osv'
+import { repoScan } from './dependency-scan'
 import { StoreGit, invalidateOnPush } from './git'
 import { HttpTransport } from './webhooks'
 import { UploadSigner } from './uploads'
@@ -90,6 +92,8 @@ export function createConvexApi(o: ConvexApiOptions) {
     ),
     mail: mailerFromEnv(),
     github: githubFromEnv(env, o.storeSecret ?? env.CB_SECRETS_KEY),
+    // Advisories from osv.dev; only package names and versions are sent.
+    osv: env.CB_OSV === 'off' ? null : osvClient(),
   } as unknown as Attached
   const providers = providersFromEnv(env, {
     call,
@@ -213,6 +217,11 @@ export function createConvexApi(o: ConvexApiOptions) {
       })
       .catch((err: unknown) =>
         console.error('[secrets] could not scan', repoFull, err),
+      )
+    // The default branch's dependencies, read again when it moves.
+    if (data.ref.startsWith('refs/heads/'))
+      void repoScan(d, repoFull).catch((err: unknown) =>
+        console.error('[deps] could not scan', repoFull, err),
       )
     // The code index follows the default branch (the store checks which
     // branch it reads; another branch's push finds nothing new).

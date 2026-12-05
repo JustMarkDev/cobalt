@@ -173,10 +173,59 @@ export async function handoffPrompt(
   subject: string,
 ): Promise<{ prompt: string; type: string; title: string }> {
   const run = /^run:(\d+)$/.exec(subject)
+  const dep = /^dep:([^:]+):(\S+)$/.exec(subject)
   let prompt: string
   let type: string
   let title = ''
-  if (run) {
+  if (dep) {
+    const [, ecosystem, name] = dep
+    const report = (
+      await api.get(`${repo.path}/dependencies`).catch(() => null)
+    )?.json as
+      | {
+          vulnerable: Array<{
+            ecosystem: string
+            name: string
+            version: string
+            file: string
+            advisories: Array<{
+              id: string
+              summary: string
+              fixed: string | null
+            }>
+          }>
+        }
+      | undefined
+    const found = report?.vulnerable.filter(
+      (v) => v.ecosystem === ecosystem && v.name === name,
+    )
+    const fixed = found
+      ?.flatMap((v) => v.advisories.map((a) => a.fixed))
+      .filter((x): x is string => !!x)
+    type = 'dependency'
+    title = `Update ${name}`
+    prompt = [
+      `In ${repo.slug}, update the ${ecosystem} dependency ${name}${fixed?.length ? ` to ${fixed.at(-1)} or later` : ' to a version with no known advisory'}.`,
+      found?.length
+        ? `It is in ${[...new Set(found.map((v) => `${v.file} (${v.version})`))].join(', ')}, with these advisories:\n${found
+            .flatMap((v) => v.advisories)
+            .map(
+              (a) =>
+                `- ${a.id}: ${a.summary}${a.fixed ? ` (fixed in ${a.fixed})` : ''}`,
+            )
+            .join('\n')}`
+        : '',
+      'Use the package manager so the lockfile and the manifest agree; if it is a dependency of a dependency, update the one that pulls it in, or pin it with the manager\'s override. Run the tests, then open a draft change titled "Update ' +
+        name +
+        '" with cb change create.',
+      `If you have not used cb, run "cb skill" first. Set CB_MODEL to the model you are, so the receipt says so.`,
+      process.env.CB_API
+        ? `Use this cobalt server: CB_API=${process.env.CB_API}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  } else if (run) {
     const p = (
       await api.get(`${repo.path}/pipelines/${run[1]}`).catch(() => null)
     )?.json as

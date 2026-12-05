@@ -14319,6 +14319,234 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/dependencies/update": {
+      "post": {
+        "operationId": "dependencies.update",
+        "summary": "Have your agent update a dependency",
+        "description": "Queues the update for your own agent, a runner labelled `t3`, like a hand-off: it updates the dependency with the package manager, so the lockfile and the manifest agree, runs the tests and opens a draft change. Nothing lands by itself: the change goes through the repository's policy like any other. `agent` says whether such a runner exists; without one the job waits for it.",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ecosystem": {
+                    "type": "string",
+                    "enum": [
+                      "npm",
+                      "crates.io",
+                      "PyPI",
+                      "Go",
+                      "RubyGems"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 214,
+                    "pattern": "^\\S+$"
+                  }
+                },
+                "required": [
+                  "ecosystem",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DependencyUpdate"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/repos/{owner}/{repo}/dependencies": {
+      "get": {
+        "operationId": "dependencies.list",
+        "summary": "A repository's dependencies with known advisories",
+        "description": "Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only package names and versions. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DependencyReport"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/env/{environment}/values": {
       "get": {
         "operationId": "env.values",
@@ -17205,8 +17433,8 @@
                 "properties": {
                   "subject": {
                     "type": "string",
-                    "pattern": "^(#?\\d+|run:\\d+)$",
-                    "description": "An issue or change number, or run:N for a pipeline run"
+                    "pattern": "^(#?\\d+|run:\\d+|dep:(npm|crates\\.io|PyPI|Go|RubyGems):\\S{1,214})$",
+                    "description": "An issue or change number, run:N for a pipeline run, or dep:<ecosystem>:<name> to update a dependency"
                   },
                   "to": {
                     "default": "t3",
@@ -24457,6 +24685,13 @@
                                         ]
                                       }
                                     }
+                                  ]
+                                },
+                                "vulnerabilities": {
+                                  "type": "string",
+                                  "enum": [
+                                    "high",
+                                    "any"
                                   ]
                                 }
                               },
@@ -40437,6 +40672,54 @@
               "additionalProperties": {}
             },
             "description": "`{wait_checks: [...]}`, `{run_pipeline: name}` or `{webhook: url}`, in order"
+          },
+          "trust": {
+            "description": "`trust.require` in the policy file: what a change must show on the tree that lands. Absent when it asks for nothing",
+            "type": "object",
+            "properties": {
+              "tests": {
+                "type": "boolean"
+              },
+              "lint": {
+                "type": "boolean"
+              },
+              "typecheck": {
+                "type": "boolean"
+              },
+              "coverage": {
+                "type": "number"
+              },
+              "proof": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "tla",
+                        "dafny",
+                        "lean",
+                        "kani",
+                        "coq",
+                        "isabelle",
+                        "fstar",
+                        "other"
+                      ]
+                    }
+                  }
+                ]
+              },
+              "vulnerabilities": {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "any"
+                ]
+              }
+            }
           }
         },
         "required": [
@@ -41413,6 +41696,208 @@
           "handle",
           "commits",
           "last_commit_at"
+        ]
+      },
+      "DependencyUpdate": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "dependency_update"
+          },
+          "ecosystem": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pipeline run that carries it, or null when already queued"
+          },
+          "agent": {
+            "type": "boolean",
+            "description": "Whether a runner labelled t3 exists to take it"
+          }
+        },
+        "required": [
+          "object",
+          "ecosystem",
+          "name",
+          "run",
+          "agent"
+        ]
+      },
+      "DependencyReport": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "dependency_report"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sha": {
+            "description": "The commit whose lockfiles were read",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scanned_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "RFC 3339 time, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lockfiles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "dependencies": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Distinct packages and versions"
+          },
+          "osv": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "description": "`unavailable`: nothing is known, which is not nothing found"
+          },
+          "vulnerable": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ecosystem": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "transitive": {
+                  "description": "A dependency of a dependency, when the lockfile says",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "critical",
+                    "high",
+                    "medium",
+                    "low",
+                    "unknown"
+                  ]
+                },
+                "advisories": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "The OSV id, such as GHSA-… or RUSTSEC-…"
+                      },
+                      "aliases": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Other ids for it, such as a CVE"
+                      },
+                      "summary": {
+                        "type": "string"
+                      },
+                      "severity": {
+                        "type": "string",
+                        "enum": [
+                          "critical",
+                          "high",
+                          "medium",
+                          "low",
+                          "unknown"
+                        ]
+                      },
+                      "fixed": {
+                        "description": "The first version that fixes it, when OSV knows",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "aliases",
+                      "summary",
+                      "severity",
+                      "fixed",
+                      "url"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "ecosystem",
+                "name",
+                "version",
+                "file",
+                "transitive",
+                "severity",
+                "advisories"
+              ]
+            }
+          }
+        },
+        "required": [
+          "object",
+          "repo",
+          "branch",
+          "sha",
+          "scanned_at",
+          "lockfiles",
+          "dependencies",
+          "osv",
+          "vulnerable"
         ]
       },
       "EnvValues": {

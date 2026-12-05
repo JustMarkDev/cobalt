@@ -1132,6 +1132,10 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     })
     await call('search.code', 'GET', '/search/code?q=negcache%20lang:rust')
     await call('repos.code_index.get', 'GET', `${R}/code-index`)
+    await call('dependencies.list', 'GET', `${R}/dependencies`)
+    await call('dependencies.update', 'POST', `${R}/dependencies/update`, {
+      body: { ecosystem: 'crates.io', name: 'tokio' },
+    })
     await call('repos.code_index.reindex', 'POST', `${R}/code-index`)
     await call('profile_md.get', 'GET', '/accounts/dana/profile.md')
     await call('achievements.list', 'GET', '/accounts/dana/achievements')
@@ -1501,7 +1505,7 @@ const pages: Array<{
       'The repositories you can see, creating, changing, transferring and importing one, accounts on git providers and what is linked to them, stars, releases and the one-call context for starting work.',
     icon: 'FolderIcon',
     match: (id) =>
-      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners|secret_alerts|secret_bypasses)\./.test(
+      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners|secret_alerts|secret_bypasses|dependencies)\./.test(
         id,
       ),
   },

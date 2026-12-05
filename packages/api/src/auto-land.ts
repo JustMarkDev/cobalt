@@ -1,4 +1,5 @@
 import { secretsRequirement } from './push-protection'
+import { vulnerabilitiesRequirement } from './dependency-scan'
 import { isSensitivePath } from './sensitive'
 import type { DomainPort } from './domain/port'
 
@@ -13,11 +14,21 @@ export async function tryAutoLand(
     if (!ready) return false
     if (await touchesProtected(d, ready.full, ready.base, ready.sha))
       return false
+    // What a store cannot know: the diff's secrets and the lockfiles' advisories.
     const secrets = await secretsRequirement(d, ready.full, {
       base: ready.base,
       sha: ready.sha,
     })
     if (secrets.state === 'fail') return false
+    if (ready.trust?.vulnerabilities) {
+      const v = await vulnerabilitiesRequirement(
+        d,
+        ready.full,
+        { sha: ready.sha, branch: ready.branch },
+        ready.trust.vulnerabilities,
+      )
+      if (v.state !== 'pass') return false
+    }
     return await d.autoLand(owner, name, ref, ready.sha)
   } catch {
     return false

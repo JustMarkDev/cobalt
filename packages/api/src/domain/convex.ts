@@ -1,3 +1,4 @@
+import { depSubject } from '../dependency-scan'
 import { patchSetFilesFromGit } from '../patch-set-files'
 import { handoffPlan, reviewPlan } from '../agent-runs'
 import { isTriggerFile } from '../trigger-file'
@@ -154,7 +155,7 @@ export class ConvexDomain implements DomainPort {
     readonly call: ConvexCall,
     readonly events: EventLog,
     readonly svc: Attached,
-    protected readonly now: () => number = Date.now,
+    readonly now: () => number = Date.now,
   ) {}
 
   protected q<T>(
@@ -437,6 +438,15 @@ export class ConvexDomain implements DomainPort {
     this.m('code:want', { owner, name, dry }, p)
   searchCode: Port['searchCode'] = (q, p, limit) =>
     this.q('code:search', { q: JSON.stringify(q), limit }, p)
+  getDependencyScan: Port['getDependencyScan'] = (full) =>
+    this.q('secretAlerts:dependencyScan', this.splitFull(full), 'system')
+  putDependencyScan: Port['putDependencyScan'] = async (full, scan) => {
+    await this.m(
+      'secretAlerts:putDependencyScan',
+      { ...this.splitFull(full), sha: scan.sha, json: JSON.stringify(scan) },
+      'system',
+    )
+  }
   recordSecretAlerts: Port['recordSecretAlerts'] = (full, hits, at) =>
     this.m(
       'secretAlerts:record',
@@ -2001,8 +2011,10 @@ export class ConvexDomain implements DomainPort {
   ) {
     const full = await this.repoAccess(owner, name, p, 'write')
     const run_ = /^run:(\d+)$/.exec(subject)
+    const dep = depSubject(subject)
     let title = subject
-    if (run_)
+    if (dep) title = `Update ${dep.name} (${dep.ecosystem})`
+    else if (run_)
       title = (
         await this.q<{ title: string }>(
           'pipelines:get',

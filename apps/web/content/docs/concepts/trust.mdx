@@ -14,6 +14,12 @@ A finding is a problem on a line of a change: severity, file, line, and what to 
 
 **AI review.** A runner with the `reviewer` label reviews each new patch set with a local agent (`opencode`, or your `CB_REVIEW_COMMAND`), as a careful engineer and a security reviewer, and posts what it finds with its category and CWE. The finding is signed by the runner and carries how it got there, like any other.
 
+## Dependencies
+
+The lockfiles at the tip of the default branch (`package-lock.json`, `bun.lock`, `pnpm-lock.yaml`, `yarn.lock`, `Cargo.lock`, `go.mod`, `poetry.lock`, pinned `requirements.txt`, `Gemfile.lock`) say which exact versions the repository builds with. Each is looked up in [OSV](https://osv.dev), the open database of advisories, which is sent only package names and versions. **Trust** lists the versions with an advisory, worst first, and the version that fixes each. A server can turn OSV off with `CB_OSV=off`; it then says nothing is known, rather than that nothing was found.
+
+**Update** hands the work to your own agent, a runner labelled `t3`: it updates the dependency with the package manager, so the lockfile and the manifest agree, runs the tests and opens a draft change. Nothing lands by itself. With `vulnerabilities: high` (or `any`) under `trust.require`, a change whose lockfiles carry a vulnerable version cannot land.
+
 ## Secrets
 
 Every push, every edit made in the browser or through the API, and every change's diff is scanned for credentials: cloud and API keys, tokens from GitHub, GitLab, Slack, Stripe, npm, Anthropic, OpenAI and cobalt, and private keys. A finding names the kind of credential, the file and the line, its first four characters and a fingerprint (a sha256 of the value). The value itself is never stored, logged or shown.

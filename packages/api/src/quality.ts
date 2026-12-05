@@ -75,6 +75,11 @@ export type TrustRequire = {
   coverage?: number
   /** A passing proof, by any prover or by one of these. */
   proof?: boolean | Array<ProofTool>
+  /**
+   * No dependency in the lockfiles of the tree that lands with a known
+   * advisory: of high or critical severity, or of any.
+   */
+  vulnerabilities?: 'high' | 'any'
 }
 
 type Check = {
@@ -240,10 +245,14 @@ export function readTrust(
           'require.proof',
           `proof is true, or a list of provers: ${PROOF_TOOLS.join(', ')}.`,
         )
+    } else if (k === 'vulnerabilities') {
+      if (v !== 'high' && v !== 'any')
+        err('require.vulnerabilities', 'vulnerabilities is high or any.')
+      else out.vulnerabilities = v
     } else
       err(
         `require.${k}`,
-        `Unknown key ${k}. Use tests, lint, typecheck, coverage or proof.`,
+        `Unknown key ${k}. Use tests, lint, typecheck, coverage, proof or vulnerabilities.`,
       )
   }
   return out
