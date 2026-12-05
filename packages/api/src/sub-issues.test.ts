@@ -72,7 +72,7 @@ describe('who opens issues', () => {
       title: 'The docs link is broken',
       body: 'It 404s.',
     })
-    expect(plain.status, plain.text).toBe(201)
+    expect(plain.status).toBe(201)
     expect(plain.json.author.handle).toBe('stranger')
     const sorted = await asPerson(h, 'stranger', 'POST', `${R}/issues`, {
       title: 'Another one',

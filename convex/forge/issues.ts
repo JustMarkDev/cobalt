@@ -372,6 +372,7 @@ export const create = mutation({
     const triage = triageRefusal(
       `${repo.owner}/${repo.name}`,
       await canWrite(ctx, repo, p),
+      p,
       args,
     )
     if (triage) fail('forbidden', triage)

@@ -63,6 +63,7 @@ export const presentSubIssues = (total: number, closed: number) =>
 export function triageRefusal(
   repo: string,
   canWrite: boolean,
+  who: { repos?: ReadonlyArray<string> | null; runnerId?: string | null },
   body: {
     labels?: ReadonlyArray<string>
     assignees?: ReadonlyArray<string>
@@ -71,6 +72,10 @@ export function triageRefusal(
   },
 ): string | null {
   if (canWrite) return null
+  // A token kept to some repositories, or a runner's, opens nothing elsewhere.
+  if (who.repos && !who.repos.includes(repo.toLowerCase()))
+    return `This token is limited to ${who.repos.join(', ')}; it cannot open issues in ${repo}.`
+  if (who.runnerId) return `A runner cannot open issues in ${repo}.`
   const set = [
     body.labels?.length ? 'labels' : null,
     body.assignees?.length ? 'assignees' : null,

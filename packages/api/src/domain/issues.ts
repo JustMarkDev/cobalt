@@ -114,6 +114,7 @@ export abstract class DomainIssues extends DomainTeams {
     const triage = triageRefusal(
       `${repo.owner}/${repo.name}`,
       this.canWrite(repo, p),
+      p!,
       body,
     )
     if (triage) throw apiError('forbidden', triage)
