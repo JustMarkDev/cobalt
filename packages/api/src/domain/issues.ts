@@ -10,7 +10,7 @@ import {
   presentMilestone,
 } from '../milestones'
 import type { Fail } from '../milestones'
-import { assertParent } from '../sub-issues'
+import { assertParent, triageRefusal } from '../sub-issues'
 import { assertUnlocked } from '../reactions'
 
 const fail: Fail = (code, detail, more) => {
@@ -109,8 +109,14 @@ export abstract class DomainIssues extends DomainTeams {
     },
     dry: boolean,
   ) {
-    const repo = this.resolve(owner, name, p, 'write')
+    const repo = this.resolve(owner, name, p, 'read')
     this.assertMayContribute(repo, p!, 'issue')
+    const triage = triageRefusal(
+      `${repo.owner}/${repo.name}`,
+      this.canWrite(repo, p),
+      body,
+    )
+    if (triage) throw apiError('forbidden', triage)
     const assignees = body.assignees && this.assignable(repo, body.assignees)
     if (body.milestone) this.openMilestone(repo, body.milestone)
     if (body.parent)

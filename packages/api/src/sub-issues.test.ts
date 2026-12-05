@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { harness } from './testing'
+import { asPerson, harness } from './testing'
 
 const R = '/repos/dana/gitfs'
 
@@ -62,5 +62,32 @@ describe('sub-issues', () => {
     expect(up.json.detail).toContain('has sub-issues')
 
     expect((await set(h, other, 99999)).status).toBe(400)
+  })
+})
+
+describe('who opens issues', () => {
+  test('anyone who can read opens one; only writers sort it', async () => {
+    const h = harness()
+    const plain = await asPerson(h, 'stranger', 'POST', `${R}/issues`, {
+      title: 'The docs link is broken',
+      body: 'It 404s.',
+    })
+    expect(plain.status, plain.text).toBe(201)
+    expect(plain.json.author.handle).toBe('stranger')
+    const sorted = await asPerson(h, 'stranger', 'POST', `${R}/issues`, {
+      title: 'Another one',
+      labels: ['bug'],
+      assignees: ['dana'],
+    })
+    expect(sorted.status).toBe(403)
+    expect(sorted.json.detail).toContain('set labels, assignees')
+    // A private repository it cannot read stays hidden.
+    expect(
+      (
+        await asPerson(h, 'stranger', 'POST', '/repos/dana/notes/issues', {
+          title: 'Hi',
+        })
+      ).status,
+    ).toBe(404)
   })
 })

@@ -55,3 +55,28 @@ export function assertParent(
 
 export const presentSubIssues = (total: number, closed: number) =>
   total ? { total, closed } : null
+
+/**
+ * Anyone who can read a repository opens issues; only those who can write
+ * sort them: labels, assignees, milestone and parent. A refusal, or null.
+ */
+export function triageRefusal(
+  repo: string,
+  canWrite: boolean,
+  body: {
+    labels?: ReadonlyArray<string>
+    assignees?: ReadonlyArray<string>
+    milestone?: number | null
+    parent?: number | null
+  },
+): string | null {
+  if (canWrite) return null
+  const set = [
+    body.labels?.length ? 'labels' : null,
+    body.assignees?.length ? 'assignees' : null,
+    body.milestone ? 'milestone' : null,
+    body.parent ? 'parent' : null,
+  ].filter((x): x is string => x !== null)
+  if (!set.length) return null
+  return `Only people who can write to ${repo} set ${set.join(', ')}. Open the issue without them; a maintainer sorts it.`
+}

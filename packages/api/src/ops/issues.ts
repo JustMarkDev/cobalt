@@ -148,7 +148,7 @@ export const createIssue = defineOp({
   id: 'issues.create',
   summary: 'Open an issue',
   description:
-    'Naturally idempotent: an open issue with the same title is returned instead of a second one. `Cb-Outcome` is created or unchanged.',
+    'Anyone who can read the repository opens issues; `labels`, `assignees`, `milestone` and `parent` need write access. Naturally idempotent: an open issue with the same title is returned instead of a second one. `Cb-Outcome` is created or unchanged.',
   tags: ['issues'],
   method: 'POST',
   path: '/repos/{owner}/{repo}/issues',

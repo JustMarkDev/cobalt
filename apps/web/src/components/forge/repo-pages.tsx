@@ -170,7 +170,11 @@ function IssueList({ repo, milestones }: { repo: Repo; milestones: boolean }) {
         <>
           {composing && (
             <React.Suspense fallback={null}>
-              <NewIssue repo={repo} onClose={() => setComposing(false)} />
+              <NewIssue
+                repo={repo}
+                canWrite={canWrite}
+                onClose={() => setComposing(false)}
+              />
             </React.Suspense>
           )}
           <div
@@ -405,7 +409,15 @@ function IssueRows({
 }
 
 /** A new issue, from a template when the repository has some. */
-function NewIssue({ repo, onClose }: { repo: Repo; onClose: () => void }) {
+function NewIssue({
+  repo,
+  canWrite,
+  onClose,
+}: {
+  repo: Repo
+  canWrite: boolean
+  onClose: () => void
+}) {
   const at = { owner: repo.owner, repo: repo.name }
   const templates = useOp('issues.templates', at).data
   const write = useWrite()
@@ -471,8 +483,12 @@ function NewIssue({ repo, onClose }: { repo: Repo; onClose: () => void }) {
       body: {
         title: draft.title.trim(),
         body: draft.body,
-        ...(draft.labels.length ? { labels: draft.labels } : {}),
-        ...(draft.assignees.length ? { assignees: draft.assignees } : {}),
+        // Labels and assignees are for people who can write; a template's
+        // are left for a maintainer otherwise.
+        ...(canWrite && draft.labels.length ? { labels: draft.labels } : {}),
+        ...(canWrite && draft.assignees.length
+          ? { assignees: draft.assignees }
+          : {}),
       },
     })
     setBusy(false)
@@ -504,7 +520,7 @@ function NewIssue({ repo, onClose }: { repo: Repo; onClose: () => void }) {
           className={cn(field, 'py-2')}
         />
       </label>
-      {(draft.labels.length > 0 || draft.assignees.length > 0) && (
+      {canWrite && (draft.labels.length > 0 || draft.assignees.length > 0) && (
         <p className="text-xs text-muted-foreground">
           {draft.labels.length > 0 && `Labels: ${draft.labels.join(', ')}. `}
           {draft.assignees.length > 0 &&

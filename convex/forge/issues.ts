@@ -3,7 +3,7 @@ import { tally } from '../lib/stats'
 import { v } from 'convex/values'
 import { assertMayContribute } from '../lib/contribute'
 import { newId } from '@cobaltforge/api/ids'
-import { assertParent } from '@cobaltforge/api/sub-issues'
+import { assertParent, triageRefusal } from '@cobaltforge/api/sub-issues'
 import { assertUnlocked } from '@cobaltforge/api/reactions'
 import type { LockRec } from '@cobaltforge/api/reactions'
 import { query } from '../_generated/server'
@@ -367,8 +367,14 @@ export const create = mutation({
       })),
     }
     const p = await signedIn(ctx)
-    const repo = await resolve(ctx, args.owner, args.name, p, 'write')
+    const repo = await resolve(ctx, args.owner, args.name, p, 'read')
     assertMayContribute(repo, p, 'issue')
+    const triage = triageRefusal(
+      `${repo.owner}/${repo.name}`,
+      await canWrite(ctx, repo, p),
+      args,
+    )
+    if (triage) fail('forbidden', triage)
     const assignees =
       args.assignees && (await assignable(ctx, repo, args.assignees))
     if (args.milestone) await openMilestone(ctx, repo, args.milestone)

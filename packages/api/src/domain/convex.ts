@@ -586,6 +586,8 @@ export class ConvexDomain implements DomainPort {
       const full = await this.repoAccess(owner, name, p, 'read')
       const link = await this.svc.providers.store.remoteOfRepo(full)
       if (link?.provider === 'github') {
+        // Who may open it, and set what, is decided here before GitHub hears of it.
+        await this.m('issues:create', { owner, name, ...body, dry: true }, p)
         const same = (
           await this.q<{ items: Array<{ number: number; title: string }> }>(
             'issues:list',
