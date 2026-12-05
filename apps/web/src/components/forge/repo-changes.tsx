@@ -400,6 +400,15 @@ function FindingCard({
         <span className="font-medium">{f.by}</span>
         {f.kind === 'reviewer' && <Chip tone="info">Reviewer</Chip>}
         <Chip tone={sevTone[f.severity]}>{f.severity}</Chip>
+        {f.category && (
+          <Chip tone={f.category === 'security' ? 'danger' : 'muted'}>
+            {f.category}
+          </Chip>
+        )}
+        {f.rule && (
+          <span className="font-mono text-muted-foreground">{f.rule}</span>
+        )}
+        {f.tool && <span className="text-muted-foreground">via {f.tool}</span>}
         <span className="ml-auto font-mono text-muted-foreground">{f.id}</span>
       </div>
       <div className="font-medium">{f.title}</div>

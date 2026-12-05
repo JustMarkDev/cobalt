@@ -518,6 +518,9 @@ export function presentFinding(
     suggestion: f.suggestion ?? null,
     prompt: f.prompt ?? null,
     via: f.via ?? null,
+    category: f.category ?? null,
+    rule: f.rule ?? null,
+    tool: f.tool ?? null,
     created_at: iso(f.created),
   }
 }

@@ -1129,6 +1129,18 @@ export const raiseFinding = mutation({
     body: v.optional(v.string()),
     suggestion: v.optional(suggestion),
     prompt: v.optional(v.string()),
+    category: v.optional(
+      v.union(
+        v.literal('security'),
+        v.literal('correctness'),
+        v.literal('reliability'),
+        v.literal('performance'),
+        v.literal('quality'),
+        v.literal('tests'),
+      ),
+    ),
+    rule: v.optional(v.string()),
+    tool: v.optional(v.string()),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -1195,6 +1207,9 @@ export const raiseFinding = mutation({
       created: at,
       ...(a.suggestion ? { suggestion: a.suggestion } : {}),
       ...(a.prompt ? { prompt: a.prompt } : {}),
+      ...(a.category ? { category: a.category } : {}),
+      ...(a.rule ? { rule: a.rule } : {}),
+      ...(a.tool ? { tool: a.tool } : {}),
       via: await viaOf(ctx),
     }
     c.findings.push(f)

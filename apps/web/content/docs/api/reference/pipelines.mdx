@@ -250,7 +250,7 @@ ratelimit: "write";r=60;t=60
 ```json
 {
   "object": "pipeline_run",
-  "id": "pip_01m6tq6r8007sm8a2t",
+  "id": "pip_01m6tq6r806s18p7kt",
   "number": 1844,
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1844",
   "html_url": "https://cobaltforge.dev/dana/gitfs/pipelines?n=1844",
@@ -1168,7 +1168,7 @@ ratelimit: "write";r=63;t=60
 ```json
 {
   "object": "pipeline_run",
-  "id": "pip_01m6tq6r80vtt46sff",
+  "id": "pip_01m6tq6r80tbap36zh",
   "number": 1843,
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843",
   "html_url": "https://cobaltforge.dev/dana/gitfs/pipelines?n=1843",
@@ -1414,7 +1414,7 @@ curl "https://api.cobaltforge.dev/v1/runners" \
 
 ```http
 HTTP/1.1 200
-etag: W/"SzzQtsdTX4WjHKP7"
+etag: W/"BrapuUO3M6yTr7lm"
 ratelimit: "read";r=1136;t=60
 ```
 
@@ -1424,7 +1424,7 @@ ratelimit: "read";r=1136;t=60
   "data": [
     {
       "object": "runner",
-      "id": "rnr_01m6tq6r809qd3c51t",
+      "id": "rnr_01m6tq6r80bv0f7t2k",
       "name": "mac-mini",
       "account": "dana",
       "kind": "self-hosted",
@@ -1438,8 +1438,8 @@ ratelimit: "read";r=1136;t=60
       "created_at": "2026-11-07T10:00:00.000Z",
       "created_by": "dana",
       "secret": null,
-      "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t",
-      "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r809qd3c51t"
+      "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+      "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
     }
   ],
   "has_more": false,
@@ -1497,14 +1497,14 @@ curl -X POST "https://api.cobaltforge.dev/v1/runners" \
 
 ```http
 HTTP/1.1 201
-location: https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t
+location: https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k
 ratelimit: "write";r=52;t=60
 ```
 
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r809qd3c51t",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1518,8 +1518,8 @@ ratelimit: "write";r=52;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": "cbr_…",
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t",
-  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r809qd3c51t"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1559,7 +1559,7 @@ Disables it and revokes its token in the same write: its next request is refused
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -1571,7 +1571,7 @@ ratelimit: "write";r=46;t=60
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r809qd3c51t",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1585,8 +1585,8 @@ ratelimit: "write";r=46;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t",
-  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r809qd3c51t"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1617,20 +1617,20 @@ ratelimit: "write";r=46;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t" \
+curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"e6jYwMH8NfvtN0n5"
+etag: W/"h20Fguu-meNn4cCE"
 ratelimit: "read";r=1135;t=60
 ```
 
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r809qd3c51t",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1644,8 +1644,8 @@ ratelimit: "read";r=1135;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t",
-  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r809qd3c51t"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1694,7 +1694,7 @@ Its name, labels, repositories or concurrency. Its token follows the repositorie
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"labels":["macos","arm64","xcode-16","xcode-15"]}'
@@ -1708,7 +1708,7 @@ ratelimit: "write";r=51;t=60
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r809qd3c51t",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1722,8 +1722,8 @@ ratelimit: "write";r=51;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t",
-  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r809qd3c51t"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1756,7 +1756,7 @@ Running or waiting. Readable by the runner itself and by members of its account.
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t/jobs" \
+curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k/jobs" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -1841,7 +1841,7 @@ ratelimit: "write";r=49;t=60
   ],
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1837/jobs/2",
   "runs_on": [],
-  "runner_id": "rnr_01m6tq6r809qd3c51t",
+  "runner_id": "rnr_01m6tq6r80bv0f7t2k",
   "lease_expires_at": "2026-11-07T10:15:00.000Z"
 }
 ```
@@ -1881,7 +1881,7 @@ ratelimit: "write";r=50;t=60
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r809qd3c51t",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1895,8 +1895,8 @@ ratelimit: "write";r=50;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r809qd3c51t",
-  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r809qd3c51t"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -2001,7 +2001,7 @@ ratelimit: "write";r=48;t=60
       "status": "running",
       "duration_ms": 0,
       "runs_on": [],
-      "runner_id": "rnr_01m6tq6r809qd3c51t",
+      "runner_id": "rnr_01m6tq6r80bv0f7t2k",
       "lease_expires_at": "2026-11-07T10:15:00.000Z",
       "waiting_for_labels": null,
       "wait": null,
@@ -2134,7 +2134,7 @@ ratelimit: "write";r=47;t=60
       "status": "waiting",
       "duration_ms": 0,
       "runs_on": [],
-      "runner_id": "rnr_01m6tq6r809qd3c51t",
+      "runner_id": "rnr_01m6tq6r80bv0f7t2k",
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": {

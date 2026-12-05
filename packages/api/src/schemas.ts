@@ -1,3 +1,4 @@
+import { CATEGORIES } from './sarif'
 import { z } from 'zod'
 import { securityActions, sshKeyTypes } from './ssh-keys'
 import { LOCK_REASONS, REACTIONS } from './reactions'
@@ -317,7 +318,38 @@ export const Finding = named(
       .nullable()
       .describe('The same fix as instructions for an agent'),
     via: Via.nullable().describe('How it got here; null for old records'),
+    category: z
+      .enum(CATEGORIES)
+      .nullable()
+      .describe(
+        'What kind of problem; null when whoever raised it did not say',
+      ),
+    rule: z
+      .string()
+      .nullable()
+      .describe("The scanner's rule, or a CWE such as CWE-89"),
+    tool: z
+      .string()
+      .nullable()
+      .describe('The scanner or reviewer that raised it'),
     created_at: ts,
+  }),
+)
+
+export const SarifImport = named(
+  'SarifImport',
+  obj({
+    object: z.literal('sarif_import'),
+    raised: z.array(Finding),
+    skipped: z
+      .array(
+        obj({
+          file: z.string().nullable(),
+          line: z.number().int().nullable(),
+          reason: z.string(),
+        }),
+      )
+      .describe('Results that did not become findings, and why'),
   }),
 )
 

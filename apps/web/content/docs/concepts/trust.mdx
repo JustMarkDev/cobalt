@@ -6,6 +6,14 @@ description: 'What stands behind the code: secrets kept out, and what a change m
 
 Open **Trust** on any repository to see it in one place.
 
+## Findings from scanners and reviewers
+
+A finding is a problem on a line of a change: severity, file, line, and what to do. Whoever raised it may say what kind it is (`security`, `correctness`, `reliability`, `performance`, `quality`, `tests`), which rule or CWE it breaks, and which tool raised it. An open `high` finding holds the change back, whoever raised it.
+
+**Scanners plug in.** Run any scanner that writes SARIF (CodeQL, Semgrep, Bandit, gosec, ESLint, Trivy…) in a pipeline and send its output to `POST /v1/repos/{owner}/{repo}/changes/{number}/findings/sarif`. Each result on a file the change touches becomes a finding, with the tool and the rule, a severity from the rule's `security-severity` or the result's level, and the scanner's fix as a prompt for an agent. Results already open are not raised twice. There is no scanning engine of ours.
+
+**AI review.** A runner with the `reviewer` label reviews each new patch set with a local agent (`opencode`, or your `CB_REVIEW_COMMAND`), as a careful engineer and a security reviewer, and posts what it finds with its category and CWE. The finding is signed by the runner and carries how it got there, like any other.
+
 ## Secrets
 
 Every push, every edit made in the browser or through the API, and every change's diff is scanned for credentials: cloud and API keys, tokens from GitHub, GitLab, Slack, Stripe, npm, Anthropic, OpenAI and cobalt, and private keys. A finding names the kind of credential, the file and the line, its first four characters and a fingerprint (a sha256 of the value). The value itself is never stored, logged or shown.

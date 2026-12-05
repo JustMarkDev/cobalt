@@ -24,6 +24,11 @@ export type Finding = {
   fixedIn?: string
   suggestion?: Suggestion
   prompt?: string
+  /** What kind of problem, when whoever raised it said. */
+  category?: string
+  /** The rule or CWE, and the scanner or reviewer, when known. */
+  rule?: string
+  tool?: string
 }
 
 export type ChangeItem = {

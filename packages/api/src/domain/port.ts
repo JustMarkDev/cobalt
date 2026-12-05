@@ -10,6 +10,7 @@ import type { WatchLevel } from '../watching'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
 import type { Planned } from '../actions'
+import type { FindingCategory } from '../sarif'
 import type { SecretHit } from '../secret-scan'
 import type {
   Resolution,
@@ -1621,6 +1622,9 @@ export interface DomainPort {
         lines: Array<string>
       }
       prompt?: string
+      category?: FindingCategory
+      rule?: string
+      tool?: string
     },
     dry: Dry,
   ) => Promise<Out<typeof S.Finding>>

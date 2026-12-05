@@ -537,6 +537,50 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       },
       headers: { 'idempotency-key': '2f7a9c1e-4b3d-4e8a-9f6b-1c0d5e7a3b28' },
     })
+    await call(
+      'findings.import_sarif',
+      'POST',
+      `${R}/changes/216/findings/sarif?dry_run=true`,
+      {
+        token: t.hollis,
+        body: {
+          sarif: {
+            version: '2.1.0',
+            runs: [
+              {
+                tool: {
+                  driver: {
+                    name: 'semgrep',
+                    rules: [
+                      {
+                        id: 'rust.unbounded-cache',
+                        shortDescription: { text: 'A cache with no bound' },
+                        properties: { tags: ['security', 'CWE-770'] },
+                      },
+                    ],
+                  },
+                },
+                results: [
+                  {
+                    ruleId: 'rust.unbounded-cache',
+                    level: 'warning',
+                    message: { text: 'NegCache grows with every missing ref.' },
+                    locations: [
+                      {
+                        physicalLocation: {
+                          artifactLocation: { uri: 'src/refs.rs' },
+                          region: { startLine: 3 },
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    )
 
     await call('repos.create', 'POST', '/repos', {
       body: { name: 'notes2', description: 'Scratch', visibility: 'private' },

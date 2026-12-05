@@ -1,3 +1,4 @@
+import type { FindingCategory } from '../sarif'
 import type { SecretAlertRec, SecretBypassRec } from '../secret-alerts'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockRec } from '../reactions'
@@ -132,6 +133,12 @@ export type FindingRec = {
   suggestion?: SuggestionRec
   prompt?: string
   via?: ViaRec
+  /** What kind of problem, by whoever raised it. */
+  category?: FindingCategory
+  /** The scanner's rule or a CWE, such as CWE-89. */
+  rule?: string
+  /** The tool that raised it, such as semgrep or an AI reviewer. */
+  tool?: string
 }
 export type CheckRec = {
   id: string

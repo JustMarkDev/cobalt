@@ -1,4 +1,5 @@
 import { settleRunsOn } from '../runs-on'
+import { CATEGORIES, readSarif } from '../sarif'
 import { assertChangeHasNoSecrets } from '../push-protection'
 import { tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
@@ -688,6 +689,111 @@ export const listFindings = defineOp({
     }),
 })
 
+export const importSarif = defineOp({
+  ...write,
+  id: 'findings.import_sarif',
+  summary: "Turn a scanner's SARIF into findings",
+  description:
+    'Any scanner that writes SARIF 2.1.0 (CodeQL, Semgrep, Bandit, gosec, ESLint, Trivy and more), run in a pipeline or anywhere: each result in a file the change touches becomes a finding on its newest patch set, with the tool, the rule (a CWE when the rule names one), a severity (`security-severity` 7 and up, or level `error`, is high; 4 and up, or `warning`, medium; the rest low) and the fix the scanner describes as a prompt. Security rules get the category `security`. A result already open on the same file, line and rule is not raised again. An open high finding holds the change back, like any other. At most 200 results.',
+  tags: ['changes'],
+  method: 'POST',
+  path: '/repos/{owner}/{repo}/changes/{number}/findings/sarif',
+  params: changeParams,
+  scopes: ['pulls:comment'],
+  idempotent: false,
+  body: z.strictObject({
+    sarif: z
+      .record(z.string(), z.unknown())
+      .describe('The SARIF log, as the scanner wrote it'),
+  }),
+  response: S.SarifImport,
+  status: 201,
+  errors: [
+    'not_found',
+    'forbidden',
+    'invalid_state',
+    'invalid_request',
+    'moved',
+  ],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const out = yield* run(async (d) => {
+        const { owner, repo, number } = ctx.params
+        const scan = readSarif(ctx.body.sarif)
+        const skipped = scan.skipped.map((reason) => ({
+          file: null as string | null,
+          line: null as number | null,
+          reason,
+        }))
+        const open = (
+          await d.listFindings(owner, repo, number, ctx.principal, 'open')
+        ).map((f) => `${f.file}\u0000${f.line}\u0000${f.rule ?? f.title}`)
+        const seen = new Set(open)
+        const raised = []
+        for (const f of scan.findings.slice(0, 200)) {
+          const key = `${f.file}\u0000${f.line}\u0000${f.rule ?? f.title}`
+          if (seen.has(key)) {
+            skipped.push({
+              file: f.file,
+              line: f.line,
+              reason: 'Already open.',
+            })
+            continue
+          }
+          try {
+            raised.push(
+              await d.raiseFinding(
+                owner,
+                repo,
+                number,
+                ctx.principal,
+                {
+                  severity: f.severity,
+                  file: f.file,
+                  line: f.line,
+                  title: f.title,
+                  body: f.body,
+                  ...(f.prompt ? { prompt: f.prompt } : {}),
+                  category: f.category,
+                  ...(f.rule ? { rule: f.rule } : {}),
+                  tool: f.tool,
+                },
+                ctx.dryRun,
+              ),
+            )
+            seen.add(key)
+          } catch (e) {
+            const code = (e as { code?: string }).code
+            if (code !== 'invalid_request') throw e
+            skipped.push({
+              file: f.file,
+              line: f.line,
+              reason: 'Not a file this change touches.',
+            })
+          }
+        }
+        return {
+          object: 'sarif_import' as const,
+          raised,
+          skipped: [
+            ...skipped,
+            ...(scan.findings.length > 200
+              ? [
+                  {
+                    file: null,
+                    line: null,
+                    reason: `${scan.findings.length - 200} more results were not read: at most 200.`,
+                  },
+                ]
+              : []),
+          ],
+        }
+      })
+      return reply(out, { status: ctx.dryRun ? 200 : 201 })
+    }),
+})
+
 const findingParams = changeParams.extend({
   finding: z
     .string()
@@ -721,6 +827,9 @@ export const raiseFinding = defineOp({
       })
       .optional(),
     prompt: z.string().max(10000).optional(),
+    category: z.enum(CATEGORIES).optional(),
+    rule: z.string().trim().min(1).max(200).optional(),
+    tool: z.string().trim().min(1).max(100).optional(),
   }),
   response: S.Finding,
   status: 201,
@@ -1494,6 +1603,7 @@ export const changeOps = [
   deleteReviewComment,
   listFindings,
   raiseFinding,
+  importSarif,
   resolveFinding,
   dismissFinding,
   listChecks,

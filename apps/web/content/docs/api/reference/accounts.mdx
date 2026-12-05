@@ -833,14 +833,14 @@ ratelimit: "read";r=1121;t=60
   "data": [
     {
       "object": "invitation",
-      "id": "inv_01m6tq6r80zczpybaf",
+      "id": "inv_01m6tq6r80aq5p0afp",
       "account": "harbor-tools",
       "email": "yuki@example.com",
       "role": "member",
       "invited_by": "dana",
       "created_at": "2026-11-07T10:00:00.000Z",
       "expires_at": "2026-11-14T10:00:00.000Z",
-      "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80zczpybaf"
+      "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80aq5p0afp"
     }
   ],
   "has_more": false,
@@ -906,14 +906,14 @@ ratelimit: "write";r=26;t=60
 ```json
 {
   "object": "invitation",
-  "id": "inv_01m6tq6r80zczpybaf",
+  "id": "inv_01m6tq6r80aq5p0afp",
   "account": "harbor-tools",
   "email": "yuki@example.com",
   "role": "member",
   "invited_by": "dana",
   "created_at": "2026-11-07T10:00:00.000Z",
   "expires_at": "2026-11-14T10:00:00.000Z",
-  "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80zczpybaf"
+  "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80aq5p0afp"
 }
 ```
 
@@ -954,7 +954,7 @@ Owners and admins only. Its link stops working. Revoking one that is gone change
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80zczpybaf" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80aq5p0afp" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -998,7 +998,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/keys" \
 
 ```http
 HTTP/1.1 200
-etag: W/"Av8UhuqEnsFBl0sj"
+etag: W/"9quPskSCmpIxPZ67"
 ratelimit: "read";r=1198;t=60
 ```
 
@@ -1008,7 +1008,7 @@ ratelimit: "read";r=1198;t=60
   "data": [
     {
       "object": "public_key",
-      "id": "ssh_01m6tq6r80mmxdng8p",
+      "id": "ssh_01m6tq6r80fef4p8av",
       "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD",
       "type": "ssh-ed25519",
       "fingerprint": "SHA256:V/RurFYMWXEhSeTqOni6Knlx+8DivqG72f7G7Gm8lDE"
@@ -1708,7 +1708,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/northwind/teams" \
 
 ```http
 HTTP/1.1 200
-etag: W/"5fhbEqbL3wEXTcPm"
+etag: W/"x5XFpLQEDXEeFePL"
 ratelimit: "read";r=1120;t=60
 ```
 
@@ -1718,7 +1718,7 @@ ratelimit: "read";r=1120;t=60
   "data": [
     {
       "object": "team",
-      "id": "tem_01m6tq6r806q426yh6",
+      "id": "tem_01m6tq6r80w6z6r5br",
       "org": "northwind",
       "slug": "support",
       "name": "Support",
@@ -1796,7 +1796,7 @@ ratelimit: "write";r=22;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r806q426yh6",
+  "id": "tem_01m6tq6r80w6z6r5br",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1892,14 +1892,14 @@ curl "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support" \
 
 ```http
 HTTP/1.1 200
-etag: W/"tem_01m6tq6r806q426yh6.1-IdiBhiRqyEgMjrlC"
+etag: W/"tem_01m6tq6r80w6z6r5br.1-IdiBhiRqyEgMjrlC"
 ratelimit: "read";r=1119;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r806q426yh6",
+  "id": "tem_01m6tq6r80w6z6r5br",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1971,7 +1971,7 @@ ratelimit: "write";r=21;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r806q426yh6",
+  "id": "tem_01m6tq6r80w6z6r5br",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2080,7 +2080,7 @@ ratelimit: "write";r=20;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r806q426yh6",
+  "id": "tem_01m6tq6r80w6z6r5br",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2199,7 +2199,7 @@ ratelimit: "write";r=19;t=60
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r806q426yh6",
+  "id": "tem_01m6tq6r80w6z6r5br",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2508,12 +2508,12 @@ Send the token from the link in the email. You join with the role the invitation
 curl -X POST "https://api.cobaltforge.dev/v1/invitations/accept" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"token":"cbi_SdMMrMVbTzN8-gKws83VrtISVsC0lD0c"}'
+  -d '{"token":"cbi_0hJWwLSUPRw_rD-2_uvKjyMVwZ-6x3Rh"}'
 ```
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=117;t=60
+ratelimit: "write";r=116;t=60
 ```
 
 ```json
@@ -3231,7 +3231,7 @@ curl "https://api.cobaltforge.dev/v1/user/keys" \
 
 ```http
 HTTP/1.1 200
-etag: W/"YR2e_OmYcZAH1Zzo"
+etag: W/"WNVSUqd0nc9OANH9"
 ratelimit: "read";r=1199;t=60
 ```
 
@@ -3241,7 +3241,7 @@ ratelimit: "read";r=1199;t=60
   "data": [
     {
       "object": "ssh_key",
-      "id": "ssh_01m6tq6r80mmxdng8p",
+      "id": "ssh_01m6tq6r80fef4p8av",
       "title": "Laptop",
       "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD",
       "type": "ssh-ed25519",
@@ -3305,7 +3305,7 @@ ratelimit: "write";r=118;t=60
 ```json
 {
   "object": "ssh_key",
-  "id": "ssh_01m6tq6r80mmxdng8p",
+  "id": "ssh_01m6tq6r80fef4p8av",
   "title": "Laptop",
   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD",
   "type": "ssh-ed25519",
@@ -3348,7 +3348,7 @@ ratelimit: "write";r=118;t=60
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/user/keys/ssh_01m6tq6r80mmxdng8p" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/user/keys/ssh_01m6tq6r80fef4p8av" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -3493,7 +3493,7 @@ curl "https://api.cobaltforge.dev/v1/user/security-log?limit=5" \
 
 ```http
 HTTP/1.1 200
-etag: W/"27bugerOZ_7XfnaM"
+etag: W/"ukrcT37QVryltp_d"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -3503,7 +3503,7 @@ ratelimit: "read";r=1197;t=60
   "data": [
     {
       "object": "security_event",
-      "id": "sec_01m6tq6r80jbqbecmk",
+      "id": "sec_01m6tq6r809hjgpjyc",
       "action": "ssh_key_removed",
       "at": "2026-11-07T10:00:00.000Z",
       "ip": null,
@@ -3512,7 +3512,7 @@ ratelimit: "read";r=1197;t=60
     },
     {
       "object": "security_event",
-      "id": "sec_01m6tq6r80mf5yqf2n",
+      "id": "sec_01m6tq6r80dzca46cf",
       "action": "ssh_key_added",
       "at": "2026-11-07T10:00:00.000Z",
       "ip": null,

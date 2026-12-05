@@ -1328,6 +1328,9 @@ export abstract class DomainChanges extends DomainIssues {
       body?: string
       suggestion?: FindingRec['suggestion']
       prompt?: string
+      category?: FindingRec['category']
+      rule?: string
+      tool?: string
     },
     dry: boolean,
   ) {
@@ -1374,6 +1377,9 @@ export abstract class DomainChanges extends DomainIssues {
       created: at,
       ...(body.suggestion ? { suggestion: body.suggestion } : {}),
       ...(body.prompt ? { prompt: body.prompt } : {}),
+      ...(body.category ? { category: body.category } : {}),
+      ...(body.rule ? { rule: body.rule } : {}),
+      ...(body.tool ? { tool: body.tool } : {}),
       via: this.viaOf(p!),
     }
     if (!dry) {

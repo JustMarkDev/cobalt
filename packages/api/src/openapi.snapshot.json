@@ -9729,6 +9729,146 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/changes/{number}/findings/sarif": {
+      "post": {
+        "operationId": "findings.import_sarif",
+        "summary": "Turn a scanner's SARIF into findings",
+        "description": "Any scanner that writes SARIF 2.1.0 (CodeQL, Semgrep, Bandit, gosec, ESLint, Trivy and more), run in a pipeline or anywhere: each result in a file the change touches becomes a finding on its newest patch set, with the tool, the rule (a CWE when the rule names one), a severity (`security-severity` 7 and up, or level `error`, is high; 4 and up, or `warning`, medium; the rest low) and the fix the scanner describes as a prompt. Security rules get the category `security`. A result already open on the same file, line and rule is not raised again. An open high finding holds the change back, like any other. At most 200 results.",
+        "tags": [
+          "changes"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The change number, or its `chg_` id"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sarif": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {},
+                    "description": "The SARIF log, as the scanner wrote it"
+                  }
+                },
+                "required": [
+                  "sarif"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SarifImport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "pulls:comment"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "pulls:comment"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "moved",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/changes/{number}/findings": {
       "get": {
         "operationId": "findings.list",
@@ -10000,6 +10140,27 @@
                   "prompt": {
                     "type": "string",
                     "maxLength": 10000
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "security",
+                      "correctness",
+                      "reliability",
+                      "performance",
+                      "quality",
+                      "tests"
+                    ]
+                  },
+                  "rule": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "tool": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
                   }
                 },
                 "required": [
@@ -39227,6 +39388,39 @@
             ],
             "description": "How it got here; null for old records"
           },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "security",
+                  "correctness",
+                  "reliability",
+                  "performance",
+                  "quality",
+                  "tests"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What kind of problem; null when whoever raised it did not say"
+          },
+          "rule": {
+            "description": "The scanner's rule, or a CWE such as CWE-89",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tool": {
+            "description": "The scanner or reviewer that raised it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string",
             "description": "RFC 3339 time, UTC"
@@ -39249,6 +39443,9 @@
           "suggestion",
           "prompt",
           "via",
+          "category",
+          "rule",
+          "tool",
           "created_at"
         ]
       },
@@ -39709,6 +39906,61 @@
           "upload",
           "created_by",
           "created_at"
+        ]
+      },
+      "SarifImport": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "sarif_import"
+          },
+          "raised": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "file": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "line": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "file",
+                "line",
+                "reason"
+              ]
+            },
+            "description": "Results that did not become findings, and why"
+          }
+        },
+        "required": [
+          "object",
+          "raised",
+          "skipped"
         ]
       },
       "ChangeGuide": {

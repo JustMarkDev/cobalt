@@ -740,6 +740,19 @@ export type Finding = {
   prompt: string | null
   /** How it got here; null for old records */
   via: Via | null
+  /** What kind of problem; null when whoever raised it did not say */
+  category:
+    | 'security'
+    | 'correctness'
+    | 'reliability'
+    | 'performance'
+    | 'quality'
+    | 'tests'
+    | null
+  /** The scanner's rule, or a CWE such as CWE-89 */
+  rule: string | null
+  /** The scanner or reviewer that raised it */
+  tool: string | null
   /** RFC 3339 time, UTC */
   created_at: string
 }
@@ -2362,6 +2375,17 @@ export type RunnerJob = {
   url: string
 }
 
+export type SarifImport = {
+  object: 'sarif_import'
+  raised: Array<Finding>
+  /** Results that did not become findings, and why */
+  skipped: Array<{
+    file: string | null
+    line: number | null
+    reason: string
+  }>
+}
+
 export type SearchResult = {
   object: 'search_result'
   type: 'change' | 'issue' | 'repo'
@@ -3641,6 +3665,15 @@ export interface Operations {
           lines: Array<string>
         }
         prompt?: string
+        category?:
+          | 'security'
+          | 'correctness'
+          | 'reliability'
+          | 'performance'
+          | 'quality'
+          | 'tests'
+        rule?: string
+        tool?: string
       }
     }
     output: Finding
@@ -3657,6 +3690,19 @@ export interface Operations {
       }
     }
     output: Finding
+  }
+  /** Turn a scanner's SARIF into findings (`POST /repos/{owner}/{repo}/changes/{number}/findings/sarif`) */
+  'findings.import_sarif': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** The SARIF log, as the scanner wrote it */
+        sarif: Record<string, unknown>
+      }
+    }
+    output: SarifImport
   }
   /** Findings left by reviewers (`GET /repos/{owner}/{repo}/changes/{number}/findings`) */
   'findings.list': {
@@ -7211,6 +7257,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'findings.import_sarif': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/findings/sarif',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
   'findings.list': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/changes/{number}/findings',
@@ -9874,6 +9931,10 @@ export interface Client extends Core {
       input: Operations['findings.dismiss']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['findings.dismiss']['output']>
+    import_sarif: (
+      input: Operations['findings.import_sarif']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['findings.import_sarif']['output']>
     list: (
       input: Operations['findings.list']['input'],
       options?: RequestOptions,

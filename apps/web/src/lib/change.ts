@@ -90,6 +90,9 @@ export function toFinding(f: ApiFinding, humans: Set<string>): Finding {
         }
       : undefined,
     prompt: f.prompt ?? undefined,
+    category: f.category ?? undefined,
+    rule: f.rule ?? undefined,
+    tool: f.tool ?? undefined,
   }
 }
 
