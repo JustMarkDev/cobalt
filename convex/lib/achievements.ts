@@ -86,6 +86,7 @@ export async function noteChange(
   repo: Doc<'repos'>,
   c: ChangeLike,
 ) {
+  if (c.state !== 'landed' && c.reviews.length === 0) return
   const facts = factsOfChange(c, {
     key: repo.key,
     owner: await personOwner(ctx, repo),

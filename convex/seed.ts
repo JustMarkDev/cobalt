@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { internalMutation, mutation } from './_generated/server'
-import { backfillAll } from './forge/achievements'
+import { noteChange } from './lib/achievements'
 import { system } from './lib/actor'
 import { out } from './lib/errors'
 import type { World } from '@cobaltforge/api/world'
@@ -127,6 +127,8 @@ export async function load(ctx: MutationCtx, w: World) {
       rec.evidence ??= []
       rec.comments ??= []
       await insertChange(ctx, repoDoc, rec)
+      // Badges come from facts: note what this change shows as it arrives.
+      await noteChange(ctx, repoDoc, rec)
     }
     for (const json of releases)
       await insertRelease(ctx, id, JSON.parse(json) as Release)
@@ -278,8 +280,6 @@ export async function load(ctx: MutationCtx, w: World) {
       repos: t.repos ? t.repos.map((n) => refs.get(n) ?? `n:${n}`) : null,
     })
   for (const a of w.authorizations) await ctx.db.insert('authorizations', a)
-  // Badges come from facts: read them off what was just loaded.
-  await backfillAll(ctx)
 }
 
 export const loadWorld = internalMutation({
