@@ -127,6 +127,17 @@ export abstract class DomainTrust extends DomainCode {
     return presentBypass(`${repo.owner}/${repo.name}`, b)
   }
 
+  async sshKeyOwner(fingerprint: string) {
+    for (const [handle, keys] of this.sshKeys)
+      if (keys.some((k) => k.fingerprint === fingerprint)) return handle
+    return null
+  }
+
+  async markSignedLanding(full: string, number: number) {
+    const c = this.repoByFull(full).changes.get(number)
+    if (c) c.signed = true
+  }
+
   private depScans = new Map<string, DependencyScan>()
 
   async getDependencyScan(full: string) {

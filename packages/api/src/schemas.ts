@@ -1190,6 +1190,7 @@ export const Landing = named(
       coverage: z.number().optional(),
       proof: z.union([z.boolean(), z.array(z.enum(PROOF_TOOLS))]).optional(),
       vulnerabilities: z.enum(['high', 'any']).optional(),
+      signed: z.boolean().optional(),
     })
       .optional()
       .describe(
@@ -2703,6 +2704,30 @@ export const GitCommit = named(
       .enum(['pass', 'fail'])
       .nullable()
       .describe('Whether the checks on it passed, when any ran'),
+    verification: obj({
+      state: z.enum(['verified', 'unverified', 'unsigned']),
+      reason: z
+        .enum([
+          'gpg_not_checked',
+          'malformed',
+          'bad_signature',
+          'unknown_key',
+          'unsupported_key',
+        ])
+        .nullable(),
+      signer: z
+        .string()
+        .nullable()
+        .describe('The account whose SSH key signed it'),
+      fingerprint: z
+        .string()
+        .nullable()
+        .describe("The signing key's SHA256 fingerprint"),
+    })
+      .optional()
+      .describe(
+        'On one commit read by itself: its SSH signature checked against the keys accounts here added. Not in lists',
+      ),
   }),
 )
 

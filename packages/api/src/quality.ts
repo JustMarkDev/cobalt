@@ -80,6 +80,8 @@ export type TrustRequire = {
    * advisory: of high or critical severity, or of any.
    */
   vulnerabilities?: 'high' | 'any'
+  /** Every commit of the change signed with an SSH key an account here added. */
+  signed?: boolean
 }
 
 type Check = {
@@ -225,7 +227,7 @@ export function readTrust(
   }
   const out: TrustRequire = {}
   for (const [k, v] of Object.entries(r as Record<string, unknown>)) {
-    if (k === 'tests' || k === 'lint' || k === 'typecheck') {
+    if (k === 'tests' || k === 'lint' || k === 'typecheck' || k === 'signed') {
       if (typeof v !== 'boolean') err(`require.${k}`, `${k} is true or false.`)
       else out[k] = v
     } else if (k === 'coverage') {
@@ -252,7 +254,7 @@ export function readTrust(
     } else
       err(
         `require.${k}`,
-        `Unknown key ${k}. Use tests, lint, typecheck, coverage, proof or vulnerabilities.`,
+        `Unknown key ${k}. Use tests, lint, typecheck, coverage, proof, vulnerabilities or signed.`,
       )
   }
   return out

@@ -29,9 +29,7 @@ export const BADGES = [
   {
     id: 'verified',
     title: 'Verified',
-    how: 'Landed a change whose commits carry a verified signature.',
-    // Signatures are not checked yet, so nobody can earn it: not shown.
-    waits: true,
+    how: 'Landed a change whose commits are all signed with their SSH key.',
   },
   {
     id: 'agent_assisted',
@@ -90,6 +88,8 @@ export type ChangeLike = {
   landed: number | null
   author: { handle: string }
   headRepo?: string
+  /** Landed with every commit signed by a known key. */
+  signed?: boolean
   stackId: string | null
   patchSets: ReadonlyArray<{ via?: { model?: string | null } | null }>
   reviews: ReadonlyArray<{
@@ -123,8 +123,7 @@ export function factsOfChange(
       agent: !!c.patchSets.at(-1)?.via?.model,
       fromFork: !!c.headRepo,
       stack: c.stackId,
-      // Commit signatures are not checked yet; nothing is claimed.
-      verified: false,
+      verified: !!c.signed,
     })
     if (repo.owner)
       out.push({

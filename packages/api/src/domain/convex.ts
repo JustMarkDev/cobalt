@@ -438,6 +438,15 @@ export class ConvexDomain implements DomainPort {
     this.m('code:want', { owner, name, dry }, p)
   searchCode: Port['searchCode'] = (q, p, limit) =>
     this.q('code:search', { q: JSON.stringify(q), limit }, p)
+  sshKeyOwner: Port['sshKeyOwner'] = (fingerprint) =>
+    this.q('security:keyOwner', { fingerprint }, 'system')
+  markSignedLanding: Port['markSignedLanding'] = async (full, number) => {
+    await this.m(
+      'changes:markSigned',
+      { ...this.splitFull(full), number },
+      'system',
+    )
+  }
   getDependencyScan: Port['getDependencyScan'] = (full) =>
     this.q('secretAlerts:dependencyScan', this.splitFull(full), 'system')
   putDependencyScan: Port['putDependencyScan'] = async (full, scan) => {

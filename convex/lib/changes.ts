@@ -183,6 +183,7 @@ export async function hydrate(
         }
       : {}),
     ...(doc.requested?.length ? { requested: doc.requested } : {}),
+    ...(doc.signed ? { signed: true } : {}),
     ...(doc.locked ? { locked: doc.locked as LockRec } : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
     reviews: lists.review as Array<ReviewRec>,

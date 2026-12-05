@@ -16,6 +16,8 @@ const commitOf = (c: Commit): CommitInfo => ({
   committerName: c.committer_name,
   committerEmail: c.committer_email,
   date: new Date(c.date),
+  ...(c.signature ? { signature: c.signature } : {}),
+  ...(c.payload !== undefined ? { payload: c.payload } : {}),
 })
 
 const stateOf = (code: string): FileDiff['state'] =>

@@ -342,7 +342,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/git/commits/1b7880d028f90a
 
 ```http
 HTTP/1.1 200
-etag: W/"1F-VIV_ebQijzXUH"
+etag: W/"TZw0zeroYDv4YkGQ"
 ratelimit: "read";r=1113;t=60
 ```
 
@@ -368,7 +368,13 @@ ratelimit: "read";r=1113;t=60
     "handle": "dana"
   },
   "change": null,
-  "checks": "pass"
+  "checks": "pass",
+  "verification": {
+    "state": "unsigned",
+    "reason": null,
+    "signer": null,
+    "fingerprint": null
+  }
 }
 ```
 

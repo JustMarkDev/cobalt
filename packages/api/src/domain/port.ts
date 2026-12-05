@@ -1378,6 +1378,10 @@ export interface DomainPort {
     limit: number,
   ) => Promise<Array<CodeHit>>
 
+  /** System: the person who added the SSH key with this fingerprint. */
+  sshKeyOwner: (fingerprint: string) => Promise<string | null>
+  /** System: a landed change's commits were all signed by known keys. */
+  markSignedLanding: (full: string, number: number) => Promise<void>
   /** System: the last dependency scan of the default branch, if any. */
   getDependencyScan: (full: string) => Promise<DependencyScan | null>
   putDependencyScan: (full: string, scan: DependencyScan) => Promise<void>

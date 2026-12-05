@@ -37,7 +37,14 @@ async function record(ctx: MutationCtx, facts: Array<Fact>) {
         q.eq('handle', f.handle).eq('kind', f.kind).eq('key', f.key),
       )
       .unique()
-    if (had) continue
+    if (had) {
+      // A landing found signed after it was first recorded.
+      if (f.kind === 'land' && f.verified && !had.verified) {
+        await ctx.db.patch('achievementFacts', had._id, { verified: true })
+        moved.add(f.handle)
+      }
+      continue
+    }
     const { handle, kind, key, at } = f
     await ctx.db.insert('achievementFacts', {
       handle,

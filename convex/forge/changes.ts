@@ -3138,3 +3138,25 @@ export const gitMerge = mutation({
     return out(true)
   },
 })
+
+/** Every commit of a landed change was signed by a known key (from the API server). */
+export const markSigned = mutation({
+  args: { owner: v.string(), name: v.string(), number: v.number() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(null)
+    const doc = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_number', (q) =>
+        q.eq('repoId', repo._id).eq('number', a.number),
+      )
+      .unique()
+    if (!doc || doc.state !== 'landed' || doc.signed) return out(null)
+    await ctx.db.patch('changes', doc._id, { signed: true })
+    const fresh = (await ctx.db.get('changes', doc._id))!
+    await noteChange(ctx, repo, (await hydrate(ctx, fresh)).rec)
+    return out(null)
+  },
+})

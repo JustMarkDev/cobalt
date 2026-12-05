@@ -1,3 +1,4 @@
+import { signedRequirement } from './signatures'
 import { vulnerabilitiesRequirement } from './dependency-scan'
 import { describeHit, scanDiff, scanText } from './secret-scan'
 import { apiError } from './problem'
@@ -290,7 +291,7 @@ export async function gitRequirements(
   name: string,
   ref: string,
   p: Parameters<DomainPort['getChange']>[3],
-  trust: { vulnerabilities?: 'high' | 'any' } | undefined,
+  trust: { vulnerabilities?: 'high' | 'any'; signed?: boolean } | undefined,
 ): Promise<Array<Requirement>> {
   const c = await changeHead(d, owner, name, ref, p)
   if (c.state !== 'open' && c.state !== 'draft') return []
@@ -306,6 +307,10 @@ export async function gitRequirements(
         { sha: c.head.sha, branch: c.branch },
         trust.vulnerabilities,
       ),
+    )
+  if (trust?.signed)
+    out.push(
+      await signedRequirement(d, full, { base: c.base, sha: c.head.sha }),
     )
   return out
 }

@@ -117,7 +117,7 @@ export const getAchievements = defineOp({
   id: 'achievements.list',
   summary: "A person's achievements",
   description:
-    'Badges earned from what they did, in catalogue order: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), agent_assisted (a landed change with its agent declared), secret_hunter (resolved a secret alert by removing the secret) and fork_bridge (a change from their fork landed upstream). No points or ranks. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.',
+    'Badges earned from what they did, in catalogue order: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), verified (landed a change whose commits are all signed with their SSH key), agent_assisted (a landed change with its agent declared), secret_hunter (resolved a secret alert by removing the secret) and fork_bridge (a change from their fork landed upstream). No points or ranks. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.',
   tags,
   method: 'GET',
   path: '/accounts/{handle}/achievements',

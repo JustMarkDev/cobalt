@@ -1,7 +1,7 @@
 import { v } from 'convex/values'
 import { internalMutation, query } from '../_generated/server'
 import { mutation } from '../lib/functions'
-import { signedIn } from '../lib/actor'
+import { signedIn, system } from '../lib/actor'
 import { fail, finish, out } from '../lib/errors'
 import { newId } from '@cobaltforge/api/ids'
 import {
@@ -232,5 +232,19 @@ export const record = internalMutation({
     const action = securityActions.find((x) => x === args.action)
     if (action) await logByAuthId(ctx, args.authId, action, args)
     return null
+  },
+})
+
+export const keyOwner = query({
+  args: { fingerprint: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const k = await ctx.db
+      .query('sshKeys')
+      .withIndex('by_fingerprint', (q) => q.eq('fingerprint', a.fingerprint))
+      .first()
+    const acct = k ? await ctx.db.get('accounts', k.accountId) : null
+    return out(acct?.handle ?? null)
   },
 })

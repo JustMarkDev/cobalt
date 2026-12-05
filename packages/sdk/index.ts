@@ -897,6 +897,21 @@ export type GitCommit = {
   change: number | null
   /** Whether the checks on it passed, when any ran */
   checks: 'pass' | 'fail' | null
+  /** On one commit read by itself: its SSH signature checked against the keys accounts here added. Not in lists */
+  verification?: {
+    state: 'verified' | 'unverified' | 'unsigned'
+    reason:
+      | 'gpg_not_checked'
+      | 'malformed'
+      | 'bad_signature'
+      | 'unknown_key'
+      | 'unsupported_key'
+      | null
+    /** The account whose SSH key signed it */
+    signer: string | null
+    /** The signing key's SHA256 fingerprint */
+    fingerprint: string | null
+  }
 }
 
 export type GitCommitDiff = {
@@ -1316,6 +1331,7 @@ export type Landing = {
           | 'other'
         >
     vulnerabilities?: 'high' | 'any'
+    signed?: boolean
   }
 }
 
@@ -5185,6 +5201,7 @@ export interface Operations {
                       | 'other'
                     >
                 vulnerabilities?: 'high' | 'any'
+                signed?: boolean
               }
             }
         >

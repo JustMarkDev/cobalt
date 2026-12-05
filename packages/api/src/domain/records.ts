@@ -158,6 +158,8 @@ export type CheckRec = {
 export type ChangeRec = {
   id: string
   number: number
+  /** Landed with every commit signed by a key an account here added. */
+  signed?: boolean
   title: string
   description: string
   state: 'draft' | 'open' | 'landed' | 'abandoned'

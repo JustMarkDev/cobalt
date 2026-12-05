@@ -1,3 +1,4 @@
+import { noteSignedLanding, signedRequirement } from './signatures'
 import { secretsRequirement } from './push-protection'
 import { vulnerabilitiesRequirement } from './dependency-scan'
 import { isSensitivePath } from './sensitive'
@@ -29,7 +30,21 @@ export async function tryAutoLand(
       )
       if (v.state !== 'pass') return false
     }
-    return await d.autoLand(owner, name, ref, ready.sha)
+    if (ready.trust?.signed) {
+      const s = await signedRequirement(d, ready.full, {
+        base: ready.base,
+        sha: ready.sha,
+      })
+      if (s.state !== 'pass') return false
+    }
+    const landed = await d.autoLand(owner, name, ref, ready.sha)
+    if (landed)
+      await noteSignedLanding(d, ready.full, {
+        number: Number(ref),
+        base: ready.base,
+        sha: ready.sha,
+      })
+    return landed
   } catch {
     return false
   }

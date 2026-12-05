@@ -1,4 +1,5 @@
 import { isForkBranch } from '../forks'
+import { verificationOf } from '../signatures'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, Raw, defineOp, reply } from '../registry'
@@ -399,10 +400,12 @@ export const gitCommit = defineOp({
           ctx.principal,
           'read',
         )
-        const [one] = await presentAll(d, full, [
-          await d.svc.git.commit(full, ctx.params.sha),
-        ])
-        return one
+        const commit = await d.svc.git.commit(full, ctx.params.sha)
+        const [one] = await presentAll(d, full, [commit])
+        return {
+          ...one,
+          verification: await verificationOf(d, full, commit.sha),
+        }
       })
       return reply(c, {
         headers: {

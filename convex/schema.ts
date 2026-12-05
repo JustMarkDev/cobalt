@@ -677,6 +677,8 @@ export default defineSchema({
     created: v.number(),
     updated: v.number(),
     landed: v.union(v.null(), v.number()),
+    /** Landed with every commit signed by a key an account here added. */
+    signed: v.optional(v.boolean()),
     /** Merging a landed change in git: claimed by one API server, then done. */
     gitMerge: v.optional(
       v.object({

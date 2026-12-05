@@ -2,6 +2,7 @@ import { settleRunsOn } from '../runs-on'
 import { CATEGORIES, readSarif } from '../sarif'
 import { CHECK_KINDS, PROOF_TOOLS, qualityOfReport } from '../quality'
 import { assertGitRequirements } from '../push-protection'
+import { noteSignedLanding } from '../signatures'
 import { tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
 import { z } from 'zod'
@@ -1168,6 +1169,14 @@ export const landChange = defineOp({
           ctx.dryRun,
         ),
       )
+      if (!ctx.dryRun && !('operation' in out))
+        yield* run((d) =>
+          noteSignedLanding(d, `${ctx.params.owner}/${ctx.params.repo}`, {
+            number: out.number,
+            base: out.base,
+            sha: out.head.sha,
+          }),
+        )
       if (!ctx.dryRun) yield* run((d) => settleRunsOn(d))
       if (!('operation' in out)) return out
       return reply(out.operation, {

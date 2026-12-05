@@ -18,6 +18,8 @@ export type GitCommit = {
   author: { name: string; email: string }
   committer: { name: string; email: string }
   date: string
+  signature?: string
+  payload?: string
 }
 
 export type GitDiffFile = {
@@ -129,6 +131,8 @@ const commitOf = (c: {
   committerName: string
   committerEmail: string
   date: Date
+  signature?: string
+  payload?: string
 }): GitCommit => ({
   sha: c.sha,
   parents: c.parentShas,
@@ -136,6 +140,8 @@ const commitOf = (c: {
   author: { name: c.authorName, email: c.authorEmail },
   committer: { name: c.committerName, email: c.committerEmail },
   date: c.date.toISOString(),
+  ...(c.signature ? { signature: c.signature } : {}),
+  ...(c.payload !== undefined ? { payload: c.payload } : {}),
 })
 
 async function guarded<T>(what: string, call: () => Promise<T>): Promise<T> {

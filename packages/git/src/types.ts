@@ -7,6 +7,9 @@ export type CommitInfo = {
   committerName: string
   committerEmail: string
   date: Date
+  /** On a single commit: its armored signature and the exact bytes it signs. */
+  signature?: string
+  payload?: string
 }
 
 export type FileDiff = {
