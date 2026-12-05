@@ -33,6 +33,7 @@ import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
 import { LockButton, LockedBanner, ReactionBar } from './reactions'
 import { idleLanding, landingReducer, landingView } from '~/lib/landing-state'
+import { statusRows } from '~/lib/change-status'
 import {
   LandingCard,
   rememberLanding,
@@ -599,7 +600,6 @@ function ChangeDetail({
   const [state, setState] =
     React.useState<Record<string, FindingState>>(initial)
   const [error, setError] = React.useState('')
-  const ci = change.ci
   const [ask, dispatch] = React.useReducer(landingReducer, idleLanding)
   const followed = useLandingOperation(at, ask)
   const [events, setEvents] = React.useState<Array<TimelineEvent>>([])
@@ -625,30 +625,22 @@ function ChangeDetail({
     .map((r) => ({ name: r.actor.handle }))
   const parentWaiting = Boolean(change.stack && change.stack.index > 1)
 
+  const landability = useOpMaybe('changes.landability', at)
   const items: Array<StatusItem> = [
-    {
-      id: 'checks',
-      label:
-        ci === 'pass'
-          ? 'Checks passed'
-          : ci === 'fail'
-            ? 'Checks failed'
-            : 'Checks are running',
-      detail: `ci/test on tree ${patchSets.at(-1)?.tree ?? ''}, the tree that will land`,
-      state: ci,
-    },
-    {
-      id: 'approval',
-      label:
-        approved.length > 0
-          ? `Approved by ${approved.map((a) => a.name).join(', ')}`
-          : 'Needs one approval',
-      detail:
-        approved.length > 0
-          ? 'Counts for the newest patch set.'
-          : 'From a maintainer of this repository.',
-      state: approved.length > 0 ? 'pass' : 'pending',
-    },
+    ...(landability
+      ? statusRows(
+          landability,
+          approved.map((a) => a.name),
+        )
+      : [
+          {
+            id: 'loading',
+            label: 'Reading what this change needs',
+            detail:
+              'The rules of this repository, checked on the newest patch set.',
+            state: 'pending' as const,
+          },
+        ]),
     {
       id: 'findings',
       label: highOpen.length
