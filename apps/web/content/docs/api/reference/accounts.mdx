@@ -3543,16 +3543,16 @@ One queue in three sections. `needs`: what waits on you, most costly first (the 
 
 **Query parameters**
 
-| Name      | Type                                                       | Notes                                                                                                                                                          |
-| --------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limit`   | integer (min 1, max 200)                                   | Default `50`. Items per page, 1 to 200. Larger values are clamped.                                                                                             |
-| `cursor`  | string                                                     | `next_cursor` from the previous page, exactly as returned                                                                                                      |
-| `section` | `needs` or `everything` or `notifications`                 | Default `"needs"`. Which part of the queue                                                                                                                     |
-| `repo`    | string (pattern)                                           | Only this repository, `owner/name`                                                                                                                             |
-| `type`    | `change` or `issue` or `run` or `mirror` or `notification` | Only this kind of subject                                                                                                                                      |
-| `state`   | string (up to 32 characters)                               | Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` |
-| `author`  | string (up to 64 characters)                               | Only work opened by them                                                                                                                                       |
-| `label`   | string (up to 64 characters)                               | Only work with this label                                                                                                                                      |
+| Name      | Type                                                                   | Notes                                                                                                                                                          |
+| --------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limit`   | integer (min 1, max 200)                                               | Default `50`. Items per page, 1 to 200. Larger values are clamped.                                                                                             |
+| `cursor`  | string                                                                 | `next_cursor` from the previous page, exactly as returned                                                                                                      |
+| `section` | `needs` or `everything` or `notifications`                             | Default `"needs"`. Which part of the queue                                                                                                                     |
+| `repo`    | string (pattern)                                                       | Only this repository, `owner/name`                                                                                                                             |
+| `type`    | `change` or `issue` or `run` or `mirror` or `notification` or `secret` | Only this kind of subject                                                                                                                                      |
+| `state`   | string (up to 32 characters)                                           | Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` |
+| `author`  | string (up to 64 characters)                                           | Only work opened by them                                                                                                                                       |
+| `label`   | string (up to 64 characters)                                           | Only work with this label                                                                                                                                      |
 
 **Errors**
 
@@ -3637,13 +3637,13 @@ For badges and tabs: needs, open work that involves you, and unread notification
 
 **Query parameters**
 
-| Name     | Type                                                       | Notes                                                                                                                                                          |
-| -------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `repo`   | string (pattern)                                           | Only this repository, `owner/name`                                                                                                                             |
-| `type`   | `change` or `issue` or `run` or `mirror` or `notification` | Only this kind of subject                                                                                                                                      |
-| `state`  | string (up to 32 characters)                               | Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` |
-| `author` | string (up to 64 characters)                               | Only work opened by them                                                                                                                                       |
-| `label`  | string (up to 64 characters)                               | Only work with this label                                                                                                                                      |
+| Name     | Type                                                                   | Notes                                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repo`   | string (pattern)                                                       | Only this repository, `owner/name`                                                                                                                             |
+| `type`   | `change` or `issue` or `run` or `mirror` or `notification` or `secret` | Only this kind of subject                                                                                                                                      |
+| `state`  | string (up to 32 characters)                                           | Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` |
+| `author` | string (up to 64 characters)                                           | Only work opened by them                                                                                                                                       |
+| `label`  | string (up to 64 characters)                                           | Only work with this label                                                                                                                                      |
 
 **Errors**
 

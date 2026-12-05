@@ -29,7 +29,13 @@ export function workFromNeed(x: z.output<typeof S.InboxItem>): WorkItem {
     object: 'work_item',
     id: x.id,
     section: 'needs',
-    type: x.subject?.type ?? (x.kind === 'mirror_stopped' ? 'mirror' : 'run'),
+    type:
+      x.subject?.type ??
+      (x.kind === 'mirror_stopped'
+        ? 'mirror'
+        : x.kind === 'secret_found'
+          ? 'secret'
+          : 'run'),
     kind: x.kind,
     title: x.title,
     repo: x.repo,

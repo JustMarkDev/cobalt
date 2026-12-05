@@ -7,6 +7,7 @@ import {
   GitMergeIcon,
   HandIcon,
   HardDrivesIcon,
+  KeyIcon,
   LinkIcon,
   PauseCircleIcon,
   ProhibitIcon,
@@ -38,6 +39,7 @@ const severities: Record<
 
 const needIcons: Record<InboxItem['kind'], PhosphorIcon> = {
   mirror_stopped: LinkIcon,
+  secret_found: KeyIcon,
   main_failing: XCircleIcon,
   change_blocked: ProhibitIcon,
   checks_failing: XCircleIcon,

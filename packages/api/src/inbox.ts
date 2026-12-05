@@ -26,6 +26,7 @@ export type InboxAction = (typeof inboxActions)[number]
 
 export const inboxKinds = [
   'mirror_stopped',
+  'secret_found',
   'main_failing',
   'change_blocked',
   'checks_failing',
@@ -96,6 +97,8 @@ export type NeedsFacts = {
     expires: number
     since: number
   }>
+  /** Open secret alerts, per repository of yours. */
+  secrets?: Array<{ repo: string; open: number; newest: number }>
   noRunner?: Array<{
     repo: string
     run: number
@@ -139,6 +142,20 @@ export function needsFrom(f: NeedsFacts): Array<Need> {
       action: 'fix',
       label: 'Reconnect',
       path: path(m.repo, '/settings?section=connections'),
+      subject: null,
+    })
+  for (const s of f.secrets ?? [])
+    out.push({
+      id: `secrets:${s.repo}`,
+      kind: 'secret_found',
+      severity: 'failing',
+      title: `${s.open} secret${s.open === 1 ? '' : 's'} in the code`,
+      repo: s.repo,
+      note: 'Revoke it, remove it, then resolve the alert.',
+      at: s.newest,
+      action: 'fix',
+      label: 'See it',
+      path: path(s.repo, '?trust=1'),
       subject: null,
     })
   for (const r of f.mainFailures)

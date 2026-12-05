@@ -277,3 +277,31 @@ describe('secrets in a change', () => {
     ).toBe(200)
   })
 })
+
+describe('secrets as work', () => {
+  test('an open alert waits on whoever can write, in Work', async () => {
+    const h = harness({ git: gitWith({}) })
+    const d = port(h)
+    const before = await tip(h)
+    const sha = await d.svc.git.commitFiles!('dana/gitfs', {
+      branch: 'main',
+      base: 'main',
+      files: [{ path: 'ops/key.txt', content: `${AWS}\n` }],
+      message: 'Ops key',
+      author: { name: 'dana', email: 'dana@example.test' },
+    })
+    await scanPush(
+      d,
+      { full: 'dana/gitfs', by: 'dana', defaultBranch: 'main' },
+      { ref: 'refs/heads/main', before, after: sha },
+    )
+    const work = (await h.call('GET', '/work?section=needs')).json.data
+    const item = work.find((x: { kind: string }) => x.kind === 'secret_found')
+    expect(item).toMatchObject({
+      type: 'secret',
+      repo: 'dana/gitfs',
+      title: '1 secret in the code',
+      path: '/dana/gitfs?trust=1',
+    })
+  })
+})

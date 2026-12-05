@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { queuedWithoutRunner, stepsWaitingOn } from '@cobaltforge/api/inbox'
 import { query } from '../_generated/server'
 import { signedIn } from '../lib/actor'
-import { canRead } from '../lib/access'
+import { canRead, canWrite } from '../lib/access'
 import { hydrate, viewFor } from '../lib/changes'
 import { out } from '../lib/errors'
 import { pipelines, reach, reachable, reviewsAndAssigned } from './insights'
@@ -29,11 +29,27 @@ export const facts = query({
     const checksFailing = []
     const waiting = []
     const noRunner = []
+    const secrets: Array<{ repo: string; open: number; newest: number }> = []
     const runnersByOwner = new Map<
       string,
       Awaited<ReturnType<typeof runnersOf>>
     >()
     for (const r of readable) {
+      if (owners.has(r.owner) && (await canWrite(ctx, r, p))) {
+        const open = (
+          await ctx.db
+            .query('secretAlerts')
+            .withIndex('by_repoId_and_created', (q) => q.eq('repoId', r._id))
+            .order('desc')
+            .take(100)
+        ).filter((x) => x.state === 'open')
+        if (open.length)
+          secrets.push({
+            repo: full(r),
+            open: open.length,
+            newest: open[0].created,
+          })
+      }
       if (owners.has(r.owner)) {
         const main = (await pipelines(ctx, r)).find(
           (x) =>
@@ -135,6 +151,7 @@ export const facts = query({
       waiting,
       noRunner,
       mentions,
+      secrets,
     })
   },
 })

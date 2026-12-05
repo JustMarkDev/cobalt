@@ -1114,6 +1114,7 @@ export type InboxItem = {
   /** What it is */
   kind:
     | 'mirror_stopped'
+    | 'secret_found'
     | 'main_failing'
     | 'change_blocked'
     | 'checks_failing'
@@ -2922,7 +2923,7 @@ export type WorkItem = {
   /** `needs`: waits on you. `everything`: open work that involves you. `notifications`: what happened */
   section: 'needs' | 'everything' | 'notifications'
   /** What the item is about */
-  type: 'change' | 'issue' | 'run' | 'mirror' | 'notification'
+  type: 'change' | 'issue' | 'run' | 'mirror' | 'notification' | 'secret'
   /** For a need, the inbox `kind`; for a notification, its `kind`; otherwise `change` or `issue` */
   kind: string
   title: string
@@ -6655,7 +6656,7 @@ export interface Operations {
       /** Only this repository, `owner/name` */
       repo?: string
       /** Only this kind of subject */
-      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification'
+      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification' | 'secret'
       /** Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` */
       state?: string
       /** Only work opened by them */
@@ -6677,7 +6678,7 @@ export interface Operations {
       /** Only this repository, `owner/name` */
       repo?: string
       /** Only this kind of subject */
-      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification'
+      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification' | 'secret'
       /** Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` */
       state?: string
       /** Only work opened by them */

@@ -29,6 +29,7 @@ import { ChangeDiscussion } from './change-comments'
 import { EvidenceSection, TestReport } from './evidence'
 import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
+import { TrustCard } from './trust-card'
 import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
 import { LockButton, LockedBanner, ReactionBar } from './reactions'
@@ -960,6 +961,7 @@ function ChangeDetail({
               sha={api.head.sha}
               {...followed}
             />
+            <TrustCard at={at} api={api} />
             <h3 className="text-sm font-medium">On other hosts</h3>
             <MirrorCard repo={repo} change={change} />
           </aside>

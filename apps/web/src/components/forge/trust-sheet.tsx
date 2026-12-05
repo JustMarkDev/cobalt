@@ -5,8 +5,10 @@ import {
   useNavigate,
   useSearch,
 } from '@tanstack/react-router'
-import { ShieldCheckIcon } from '@phosphor-icons/react'
-import type { SecretAlert } from '@cobaltforge/sdk'
+import { CheckCircleIcon, ShieldCheckIcon } from '@phosphor-icons/react'
+import type { DependencyReport, SecretAlert } from '@cobaltforge/sdk'
+import { trustOfPolicy } from '@cobaltforge/api/quality'
+import type { TrustRequire } from '@cobaltforge/api/quality'
 import { Chip, EmptyState } from './bits'
 import { useCanWrite } from './file-editor'
 import type { Repo } from '~/lib/model/data'
@@ -19,7 +21,8 @@ import { timeAgo } from '~/lib/repo'
 
 /**
  * Can I trust this repository? One sheet over whatever tab is open, opened
- * by `?trust=1`: secrets found and stopped.
+ * by `?trust=1`: what every change must show, secrets found and stopped,
+ * dependencies with advisories, and who wrote what.
  */
 export function TrustSheet({ repo }: { repo: Repo }) {
   const search: { trust?: true } = useSearch({ strict: false })
@@ -81,16 +84,247 @@ export function TrustSheet({ repo }: { repo: Repo }) {
 function TrustBody({ repo }: { repo: Repo }) {
   const canWrite = useCanWrite(repo)
   return (
-    <section className="space-y-3">
-      <h3 className="text-sm font-medium">Secrets</h3>
-      {canWrite ? (
-        <SecretAlerts repo={repo} />
+    <div className="space-y-8">
+      <section className="space-y-3">
+        <h3 className="text-sm font-medium">What every change must show</h3>
+        <Required repo={repo} />
+      </section>
+      <section className="space-y-3">
+        <h3 className="text-sm font-medium">Secrets</h3>
+        {canWrite ? (
+          <SecretAlerts repo={repo} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Secret alerts are shown to people who can write to this repository.
+          </p>
+        )}
+      </section>
+      <section className="space-y-3">
+        <h3 className="text-sm font-medium">Dependencies</h3>
+        <Dependencies repo={repo} canWrite={canWrite} />
+      </section>
+      <section className="space-y-3">
+        <h3 className="text-sm font-medium">Provenance</h3>
+        <Provenance repo={repo} />
+      </section>
+    </div>
+  )
+}
+
+const REQUIRED: Array<[keyof TrustRequire, (v: unknown) => string]> = [
+  ['tests', () => 'Tests pass'],
+  ['lint', () => 'Lint passes'],
+  ['typecheck', () => 'Types check'],
+  ['coverage', (v) => `Coverage at least ${String(v)}%`],
+  [
+    'proof',
+    (v) =>
+      Array.isArray(v) ? `A proof holds (${v.join(', ')})` : 'A proof holds',
+  ],
+  [
+    'vulnerabilities',
+    (v) =>
+      v === 'any'
+        ? 'No dependency with a known advisory'
+        : 'No dependency with a high or critical advisory',
+  ],
+  ['signed', () => 'Every commit is signed'],
+]
+
+/** `trust.require` from the policy file, as the server reads it. */
+function Required({ repo }: { repo: Repo }) {
+  const set = useOp('policy.rules', { owner: repo.owner, repo: repo.name })
+  const trust = trustOfPolicy(set.yaml)
+  const asked = REQUIRED.filter(
+    ([k]) => trust?.[k] !== undefined && trust[k] !== false,
+  )
+  return (
+    <div className="space-y-2 text-sm">
+      <ul className="space-y-1">
+        <li className="flex items-center gap-2">
+          <CheckCircleIcon className="size-4 text-success" />
+          No secrets in the diff, and no open high finding
+        </li>
+        {asked.map(([k, say]) => (
+          <li key={k} className="flex items-center gap-2">
+            <CheckCircleIcon className="size-4 text-success" />
+            {say(trust![k])}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        {asked.length
+          ? 'From trust.require in the policy file.'
+          : 'The policy file asks for nothing more: add trust.require to ask for tests, lint, types, coverage, proofs, safe dependencies or signed commits.'}{' '}
+        <Link
+          to="/$handle/$repo/$tab"
+          params={{ handle: repo.owner, repo: repo.name, tab: 'settings' }}
+          search={{ section: 'rules' }}
+          className="underline"
+        >
+          Rules
+        </Link>
+      </p>
+    </div>
+  )
+}
+
+const SEV_TONE = {
+  critical: 'danger',
+  high: 'danger',
+  medium: 'warning',
+  low: 'muted',
+  unknown: 'muted',
+} as const
+
+function Dependencies({ repo, canWrite }: { repo: Repo; canWrite: boolean }) {
+  const r = useOp('dependencies.list', { owner: repo.owner, repo: repo.name })
+  if (!r.sha)
+    return <p className="text-sm text-muted-foreground">No commits yet.</p>
+  if (r.osv === 'unavailable')
+    return (
+      <p className="text-sm text-muted-foreground">
+        {r.dependencies} dependencies in {r.lockfiles.length} lockfiles, but
+        advisories could not be read from OSV, so nothing is known about them.
+      </p>
+    )
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">
+        {r.dependencies} dependencies in{' '}
+        {r.lockfiles.length ? r.lockfiles.join(', ') : 'no lockfile'}, read at{' '}
+        {r.sha.slice(0, 7)} on {r.branch}. Advisories from OSV.
+      </p>
+      {r.vulnerable.length === 0 ? (
+        <EmptyState title="No known advisories">
+          None of the exact versions in the lockfiles has one in OSV.
+        </EmptyState>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          Secret alerts are shown to people who can write to this repository.
-        </p>
+        <ul className="divide-y rounded-xl border">
+          {r.vulnerable.map((v) => (
+            <DependencyRow
+              key={`${v.ecosystem}:${v.name}@${v.version}`}
+              repo={repo}
+              v={v}
+              canWrite={canWrite}
+            />
+          ))}
+        </ul>
       )}
-    </section>
+    </div>
+  )
+}
+
+function DependencyRow({
+  repo,
+  v,
+  canWrite,
+}: {
+  repo: Repo
+  v: DependencyReport['vulnerable'][number]
+  canWrite: boolean
+}) {
+  const write = useWrite()
+  const [busy, setBusy] = React.useState(false)
+  const [said, setSaid] = React.useState<string | null>(null)
+  const fixed = v.advisories
+    .map((a) => a.fixed)
+    .filter(Boolean)
+    .at(-1)
+  return (
+    <li className="space-y-1.5 px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">{v.name}</span>
+        <code className="font-mono text-xs">{v.version}</code>
+        <span className="text-xs text-muted-foreground">
+          {v.ecosystem} · {v.file}
+          {v.transitive ? ' · from a dependency' : ''}
+        </span>
+        <span className="ml-auto">
+          <Chip tone={SEV_TONE[v.severity]}>{v.severity}</Chip>
+        </span>
+      </div>
+      <ul className="space-y-0.5 text-xs">
+        {v.advisories.map((a) => (
+          <li key={a.id}>
+            <a
+              href={a.url}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono underline"
+            >
+              {a.id}
+            </a>{' '}
+            {a.summary}
+            {a.fixed ? ` · fixed in ${a.fixed}` : ' · no fix yet'}
+          </li>
+        ))}
+      </ul>
+      {canWrite && fixed && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              void write('dependencies.update', {
+                owner: repo.owner,
+                repo: repo.name,
+                body: { ecosystem: v.ecosystem as 'npm', name: v.name },
+              }).then((r) => {
+                setBusy(false)
+                if (r.error) return setSaid(r.error.message)
+                setSaid(
+                  r.data.agent
+                    ? 'Your agent will update it and open a draft change.'
+                    : 'Queued for your agent. Register a runner with the t3 label to take it.',
+                )
+              })
+            }}
+          >
+            {busy ? 'Asking…' : `Update to ${fixed}`}
+          </Button>
+          {said && (
+            <span className="text-xs text-muted-foreground">{said}</span>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Who wrote what lands here: patch sets by the model their tool declared. */
+function Provenance({ repo }: { repo: Repo }) {
+  const i = useOp('repos.insights', { owner: repo.owner, repo: repo.name })
+  const total = i.commits.by_model.reduce((n, m) => n + m.count, 0)
+  if (!total)
+    return <p className="text-sm text-muted-foreground">No patch sets yet.</p>
+  return (
+    <div className="space-y-2 text-sm">
+      <ul className="space-y-1">
+        {i.commits.by_model.map((m) => (
+          <li key={m.model ?? 'none'} className="flex items-center gap-3">
+            <span className="w-48 truncate">
+              {m.model ?? 'No agent declared'}
+            </span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+              <span
+                className="block h-full rounded-full bg-brand"
+                style={{ width: `${Math.round((m.count / total) * 100)}%` }}
+              />
+            </span>
+            <span className="w-16 text-right font-mono text-xs text-muted-foreground">
+              {m.count}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">
+        Patch sets, by the model their tool declared. Click a line number in the
+        code to follow a line to the change and the run that wrote it.
+      </p>
+    </div>
   )
 }
 

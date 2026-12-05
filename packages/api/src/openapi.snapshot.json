@@ -35328,7 +35328,8 @@
                 "issue",
                 "run",
                 "mirror",
-                "notification"
+                "notification",
+                "secret"
               ]
             }
           },
@@ -35495,7 +35496,8 @@
                 "issue",
                 "run",
                 "mirror",
-                "notification"
+                "notification",
+                "secret"
               ]
             }
           },
@@ -38202,6 +38204,7 @@
             "type": "string",
             "enum": [
               "mirror_stopped",
+              "secret_found",
               "main_failing",
               "change_blocked",
               "checks_failing",
@@ -47522,7 +47525,8 @@
               "issue",
               "run",
               "mirror",
-              "notification"
+              "notification",
+              "secret"
             ],
             "description": "What the item is about"
           },

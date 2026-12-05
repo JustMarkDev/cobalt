@@ -1903,6 +1903,7 @@ export const InboxItem = named(
     kind: z
       .enum([
         'mirror_stopped',
+        'secret_found',
         'main_failing',
         'change_blocked',
         'checks_failing',
@@ -1966,6 +1967,7 @@ export const workTypes = [
   'run',
   'mirror',
   'notification',
+  'secret',
 ] as const
 
 export const WorkItem = named(

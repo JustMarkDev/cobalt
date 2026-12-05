@@ -1,3 +1,4 @@
+import { parse as parseYaml } from 'yaml'
 /**
  * Quality as checks: lint, typecheck, tests, coverage and formal proofs are
  * checks with a kind, run by the repository's own pipelines or tools (there
@@ -274,5 +275,15 @@ export function qualityOfReport(b: {
     kind,
     ...(b.coverage !== undefined ? { coverage: b.coverage } : {}),
     ...(b.proof ? { proof: b.proof } : {}),
+  }
+}
+
+/** `trust.require` of a policy file's text, or undefined when it asks nothing or does not read. */
+export function trustOfPolicy(text: string): TrustRequire | undefined {
+  try {
+    const doc = parseYaml(text) as { trust?: unknown } | null
+    return readTrust(doc?.trust, () => undefined)
+  } catch {
+    return undefined
   }
 }
