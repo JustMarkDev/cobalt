@@ -14,6 +14,7 @@ import { audit } from '../lib/audit'
 import { presentRepo } from '../lib/present'
 import { notify } from './notifications'
 import { subjectOf } from './reactions'
+import { hasLanded } from './changes'
 import { newId } from '@cobaltforge/api/ids'
 import {
   LIMIT_DURATIONS,
@@ -39,12 +40,7 @@ export const refusal = query({
           q.eq('accountId', repo.ownerId).eq('handle', p.handle.toLowerCase()),
         )
         .first(),
-      ctx.db
-        .query('landers')
-        .withIndex('by_repoId_and_handle', (q) =>
-          q.eq('repoId', repo._id).eq('handle', p.handle),
-        )
-        .first(),
+      hasLanded(ctx, repo, p.handle),
     ])
     return out(
       interactionRefusal({
@@ -55,7 +51,7 @@ export const refusal = query({
         limit: repo.interactionLimit as LimitRec | undefined,
         now: Date.now(),
         accountCreated: me?.created ?? null,
-        contributed: landed !== null,
+        contributed: landed,
       }),
     )
   },

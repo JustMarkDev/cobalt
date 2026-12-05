@@ -2958,7 +2958,11 @@ export const fromFork = query({
 })
 
 /** Whether someone has had a change land here: they are not new. */
-async function hasLanded(ctx: QueryCtx, repo: Doc<'repos'>, handle: string) {
+export async function hasLanded(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  handle: string,
+) {
   if (
     await ctx.db
       .query('landers')
