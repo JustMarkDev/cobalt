@@ -30,6 +30,8 @@ export const BADGES = [
     id: 'verified',
     title: 'Verified',
     how: 'Landed a change whose commits carry a verified signature.',
+    // Signatures are not checked yet, so nobody can earn it: not shown.
+    waits: true,
   },
   {
     id: 'agent_assisted',
@@ -40,6 +42,8 @@ export const BADGES = [
     id: 'secret_hunter',
     title: 'Secret hunter',
     how: 'A secret found and removed.',
+    // Secrets are not scanned yet, so nobody can earn it: not shown.
+    waits: true,
   },
   {
     id: 'fork_bridge',
@@ -48,7 +52,9 @@ export const BADGES = [
   },
 ] as const
 export type BadgeId = (typeof BADGES)[number]['id']
-export const BADGE_IDS = BADGES.map((b) => b.id) as [BadgeId, ...Array<BadgeId>]
+/** The badges someone can earn today, in catalogue order. */
+const SHOWN = BADGES.filter((b) => !('waits' in b && b.waits))
+export const BADGE_IDS = SHOWN.map((b) => b.id) as [BadgeId, ...Array<BadgeId>]
 
 export const REVIEWS_FOR_REVIEWER = 10
 export const LANDS_FOR_MAINTAINER = 10
@@ -209,7 +215,7 @@ export function presentAchievements(
     data:
       o.hidden && !o.self
         ? []
-        : BADGES.filter((b) => got.has(b.id)).map((b) => ({
+        : SHOWN.filter((b) => got.has(b.id)).map((b) => ({
             object: 'achievement' as const,
             id: b.id,
             title: b.title,
