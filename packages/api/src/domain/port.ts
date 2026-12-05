@@ -11,6 +11,7 @@ import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
 import type { Planned } from '../actions'
 import type { FindingCategory } from '../sarif'
+import type { CheckQuality } from '../quality'
 import type { SecretHit } from '../secret-scan'
 import type {
   Resolution,
@@ -1656,6 +1657,7 @@ export interface DomainPort {
       name?: string
       details_url?: string
       cases?: Array<Out<typeof S.TestCase>>
+      quality?: CheckQuality
     },
     dry: Dry,
   ) => Promise<{

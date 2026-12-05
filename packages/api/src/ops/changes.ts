@@ -1,5 +1,6 @@
 import { settleRunsOn } from '../runs-on'
 import { CATEGORIES, readSarif } from '../sarif'
+import { CHECK_KINDS, PROOF_TOOLS, qualityOfReport } from '../quality'
 import { assertChangeHasNoSecrets } from '../push-protection'
 import { tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
@@ -986,6 +987,33 @@ export const reportCheck = defineOp({
       .max(5000)
       .optional()
       .describe('Test results case by case, to show beside the check'),
+    kind: z
+      .enum(CHECK_KINDS)
+      .optional()
+      .describe(
+        'What it checks. Left out, it is read from the key and name. `trust.require` in the policy file counts checks by kind',
+      ),
+    coverage: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe('Percent of lines covered (kind coverage)'),
+    proof: z
+      .strictObject({
+        tool: z.enum(PROOF_TOOLS),
+        properties: z.number().int().min(0).optional(),
+        proved: z.number().int().min(0).optional(),
+        evidence: z
+          .string()
+          .regex(/^upl_[0-9a-z]+$/)
+          .optional()
+          .describe('An evidence upload with the proof log or certificate'),
+      })
+      .optional()
+      .describe(
+        'For kind proof: the prover and what it proved. No proof is checked here; the prover ran in your pipeline',
+      ),
   }),
   response: S.CheckRun,
   status: 201,
@@ -994,12 +1022,14 @@ export const reportCheck = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const r = yield* run(async (d) => {
+        const { kind, coverage, proof, ...rest } = ctx.body
+        const quality = qualityOfReport({ kind, coverage, proof })
         const out = await d.reportCheck(
           ctx.params.owner,
           ctx.params.repo,
           ctx.params.number,
           ctx.principal,
-          ctx.body,
+          { ...rest, ...(quality ? { quality } : {}) },
           ctx.dryRun,
         )
         if (!ctx.dryRun)

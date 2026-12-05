@@ -1,3 +1,4 @@
+import { kindOf, trustRequirements } from './quality'
 import type { LockRec } from './reactions'
 import { presentLock } from './reactions'
 import { firstTimeRequirement } from './first-time'
@@ -222,6 +223,7 @@ export function evaluateRules(
     )
     if (owners) out.push(owners)
   }
+  out.push(...trustRequirements(cfg.landing?.trust, c.checks, head.tree))
   const lines = Object.values(head.files).reduce((n, f) => n + f.add + f.del, 0)
   for (const r of cfg.customRules ?? [])
     out.push(customRequirement(r, c, assume, approvals, lines))
@@ -535,6 +537,16 @@ export function presentCheck(k: CheckRec): z.infer<typeof S.CheckRun> {
     tree: k.tree,
     details_url: k.detailsUrl,
     cases: k.cases ?? null,
+    kind: kindOf(k),
+    coverage: k.quality?.coverage ?? null,
+    proof: k.quality?.proof
+      ? {
+          tool: k.quality.proof.tool,
+          properties: k.quality.proof.properties ?? null,
+          proved: k.quality.proof.proved ?? null,
+          evidence: k.quality.proof.evidence ?? null,
+        }
+      : null,
     created_at: iso(k.created),
     updated_at: iso(k.updated),
   }

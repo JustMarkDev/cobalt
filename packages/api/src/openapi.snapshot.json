@@ -8231,6 +8231,63 @@
                     "items": {
                       "$ref": "#/components/schemas/TestCase"
                     }
+                  },
+                  "kind": {
+                    "description": "What it checks. Left out, it is read from the key and name. `trust.require` in the policy file counts checks by kind",
+                    "type": "string",
+                    "enum": [
+                      "test",
+                      "lint",
+                      "typecheck",
+                      "coverage",
+                      "proof",
+                      "build",
+                      "scan"
+                    ]
+                  },
+                  "coverage": {
+                    "description": "Percent of lines covered (kind coverage)",
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "proof": {
+                    "description": "For kind proof: the prover and what it proved. No proof is checked here; the prover ran in your pipeline",
+                    "type": "object",
+                    "properties": {
+                      "tool": {
+                        "type": "string",
+                        "enum": [
+                          "tla",
+                          "dafny",
+                          "lean",
+                          "kani",
+                          "coq",
+                          "isabelle",
+                          "fstar",
+                          "other"
+                        ]
+                      },
+                      "properties": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "proved": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "evidence": {
+                        "description": "An evidence upload with the proof log or certificate",
+                        "type": "string",
+                        "pattern": "^upl_[0-9a-z]+$"
+                      }
+                    },
+                    "required": [
+                      "tool"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -24359,6 +24416,51 @@
                                   }
                                 ]
                               }
+                            },
+                            "trust": {
+                              "description": "`trust.require`: what a change must show on the tree that lands. Replaces the whole set; `{}` asks for nothing",
+                              "type": "object",
+                              "properties": {
+                                "tests": {
+                                  "type": "boolean"
+                                },
+                                "lint": {
+                                  "type": "boolean"
+                                },
+                                "typecheck": {
+                                  "type": "boolean"
+                                },
+                                "coverage": {
+                                  "type": "number",
+                                  "minimum": 0,
+                                  "maximum": 100
+                                },
+                                "proof": {
+                                  "anyOf": [
+                                    {
+                                      "type": "boolean"
+                                    },
+                                    {
+                                      "minItems": 1,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "tla",
+                                          "dafny",
+                                          "lean",
+                                          "kani",
+                                          "coq",
+                                          "isabelle",
+                                          "fstar",
+                                          "other"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                }
+                              },
+                              "additionalProperties": false
                             }
                           },
                           "required": [
@@ -39536,6 +39638,96 @@
             ],
             "description": "Test results case by case, when the check sent them"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "test",
+                  "lint",
+                  "typecheck",
+                  "coverage",
+                  "proof",
+                  "build",
+                  "scan"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it checks: as reported, or read from its key and name (eslint is lint, tsc is typecheck); null when neither says"
+          },
+          "coverage": {
+            "description": "Percent of lines covered, for a coverage check",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "tool": {
+                    "type": "string",
+                    "enum": [
+                      "tla",
+                      "dafny",
+                      "lean",
+                      "kani",
+                      "coq",
+                      "isabelle",
+                      "fstar",
+                      "other"
+                    ]
+                  },
+                  "properties": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "proved": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "evidence": {
+                    "description": "The `upl_` evidence upload with the proof log or certificate",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "tool",
+                  "properties",
+                  "proved",
+                  "evidence"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a proof: the prover and what it proved"
+          },
           "created_at": {
             "type": "string",
             "description": "RFC 3339 time, UTC"
@@ -39554,6 +39746,9 @@
           "tree",
           "details_url",
           "cases",
+          "kind",
+          "coverage",
+          "proof",
           "created_at",
           "updated_at"
         ]

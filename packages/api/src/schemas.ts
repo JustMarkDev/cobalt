@@ -1,3 +1,4 @@
+import { CHECK_KINDS, PROOF_TOOLS } from './quality'
 import { CATEGORIES } from './sarif'
 import { z } from 'zod'
 import { securityActions, sshKeyTypes } from './ssh-keys'
@@ -367,6 +368,29 @@ export const CheckRun = named(
       .array(TestCase)
       .nullable()
       .describe('Test results case by case, when the check sent them'),
+    kind: z
+      .enum(CHECK_KINDS)
+      .nullable()
+      .describe(
+        'What it checks: as reported, or read from its key and name (eslint is lint, tsc is typecheck); null when neither says',
+      ),
+    coverage: z
+      .number()
+      .nullable()
+      .describe('Percent of lines covered, for a coverage check'),
+    proof: obj({
+      tool: z.enum(PROOF_TOOLS),
+      properties: z.number().int().nullable(),
+      proved: z.number().int().nullable(),
+      evidence: z
+        .string()
+        .nullable()
+        .describe(
+          'The `upl_` evidence upload with the proof log or certificate',
+        ),
+    })
+      .nullable()
+      .describe('For a proof: the prover and what it proved'),
     created_at: ts,
     updated_at: ts,
   }),

@@ -353,6 +353,34 @@ export type CheckRun = {
   details_url: string | null
   /** Test results case by case, when the check sent them */
   cases: Array<TestCase> | null
+  /** What it checks: as reported, or read from its key and name (eslint is lint, tsc is typecheck); null when neither says */
+  kind:
+    | 'test'
+    | 'lint'
+    | 'typecheck'
+    | 'coverage'
+    | 'proof'
+    | 'build'
+    | 'scan'
+    | null
+  /** Percent of lines covered, for a coverage check */
+  coverage: number | null
+  /** For a proof: the prover and what it proved */
+  proof: {
+    tool:
+      | 'tla'
+      | 'dafny'
+      | 'lean'
+      | 'kani'
+      | 'coq'
+      | 'isabelle'
+      | 'fstar'
+      | 'other'
+    properties: number | null
+    proved: number | null
+    /** The `upl_` evidence upload with the proof log or certificate */
+    evidence: string | null
+  } | null
   /** RFC 3339 time, UTC */
   created_at: string
   /** RFC 3339 time, UTC */
@@ -3392,6 +3420,33 @@ export interface Operations {
         details_url?: string
         /** Test results case by case, to show beside the check */
         cases?: Array<TestCase>
+        /** What it checks. Left out, it is read from the key and name. `trust.require` in the policy file counts checks by kind */
+        kind?:
+          | 'test'
+          | 'lint'
+          | 'typecheck'
+          | 'coverage'
+          | 'proof'
+          | 'build'
+          | 'scan'
+        /** Percent of lines covered (kind coverage) */
+        coverage?: number
+        /** For kind proof: the prover and what it proved. No proof is checked here; the prover ran in your pipeline */
+        proof?: {
+          tool:
+            | 'tla'
+            | 'dafny'
+            | 'lean'
+            | 'kani'
+            | 'coq'
+            | 'isabelle'
+            | 'fstar'
+            | 'other'
+          properties?: number
+          proved?: number
+          /** An evidence upload with the proof log or certificate */
+          evidence?: string
+        }
       }
     }
     output: CheckRun
@@ -5027,6 +5082,25 @@ export interface Operations {
                     webhook: string
                   }
               >
+              /** `trust.require`: what a change must show on the tree that lands. Replaces the whole set; `{}` asks for nothing */
+              trust?: {
+                tests?: boolean
+                lint?: boolean
+                typecheck?: boolean
+                coverage?: number
+                proof?:
+                  | boolean
+                  | Array<
+                      | 'tla'
+                      | 'dafny'
+                      | 'lean'
+                      | 'kani'
+                      | 'coq'
+                      | 'isabelle'
+                      | 'fstar'
+                      | 'other'
+                    >
+              }
             }
         >
       }

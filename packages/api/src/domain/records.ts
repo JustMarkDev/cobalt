@@ -1,3 +1,4 @@
+import type { CheckQuality } from '../quality'
 import type { FindingCategory } from '../sarif'
 import type { SecretAlertRec, SecretBypassRec } from '../secret-alerts'
 import type { StoredCodeowners } from '../codeowners'
@@ -150,6 +151,8 @@ export type CheckRec = {
   created: number
   updated: number
   cases?: Array<TestCaseRec>
+  /** What it measures, when the reporter said: coverage, proof details. */
+  quality?: CheckQuality
 }
 export type ChangeRec = {
   id: string

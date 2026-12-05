@@ -1295,6 +1295,37 @@ export const reportCheck = mutation({
     checkName: v.optional(v.string()),
     details_url: v.optional(v.string()),
     cases: v.optional(v.array(testCase)),
+    quality: v.optional(
+      v.object({
+        kind: v.union(
+          v.literal('test'),
+          v.literal('lint'),
+          v.literal('typecheck'),
+          v.literal('coverage'),
+          v.literal('proof'),
+          v.literal('build'),
+          v.literal('scan'),
+        ),
+        coverage: v.optional(v.number()),
+        proof: v.optional(
+          v.object({
+            tool: v.union(
+              v.literal('tla'),
+              v.literal('dafny'),
+              v.literal('lean'),
+              v.literal('kani'),
+              v.literal('coq'),
+              v.literal('isabelle'),
+              v.literal('fstar'),
+              v.literal('other'),
+            ),
+            properties: v.optional(v.number()),
+            proved: v.optional(v.number()),
+            evidence: v.optional(v.string()),
+          }),
+        ),
+      }),
+    ),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -1311,7 +1342,9 @@ export const reportCheck = mutation({
         found.state === a.state &&
         nextDetails === found.detailsUrl &&
         (a.cases === undefined ||
-          JSON.stringify(a.cases) === JSON.stringify(found.cases))
+          JSON.stringify(a.cases) === JSON.stringify(found.cases)) &&
+        (a.quality === undefined ||
+          JSON.stringify(a.quality) === JSON.stringify(found.quality))
           ? 'unchanged'
           : 'updated'
     }
@@ -1322,6 +1355,7 @@ export const reportCheck = mutation({
         found.state = a.state
         found.detailsUrl = a.details_url ?? found.detailsUrl
         if (a.cases) found.cases = a.cases
+        if (a.quality) found.quality = a.quality
         found.updated = at
       } else {
         rec = {
@@ -1334,6 +1368,7 @@ export const reportCheck = mutation({
           created: at,
           updated: at,
           ...(a.cases ? { cases: a.cases } : {}),
+          ...(a.quality ? { quality: a.quality } : {}),
         }
         c.checks.push(rec)
       }

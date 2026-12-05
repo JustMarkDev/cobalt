@@ -752,7 +752,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/checks" \
 
 ```http
 HTTP/1.1 200
-etag: W/"ZLoDmxFyj9nqFkWZ"
+etag: W/"9OOdwq_iRB5kitw8"
 ratelimit: "read";r=1188;t=60
 ```
 
@@ -785,6 +785,9 @@ ratelimit: "read";r=1188;t=60
         },
         "…and 6 more"
       ],
+      "kind": "test",
+      "coverage": null,
+      "proof": null,
       "created_at": "2026-11-06T13:00:00.000Z",
       "updated_at": "2026-11-06T13:00:00.000Z"
     }
@@ -827,14 +830,17 @@ CI and runners report here with the `tree` they ran on. The same `key` on the sa
 
 **Request body**
 
-| Member        | Type                          | Notes                                               |
-| ------------- | ----------------------------- | --------------------------------------------------- |
-| `key`         | string (pattern)              | Required.                                           |
-| `state`       | `pending` or `pass` or `fail` | Required.                                           |
-| `tree`        | string (pattern)              | Required.                                           |
-| `name`        | string (up to 200 characters) |                                                     |
-| `details_url` | string (uri)                  |                                                     |
-| `cases`       | array of `TestCase`           | Test results case by case, to show beside the check |
+| Member        | Type                                                                          | Notes                                                                                                                |
+| ------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `key`         | string (pattern)                                                              | Required.                                                                                                            |
+| `state`       | `pending` or `pass` or `fail`                                                 | Required.                                                                                                            |
+| `tree`        | string (pattern)                                                              | Required.                                                                                                            |
+| `name`        | string (up to 200 characters)                                                 |                                                                                                                      |
+| `details_url` | string (uri)                                                                  |                                                                                                                      |
+| `cases`       | array of `TestCase`                                                           | Test results case by case, to show beside the check                                                                  |
+| `kind`        | `test` or `lint` or `typecheck` or `coverage` or `proof` or `build` or `scan` | What it checks. Left out, it is read from the key and name. `trust.require` in the policy file counts checks by kind |
+| `coverage`    | number (min 0, max 100)                                                       | Percent of lines covered (kind coverage)                                                                             |
+| `proof`       | object                                                                        | For kind proof: the prover and what it proved. No proof is checked here; the prover ran in your pipeline             |
 
 **Errors**
 
@@ -881,6 +887,9 @@ ratelimit: "write";r=116;t=60
     },
     "…and 6 more"
   ],
+  "kind": "test",
+  "coverage": null,
+  "proof": null,
   "created_at": "2026-11-06T13:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z"
 }

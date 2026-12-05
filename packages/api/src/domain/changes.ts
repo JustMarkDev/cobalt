@@ -1,3 +1,4 @@
+import type { CheckQuality } from '../quality'
 import type { NotificationKind } from './records'
 import { patchSetFilesFromGit } from '../patch-set-files'
 import { ownersForChange } from '../codeowners'
@@ -1446,6 +1447,7 @@ export abstract class DomainChanges extends DomainIssues {
       name?: string
       details_url?: string
       cases?: Array<TestCaseRec>
+      quality?: CheckQuality
     },
     dry: boolean,
   ) {
@@ -1462,7 +1464,9 @@ export abstract class DomainChanges extends DomainIssues {
         found.state === body.state &&
         nextDetails === found.detailsUrl &&
         (body.cases === undefined ||
-          JSON.stringify(body.cases) === JSON.stringify(found.cases))
+          JSON.stringify(body.cases) === JSON.stringify(found.cases)) &&
+        (body.quality === undefined ||
+          JSON.stringify(body.quality) === JSON.stringify(found.quality))
           ? 'unchanged'
           : 'updated'
     }
@@ -1472,6 +1476,7 @@ export abstract class DomainChanges extends DomainIssues {
           found.state = body.state
           found.detailsUrl = body.details_url ?? found.detailsUrl
           if (body.cases) found.cases = body.cases
+          if (body.quality) found.quality = body.quality
           found.updated = this.now()
         } else {
           rec = {
@@ -1484,6 +1489,7 @@ export abstract class DomainChanges extends DomainIssues {
             created: this.now(),
             updated: this.now(),
             ...(body.cases ? { cases: body.cases } : {}),
+            ...(body.quality ? { quality: body.quality } : {}),
           }
           c.checks.push(rec)
         }

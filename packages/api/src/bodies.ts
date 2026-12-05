@@ -1,3 +1,4 @@
+import { PROOF_TOOLS } from './quality'
 import { MAX_TOPICS, TOPIC } from './topics'
 import { z } from 'zod'
 import { repoCategories } from './schemas'
@@ -332,6 +333,20 @@ export const bodies = {
               )
               .max(20)
               .optional(),
+            trust: z
+              .strictObject({
+                tests: z.boolean().optional(),
+                lint: z.boolean().optional(),
+                typecheck: z.boolean().optional(),
+                coverage: z.number().min(0).max(100).optional(),
+                proof: z
+                  .union([z.boolean(), z.array(z.enum(PROOF_TOOLS)).min(1)])
+                  .optional(),
+              })
+              .optional()
+              .describe(
+                '`trust.require`: what a change must show on the tree that lands. Replaces the whole set; `{}` asks for nothing',
+              ),
           }),
         ]),
       )
