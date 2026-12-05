@@ -63,6 +63,8 @@ export interface GitData {
   head?: (repo: string, branch: string) => Promise<string | null>
   /** Commit files on a branch in the store; the new commit's sha. */
   commitFiles?: (repo: string, o: CommitFilesOptions) => Promise<string>
+  /** Remove a branch that is not the default. */
+  deleteBranch?: (repo: string, branch: string) => Promise<void>
   /** Land a branch on another in the store. */
   merge?: (
     repo: string,
@@ -319,6 +321,15 @@ export class StoreGit implements GitData {
       const store = await this.repo(repo)
       if (!store.commitFiles) throw new Error('This git store cannot commit.')
       return store.commitFiles(o)
+    })
+  }
+
+  deleteBranch(repo: string, branch: string) {
+    return guarded(`Deleting ${branch}`, async () => {
+      const store = await this.repo(repo)
+      if (!store.deleteBranch)
+        throw new Error('This git store cannot delete branches.')
+      await store.deleteBranch({ branch })
     })
   }
 

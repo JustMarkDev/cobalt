@@ -99,6 +99,8 @@ export interface GitRepo {
   merge?: (
     opts: MergeOptions,
   ) => Promise<{ sha: string; before: string | null }>
+  /** Remove a branch that is not the default. */
+  deleteBranch?: (opts: { branch: string }) => Promise<void>
   /** A commit of these files on `branch`; its sha. */
   commitFiles?: (opts: CommitFilesOptions) => Promise<string>
   /** Against the first parent, or with `base` from where `sha` and `base` split (`git diff base...sha`). */

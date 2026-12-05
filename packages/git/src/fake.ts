@@ -566,6 +566,12 @@ export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
         tags: [],
       }
     },
+    async deleteBranch(o) {
+      const w = writtenOf(ws, id)
+      if (o.branch === 'main')
+        throw new GitError('The default branch cannot be deleted.', 422)
+      w.branches.delete(o.branch)
+    },
     async commitFiles(o) {
       const w = writtenOf(ws, id)
       const from = w.branches.has(o.branch)

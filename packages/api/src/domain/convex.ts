@@ -2125,7 +2125,7 @@ export class ConvexDomain implements DomainPort {
         )
         source = `fork/${fork.id}/${c.branch}`
       }
-      return await gitMerge(e.repo, {
+      const merged = await gitMerge(e.repo, {
         source,
         sha: c.head.sha,
         target: c.base,
@@ -2133,12 +2133,20 @@ export class ConvexDomain implements DomainPort {
         author: { name: e.by, email: `${e.by}@users.cobaltforge.dev` },
         message: `${c.title} (#${c.number})\n\nLanded-by: ${e.by}`,
       })
+      return { ...merged, source }
     }
     const r = await merge().catch(async (err: unknown) => {
       await settle('release')
       throw err
     })
     await settle('done', r.sha)
+    // The copy of a fork's branch was only there to land; the fork keeps its own.
+    if (r.source !== c.branch)
+      await this.svc.git
+        .deleteBranch?.(e.repo, r.source)
+        .catch((err: unknown) =>
+          console.error('[land] could not delete', r.source, err),
+        )
     const storeId = await this.storeIdOf(e.repo)
     if (storeId && r.before !== r.sha)
       await this.recordPushes({ full: e.repo, storeId, by: e.by }, [

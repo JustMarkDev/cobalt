@@ -213,7 +213,16 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
     wrap(id: string, repo: GitRepo): GitRepo {
       const merge = repo.merge?.bind(repo)
       const commitFiles = repo.commitFiles?.bind(repo)
+      const deleteBranch = repo.deleteBranch?.bind(repo)
       return {
+        ...(deleteBranch
+          ? {
+              deleteBranch: async (o) => {
+                await deleteBranch(o)
+                invalidate(id)
+              },
+            }
+          : {}),
         ...(commitFiles
           ? {
               commitFiles: async (o) => {
