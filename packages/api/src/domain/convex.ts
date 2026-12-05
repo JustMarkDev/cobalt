@@ -2074,7 +2074,8 @@ export class ConvexDomain implements DomainPort {
    */
   async landInGit(e: { repo: string; number: number; by: string }) {
     const [owner, name] = e.repo.split('/')
-    if (!this.svc.git.merge) return null
+    const gitMerge = this.svc.git.merge?.bind(this.svc.git)
+    if (!gitMerge) return null
     const link = await this.svc.providers?.store
       .remoteOfRepo(e.repo)
       .catch(() => null)
@@ -2094,26 +2095,50 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
     if (c.state !== 'landed') return null
-    // A change from a fork shows the fork's branch; its commits are here,
-    // on the branch they were copied to.
-    let source = c.branch
-    if (c.head_repo) {
-      const [fo = '', fn = ''] = c.head_repo.split('/')
-      const fork = await this.q<{ id: string }>(
-        'repos:get',
-        { owner: fo, name: fn, at: this.now() },
+    // Once, however many servers read the event and however often it replays.
+    const mine = await run<boolean>(
+      this.call,
+      'mutation',
+      'forge/changes:gitMerge',
+      { owner, name, number: c.number, action: 'claim' },
+      'system',
+    )
+    if (!mine) return null
+    const settle = (action: 'done' | 'release', sha?: string) =>
+      run(
+        this.call,
+        'mutation',
+        'forge/changes:gitMerge',
+        { owner, name, number: c.number, action, ...(sha ? { sha } : {}) },
         'system',
       )
-      source = `fork/${fork.id}/${c.branch}`
+    const merge = async () => {
+      // A change from a fork shows the fork's branch; its commits are here,
+      // on the branch they were copied to.
+      let source = c.branch
+      if (c.head_repo) {
+        const [fo = '', fn = ''] = c.head_repo.split('/')
+        const fork = await this.q<{ id: string }>(
+          'repos:get',
+          { owner: fo, name: fn, at: this.now() },
+          'system',
+        )
+        source = `fork/${fork.id}/${c.branch}`
+      }
+      return await gitMerge(e.repo, {
+        source,
+        sha: c.head.sha,
+        target: c.base,
+        strategy: c.policy?.landing?.strategy ?? 'squash',
+        author: { name: e.by, email: `${e.by}@users.cobaltforge.dev` },
+        message: `${c.title} (#${c.number})\n\nLanded-by: ${e.by}`,
+      })
     }
-    const r = await this.svc.git.merge(e.repo, {
-      source,
-      sha: c.head.sha,
-      target: c.base,
-      strategy: c.policy?.landing?.strategy ?? 'squash',
-      author: { name: e.by, email: `${e.by}@users.cobaltforge.dev` },
-      message: `${c.title} (#${c.number})\n\nLanded-by: ${e.by}`,
+    const r = await merge().catch(async (err: unknown) => {
+      await settle('release')
+      throw err
     })
+    await settle('done', r.sha)
     const storeId = await this.storeIdOf(e.repo)
     if (storeId && r.before !== r.sha)
       await this.recordPushes({ full: e.repo, storeId, by: e.by }, [

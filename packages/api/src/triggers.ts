@@ -66,6 +66,13 @@ export function presentTriggers(
  * Change events that start a repository's triggers: a change opening, a new
  * patch set, and a land.
  */
+/**
+ * Where a run a change starts goes: on landing, the branch it landed on; before
+ * that, the change's own branch, so that the run is a check on the change.
+ */
+export const runBranch = (type: string, c: { base: string; branch: string }) =>
+  type === 'change.landed' ? c.base : c.branch
+
 export function startsRuns(type: string, changes: ReadonlyArray<string>) {
   return (
     type === 'change.opened' ||

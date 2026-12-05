@@ -117,6 +117,12 @@ describe('first-time contributors', () => {
       state: 'started',
     })
     expect(set.recent[0].run).not.toBeNull()
+    // It runs the change's commits where they are, so it is a check on it.
+    const change = (await h.call('GET', `${R}/changes/${n}`)).json
+    const run = (await h.call('GET', `${R}/pipelines/${set.recent[0].run}`))
+      .json
+    expect(run.branch).not.toBe('main')
+    expect(run.sha).toBe(change.head.sha)
   })
 
   test('the rule can be turned off for a repository', async () => {

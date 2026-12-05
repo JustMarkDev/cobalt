@@ -3,7 +3,7 @@ import { ConvexError } from 'convex/values'
 import { MAX_RUNS_PER_EVENT, triggersFor } from '@cobaltforge/api/trigger-file'
 import type { FileError, Trigger } from '@cobaltforge/api/trigger-file'
 import { touchedFiles } from '@cobaltforge/api/paths'
-import { presentTriggers } from '@cobaltforge/api/triggers'
+import { presentTriggers, runBranch } from '@cobaltforge/api/triggers'
 import { query } from '../_generated/server'
 import { actorOf } from '../lib/actor'
 import { accessStamp, resolve } from '../lib/access'
@@ -104,7 +104,7 @@ export async function dispatchTriggers(
     try {
       const r = await startPipelineForEvent(ctx, repo, {
         workflow: t.run,
-        branch: c.base,
+        branch: runBranch(e.type, c),
         sha: head.sha,
         actor: e.actor,
       })
@@ -161,7 +161,7 @@ export async function startWaitingRuns(
     try {
       const run = await startPipelineForEvent(ctx, repo, {
         workflow: t.run,
-        branch: c.base,
+        branch: c.branch,
         sha: head.sha,
         actor,
       })

@@ -595,6 +595,14 @@ export default defineSchema({
     created: v.number(),
     updated: v.number(),
     landed: v.union(v.null(), v.number()),
+    /** Merging a landed change in git: claimed by one API server, then done. */
+    gitMerge: v.optional(
+      v.object({
+        state: v.union(v.literal('claimed'), v.literal('done')),
+        at: v.number(),
+        sha: v.optional(v.string()),
+      }),
+    ),
     version: v.number(),
   })
     .index('by_repoId_and_number', ['repoId', 'number'])

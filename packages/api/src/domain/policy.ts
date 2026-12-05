@@ -24,7 +24,7 @@ import {
   parseTriggerFiles,
   triggersFor,
 } from '../trigger-file'
-import { presentTriggers } from '../triggers'
+import { presentTriggers, runBranch } from '../triggers'
 import { MAX_ACCESS_RULES, readsRule, ruleProblems } from '../access-rules'
 import type { AccessRule } from '../access-rules'
 import { touchedFiles } from '../paths'
@@ -234,7 +234,7 @@ export abstract class DomainPolicy extends DomainPipelines {
       }
       try {
         const run = this.startPipelineForEvent(repo, t.run, {
-          branch: c.base,
+          branch: c.branch,
           sha: head.sha,
           actor: p.handle,
         })
@@ -315,7 +315,7 @@ export abstract class DomainPolicy extends DomainPipelines {
       if (runs.has(`${t.id}:${sequence}`)) continue
       try {
         const r = this.startPipelineForEvent(repo, t.run, {
-          branch: c.base,
+          branch: runBranch(e.type, c),
           sha: head.sha,
           actor: e.actor.handle,
         })

@@ -3020,3 +3020,57 @@ export const approveRuns = mutation({
     return finish(a.dry, await shown(ctx, repo, c, p, at))
   },
 })
+
+/** How long a claim to merge a landed change holds before another may retry. */
+const MERGE_CLAIM_MS = 5 * 60_000
+
+/**
+ * Merging a landed change in git happens once, whichever API server reads the
+ * event, and however often the feed replays it. `claim` answers whether this
+ * caller merges; `done` records what it merged to; `release` gives a failed
+ * claim back so a later delivery can retry.
+ */
+export const gitMerge = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    number: v.number(),
+    action: v.union(
+      v.literal('claim'),
+      v.literal('done'),
+      v.literal('release'),
+    ),
+    sha: v.optional(v.string()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(false)
+    const c = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_number', (q) =>
+        q.eq('repoId', repo._id).eq('number', a.number),
+      )
+      .unique()
+    if (!c || c.state !== 'landed') return out(false)
+    const now = Date.now()
+    if (a.action === 'claim') {
+      const m = c.gitMerge
+      if (m?.state === 'done') return out(false)
+      if (m?.state === 'claimed' && now - m.at < MERGE_CLAIM_MS)
+        return out(false)
+      await ctx.db.patch('changes', c._id, {
+        gitMerge: { state: 'claimed', at: now },
+      })
+      return out(true)
+    }
+    await ctx.db.patch('changes', c._id, {
+      gitMerge:
+        a.action === 'done'
+          ? { state: 'done', at: now, ...(a.sha ? { sha: a.sha } : {}) }
+          : undefined,
+    })
+    return out(true)
+  },
+})
