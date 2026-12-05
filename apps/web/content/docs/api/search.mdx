@@ -75,3 +75,25 @@ The index follows the [event log](/docs/api/events-and-sync#the-event-log): ever
 ## Limits
 
 The `search` rate-limit pool: 60 a minute per login. Query length up to 256 characters.
+
+## Code
+
+`GET /search/code` searches files: the tip of each repository's default branch, in every repository you can read.
+
+```bash
+curl "$CB/search/code?q=negcache+lang:rust" -H "Authorization: Bearer $CB_TOKEN"
+```
+
+| You write         | It means                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `parseQuery`      | An identifier, or a part of one: `parse` and `query` find it too. The last word is a prefix |
+| `"spring tide"`   | The exact text, read from the file                                                          |
+| `repo:dana/gitfs` | Only this repository                                                                        |
+| `org:northwind`   | Only repositories this account owns                                                         |
+| `path:src/lib`    | Files under this path                                                                       |
+| `lang:rust`       | Files in this language, by extension                                                        |
+| `branch:tides`    | With one `repo:`, read that branch directly: it has no index. At most 300 files             |
+
+Each result is a file with up to three matching lines and a link to it at the commit that was searched. Files named after the words come first, then files that define them, then the newest repositories. Files over 1 MB, binaries, lockfiles and vendored folders (`node_modules`, `vendor`, `dist` and the like) are not indexed, and paths or branches an access rule hides from you are left out.
+
+A repository is indexed after each push to its default branch, and in the background soon after it is made or imported. `GET /repos/{owner}/{repo}/code-index` says which commit is indexed; `POST` to it reads every file again.

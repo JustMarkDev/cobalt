@@ -13555,6 +13555,206 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/code-index": {
+      "get": {
+        "operationId": "repos.code_index.get",
+        "summary": "How far a repository's code is indexed",
+        "description": "The commit of the default branch that code search reads, and how many files. `pending` while a pass is due or running.",
+        "tags": [
+          "search"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeIndex"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      },
+      "post": {
+        "operationId": "repos.code_index.reindex",
+        "summary": "Index a repository's code again",
+        "description": "Every file of the default branch is read again in the background; until then search keeps what it has. Someone who can write to the repository.",
+        "tags": [
+          "search"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeIndex"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/codeowners": {
       "get": {
         "operationId": "codeowners.get",
@@ -32071,6 +32271,110 @@
         "x-cb-secret-request": false
       }
     },
+    "/search/code": {
+      "get": {
+        "operationId": "search.code",
+        "summary": "Search code",
+        "description": "Files in every repository you can read, at the tip of its default branch. Words must all match, as whole identifiers or their parts (`parseQuery` matches parse and query); the last may be the start of one. `\"Quoted phrases\"` match exactly. Qualifiers: `repo:owner/name` `org:owner` `path:src/lib` `lang:rust`, and `branch:name` with one `repo:` to read another branch directly (at most 300 files; `partial` says when it stopped). Ranked by the file's name and path, then the names it defines, then the newest repository. Files over 1 MB, binaries, lockfiles and vendored folders are not searched. Paths and branches an access rule hides from you are left out. A repository is searched once it has been indexed: after its first push here, or soon after it was made.",
+        "tags": [
+          "search"
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "description": "The query"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Files at most",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeResults"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "search",
+        "x-cb-cost": 2,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/search": {
       "get": {
         "operationId": "search.query",
@@ -39942,6 +40246,57 @@
           "url"
         ]
       },
+      "CodeIndex": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "code_index"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "sha": {
+            "description": "The commit search reads",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "files": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "RFC 3339 time, UTC"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "type": "boolean",
+            "description": "A pass is due or running"
+          }
+        },
+        "required": [
+          "object",
+          "repo",
+          "branch",
+          "sha",
+          "files",
+          "updated_at",
+          "pending"
+        ]
+      },
       "Codeowners": {
         "type": "object",
         "properties": {
@@ -44691,6 +45046,112 @@
           "secret",
           "url",
           "html_url"
+        ]
+      },
+      "CodeResults": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "list"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CodeMatch"
+            }
+          },
+          "has_more": {
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "type": "null"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "A branch read directly had more files than were read"
+          }
+        },
+        "required": [
+          "object",
+          "data",
+          "has_more",
+          "next_cursor",
+          "partial"
+        ]
+      },
+      "CodeMatch": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "code_match"
+          },
+          "repo": {
+            "type": "string",
+            "description": "owner/name"
+          },
+          "path": {
+            "type": "string"
+          },
+          "language": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Bytes"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "sha": {
+            "description": "The commit the file was read at",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "line",
+                "text"
+              ]
+            },
+            "description": "Up to three lines that match, each cut to 200 characters"
+          },
+          "url": {
+            "type": "string",
+            "description": "The file in the browser, at that commit"
+          }
+        },
+        "required": [
+          "object",
+          "repo",
+          "path",
+          "language",
+          "size",
+          "branch",
+          "sha",
+          "matches",
+          "url"
         ]
       },
       "SearchResult": {

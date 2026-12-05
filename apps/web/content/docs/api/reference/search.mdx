@@ -88,3 +88,87 @@ ratelimit: "search";r=59;t=60
   "next_cursor": null
 }
 ```
+
+### `search.code`
+
+`GET /search/code`
+
+**Search code**
+
+Files in every repository you can read, at the tip of its default branch. Words must all match, as whole identifiers or their parts (`parseQuery` matches parse and query); the last may be the start of one. `"Quoted phrases"` match exactly. Qualifiers: `repo:owner/name` `org:owner` `path:src/lib` `lang:rust`, and `branch:name` with one `repo:` to read another branch directly (at most 300 files; `partial` says when it stopped). Ranked by the file's name and path, then the names it defines, then the newest repository. Files over 1 MB, binaries, lockfiles and vendored folders are not searched. Paths and branches an access rule hides from you are left out. A repository is searched once it has been indexed: after its first push here, or soon after it was made.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `search` pool, 2 units                     |
+| Success    | `200`, a list of `code_match`              |
+
+**Query parameters**
+
+| Name    | Type                                      | Notes                       |
+| ------- | ----------------------------------------- | --------------------------- |
+| `q`     | string (up to 256 characters, at least 1) | Required. The query         |
+| `limit` | integer (min 1, max 50)                   | Default `20`. Files at most |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/search/code?q=negcache%20lang:rust" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"7KHC5UfAuVzcfig0"
+ratelimit: "search";r=58;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "code_match",
+      "repo": "dana/gitfs",
+      "path": "src/main.rs",
+      "language": "Rust",
+      "size": 68,
+      "branch": "main",
+      "sha": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+      "matches": [
+        {
+          "line": 3,
+          "text": "    neg: NegCache,"
+        }
+      ],
+      "url": "https://cobaltforge.dev/dana/gitfs/code?path=src%2Fmain.rs&ref=1b7880d028f90a3eaac9e41bb3c28086691e29ba"
+    },
+    {
+      "object": "code_match",
+      "repo": "dana/gitfs",
+      "path": "src/neg_cache.rs",
+      "language": "Rust",
+      "size": 55,
+      "branch": "main",
+      "sha": "1b7880d028f90a3eaac9e41bb3c28086691e29ba",
+      "matches": [
+        {
+          "line": 3,
+          "text": "    neg: NegCache,"
+        }
+      ],
+      "url": "https://cobaltforge.dev/dana/gitfs/code?path=src%2Fneg_cache.rs&ref=1b7880d028f90a3eaac9e41bb3c28086691e29ba"
+    },
+    "…and 7 more"
+  ],
+  "has_more": false,
+  "next_cursor": null,
+  "partial": false
+}
+```

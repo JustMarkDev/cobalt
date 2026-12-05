@@ -486,8 +486,9 @@ export function CodeBrowser({
         open={finding}
         onClose={() => onFinding(false)}
         title="Go to file"
-        description="Type to filter."
+        description="Type to filter, or search the code of this repository."
       >
+        <CodeSearchForm repo={repo} onDone={() => onFinding(false)} />
         <FilesPanel
           repo={repo}
           paths={paths}
@@ -496,6 +497,41 @@ export function CodeBrowser({
         />
       </Modal>
     </div>
+  )
+}
+
+/** Search this repository's code: the Code tab of /search, narrowed to it. */
+function CodeSearchForm({ repo, onDone }: { repo: Repo; onDone: () => void }) {
+  const navigate = useNavigate()
+  const [text, setText] = React.useState('')
+  return (
+    <form
+      role="search"
+      className="mb-3 flex gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!text.trim()) return
+        onDone()
+        void navigate({
+          to: '/search',
+          search: {
+            q: `${text.trim()} repo:${repo.owner}/${repo.name}`,
+            type: 'code',
+          },
+        })
+      }}
+    >
+      <input
+        aria-label="Search the code of this repository"
+        placeholder="Search code in this repository"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm focus-ring"
+      />
+      <Button type="submit" size="sm" variant="outline" disabled={!text.trim()}>
+        Search
+      </Button>
+    </form>
   )
 }
 

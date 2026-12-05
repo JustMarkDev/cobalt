@@ -353,6 +353,17 @@ function CommandPalette({
             run: () =>
               void navigate({ to: '/search', search: { q: query.trim() } }),
           },
+          {
+            id: 'search-code',
+            label: `Search code for “${query.trim()}”`,
+            hint: 'Files in every repository you can read',
+            group: 'Search',
+            run: () =>
+              void navigate({
+                to: '/search',
+                search: { q: query.trim(), type: 'code' },
+              }),
+          },
         ]
       : []
     const list = q

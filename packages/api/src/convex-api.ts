@@ -8,6 +8,7 @@ import { ConvexDomain, run } from './domain/convex'
 import { OAuthServer } from './oauth'
 import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
+import { indexPending, indexRepo } from './code-index'
 import { StoreGit, invalidateOnPush } from './git'
 import { HttpTransport } from './webhooks'
 import { UploadSigner } from './uploads'
@@ -184,6 +185,20 @@ export function createConvexApi(o: ConvexApiOptions) {
       .catch((err: unknown) =>
         console.error('[pipelines] could not start workflows', e.repo, err),
       )
+    // The code index follows the default branch (the store checks which
+    // branch it reads; another branch's push finds nothing new).
+    if (data.ref.startsWith('refs/heads/'))
+      void indexRepo(d, e.repo)
+        .then((r) => {
+          if (r)
+            console.log(
+              '[code] indexed',
+              JSON.stringify({ repo: e.repo, ...r }),
+            )
+        })
+        .catch((err: unknown) =>
+          console.error('[code] could not index', e.repo, err),
+        )
     void d
       .detectFacts({
         repo: e.repo,
@@ -233,6 +248,12 @@ export function createConvexApi(o: ConvexApiOptions) {
       }).start()
     }
     providers.start()
+    // Repositories never indexed, or asked for again, a few at a time.
+    const backfill = () =>
+      indexPending(d, 3)
+        .catch((err: unknown) => console.error('[code] backfill', err))
+        .finally(() => setTimeout(backfill, 30_000).unref())
+    setTimeout(backfill, 5_000).unref()
     await feed.start()
     await d.refreshSearch()
     svc.search.ensure()

@@ -406,6 +406,37 @@ export class ConvexDomain implements DomainPort {
       p,
     )
   }
+  readonly codeIndexOnSearch = false
+  private splitFull(full: string) {
+    const [owner = '', name = ''] = full.split('/')
+    return { owner, name }
+  }
+  codeIndexState: Port['codeIndexState'] = (full) =>
+    this.q('code:state', this.splitFull(full), 'system')
+  codeIndexPaths: Port['codeIndexPaths'] = (full, after) =>
+    this.q('code:paths', { ...this.splitFull(full), after }, 'system')
+  putCodeIndex: Port['putCodeIndex'] = async (full, o) => {
+    await run(
+      this.call,
+      'mutation',
+      'forge/code:put',
+      {
+        ...this.splitFull(full),
+        docs: JSON.stringify(o.docs),
+        removed: o.removed,
+        done: o.done,
+      },
+      'system',
+    )
+  }
+  codeIndexPending: Port['codeIndexPending'] = (limit) =>
+    this.q('code:pending', { limit }, 'system')
+  getCodeIndex: Port['getCodeIndex'] = (owner, name, p) =>
+    this.q('code:get', { owner, name }, p)
+  wantCodeIndex: Port['wantCodeIndex'] = (owner, name, p, dry) =>
+    this.m('code:want', { owner, name, dry }, p)
+  searchCode: Port['searchCode'] = (q, p, limit) =>
+    this.q('code:search', { q: JSON.stringify(q), limit }, p)
   getAchievements: Port['getAchievements'] = (handle, p) =>
     this.q('achievements:list', { handle }, p)
   getProfileDocument: Port['getProfileDocument'] = (handle, p) =>

@@ -1,7 +1,8 @@
 import * as React from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import {
+  FileCodeIcon,
   GitPullRequestIcon,
   MagnifyingGlassIcon,
   PackageIcon,
@@ -16,7 +17,7 @@ import { Input } from '~/components/ui/input'
 import { StateTabs } from '~/components/ui/tabs'
 import { op } from '~/lib/forge'
 import { searchTabs, withType } from '~/lib/search-query'
-import type { SearchTab } from '~/lib/search-query'
+import type { EntityTab, SearchTab } from '~/lib/search-query'
 import { timeAgo } from '~/lib/repo'
 
 type Tab = SearchTab
@@ -68,7 +69,11 @@ function SearchPage() {
           <Input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Words, “a phrase”, repo:dana/gitfs, state:open, author:ines, label:bug"
+            placeholder={
+              type === 'code'
+                ? 'Identifiers, “a phrase”, repo:dana/gitfs, org:, path:src, lang:rust'
+                : 'Words, “a phrase”, repo:dana/gitfs, state:open, author:ines, label:bug'
+            }
             aria-label="Search"
             className="h-10 pl-9"
             autoFocus={!q}
@@ -86,13 +91,20 @@ function SearchPage() {
         }
         options={[
           { id: 'repos', label: 'Repositories' },
+          { id: 'code', label: 'Code' },
           { id: 'changes', label: 'Changes' },
           { id: 'issues', label: 'Issues' },
           { id: 'people', label: 'People' },
         ]}
       />
       {!q ? (
-        <EmptyState title="Search repositories, changes, issues and people">
+        <EmptyState
+          title={
+            type === 'code'
+              ? 'Search code in every repository you can read'
+              : 'Search repositories, changes, issues and people'
+          }
+        >
           Every word must match; the last one is a prefix. Narrow with{' '}
           <code className="font-mono text-xs">repo:</code>,{' '}
           <code className="font-mono text-xs">state:</code>,{' '}
@@ -101,6 +113,8 @@ function SearchPage() {
         </EmptyState>
       ) : type === 'people' ? (
         <PeopleResults q={q} />
+      ) : type === 'code' ? (
+        <CodeResults q={q} />
       ) : (
         <EntityResults q={q} tab={type} />
       )}
@@ -149,7 +163,7 @@ function ErrorState({ error }: { error: unknown }) {
   )
 }
 
-function EntityResults({ q, tab }: { q: string; tab: Exclude<Tab, 'people'> }) {
+function EntityResults({ q, tab }: { q: string; tab: EntityTab }) {
   const query = withType(q, tab)
   const pages = useInfiniteQuery({
     queryKey: ['cb', 'search.query', query, 'pages'],
@@ -293,6 +307,95 @@ function PeopleResults({ q }: { q: string }) {
             {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
           </Button>
         </div>
+      )}
+    </div>
+  )
+}
+
+function CodeResults({ q }: { q: string }) {
+  const found = useQuery({
+    queryKey: ['cb', 'search.code', q],
+    queryFn: () => op('search.code', { q, limit: 50 }),
+    retry: false,
+  })
+  if (found.isPending)
+    return <p className="text-sm text-muted-foreground">Searching…</p>
+  if (found.isError) return <ErrorState error={found.error} />
+  const all = found.data.data
+  if (all.length === 0)
+    return (
+      <EmptyState title={`No code found for “${q}”`}>
+        Words match whole identifiers or their parts. Only default branches are
+        indexed; add <code className="font-mono text-xs">repo:</code> and{' '}
+        <code className="font-mono text-xs">branch:</code> to read another.
+      </EmptyState>
+    )
+  const groups = new Map<string, typeof all>()
+  for (const m of all) groups.set(m.repo, [...(groups.get(m.repo) ?? []), m])
+  return (
+    <div className="space-y-4">
+      {found.data.partial && (
+        <p className="text-sm text-muted-foreground">
+          That branch has more files than one search reads; narrow it with{' '}
+          <code className="font-mono text-xs">path:</code>.
+        </p>
+      )}
+      {[...groups].map(([repo, matches]) => {
+        const [handle = '', name = ''] = repo.split('/')
+        return (
+          <section key={repo} className="space-y-2">
+            <h2 className="flex items-center gap-2 text-sm font-medium">
+              <PackageIcon className="size-4 text-muted-foreground" />
+              <Link
+                to="/$handle/$repo/$tab"
+                params={{ handle, repo: name, tab: 'code' }}
+                className="hover:underline"
+              >
+                {repo}
+              </Link>
+            </h2>
+            <ul className="surface divide-y overflow-hidden rounded-2xl border bg-card">
+              {matches.map((m) => (
+                <li key={m.path} className="px-4 py-3">
+                  <Link
+                    to="/$handle/$repo/$tab"
+                    params={{ handle, repo: name, tab: 'code' }}
+                    search={{ path: m.path, ref: m.sha ?? m.branch }}
+                    className="flex items-center gap-2 font-mono text-sm font-medium break-all hover:underline"
+                  >
+                    <FileCodeIcon className="size-4 shrink-0 text-muted-foreground" />
+                    {m.path}
+                    {m.language && (
+                      <Badge tone="muted" className="ml-auto shrink-0">
+                        {m.language}
+                      </Badge>
+                    )}
+                  </Link>
+                  {m.matches.length > 0 && (
+                    <pre className="mt-2 overflow-x-auto rounded-lg bg-muted/50 py-1.5 font-mono text-xs leading-5">
+                      {m.matches.map((l) => (
+                        <div key={l.line} className="flex">
+                          <span className="w-12 shrink-0 pr-3 text-right text-muted-foreground select-none">
+                            {l.line}
+                          </span>
+                          <span className="pr-3 whitespace-pre">{l.text}</span>
+                        </div>
+                      ))}
+                    </pre>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+      {found.data.has_more && (
+        <p className="text-center text-sm text-muted-foreground">
+          More files match. Narrow it with{' '}
+          <code className="font-mono text-xs">repo:</code>,{' '}
+          <code className="font-mono text-xs">path:</code> or{' '}
+          <code className="font-mono text-xs">lang:</code>.
+        </p>
       )}
     </div>
   )

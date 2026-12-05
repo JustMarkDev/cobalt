@@ -2998,6 +2998,49 @@ export const SearchResult = named(
   }),
 )
 
+export const CodeMatch = named(
+  'CodeMatch',
+  obj({
+    object: z.literal('code_match'),
+    repo: z.string().describe('owner/name'),
+    path: z.string(),
+    language: z.string().nullable(),
+    size: z.number().int().describe('Bytes'),
+    branch: z.string(),
+    sha: z.string().nullable().describe('The commit the file was read at'),
+    matches: z
+      .array(obj({ line: z.number().int(), text: z.string() }))
+      .describe('Up to three lines that match, each cut to 200 characters'),
+    url: z.string().describe('The file in the browser, at that commit'),
+  }),
+)
+
+export const CodeResults = named(
+  'CodeResults',
+  obj({
+    object: z.literal('list'),
+    data: z.array(CodeMatch),
+    has_more: z.boolean(),
+    next_cursor: z.null(),
+    partial: z
+      .boolean()
+      .describe('A branch read directly had more files than were read'),
+  }),
+)
+
+export const CodeIndex = named(
+  'CodeIndex',
+  obj({
+    object: z.literal('code_index'),
+    repo: z.string(),
+    branch: z.string(),
+    sha: z.string().nullable().describe('The commit search reads'),
+    files: z.number().int(),
+    updated_at: ts.nullable(),
+    pending: z.boolean().describe('A pass is due or running'),
+  }),
+)
+
 export const Upload = named(
   'Upload',
   obj({

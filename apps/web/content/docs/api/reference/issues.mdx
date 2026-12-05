@@ -1492,7 +1492,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.1.6.4-cdDRVa-SJA3uQa9Y"
-ratelimit: "read";r=1188;t=60
+ratelimit: "read";r=1187;t=60
 ```
 
 ```json
@@ -1501,7 +1501,7 @@ ratelimit: "read";r=1188;t=60
   "data": [
     {
       "object": "milestone",
-      "id": "mst_01m6tq6r80hz7qkwzj",
+      "id": "mst_01m6tq6r80c1225akh",
       "number": 1,
       "title": "v1.0",
       "description": "",
@@ -1573,13 +1573,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=99;t=60
+ratelimit: "write";r=98;t=60
 ```
 
 ```json
 {
   "object": "milestone",
-  "id": "mst_01m6tq6r80hz7qkwzj",
+  "id": "mst_01m6tq6r80c1225akh",
   "number": 1,
   "title": "v1.0",
   "description": "",
@@ -1638,7 +1638,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=97;t=60
+ratelimit: "write";r=96;t=60
 ```
 
 ### `milestones.get`
@@ -1676,14 +1676,14 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
 
 ```http
 HTTP/1.1 200
-etag: W/"U3IhLxlNe__YXZYb"
-ratelimit: "read";r=1187;t=60
+etag: W/"ZpznpiTXYIs69NWi"
+ratelimit: "read";r=1186;t=60
 ```
 
 ```json
 {
   "object": "milestone",
-  "id": "mst_01m6tq6r80hz7qkwzj",
+  "id": "mst_01m6tq6r80c1225akh",
   "number": 1,
   "title": "v1.0",
   "description": "The first stable release.",
@@ -1753,13 +1753,13 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=98;t=60
+ratelimit: "write";r=97;t=60
 ```
 
 ```json
 {
   "object": "milestone",
-  "id": "mst_01m6tq6r80hz7qkwzj",
+  "id": "mst_01m6tq6r80c1225akh",
   "number": 1,
   "title": "v1.0",
   "description": "The first stable release.",
@@ -1997,8 +1997,8 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports" \
 
 ```http
 HTTP/1.1 200
-etag: W/"tuhkCP9LfTvLrLSC"
-ratelimit: "read";r=1189;t=60
+etag: W/"5hjTC47YHFO_IooC"
+ratelimit: "read";r=1188;t=60
 ```
 
 ```json
@@ -2007,7 +2007,7 @@ ratelimit: "read";r=1189;t=60
   "data": [
     {
       "object": "report",
-      "id": "rpt_01m6tq6r80n89gm6h2",
+      "id": "rpt_01m6tq6r802ack9gp0",
       "repo": "dana/gitfs",
       "subject": "issue:219",
       "reason": "off-topic",
@@ -2081,7 +2081,7 @@ ratelimit: "write";r=119;t=60
 ```json
 {
   "object": "report",
-  "id": "rpt_01m6tq6r80n89gm6h2",
+  "id": "rpt_01m6tq6r802ack9gp0",
   "repo": "dana/gitfs",
   "subject": "issue:219",
   "reason": "off-topic",
@@ -2137,7 +2137,7 @@ ratelimit: "write";r=119;t=60
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports/rpt_01m6tq6r80n89gm6h2" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports/rpt_01m6tq6r802ack9gp0" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"state":"resolved"}'
@@ -2145,13 +2145,13 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports/rpt_01m6t
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=103;t=60
+ratelimit: "write";r=102;t=60
 ```
 
 ```json
 {
   "object": "report",
-  "id": "rpt_01m6tq6r80n89gm6h2",
+  "id": "rpt_01m6tq6r802ack9gp0",
   "repo": "dana/gitfs",
   "subject": "issue:219",
   "reason": "off-topic",

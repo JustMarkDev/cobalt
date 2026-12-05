@@ -359,6 +359,47 @@ export type CheckRun = {
   updated_at: string
 }
 
+export type CodeIndex = {
+  object: 'code_index'
+  repo: string
+  branch: string
+  /** The commit search reads */
+  sha: string | null
+  files: number
+  updated_at: string | null
+  /** A pass is due or running */
+  pending: boolean
+}
+
+export type CodeMatch = {
+  object: 'code_match'
+  /** owner/name */
+  repo: string
+  path: string
+  language: string | null
+  /** Bytes */
+  size: number
+  branch: string
+  /** The commit the file was read at */
+  sha: string | null
+  /** Up to three lines that match, each cut to 200 characters */
+  matches: Array<{
+    line: number
+    text: string
+  }>
+  /** The file in the browser, at that commit */
+  url: string
+}
+
+export type CodeResults = {
+  object: 'list'
+  data: Array<CodeMatch>
+  has_more: boolean
+  next_cursor: null
+  /** A branch read directly had more files than were read */
+  partial: boolean
+}
+
 export type Codeowners = {
   object: 'codeowners'
   /** Where the file was found: `.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`. Null when there is none */
@@ -5265,6 +5306,22 @@ export interface Operations {
     }
     output: Report
   }
+  /** How far a repository's code is indexed (`GET /repos/{owner}/{repo}/code-index`) */
+  'repos.code_index.get': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: CodeIndex
+  }
+  /** Index a repository's code again (`POST /repos/{owner}/{repo}/code-index`) */
+  'repos.code_index.reindex': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: CodeIndex
+  }
   /** Everything needed to start work, in one request (`GET /repos/{owner}/{repo}/context`) */
   'repos.context': {
     input: {
@@ -5769,6 +5826,16 @@ export interface Operations {
       }
     }
     output: PipelineRun
+  }
+  /** Search code (`GET /search/code`) */
+  'search.code': {
+    input: {
+      /** The query */
+      q: string
+      /** Files at most */
+      limit?: number
+    }
+    output: CodeResults
   }
   /** Search repositories, changes and issues (`GET /search`) */
   'search.query': {
@@ -8398,6 +8465,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'repos.code_index.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/code-index',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'repos.code_index.reindex': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/code-index',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'repos.context': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/context',
@@ -8837,6 +8926,17 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'write',
+  },
+  'search.code': {
+    method: 'GET',
+    path: '/search/code',
+    query: ['q', 'limit'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
   },
   'search.query': {
     method: 'GET',
@@ -10264,6 +10364,16 @@ export interface Client extends Core {
       input: Operations['repos.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.update']['output']>
+    code_index: {
+      get: (
+        input: Operations['repos.code_index.get']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.code_index.get']['output']>
+      reindex: (
+        input: Operations['repos.code_index.reindex']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.code_index.reindex']['output']>
+    }
     forks: {
       list: (
         input: Operations['repos.forks.list']['input'],
@@ -10386,6 +10496,10 @@ export interface Client extends Core {
     ) => Promise<Operations['runners.wait']['output']>
   }
   search: {
+    code: (
+      input: Operations['search.code']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['search.code']['output']>
     query: (
       input: Operations['search.query']['input'],
       options?: RequestOptions,

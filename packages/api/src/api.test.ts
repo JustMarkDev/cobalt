@@ -106,6 +106,8 @@ const SHAPE_PATHS: Record<string, string> = {
   'reactions.list': '/repos/dana/gitfs/reactions?subject=change:216',
   'blocks.list': '/accounts/dana/blocks',
   'profile_md.get': '/accounts/dana/profile.md',
+  'search.code': '/search/code?q=negcache',
+  'repos.code_index.get': '/repos/dana/gitfs/code-index',
   'achievements.list': '/accounts/dana/achievements',
   'profile_md.versions': '/accounts/dana/profile.md/versions',
   'reports.list': '/repos/dana/gitfs/reports',

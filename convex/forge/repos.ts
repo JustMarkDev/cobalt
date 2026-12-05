@@ -38,6 +38,7 @@ import { bumpAccess } from '../lib/acl'
 import { syncGrants } from '../lib/grants'
 import { assertMayHavePrivate, assertNotPendingDeletion } from '../lib/plan'
 import { dropRepoHooks } from './webhooks'
+import { wantCodeIndex } from './code'
 import type { Actor } from '../lib/actor'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -427,6 +428,8 @@ export const update = mutation({
         aclRev: fresh.aclRev + (aclChanged ? 1 : 0),
       })
       if (aclChanged) await bumpAccess(ctx)
+      // The code index files each entry under its visibility.
+      if (changed.includes('visibility')) await wantCodeIndex(ctx, repo._id)
       if (maintainersChanged) {
         const c = await counters(ctx, repo)
         await ctx.db.patch('repoCounters', c._id, {
@@ -545,6 +548,7 @@ export const transfer = mutation({
       })
       await syncGrants(ctx, repo._id)
       await dropRepoHooks(ctx, repo._id)
+      await wantCodeIndex(ctx, repo._id)
       for (const i of await ctx.db
         .query('repoIntegrations')
         .withIndex('by_repoId_and_integration', (q) => q.eq('repoId', repo._id))

@@ -10,6 +10,12 @@ import type { WatchLevel } from '../watching'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
 import type { Planned } from '../actions'
+import type {
+  CodeDoc,
+  CodeHit,
+  CodeIndexState,
+  CodeQuery,
+} from '../code-search'
 import type { LimitDuration, LimitLevel, ReportReason } from '../moderation'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
@@ -1321,6 +1327,47 @@ export interface DomainPort {
     state: 'resolved' | 'dismissed',
     dry: Dry,
   ) => Promise<Out<typeof S.Report>>
+  /**
+   * The memory store indexes code when it is searched; the Convex store on
+   * push and in the background.
+   */
+  readonly codeIndexOnSearch: boolean
+  /** System: how far a repository's code is indexed. */
+  codeIndexState: (full: string) => Promise<CodeIndexState>
+  /** System: the paths indexed, a page at a time. */
+  codeIndexPaths: (
+    full: string,
+    after: string | null,
+  ) => Promise<{ paths: Array<string>; next: string | null }>
+  /** System: write part of a pass; `done` ends it. */
+  putCodeIndex: (
+    full: string,
+    o: {
+      docs: Array<CodeDoc>
+      removed: Array<string>
+      done: { sha: string; branch: string; files: number } | null
+    },
+  ) => Promise<void>
+  /** System: repositories never indexed or asked for again. */
+  codeIndexPending: (limit: number) => Promise<Array<string>>
+  getCodeIndex: (
+    owner: string,
+    name: string,
+    p: Viewer,
+  ) => Promise<CodeIndexState>
+  wantCodeIndex: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    dry: boolean,
+  ) => Promise<CodeIndexState>
+  /** Files that match, in repositories the viewer can read, ranked. */
+  searchCode: (
+    q: CodeQuery,
+    p: Viewer,
+    limit: number,
+  ) => Promise<Array<CodeHit>>
+
   getAchievements: (
     handle: string,
     p: Viewer,

@@ -376,6 +376,38 @@ export default defineSchema({
     .index('by_repoId_and_subject_and_level', ['repoId', 'subject', 'level'])
     .index('by_handle_and_repoId_and_subject', ['handle', 'repoId', 'subject']),
 
+  /** One file of a repository's default branch, for code search. */
+  codeFiles: defineTable({
+    repoId: v.id('repos'),
+    /** Lowercased, so `org:` filters in the index. */
+    owner: v.string(),
+    visibility: v.union(v.literal('public'), v.literal('private')),
+    path: v.string(),
+    lang: v.union(v.null(), v.string()),
+    size: v.number(),
+    tokens: v.string(),
+    symbols: v.array(v.string()),
+  })
+    .index('by_repoId_and_path', ['repoId', 'path'])
+    .searchIndex('search_tokens', {
+      searchField: 'tokens',
+      filterFields: ['repoId', 'owner', 'visibility'],
+    }),
+
+  /** How far a repository's code is indexed. */
+  codeIndexes: defineTable({
+    repoId: v.id('repos'),
+    branch: v.string(),
+    /** The commit indexed, or null while the first index runs. */
+    sha: v.union(v.null(), v.string()),
+    files: v.number(),
+    updated: v.number(),
+    /** Asked for again: the next pass reads every file. */
+    wanted: v.boolean(),
+  })
+    .index('by_repoId', ['repoId'])
+    .index('by_wanted', ['wanted']),
+
   stars: defineTable({
     repoId: v.id('repos'),
     handle: v.string(),

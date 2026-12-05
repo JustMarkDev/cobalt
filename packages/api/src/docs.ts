@@ -1085,6 +1085,9 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
         base_version: 0,
       },
     })
+    await call('search.code', 'GET', '/search/code?q=negcache%20lang:rust')
+    await call('repos.code_index.get', 'GET', `${R}/code-index`)
+    await call('repos.code_index.reindex', 'POST', `${R}/code-index`)
     await call('profile_md.get', 'GET', '/accounts/dana/profile.md')
     await call('achievements.list', 'GET', '/accounts/dana/achievements')
     await call(
