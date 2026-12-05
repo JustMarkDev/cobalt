@@ -99,6 +99,12 @@ export interface GitRepo {
   merge?: (
     opts: MergeOptions,
   ) => Promise<{ sha: string; before: string | null }>
+  /** Point a branch at `sha`, only while it still points at `expected`. */
+  resetBranch?: (opts: {
+    branch: string
+    sha: string
+    expected: string
+  }) => Promise<void>
   /** Remove a branch that is not the default. */
   deleteBranch?: (opts: { branch: string }) => Promise<void>
   /** A commit of these files on `branch`; its sha. */

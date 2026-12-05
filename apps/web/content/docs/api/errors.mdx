@@ -214,6 +214,12 @@ Land the stack with `POST /v1/repos/{owner}/{repo}/stacks/{stack}/land`, or land
 
 Stop and report the requirements. Do not work around the policy.
 
+### `secret_detected`
+
+**422.** This would commit a secret. Not retryable. CLI exit code 5.
+
+Remove the secret, and revoke it if it was ever pushed anywhere. If it is not a real secret, someone with write access records a bypass: `POST /v1/repos/{owner}/{repo}/secret-bypasses` with its fingerprint and a reason.
+
 ### `version_mismatch`
 
 **412.** Someone changed this since you read it. Not retryable. CLI exit code 2.

@@ -1,4 +1,5 @@
 import { Effect } from 'effect'
+import { changeHead, secretsRequirement } from '../push-protection'
 import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
@@ -316,14 +317,24 @@ export const landability = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      return yield* run((d) =>
-        d.landability(
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.params.number,
-          ctx.principal,
-        ),
-      )
+      return yield* run(async (d) => {
+        const { owner, repo, number } = ctx.params
+        const l = await d.landability(owner, repo, number, ctx.principal)
+        const c = await changeHead(d, owner, repo, number, ctx.principal)
+        if (c.state !== 'open' && c.state !== 'draft') return l
+        // The diff is read from git here, so the secrets rule joins the rest.
+        const r = await secretsRequirement(d, `${owner}/${repo}`, {
+          base: c.base,
+          sha: c.head.sha,
+        })
+        const blockers = r.state === 'fail' ? [...l.blockers, r] : l.blockers
+        return {
+          ...l,
+          requirements: [...l.requirements, r],
+          blockers,
+          landable: l.landable && r.state !== 'fail',
+        }
+      })
     }),
 })
 

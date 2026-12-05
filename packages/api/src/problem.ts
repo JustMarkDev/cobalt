@@ -197,6 +197,13 @@ export const errorCatalog = {
     exit: 5,
     hint: 'Stop and report the requirements. Do not work around the policy.',
   },
+  secret_detected: {
+    status: 422,
+    title: 'This would commit a secret',
+    retryable: false,
+    exit: 5,
+    hint: 'Remove the secret, and revoke it if it was ever pushed anywhere. If it is not a real secret, someone with write access records a bypass: POST /v1/repos/{owner}/{repo}/secret-bypasses with its fingerprint and a reason.',
+  },
   request_in_progress: {
     status: 409,
     title: 'A request with this Idempotency-Key is still running',

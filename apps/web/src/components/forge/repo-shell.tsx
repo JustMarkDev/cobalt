@@ -7,6 +7,7 @@ import { useSignInGate } from './auth'
 import { Avatar } from './bits'
 import { WatchButton } from './watch-button'
 import { ActivitySheet } from './activity-sheet'
+import { TrustSheet } from './trust-sheet'
 import { ForkButton, ForkedFrom } from './forks'
 import type { Repo } from '~/lib/model/data'
 import { PageTransition } from '~/components/motion'
@@ -155,6 +156,7 @@ export function RepoHeader({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ActivitySheet repo={repo} />
+          <TrustSheet repo={repo} />
           <WatchButton owner={repo.owner} repo={repo.name} />
           <ForkButton repo={repo} />
           <Button

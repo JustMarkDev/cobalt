@@ -35,6 +35,8 @@ export const idPrefixes = {
   sshKey: 'ssh',
   securityEvent: 'sec',
   report: 'rpt',
+  secretAlert: 'sal',
+  secretBypass: 'sby',
 } as const
 
 export type IdKind = keyof typeof idPrefixes

@@ -65,6 +65,13 @@ export interface GitData {
   commitFiles?: (repo: string, o: CommitFilesOptions) => Promise<string>
   /** Remove a branch that is not the default. */
   deleteBranch?: (repo: string, branch: string) => Promise<void>
+  /** Point a branch back at `sha`, only while it points at `expected`. */
+  resetBranch?: (
+    repo: string,
+    branch: string,
+    sha: string,
+    expected: string,
+  ) => Promise<void>
   /** Land a branch on another in the store. */
   merge?: (
     repo: string,
@@ -321,6 +328,15 @@ export class StoreGit implements GitData {
       const store = await this.repo(repo)
       if (!store.commitFiles) throw new Error('This git store cannot commit.')
       return store.commitFiles(o)
+    })
+  }
+
+  resetBranch(repo: string, branch: string, sha: string, expected: string) {
+    return guarded(`Moving ${branch} back`, async () => {
+      const store = await this.repo(repo)
+      if (!store.resetBranch)
+        throw new Error('This git store cannot move branches.')
+      await store.resetBranch({ branch, sha, expected })
     })
   }
 

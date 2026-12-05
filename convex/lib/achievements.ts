@@ -94,3 +94,8 @@ export async function noteChange(
   if (!facts.length) return
   for (const handle of await record(ctx, facts)) await award(ctx, handle)
 }
+
+/** Record facts that are not about a change, and award whoever they move. */
+export async function noteFacts(ctx: MutationCtx, facts: Array<Fact>) {
+  for (const handle of await record(ctx, facts)) await award(ctx, handle)
+}

@@ -1,0 +1,26 @@
+---
+icon: ShieldCheckIcon
+title: Trust
+description: What stands behind the code: secrets kept out, and what a change must show before it lands.
+---
+
+Open **Trust** on any repository to see it in one place.
+
+## Secrets
+
+Every push, every edit made in the browser or through the API, and every change's diff is scanned for credentials: cloud and API keys, tokens from GitHub, GitLab, Slack, Stripe, npm, Anthropic, OpenAI and cobalt, and private keys. A finding names the kind of credential, the file and the line, its first four characters and a fingerprint (a sha256 of the value). The value itself is never stored, logged or shown.
+
+**Push protection.** A push through cobalt that adds a secret is refused: the branch is put back where it was before git reports the push, and git prints which file and line, and why. An edit through the API is refused with `secret_detected`. A change that adds one shows the requirement **No secrets in the diff** as failed and cannot land, by hand, by auto-land or in a stack.
+
+**When it is not a secret.** Someone with write access records a bypass for that fingerprint, with a reason: from **Trust**, on the stopped push, or with `POST /v1/repos/{owner}/{repo}/secret-bypasses`. It lets that one secret through for an hour, and what goes in is recorded as an open alert with who let it through and why. Bypasses and resolutions go to the organization's audit log.
+
+**Alerts.** What got in (through a bypass, or a push that did not come through cobalt) is an open alert. Resolve it as:
+
+| Resolution       | Means                                                                          |
+| ---------------- | ------------------------------------------------------------------------------ |
+| `removed`        | It is gone from the file on the default branch. This is checked. Revoke it too |
+| `revoked`        | It no longer works, though it is still in the code                             |
+| `false_positive` | It is not a secret. The same value is not stopped again                        |
+| `used_in_tests`  | A test value. The same value is not stopped again                              |
+
+Removing a secret from the code does not remove it from history. In a public repository, treat any pushed secret as leaked: revoke it.

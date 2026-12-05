@@ -2379,6 +2379,54 @@ export type SearchResult = {
   updated_at: string
 }
 
+export type SecretAlert = {
+  object: 'secret_alert'
+  /** Starts with sal_ */
+  id: string
+  repo: string
+  /** Which kind of credential, such as aws_access_key */
+  rule: string
+  rule_name: string
+  path: string
+  line: number
+  /** sha256 of the value: the same secret anywhere has the same one. The value is never kept */
+  fingerprint: string
+  /** Its first four characters, to recognise it */
+  hint: string
+  /** The commit it was found in */
+  sha: string
+  ref: string
+  pushed_by: string
+  /** `blocked`: push protection stopped it, so it never got in */
+  state: 'open' | 'resolved' | 'blocked'
+  /** Who let it through, and why */
+  bypass: {
+    by: string
+    reason: string
+  } | null
+  resolution: 'removed' | 'revoked' | 'false_positive' | 'used_in_tests' | null
+  resolved_by: string | null
+  note: string | null
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
+export type SecretBypass = {
+  object: 'secret_bypass'
+  /** Starts with sby_ */
+  id: string
+  repo: string
+  fingerprint: string
+  by: string
+  reason: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  expires_at: string
+}
+
 export type SecurityEvent = {
   object: 'security_event'
   /** Starts with sec_ */
@@ -5856,6 +5904,47 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Secrets found in a repository (`GET /repos/{owner}/{repo}/secret-alerts`) */
+  'secret_alerts.list': {
+    input: {
+      owner: string
+      repo: string
+      state?: 'open' | 'resolved' | 'blocked'
+    }
+    output: {
+      object: 'list'
+      data: Array<SecretAlert>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Resolve a secret alert (`POST /repos/{owner}/{repo}/secret-alerts/{id}/resolve`) */
+  'secret_alerts.resolve': {
+    input: {
+      owner: string
+      repo: string
+      id: string
+      body: {
+        resolution: 'removed' | 'revoked' | 'false_positive' | 'used_in_tests'
+        note?: string
+      }
+    }
+    output: SecretAlert
+  }
+  /** Let one secret through push protection (`POST /repos/{owner}/{repo}/secret-bypasses`) */
+  'secret_bypasses.create': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** The sha256 fingerprint the refusal or the alert names */
+        fingerprint: string
+        /** Why it may go in */
+        reason: string
+      }
+    }
+    output: SecretBypass
+  }
   /** Your security log (`GET /user/security-log`) */
   'security_log.list': {
     input: {
@@ -8949,6 +9038,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'secret_alerts.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/secret-alerts',
+    query: ['state'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'secret_alerts.resolve': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/secret-alerts/{id}/resolve',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'secret_bypasses.create': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/secret-bypasses',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
   'security_log.list': {
     method: 'GET',
     path: '/user/security-log',
@@ -10504,6 +10626,22 @@ export interface Client extends Core {
       input: Operations['search.query']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['search.query']['output']>
+  }
+  secret_alerts: {
+    list: (
+      input: Operations['secret_alerts.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['secret_alerts.list']['output']>
+    resolve: (
+      input: Operations['secret_alerts.resolve']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['secret_alerts.resolve']['output']>
+  }
+  secret_bypasses: {
+    create: (
+      input: Operations['secret_bypasses.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['secret_bypasses.create']['output']>
   }
   security_log: {
     list: (

@@ -10,6 +10,13 @@ import type { WatchLevel } from '../watching'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
 import type { Planned } from '../actions'
+import type { SecretHit } from '../secret-scan'
+import type {
+  Resolution,
+  SecretAlertRec,
+  presentBypass,
+  presentSecretAlert,
+} from '../secret-alerts'
 import type {
   CodeDoc,
   CodeHit,
@@ -1367,6 +1374,54 @@ export interface DomainPort {
     p: Viewer,
     limit: number,
   ) => Promise<Array<CodeHit>>
+
+  /** System: record secrets found in a push; how many were new. */
+  recordSecretAlerts: (
+    full: string,
+    hits: Array<SecretHit>,
+    at: {
+      sha: string
+      ref: string
+      by: string
+      state: 'open' | 'blocked'
+      bypass: { by: string; reason: string } | null
+    },
+  ) => Promise<number>
+  listSecretAlerts: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    state: SecretAlertRec['state'] | null,
+  ) => Promise<Array<ReturnType<typeof presentSecretAlert>>>
+  getSecretAlert: (
+    owner: string,
+    name: string,
+    id: string,
+    p: Viewer,
+  ) => Promise<ReturnType<typeof presentSecretAlert>>
+  resolveSecretAlert: (
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    body: { resolution: Resolution; note: string | null },
+    dry: boolean,
+  ) => Promise<ReturnType<typeof presentSecretAlert>>
+  createSecretBypass: (
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { fingerprint: string; reason: string },
+    dry: boolean,
+  ) => Promise<ReturnType<typeof presentBypass>>
+  /**
+   * System: the fingerprints allowed through, each with who allowed it: a
+   * bypass that has not expired, or an alert resolved as not a real secret.
+   */
+  secretAllowances: (
+    full: string,
+    fingerprints: Array<string>,
+  ) => Promise<Map<string, { by: string; reason: string }>>
 
   getAchievements: (
     handle: string,

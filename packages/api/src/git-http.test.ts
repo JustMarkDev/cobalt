@@ -127,3 +127,65 @@ test('a linked repository is checked before git starts: a broken link refuses a 
     ['dana/gitfs', true],
   ])
 })
+
+test('push protection: a refused ref comes back as ng, with why on the progress band', async () => {
+  const h = harness()
+  const pkt = (s: string) =>
+    `${(s.length + 4).toString(16).padStart(4, '0')}${s}`
+  const a = '1'.repeat(40)
+  const b = '2'.repeat(40)
+  const c = '3'.repeat(40)
+  const request =
+    pkt(`${a} ${b} refs/heads/main\0report-status side-band-64k\n`) +
+    pkt(`${a} ${c} refs/heads/docs\n`) +
+    '0000PACK'
+  // The store took both refs.
+  const stored =
+    pkt(
+      '\u0001' +
+        pkt('unpack ok\n') +
+        pkt('ok refs/heads/main\n') +
+        pkt('ok refs/heads/docs\n') +
+        '0000',
+    ) + '0000'
+  const recorded: Array<string> = []
+  const gitHttp = createGitHttp({
+    verifyToken: h.api.verifyToken,
+    domain: h.api.port,
+    remotes: {
+      open: () =>
+        Promise.resolve({
+          url: 'https://git.test/x.git',
+          authorization: 'Basic u',
+        }),
+    },
+    afterPush: (_at, updates) => {
+      recorded.push(...updates.map((u) => u.ref))
+      return Promise.resolve()
+    },
+    guardPush: (_at, updates) =>
+      Promise.resolve(
+        new Map(
+          updates
+            .filter((u) => u.ref === 'refs/heads/main')
+            .map((u) => [u.ref, ['  GitHub token in keys.txt line 1 (ghp_…)']]),
+        ),
+      ),
+    fetch: (async (_url: string, init?: RequestInit) => {
+      await new Response(init?.body as BodyInit).arrayBuffer()
+      return new Response(stored)
+    }) as unknown as typeof fetch,
+  })
+  const res = await gitHttp(
+    new Request('https://cb.test/dana/gitfs.git/git-receive-pack', {
+      method: 'POST',
+      headers: { authorization: `Basic ${btoa(`git:${sampleTokens.dana}`)}` },
+      body: request,
+    }),
+  )
+  const text = await res.text()
+  expect(text).toContain('ng refs/heads/main push protection: a secret')
+  expect(text).toContain('ok refs/heads/docs')
+  expect(text).toContain('\u0002  GitHub token in keys.txt line 1')
+  expect(recorded).toEqual(['refs/heads/docs'])
+})

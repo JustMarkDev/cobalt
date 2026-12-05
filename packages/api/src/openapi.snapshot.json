@@ -309,7 +309,7 @@
       "get": {
         "operationId": "achievements.list",
         "summary": "A person's achievements",
-        "description": "Badges earned from what they did, in catalogue order: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), agent_assisted (a landed change with its agent declared) and fork_bridge (a change from their fork landed upstream). No points or ranks. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.",
+        "description": "Badges earned from what they did, in catalogue order: first_land, stack_builder (three changes of one stack landed), reviewer (ten reviews with comments), maintainer (ten changes landed on a repository they own), agent_assisted (a landed change with its agent declared), secret_hunter (resolved a secret alert by removing the secret) and fork_bridge (a change from their fork landed upstream). No points or ranks. Someone who hides them in profile.md gets `hidden: true`, and others an empty list.",
         "tags": [
           "accounts"
         ],
@@ -15196,6 +15196,7 @@
           "payload_too_large",
           "rate_limited",
           "request_in_progress",
+          "secret_detected",
           "stale_base",
           "token_expired",
           "token_invalid",
@@ -28000,6 +28001,423 @@
           "internal",
           "invalid_request",
           "moved",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/repos/{owner}/{repo}/secret-alerts/{id}/resolve": {
+      "post": {
+        "operationId": "secret_alerts.resolve",
+        "summary": "Resolve a secret alert",
+        "description": "`removed`: it is no longer in the file at the tip of the default branch, which is checked. `revoked`: it still is, but no longer works. `false_positive` and `used_in_tests` also let the same secret through push protection from then on. Rewrite history too if the repository is public: a removed secret is still in old commits. Written to the audit log.",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The `sal_` id of the alert"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "resolution": {
+                    "type": "string",
+                    "enum": [
+                      "removed",
+                      "revoked",
+                      "false_positive",
+                      "used_in_tests"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "resolution"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretAlert"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/repos/{owner}/{repo}/secret-alerts": {
+      "get": {
+        "operationId": "secret_alerts.list",
+        "summary": "Secrets found in a repository",
+        "description": "Newest first, at most 500. `open`: in the code, waiting to be dealt with. `blocked`: push protection stopped a push that had it, so it never got in. `resolved`: removed, revoked or not a real secret. Each names the file, line and kind of credential; the value is never kept or shown. Someone who can write to the repository.",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "resolved",
+                "blocked"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "const": "list"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SecretAlert"
+                      }
+                    },
+                    "has_more": {
+                      "type": "boolean"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "data",
+                    "has_more",
+                    "next_cursor"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/repos/{owner}/{repo}/secret-bypasses": {
+      "post": {
+        "operationId": "secret_bypasses.create",
+        "summary": "Let one secret through push protection",
+        "description": "For one secret, by its fingerprint (from the refused push or the alert), for an hour: a push or a commit that adds it goes through, and an open alert records who let it through and why. Someone who can write to the repository. Written to the audit log.",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "fingerprint": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$",
+                    "description": "The sha256 fingerprint the refusal or the alert names"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 500,
+                    "description": "Why it may go in"
+                  }
+                },
+                "required": [
+                  "fingerprint",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretBypass"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
           "not_found",
           "payload_too_large",
           "rate_limited",
@@ -44238,6 +44656,187 @@
           "created_at"
         ]
       },
+      "SecretAlert": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret_alert"
+          },
+          "id": {
+            "type": "string",
+            "description": "Starts with sal_"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string",
+            "description": "Which kind of credential, such as aws_access_key"
+          },
+          "rule_name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "fingerprint": {
+            "type": "string",
+            "description": "sha256 of the value: the same secret anywhere has the same one. The value is never kept"
+          },
+          "hint": {
+            "type": "string",
+            "description": "Its first four characters, to recognise it"
+          },
+          "sha": {
+            "type": "string",
+            "description": "The commit it was found in"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "pushed_by": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "blocked"
+            ],
+            "description": "`blocked`: push protection stopped it, so it never got in"
+          },
+          "bypass": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "by": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "by",
+                  "reason"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who let it through, and why"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "removed",
+                  "revoked",
+                  "false_positive",
+                  "used_in_tests"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "resolved_by": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "repo",
+          "rule",
+          "rule_name",
+          "path",
+          "line",
+          "fingerprint",
+          "hint",
+          "sha",
+          "ref",
+          "pushed_by",
+          "state",
+          "bypass",
+          "resolution",
+          "resolved_by",
+          "note",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "SecretBypass": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "secret_bypass"
+          },
+          "id": {
+            "type": "string",
+            "description": "Starts with sby_"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "repo",
+          "fingerprint",
+          "by",
+          "reason",
+          "created_at",
+          "expires_at"
+        ]
+      },
       "Star": {
         "type": "object",
         "properties": {
@@ -46277,6 +46876,11 @@
     },
     "policy_blocked": {
       "status": 409,
+      "retryable": false,
+      "exit_code": 5
+    },
+    "secret_detected": {
+      "status": 422,
       "retryable": false,
       "exit_code": 5
     },

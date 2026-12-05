@@ -481,13 +481,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports/batch" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=84;t=60
+ratelimit: "write";r=81;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_dnhtzk5l6n5y",
+  "id": "imj_001mpyk0t0f7",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -535,20 +535,20 @@ ratelimit: "write";r=84;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_amhset5ztvpm" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_s2m3c7ljg5ab" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"xtH-0aehdpi_9S55"
-ratelimit: "read";r=1183;t=60
+etag: W/"Ncv9-sac0IERAT8G"
+ratelimit: "read";r=1182;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_amhset5ztvpm",
+  "id": "imj_s2m3c7ljg5ab",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -599,7 +599,7 @@ curl "https://api.cobaltforge.dev/v1/providers" \
 ```http
 HTTP/1.1 200
 etag: W/"Qv0DUGugjpJOzQo6"
-ratelimit: "read";r=1182;t=60
+ratelimit: "read";r=1181;t=60
 ```
 
 ```json
@@ -666,7 +666,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/providers/gitlab?dry_run=true" \
 ```http
 HTTP/1.1 204
 cb-dry-run: true
-ratelimit: "write";r=68;t=60
+ratelimit: "write";r=65;t=60
 ```
 
 ### `providers.oauth.start`
@@ -713,7 +713,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=73;t=60
+ratelimit: "write";r=70;t=60
 ```
 
 ```json
@@ -769,7 +769,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=72;t=60
+ratelimit: "write";r=69;t=60
 ```
 
 ```json
@@ -837,7 +837,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1181;t=60
+ratelimit: "read";r=1180;t=60
 ```
 
 ```json
@@ -893,7 +893,7 @@ curl "https://api.cobaltforge.dev/v1/providers/audit" \
 ```http
 HTTP/1.1 200
 etag: W/"-n4H3utghGFeuKof"
-ratelimit: "read";r=1172;t=60
+ratelimit: "read";r=1171;t=60
 ```
 
 ```json
@@ -2828,7 +2828,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/dotfiles/provider" \
 ```http
 HTTP/1.1 200
 etag: W/"ESIh5qratFCOWTXn"
-ratelimit: "read";r=1184;t=60
+ratelimit: "read";r=1183;t=60
 ```
 
 ```json
@@ -2897,7 +2897,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/adopt?dry_
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=69;t=60
+ratelimit: "write";r=66;t=60
 ```
 
 ```json
@@ -2963,7 +2963,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues" \
 ```http
 HTTP/1.1 200
 etag: W/"-yzDtHfX1v170u9c"
-ratelimit: "read";r=1176;t=60
+ratelimit: "read";r=1175;t=60
 ```
 
 ```json
@@ -3038,7 +3038,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5" \
 ```http
 HTTP/1.1 200
 etag: W/"zVDEFZdDEdG5el1D"
-ratelimit: "read";r=1175;t=60
+ratelimit: "read";r=1174;t=60
 ```
 
 ```json
@@ -3106,7 +3106,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5/comments"
 ```http
 HTTP/1.1 200
 etag: W/"EWjKdlq5i3dUu-mN"
-ratelimit: "read";r=1174;t=60
+ratelimit: "read";r=1173;t=60
 ```
 
 ```json
@@ -3172,7 +3172,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls" \
 ```http
 HTTP/1.1 200
 etag: W/"fPOGpW7FTWDftIDO"
-ratelimit: "read";r=1180;t=60
+ratelimit: "read";r=1179;t=60
 ```
 
 ```json
@@ -3283,7 +3283,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3" \
 ```http
 HTTP/1.1 200
 etag: W/"zzU4UiH3f5BLZIgc"
-ratelimit: "read";r=1179;t=60
+ratelimit: "read";r=1178;t=60
 ```
 
 ```json
@@ -3357,7 +3357,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/comments" 
 ```http
 HTTP/1.1 200
 etag: W/"-T5pdBz8ghkxVSQN"
-ratelimit: "read";r=1177;t=60
+ratelimit: "read";r=1176;t=60
 ```
 
 ```json
@@ -3424,7 +3424,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/patch" \
 ```http
 HTTP/1.1 200
 etag: W/"BZwLBoWIL2mtZGLk"
-ratelimit: "read";r=1178;t=60
+ratelimit: "read";r=1177;t=60
 ```
 
 ```json
@@ -3480,7 +3480,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/refresh" \
 ```http
 HTTP/1.1 202
 location: https://gitlab.com/dana.okafor/zine
-ratelimit: "write";r=70;t=60
+ratelimit: "write";r=67;t=60
 ```
 
 ```json
@@ -3546,7 +3546,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/releases" \
 ```http
 HTTP/1.1 200
 etag: W/"wb-zs-BpY1H1O62y"
-ratelimit: "read";r=1173;t=60
+ratelimit: "read";r=1172;t=60
 ```
 
 ```json
@@ -4044,6 +4044,237 @@ ratelimit: "write";r=43;t=60
   "downloads": 8474,
   "content_url": null,
   "source_url": null
+}
+```
+
+### `secret_alerts.list`
+
+`GET /repos/{owner}/{repo}/secret-alerts`
+
+**Secrets found in a repository**
+
+Newest first, at most 500. `open`: in the code, waiting to be dealt with. `blocked`: push protection stopped a push that had it, so it never got in. `resolved`: removed, revoked or not a real secret. Each names the file, line and kind of credential; the value is never kept or shown. Someone who can write to the repository.
+
+| About      |                                 |
+| ---------- | ------------------------------- |
+| Safety     | `read`, safe to repeat          |
+| Needs      | a token                         |
+| Scopes     | `repo:read`                     |
+| Rate limit | `read` pool, 1 unit             |
+| Success    | `200`, a list of `secret_alert` |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name    | Type                              | Notes |
+| ------- | --------------------------------- | ----- |
+| `state` | `open` or `resolved` or `blocked` |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"CmYCgYQ15Eim8dn6"
+ratelimit: "read";r=1184;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "secret_alert",
+      "id": "sal_01m6tq6r80qy37h29f",
+      "repo": "dana/gitfs",
+      "rule": "aws_access_key",
+      "rule_name": "AWS access key ID",
+      "path": "docs/aws.md",
+      "line": 1,
+      "fingerprint": "1a5d44a2dca19669d72edf4c4f1c27c4c1ca4b4408fbb17f6ce4ad452d78ddb3",
+      "hint": "AKIA…",
+      "sha": "0e773a38d8f57f73a25df04b8686fbcc26a7b7bc",
+      "ref": "refs/heads/main",
+      "pushed_by": "dana",
+      "state": "open",
+      "bypass": {
+        "by": "dana",
+        "reason": "AWS's documented example key; it opens nothing"
+      },
+      "resolution": null,
+      "resolved_by": null,
+      "note": null,
+      "created_at": "2026-11-07T10:00:00.000Z",
+      "updated_at": "2026-11-07T10:00:00.000Z"
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `secret_alerts.resolve`
+
+`POST /repos/{owner}/{repo}/secret-alerts/{id}/resolve`
+
+**Resolve a secret alert**
+
+`removed`: it is no longer in the file at the tip of the default branch, which is checked. `revoked`: it still is, but no longer works. `false_positive` and `used_in_tests` also let the same secret through push protection from then on. Rewrite history too if the repository is public: a removed secret is still in old commits. Written to the audit log.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `repo:write`                        |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `200`, a `secret_alert`             |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+| `id`    | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member       | Type                                                          | Notes     |
+| ------------ | ------------------------------------------------------------- | --------- |
+| `resolution` | `removed` or `revoked` or `false_positive` or `used_in_tests` | Required. |
+| `note`       | string (up to 1000 characters)                                |           |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts/sal_01m6tq6r80qy37h29f/resolve" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"resolution":"false_positive","note":"The documented example key."}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=92;t=60
+```
+
+```json
+{
+  "object": "secret_alert",
+  "id": "sal_01m6tq6r80qy37h29f",
+  "repo": "dana/gitfs",
+  "rule": "aws_access_key",
+  "rule_name": "AWS access key ID",
+  "path": "docs/aws.md",
+  "line": 1,
+  "fingerprint": "1a5d44a2dca19669d72edf4c4f1c27c4c1ca4b4408fbb17f6ce4ad452d78ddb3",
+  "hint": "AKIA…",
+  "sha": "0e773a38d8f57f73a25df04b8686fbcc26a7b7bc",
+  "ref": "refs/heads/main",
+  "pushed_by": "dana",
+  "state": "resolved",
+  "bypass": {
+    "by": "dana",
+    "reason": "AWS's documented example key; it opens nothing"
+  },
+  "resolution": "false_positive",
+  "resolved_by": "dana",
+  "note": "The documented example key.",
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z"
+}
+```
+
+### `secret_bypasses.create`
+
+`POST /repos/{owner}/{repo}/secret-bypasses`
+
+**Let one secret through push protection**
+
+For one secret, by its fingerprint (from the refused push or the alert), for an hour: a push or a commit that adds it goes through, and an open alert records who let it through and why. Someone who can write to the repository. Written to the audit log.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `repo:write`                        |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `201`, a `secret_bypass`            |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member        | Type                                       | Notes                                                           |
+| ------------- | ------------------------------------------ | --------------------------------------------------------------- |
+| `fingerprint` | string (pattern)                           | Required. The sha256 fingerprint the refusal or the alert names |
+| `reason`      | string (up to 500 characters, at least 10) | Required. Why it may go in                                      |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-bypasses" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"fingerprint":"1a5d44a2dca19669d72edf4c4f1c27c4c1ca4b4408fbb17f6ce4ad452d78ddb3","reason":"AWS's documented example key; it opens nothing"}'
+```
+
+```http
+HTTP/1.1 201
+ratelimit: "write";r=94;t=60
+```
+
+```json
+{
+  "object": "secret_bypass",
+  "id": "sby_01m6tq6r80m5r1r36v",
+  "repo": "dana/gitfs",
+  "fingerprint": "1a5d44a2dca19669d72edf4c4f1c27c4c1ca4b4408fbb17f6ce4ad452d78ddb3",
+  "by": "dana",
+  "reason": "AWS's documented example key; it opens nothing",
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "expires_at": "2026-11-07T11:00:00.000Z"
 }
 ```
 

@@ -124,6 +124,16 @@ export function pierreRepo(pierre: Pierre, storeId: string): GitRepo {
         })
         return r.commit.commit_sha
       }),
+    resetBranch: (o) =>
+      wrap(async () => {
+        await pierre.repos.branches.create({
+          repo_name: storeId,
+          base_ref: o.sha,
+          target_branch: o.branch,
+          force: true,
+          expected_target_sha: o.expected,
+        })
+      }),
     deleteBranch: (o) =>
       wrap(async () => {
         await pierre.repos.branches.delete({

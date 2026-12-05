@@ -111,6 +111,14 @@ export abstract class DomainPeople extends DomainInsights {
             owner: owner?.kind === 'person' ? owner.handle : null,
           }).filter((f) => f.handle === a.handle),
         )
+      for (const s of repo.secretAlerts ?? [])
+        if (s.resolution === 'removed' && s.resolvedBy === a.handle)
+          facts.push({
+            kind: 'secret_removed',
+            handle: a.handle,
+            key: s.id,
+            at: s.updated,
+          })
     }
     const last = a.profile?.at(-1)
     const parsed = last ? parseProfile(last.source) : null

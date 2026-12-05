@@ -41,9 +41,7 @@ export const BADGES = [
   {
     id: 'secret_hunter',
     title: 'Secret hunter',
-    how: 'A secret found and removed.',
-    // Secrets are not scanned yet, so nobody can earn it: not shown.
-    waits: true,
+    how: 'Resolved a secret alert by removing the secret.',
   },
   {
     id: 'fork_bridge',

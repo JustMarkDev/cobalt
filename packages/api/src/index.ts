@@ -39,6 +39,7 @@ import { reactionOps } from './ops/reactions'
 import { moderationOps } from './ops/moderation'
 import { profileOps } from './ops/profiles'
 import { codeOps } from './ops/code'
+import { secretOps } from './ops/secret-alerts'
 import { accessOps } from './ops/access'
 import { policyRuleOps } from './ops/policy-rules'
 import { integrationOps } from './ops/integrations'
@@ -104,6 +105,7 @@ export const operations: ReadonlyArray<Op> = [
   ...moderationOps,
   ...profileOps,
   ...codeOps,
+  ...secretOps,
   ...releaseOps,
   ...pipelineOps,
   ...triggerOps,

@@ -1,3 +1,4 @@
+import { fingerprintOf } from './secret-scan'
 import { personPrincipal } from './auth'
 import { createHash } from 'node:crypto'
 import { formatSource } from './format'
@@ -1150,6 +1151,39 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
         base_sha: tip,
       },
     })
+    // A key kept in the docs on purpose: let through, then committed, so it
+    // is an open alert to resolve.
+    const awsExample = ['AKIA', 'IOSFODNN7EXAMPLE'].join('')
+    await call('secret_bypasses.create', 'POST', `${R}/secret-bypasses`, {
+      body: {
+        fingerprint: fingerprintOf(awsExample),
+        reason: "AWS's documented example key; it opens nothing",
+      },
+    })
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/aws.md',
+        content: `Set AWS_ACCESS_KEY_ID, for example ${awsExample}.\n`,
+        message: 'Show the AWS settings',
+        branch: 'main',
+        base_sha: tip,
+      },
+    })
+    const alert = (
+      (await call('secret_alerts.list', 'GET', `${R}/secret-alerts`))
+        .json as Json
+    ).data[0] as Json
+    await call(
+      'secret_alerts.resolve',
+      'POST',
+      `${R}/secret-alerts/${alert.id}/resolve`,
+      {
+        body: {
+          resolution: 'false_positive',
+          note: 'The documented example key.',
+        },
+      },
+    )
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',
@@ -1423,7 +1457,7 @@ const pages: Array<{
       'The repositories you can see, creating, changing, transferring and importing one, accounts on git providers and what is linked to them, stars, releases and the one-call context for starting work.',
     icon: 'FolderIcon',
     match: (id) =>
-      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners)\./.test(
+      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners|secret_alerts|secret_bypasses)\./.test(
         id,
       ),
   },
@@ -1705,6 +1739,7 @@ const ERROR_GROUPS: Array<[string, Array<string>]> = [
       'stale_base',
       'parent_not_landed',
       'policy_blocked',
+      'secret_detected',
       'version_mismatch',
       'limit_reached',
       'upload_incomplete',

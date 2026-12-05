@@ -1,3 +1,4 @@
+import type { SecretAlertRec, SecretBypassRec } from '../secret-alerts'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockRec } from '../reactions'
 import type { LimitRec, ReportReason } from '../moderation'
@@ -306,6 +307,8 @@ export type RepoRec = {
   /** The CODEOWNERS file, as last read from the default branch. */
   codeowners?: StoredCodeowners | null
   interactionLimit?: LimitRec
+  secretAlerts?: Array<SecretAlertRec>
+  secretBypasses?: Array<SecretBypassRec>
   reports?: Array<{
     id: string
     subject: string

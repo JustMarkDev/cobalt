@@ -1,4 +1,5 @@
 import { settleRunsOn } from '../runs-on'
+import { assertChangeHasNoSecrets } from '../push-protection'
 import { tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
 import { z } from 'zod'
@@ -1009,6 +1010,15 @@ export const landChange = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        assertChangeHasNoSecrets(
+          d,
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.number,
+          ctx.principal,
+        ),
+      )
       const out = yield* run((d) =>
         d.land(
           ctx.params.owner,
@@ -1119,6 +1129,16 @@ export const landStack = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run(async (d) => {
+        for (const n of Object.keys(ctx.body.expected_trees))
+          await assertChangeHasNoSecrets(
+            d,
+            ctx.params.owner,
+            ctx.params.repo,
+            n,
+            ctx.principal,
+          )
+      })
       const op = yield* run((d) =>
         d.landStack(
           ctx.params.owner,

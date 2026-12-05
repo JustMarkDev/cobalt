@@ -1,0 +1,152 @@
+import { apiError } from '../problem'
+import { newId } from '../ids'
+import {
+  BYPASS_MS,
+  alertOf,
+  allows,
+  presentBypass,
+  presentSecretAlert,
+} from '../secret-alerts'
+import { DomainCode } from './code'
+import type { Resolution, SecretAlertRec } from '../secret-alerts'
+import type { SecretHit } from '../secret-scan'
+import type { Principal } from '../auth'
+import type { RepoRec, Viewer } from './records'
+
+/** Secret alerts and bypasses, kept in memory. */
+export abstract class DomainTrust extends DomainCode {
+  private repoByFull(full: string): RepoRec {
+    const r = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    if (!r) throw apiError('not_found', `No repository ${full}.`)
+    return r
+  }
+
+  async recordSecretAlerts(
+    full: string,
+    hits: Array<SecretHit>,
+    at: {
+      sha: string
+      ref: string
+      by: string
+      state: 'open' | 'blocked'
+      bypass: { by: string; reason: string } | null
+    },
+  ) {
+    const repo = this.repoByFull(full)
+    const all = (repo.secretAlerts ??= [])
+    const now = this.now()
+    let added = 0
+    for (const h of hits) {
+      // The same secret in the same file is one alert while it is open.
+      if (
+        all.some(
+          (a) =>
+            a.fingerprint === h.fingerprint &&
+            a.path === h.path &&
+            a.state === at.state &&
+            (at.state === 'blocked' ? a.sha === at.sha : true),
+        )
+      )
+        continue
+      all.push({
+        id: newId('secretAlert', now),
+        ...alertOf(h, at),
+        created: now,
+        updated: now,
+      })
+      added++
+    }
+    return added
+  }
+
+  async listSecretAlerts(
+    owner: string,
+    name: string,
+    p: Viewer,
+    state: SecretAlertRec['state'] | null,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const full = `${repo.owner}/${repo.name}`
+    return (repo.secretAlerts ?? [])
+      .filter((a) => state === null || a.state === state)
+      .sort((a, b) => b.created - a.created)
+      .map((a) => presentSecretAlert(full, a))
+  }
+
+  async getSecretAlert(owner: string, name: string, id: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const a = (repo.secretAlerts ?? []).find((x) => x.id === id)
+    if (!a) throw apiError('not_found', `No secret alert ${id}.`)
+    return presentSecretAlert(`${repo.owner}/${repo.name}`, a)
+  }
+
+  async resolveSecretAlert(
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    body: { resolution: Resolution; note: string | null },
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const a = (repo.secretAlerts ?? []).find((x) => x.id === id)
+    if (!a) throw apiError('not_found', `No secret alert ${id}.`)
+    if (a.state !== 'open')
+      throw apiError('invalid_state', `The alert is ${a.state}.`)
+    const next = {
+      ...a,
+      state: 'resolved' as const,
+      resolution: body.resolution,
+      resolvedBy: p.handle,
+      note: body.note,
+      updated: this.now(),
+    }
+    if (!dry) Object.assign(a, next)
+    return presentSecretAlert(`${repo.owner}/${repo.name}`, next)
+  }
+
+  async createSecretBypass(
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { fingerprint: string; reason: string },
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const at = this.now()
+    const b = {
+      id: newId('secretBypass', at),
+      fingerprint: body.fingerprint,
+      by: p.handle,
+      reason: body.reason,
+      at,
+      expires: at + BYPASS_MS,
+    }
+    if (!dry) (repo.secretBypasses ??= []).push(b)
+    return presentBypass(`${repo.owner}/${repo.name}`, b)
+  }
+
+  async secretAllowances(full: string, fingerprints: Array<string>) {
+    const repo = this.repoByFull(full)
+    const now = this.now()
+    const out = new Map<string, { by: string; reason: string }>()
+    for (const f of fingerprints) {
+      const b = (repo.secretBypasses ?? []).find(
+        (x) => x.fingerprint === f && x.expires > now,
+      )
+      if (b) {
+        out.set(f, { by: b.by, reason: b.reason })
+        continue
+      }
+      const ok = (repo.secretAlerts ?? []).find(
+        (x) => x.fingerprint === f && allows(x.resolution),
+      )
+      if (ok)
+        out.set(f, {
+          by: ok.resolvedBy ?? '',
+          reason: `Resolved as ${ok.resolution}`,
+        })
+    }
+    return out
+  }
+}

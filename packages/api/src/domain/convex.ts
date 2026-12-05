@@ -437,6 +437,40 @@ export class ConvexDomain implements DomainPort {
     this.m('code:want', { owner, name, dry }, p)
   searchCode: Port['searchCode'] = (q, p, limit) =>
     this.q('code:search', { q: JSON.stringify(q), limit }, p)
+  recordSecretAlerts: Port['recordSecretAlerts'] = (full, hits, at) =>
+    this.m(
+      'secretAlerts:record',
+      { ...this.splitFull(full), hits: JSON.stringify(hits), ...at },
+      'system',
+    )
+  listSecretAlerts: Port['listSecretAlerts'] = (owner, name, p, state) =>
+    this.q('secretAlerts:list', { owner, name, state }, p)
+  getSecretAlert: Port['getSecretAlert'] = (owner, name, id, p) =>
+    this.q('secretAlerts:get', { owner, name, id }, p)
+  resolveSecretAlert: Port['resolveSecretAlert'] = (
+    owner,
+    name,
+    id,
+    p,
+    body,
+    dry,
+  ) => this.m('secretAlerts:resolveAlert', { owner, name, id, ...body, dry }, p)
+  createSecretBypass: Port['createSecretBypass'] = (
+    owner,
+    name,
+    p,
+    body,
+    dry,
+  ) => this.m('secretAlerts:bypass', { owner, name, ...body, dry }, p)
+  secretAllowances: Port['secretAllowances'] = async (full, fingerprints) => {
+    if (!fingerprints.length) return new Map()
+    const found = await this.q<Record<string, { by: string; reason: string }>>(
+      'secretAlerts:allowances',
+      { ...this.splitFull(full), fingerprints },
+      'system',
+    )
+    return new Map(Object.entries(found))
+  }
   getAchievements: Port['getAchievements'] = (handle, p) =>
     this.q('achievements:list', { handle }, p)
   getProfileDocument: Port['getProfileDocument'] = (handle, p) =>

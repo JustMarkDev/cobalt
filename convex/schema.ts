@@ -408,6 +408,49 @@ export default defineSchema({
     .index('by_repoId', ['repoId'])
     .index('by_wanted', ['wanted']),
 
+  secretAlerts: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    rule: v.string(),
+    path: v.string(),
+    line: v.number(),
+    fingerprint: v.string(),
+    hint: v.string(),
+    sha: v.string(),
+    ref: v.string(),
+    by: v.string(),
+    state: v.union(
+      v.literal('open'),
+      v.literal('resolved'),
+      v.literal('blocked'),
+    ),
+    bypass: v.union(v.null(), v.object({ by: v.string(), reason: v.string() })),
+    resolution: v.union(
+      v.null(),
+      v.literal('removed'),
+      v.literal('revoked'),
+      v.literal('false_positive'),
+      v.literal('used_in_tests'),
+    ),
+    resolvedBy: v.union(v.null(), v.string()),
+    note: v.union(v.null(), v.string()),
+    created: v.number(),
+    updated: v.number(),
+  })
+    .index('by_repoId_and_created', ['repoId', 'created'])
+    .index('by_repoId_and_fingerprint', ['repoId', 'fingerprint'])
+    .index('by_publicId', ['publicId']),
+
+  secretBypasses: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    fingerprint: v.string(),
+    by: v.string(),
+    reason: v.string(),
+    at: v.number(),
+    expires: v.number(),
+  }).index('by_repoId_and_fingerprint', ['repoId', 'fingerprint']),
+
   stars: defineTable({
     repoId: v.id('repos'),
     handle: v.string(),

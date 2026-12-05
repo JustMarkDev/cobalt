@@ -69,6 +69,8 @@ type TabSearch = {
   base?: string
   /** Opens the repository's Activity sheet. */
   activity?: true
+  /** Opens the repository's Trust sheet. */
+  trust?: true
 }
 
 const refParam = (v: unknown) =>
@@ -114,6 +116,8 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
       s.activity === true || s.activity === 1 || s.activity === '1'
         ? true
         : undefined,
+    trust:
+      s.trust === true || s.trust === 1 || s.trust === '1' ? true : undefined,
   }),
   loader: ({ context, params }) =>
     Promise.all([

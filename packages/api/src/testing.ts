@@ -83,6 +83,8 @@ export function gitWith(files: Record<string, string>): GitData {
     head: (repo, branch) => base.head(repo, branch),
     commitFiles: (repo, o) => base.commitFiles(repo, o),
     deleteBranch: (repo, branch) => base.deleteBranch(repo, branch),
+    resetBranch: (repo, branch, sha, expected) =>
+      base.resetBranch(repo, branch, sha, expected),
     blame: (repo, path, ref) => base.blame(repo, path, ref),
     compare: (repo, b, head, path) => base.compare(repo, b, head, path),
     commit: (repo, sha) => base.commit(repo, sha),

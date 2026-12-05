@@ -1,3 +1,4 @@
+import { secretsRequirement } from './push-protection'
 import { isSensitivePath } from './sensitive'
 import type { DomainPort } from './domain/port'
 
@@ -12,6 +13,11 @@ export async function tryAutoLand(
     if (!ready) return false
     if (await touchesProtected(d, ready.full, ready.base, ready.sha))
       return false
+    const secrets = await secretsRequirement(d, ready.full, {
+      base: ready.base,
+      sha: ready.sha,
+    })
+    if (secrets.state === 'fail') return false
     return await d.autoLand(owner, name, ref, ready.sha)
   } catch {
     return false

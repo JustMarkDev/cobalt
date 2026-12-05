@@ -9,6 +9,7 @@ import { OAuthServer } from './oauth'
 import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
 import { indexPending, indexRepo } from './code-index'
+import { guardPush, scanPush } from './push-protection'
 import { StoreGit, invalidateOnPush } from './git'
 import { HttpTransport } from './webhooks'
 import { UploadSigner } from './uploads'
@@ -166,7 +167,11 @@ export function createConvexApi(o: ConvexApiOptions) {
         )
     if (e.type !== 'repository.pushed' || !e.repo) return
     if (now() - Date.parse(e.created_at) > 10 * 60_000) return
-    const data = e.data as { ref?: string; after?: string } | null
+    const data = e.data as {
+      ref?: string
+      before?: string
+      after?: string
+    } | null
     if (!data?.ref || !data.after) return
     void d
       .queueWorkflows({
@@ -184,6 +189,30 @@ export function createConvexApi(o: ConvexApiOptions) {
       })
       .catch((err: unknown) =>
         console.error('[pipelines] could not start workflows', e.repo, err),
+      )
+    // What got in with a secret becomes an alert (push protection stopped
+    // the rest, when the push came through here).
+    const pushed = {
+      ref: data.ref,
+      before: data.before ?? '0'.repeat(40),
+      after: data.after,
+    }
+    const repoFull = e.repo
+    void d
+      .codeIndexState(repoFull)
+      .then((st) =>
+        scanPush(
+          d,
+          { full: repoFull, by: e.actor.handle, defaultBranch: st.branch },
+          pushed,
+        ),
+      )
+      .then((n) => {
+        if (n)
+          console.log('[secrets] alerts', JSON.stringify({ repo: repoFull, n }))
+      })
+      .catch((err: unknown) =>
+        console.error('[secrets] could not scan', repoFull, err),
       )
     // The code index follows the default branch (the store checks which
     // branch it reads; another branch's push finds nothing new).
@@ -337,6 +366,7 @@ export function createConvexApi(o: ConvexApiOptions) {
     remotes: o.gitRemotes ?? codeStorageRemotes(),
     beforeGit: (full, write) => providers.beforeGit(full, write),
     afterPush: (at, updates) => d.recordPushes(at, updates),
+    guardPush: (at, updates) => guardPush(d, at, updates),
     log: (line) => console.log('[git]', JSON.stringify(line)),
   })
   const serveGit = async (req: Request, ip?: string) => {

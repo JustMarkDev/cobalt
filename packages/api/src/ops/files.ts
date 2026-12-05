@@ -1,6 +1,7 @@
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { branchHidden, pathHidden } from '../access-rules'
+import { assertNoSecrets } from '../push-protection'
 import { apiError } from '../problem'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
@@ -96,6 +97,7 @@ export const putFile = defineOp({
     'invalid_request',
     'invalid_state',
     'stale_base',
+    'secret_detected',
     'moved',
   ],
   handler: (ctx) =>
@@ -166,6 +168,17 @@ export const putFile = defineOp({
               `${path} already has this content; there is nothing to commit.`,
             )
         }
+        // Push protection: a new secret is refused unless someone let it through.
+        const bypassed =
+          b.content === null
+            ? []
+            : await assertNoSecrets(
+                d,
+                full,
+                path,
+                b.content,
+                before === null ? null : new TextDecoder().decode(before),
+              )
         if (ctx.dryRun)
           return {
             object: 'file_commit' as const,
@@ -200,6 +213,14 @@ export const putFile = defineOp({
             },
           ],
         )
+        for (const x of bypassed)
+          await d.recordSecretAlerts(full, [x.hit], {
+            sha,
+            ref: `refs/heads/${b.branch}`,
+            by: ctx.principal!.handle,
+            state: 'open',
+            bypass: x.by,
+          })
         const change = b.open_change
           ? (
               await d.createChange(owner, repo, ctx.principal, {

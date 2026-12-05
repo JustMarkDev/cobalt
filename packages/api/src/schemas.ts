@@ -2998,6 +2998,57 @@ export const SearchResult = named(
   }),
 )
 
+export const SecretAlert = named(
+  'SecretAlert',
+  obj({
+    object: z.literal('secret_alert'),
+    id: id('sal'),
+    repo: z.string(),
+    rule: z
+      .string()
+      .describe('Which kind of credential, such as aws_access_key'),
+    rule_name: z.string(),
+    path: z.string(),
+    line: z.number().int(),
+    fingerprint: z
+      .string()
+      .describe(
+        'sha256 of the value: the same secret anywhere has the same one. The value is never kept',
+      ),
+    hint: z.string().describe('Its first four characters, to recognise it'),
+    sha: z.string().describe('The commit it was found in'),
+    ref: z.string(),
+    pushed_by: z.string(),
+    state: z
+      .enum(['open', 'resolved', 'blocked'])
+      .describe('`blocked`: push protection stopped it, so it never got in'),
+    bypass: obj({ by: z.string(), reason: z.string() })
+      .nullable()
+      .describe('Who let it through, and why'),
+    resolution: z
+      .enum(['removed', 'revoked', 'false_positive', 'used_in_tests'])
+      .nullable(),
+    resolved_by: z.string().nullable(),
+    note: z.string().nullable(),
+    created_at: ts,
+    updated_at: ts,
+  }),
+)
+
+export const SecretBypass = named(
+  'SecretBypass',
+  obj({
+    object: z.literal('secret_bypass'),
+    id: id('sby'),
+    repo: z.string(),
+    fingerprint: z.string(),
+    by: z.string(),
+    reason: z.string(),
+    created_at: ts,
+    expires_at: ts,
+  }),
+)
+
 export const CodeMatch = named(
   'CodeMatch',
   obj({

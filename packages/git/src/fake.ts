@@ -566,6 +566,12 @@ export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
         tags: [],
       }
     },
+    async resetBranch(o) {
+      const w = writtenOf(ws, id)
+      if (w.branches.get(o.branch) !== o.expected)
+        throw new GitError(`${o.branch} moved.`, 409)
+      w.branches.set(o.branch, o.sha)
+    },
     async deleteBranch(o) {
       const w = writtenOf(ws, id)
       if (o.branch === 'main')
@@ -585,7 +591,7 @@ export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
       const date = new Date()
       const sha = createHash('sha1')
         .update(
-          `${id}${from.info.sha}${o.message}${date.toISOString()}${w.commits.size}`,
+          `${id}${from.info.sha}${o.message}${JSON.stringify(o.files)}${w.commits.size}`,
         )
         .digest('hex')
       w.commits.set(sha, {
