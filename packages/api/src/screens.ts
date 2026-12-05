@@ -236,10 +236,8 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
     fn: api.forge.policy.get,
     args: (i, c) => ({ ...repo(i), at: c.at }),
   },
-  'changes.landability': {
-    fn: api.forge.changes.landability,
-    args: (i, c) => ({ ...repo(i), ref: i.number, at: c.at }),
-  },
+  // changes.landability is read through the API: the secrets rule reads the
+  // diff from git, which a live query cannot.
   'releases.list': {
     fn: api.forge.releases.list,
     args: (i, c) => ({

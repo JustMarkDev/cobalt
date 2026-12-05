@@ -202,6 +202,8 @@ const apiQuery = <TId extends OperationId>(
   queryOptions({
     queryKey: ['cb', id, input] as const,
     queryFn: () => op(id, input),
+    // Not live: checks and reviews arrive from elsewhere while it is open.
+    ...(id === 'changes.landability' ? { refetchInterval: 10_000 } : {}),
     staleTime: STALE,
   })
 

@@ -199,7 +199,6 @@ describe('a screen reads what the API answers', () => {
     await same('dana', 'patch_sets.list', { ...at, number })
     await same('dana', 'change_comments.list', { ...at, number })
     await same('dana', 'changes.seen.get', { ...at, number })
-    await same('dana', 'changes.landability', { ...at, number })
     await same('dana', 'changes.presence.get', { ...at, number })
     await same('dana', 'issues.presence.get', { ...at, number: 4 })
     await same('dana', 'changes.guide.get', { ...at, number })
