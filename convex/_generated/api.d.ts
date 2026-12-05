@@ -47,6 +47,7 @@ import type * as forge_releases from "../forge/releases.js";
 import type * as forge_repos from "../forge/repos.js";
 import type * as forge_runners from "../forge/runners.js";
 import type * as forge_search from "../forge/search.js";
+import type * as forge_secretAlerts from "../forge/secretAlerts.js";
 import type * as forge_security from "../forge/security.js";
 import type * as forge_sourceFiles from "../forge/sourceFiles.js";
 import type * as forge_stackLanding from "../forge/stackLanding.js";
@@ -147,6 +148,7 @@ declare const fullApi: ApiFromModules<{
   "forge/repos": typeof forge_repos;
   "forge/runners": typeof forge_runners;
   "forge/search": typeof forge_search;
+  "forge/secretAlerts": typeof forge_secretAlerts;
   "forge/security": typeof forge_security;
   "forge/sourceFiles": typeof forge_sourceFiles;
   "forge/stackLanding": typeof forge_stackLanding;

@@ -4,7 +4,8 @@
  * named by its rule, file and line, and known by a fingerprint (a hash of
  * the value); the value itself is never stored, logged or shown.
  */
-import { createHash } from 'node:crypto'
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 
 export type SecretRule = {
   id: string
@@ -94,7 +95,7 @@ export type SecretHit = {
 }
 
 export const fingerprintOf = (value: string) =>
-  createHash('sha256').update(value).digest('hex')
+  bytesToHex(sha256(utf8ToBytes(value)))
 
 const hintOf = (value: string) => `${value.slice(0, 4)}…`
 
