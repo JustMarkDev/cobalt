@@ -9,6 +9,7 @@ import type { ForgeOps } from '../forge/ports'
 import type { WatchLevel } from '../watching'
 import type { StoredCodeowners } from '../codeowners'
 import type { LockReason, Reaction } from '../reactions'
+import type { Planned } from '../actions'
 import type { LimitDuration, LimitLevel, ReportReason } from '../moderation'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
@@ -714,6 +715,10 @@ export interface DomainPort {
       number: number
       file: string
       sha: string
+      workflow: string
+      branch: string
+      /** Its jobs are still to be planned from the workflow file. */
+      plan: boolean
     }>
   >
   setRunsOn: (
@@ -724,6 +729,8 @@ export interface DomainPort {
       jobs: Record<string, Array<string>>
       warnings: Array<string>
     } | null,
+    /** For a run still to be planned: the plan, or null when the file is not there. */
+    plan?: Planned | null,
   ) => Promise<void>
 
   /** Queue a hand-off for the person's own agent (a runner labelled t3). */

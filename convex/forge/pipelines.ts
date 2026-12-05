@@ -15,9 +15,11 @@ import type { PipelineWait } from '@cobaltforge/api/lifecycles'
 import { LEASE_MS } from '@cobaltforge/api/runners'
 import type { RunnerLike } from '@cobaltforge/api/runners'
 import type { PipelineRunRec } from '@cobaltforge/api/domain/records'
+import type { Planned } from '@cobaltforge/api/actions'
 import { v } from 'convex/values'
 import { applyRunsOn } from '@cobaltforge/api/runs-on'
 import {
+  plannedLater,
   presentClaimedJob,
   presentPipelineRun,
   queuedCopy,
@@ -503,12 +505,23 @@ export async function startWorkflow(
       last = await load(ctx, d)
       break
     }
+  if (!last && at.trigger === 'event' && at.sha) {
+    // Never ran: its jobs are read from its file at this commit first.
+    const c = await counters(ctx, repo)
+    const r = plannedLater(workflow, {
+      number: (c.pipelineNumber ?? 0) + 1,
+      actor,
+      at: Date.now(),
+      branch: at.branch ?? repo.defaultBranch,
+      sha: at.sha,
+    })
+    await insertRun(ctx, repo, r)
+    return r
+  }
   if (!last)
     fail(
       'not_found',
-      at.trigger === 'event'
-        ? `No workflow ${workflow} in ${repo.owner}/${repo.name}: it has never run, so there are no jobs to start.`
-        : `No workflow ${workflow} in ${repo.owner}/${repo.name}.`,
+      `No workflow ${workflow} in ${repo.owner}/${repo.name}.`,
       {
         hint: 'GET the pipelines list to see which workflows have run.',
       },
@@ -970,6 +983,9 @@ export const pendingRunsOn = query({
           number: r.number,
           file: r.file,
           sha: r.sha,
+          workflow: r.workflow,
+          branch: r.branch,
+          plan: !!r.planPending,
         })
     }
     return out(found)
@@ -988,6 +1004,8 @@ export const setRunsOn = mutation({
         warnings: v.array(v.string()),
       }),
     ),
+    /** For a run still to be planned: the plan as JSON, or null. */
+    plan: v.optional(v.union(v.null(), v.string())),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
@@ -996,7 +1014,12 @@ export const setRunsOn = mutation({
     const doc = await runOf(ctx, repo, a.n)
     const r = await load(ctx, doc)
     if (!r.runsOnPending) return out(null)
-    applyRunsOn(r, a.read)
+    applyRunsOn(
+      r,
+      a.read,
+      a.plan ? (JSON.parse(a.plan) as Planned) : null,
+      Date.now(),
+    )
     r.version++
     await save(ctx, repo, doc, r)
     return out(null)

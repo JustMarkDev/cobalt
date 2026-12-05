@@ -103,6 +103,35 @@ export function presentClaimedJob(
   }
 }
 
+/**
+ * A run a trigger started for a workflow that never ran: no jobs yet. They
+ * are planned from the workflow file at `sha` before a runner can take it.
+ */
+export function plannedLater(
+  workflow: string,
+  a: { number: number; actor: string; at: number; branch: string; sha: string },
+): PipelineRunRec {
+  return {
+    id: newId('pipeline', a.at),
+    number: a.number,
+    workflow,
+    title: `${workflow} on ${a.branch}`,
+    branch: a.branch,
+    sha: a.sha,
+    status: 'queued',
+    trigger: 'event',
+    runsOnPending: true,
+    planPending: true,
+    actor: a.actor,
+    started: a.at,
+    finished: null,
+    file: '',
+    annotations: [],
+    jobs: [],
+    version: 1,
+  }
+}
+
 export function queuedCopy(
   from: PipelineRunRec,
   a: { number: number; actor: string; at: number },

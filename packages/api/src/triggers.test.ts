@@ -30,6 +30,7 @@ function seedFiles(
   n: number,
   files: Record<string, string | null>,
   labels: Array<string> = [],
+  sha?: string,
 ) {
   const repo = d.repos.get('dana/gitfs')!
   const dana = d.actors.get('dana')!
@@ -48,7 +49,7 @@ function seedFiles(
     patchSets: [
       {
         n: 1,
-        sha: tree.padEnd(40, '0'),
+        sha: sha ?? tree.padEnd(40, '0'),
         tree,
         note: 'Initial version',
         author: dana,
@@ -236,7 +237,7 @@ describe('triggers when a change lands', () => {
     })
   })
 
-  test('a workflow that never ran is recorded and its author told; the land stands', async () => {
+  test('a workflow that never ran and has no file: the run says why; the land stands', async () => {
     const h = harness({
       seed: (d) => {
         seedFiles(d, 901, { [`${DIR}/ci.yml`]: VALID })
@@ -246,13 +247,50 @@ describe('triggers when a change lands', () => {
     await land(h, 901)
     await land(h, 902)
     const set = (await h.call('GET', `${R}/triggers`)).json
-    const failed = set.recent.find((r: any) => r.trigger === 'docs')
-    expect(failed.state).toBe('failed')
-    expect(failed.error).toContain('never run')
+    const started = set.recent.find((r: any) => r.trigger === 'docs')
+    expect(started.state).toBe('started')
+    const run = (await h.call('GET', `${R}/pipelines/${started.run}`)).json
+    expect(run.status).toBe('failure')
+    expect(JSON.stringify(run.annotations)).toContain(
+      'No workflow named docs in .github/workflows',
+    )
     expect((await h.call('GET', `${R}/changes/902`)).json.state).toBe('landed')
-    const told = (await h.call('GET', '/notifications?kind=ci')).json.data
-    expect(told.some((n: any) => n.title.includes('Trigger docs'))).toBe(true)
-    expect(await runsBy(h)).toHaveLength(0)
+  })
+
+  test('a workflow that never ran starts from its file at the commit', async () => {
+    let h: ReturnType<typeof harness> | null = null
+    const git = gitWith({})
+    const tip = (await git.commits('dana/gitfs', 1))[0].sha
+    const sha = await git.commitFiles!('dana/gitfs', {
+      branch: 'wf',
+      base: 'main',
+      files: [
+        {
+          path: '.github/workflows/docs.yml',
+          content:
+            'name: docs\non: workflow_dispatch\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo docs\n',
+        },
+      ],
+      message: 'Add docs workflow',
+      author: { name: 'dana', email: 'dana@example.test' },
+    })
+    expect(tip).not.toBe(sha)
+    h = harness({
+      git,
+      seed: (d) => {
+        seedFiles(d, 901, { [`${DIR}/ci.yml`]: VALID })
+        seedFiles(d, 902, { '.github/workflows/docs.yml': 'x' }, ['docs'], sha)
+      },
+    })
+    await land(h, 901)
+    await land(h, 902)
+    const set = (await h.call('GET', `${R}/triggers`)).json
+    const started = set.recent.find((r: any) => r.trigger === 'docs')
+    expect(started.state).toBe('started')
+    const run = (await h.call('GET', `${R}/pipelines/${started.run}`)).json
+    expect(run).toMatchObject({ status: 'queued', workflow: 'docs' })
+    expect(run.jobs.map((j: any) => j.name)).toEqual(['build'])
+    expect(run.jobs[0].runs_on).toEqual(['ubuntu-latest'])
   })
 
   test('a file that does not read keeps the old triggers and shows why', async () => {

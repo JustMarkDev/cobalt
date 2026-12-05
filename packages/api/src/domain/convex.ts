@@ -1614,8 +1614,20 @@ export class ConvexDomain implements DomainPort {
 
   pendingRunsOn: Port['pendingRunsOn'] = () =>
     this.q('pipelines:pendingRunsOn', {}, 'system')
-  setRunsOn: Port['setRunsOn'] = async (owner, name, n, read) => {
-    await this.m('pipelines:setRunsOn', { owner, name, n, read }, 'system')
+  setRunsOn: Port['setRunsOn'] = async (owner, name, n, read, plan) => {
+    await this.m(
+      'pipelines:setRunsOn',
+      {
+        owner,
+        name,
+        n,
+        read,
+        ...(plan !== undefined
+          ? { plan: plan ? JSON.stringify(plan) : null }
+          : {}),
+      },
+      'system',
+    )
   }
 
   createRunner: Port['createRunner'] = (p, body, dry) =>

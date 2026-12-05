@@ -562,6 +562,8 @@ export type PipelineRunRec = {
   trigger: 'push' | 'change' | 'tag' | 'schedule' | 'manual' | 'event'
   runsOnPending?: boolean
   runsOnFrom?: number
+  /** Started by a trigger before the workflow ever ran: its jobs are read from its file at `sha`. */
+  planPending?: boolean
   actor: string
   started: number
   finished: number | null

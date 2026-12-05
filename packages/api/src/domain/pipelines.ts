@@ -28,7 +28,9 @@ import {
 } from '../runners'
 import { runsOnOf } from '../workflow'
 import { applyRunsOn } from '../runs-on'
+import type { Planned } from '../actions'
 import {
+  plannedLater,
   presentClaimedJob,
   presentPipelineRun,
   queuedCopy,
@@ -108,6 +110,9 @@ export abstract class DomainPipelines extends DomainReleases {
       number: number
       file: string
       sha: string
+      workflow: string
+      branch: string
+      plan: boolean
     }> = []
     for (const repo of this.repos.values())
       for (const r of repo.pipelines ?? [])
@@ -118,6 +123,9 @@ export abstract class DomainPipelines extends DomainReleases {
             number: r.number,
             file: r.file,
             sha: r.sha,
+            workflow: r.workflow,
+            branch: r.branch,
+            plan: !!r.planPending,
           })
     return out
   }
@@ -130,13 +138,14 @@ export abstract class DomainPipelines extends DomainReleases {
       jobs: Record<string, Array<string>>
       warnings: Array<string>
     } | null,
+    plan?: Planned | null,
   ) {
     const repo =
       this.repos.get(`${owner}/${name}`) ??
       this.byLower(`${owner}/${name}`.toLowerCase())
     const r = repo?.pipelines?.find((x) => x.number === n)
     if (!r?.runsOnPending) return
-    applyRunsOn(r, read)
+    applyRunsOn(r, read, plan ?? null, this.now())
     r.version++
   }
 
@@ -328,11 +337,17 @@ export abstract class DomainPipelines extends DomainReleases {
     at: { branch: string; sha: string; actor: string },
   ) {
     const last = (repo.pipelines ?? []).find((r) => r.workflow === workflow)
-    if (!last)
-      throw apiError(
-        'not_found',
-        `No workflow ${workflow} in ${repo.owner}/${repo.name}: it has never run, so there are no jobs to start.`,
-      )
+    if (!last) {
+      const r = plannedLater(workflow, {
+        number: Math.max(0, ...(repo.pipelines ?? []).map((x) => x.number)) + 1,
+        actor: at.actor,
+        at: this.now(),
+        branch: at.branch,
+        sha: at.sha,
+      })
+      this.seedPipelineRun(repo, r)
+      return r
+    }
     const r = this.queuedFrom(repo, last, at.actor)
     r.trigger = 'event'
     r.branch = at.branch
