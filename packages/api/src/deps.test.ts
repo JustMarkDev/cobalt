@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readLockfile } from './deps'
 import { advisoryOf, severityOf } from './osv'
 import { gitWith, harness } from './testing'
-import type { Osv } from './osv'
+import type { Osv, Vuln } from './osv'
 import type { DomainPort } from './domain'
 
 const R = '/repos/dana/gitfs'
@@ -79,7 +79,7 @@ describe('lockfiles', () => {
 
 describe('OSV', () => {
   test("an advisory's severity and the version that fixes it", () => {
-    const v = {
+    const v: Vuln = {
       id: 'GHSA-35jh-r3h4-6jhm',
       aliases: ['CVE-2021-23337'],
       summary: 'Command Injection in lodash',

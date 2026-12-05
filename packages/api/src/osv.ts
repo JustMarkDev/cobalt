@@ -25,7 +25,7 @@ export interface Osv {
 const API = 'https://api.osv.dev/v1'
 const BATCH = 1000
 
-type Vuln = {
+export type Vuln = {
   id: string
   aliases?: Array<string>
   summary?: string
