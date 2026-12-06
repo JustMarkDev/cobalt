@@ -320,6 +320,8 @@ export abstract class DomainRepos extends DomainAccounts {
       declined_models?: Array<string>
       auto_land?: boolean
       github_bot_writes?: boolean
+      dependency_lookups?: boolean
+      delete_branch_on_land?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -414,6 +416,9 @@ export abstract class DomainRepos extends DomainAccounts {
               ? { by: p.handle }
               : null,
         githubBotWrites: body.github_bot_writes ?? repo.githubBotWrites,
+        dependencyLookups: body.dependency_lookups ?? repo.dependencyLookups,
+        deleteBranchOnLand:
+          body.delete_branch_on_land ?? repo.deleteBranchOnLand,
         vouched: body.vouched ?? repo.vouched,
         denounced: body.denounced ?? repo.denounced,
         maintainers: nextMaintainers
@@ -484,6 +489,20 @@ export abstract class DomainRepos extends DomainAccounts {
     ) {
       repo.githubBotWrites = body.github_bot_writes
       changed.push('github_bot_writes')
+    }
+    if (
+      body.dependency_lookups !== undefined &&
+      body.dependency_lookups !== (repo.dependencyLookups !== false)
+    ) {
+      repo.dependencyLookups = body.dependency_lookups
+      changed.push('dependency_lookups')
+    }
+    if (
+      body.delete_branch_on_land !== undefined &&
+      body.delete_branch_on_land !== !!repo.deleteBranchOnLand
+    ) {
+      repo.deleteBranchOnLand = body.delete_branch_on_land
+      changed.push('delete_branch_on_land')
     }
     if (body.vouched !== undefined) {
       repo.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]

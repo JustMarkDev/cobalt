@@ -15,7 +15,26 @@ export type Dependency = {
   file: string
   /** A dependency of a dependency, when the lockfile says so. */
   transitive: boolean | null
+  /**
+   * Resolved from somewhere other than the public registry (a company
+   * registry, git, a path): its name is never sent anywhere.
+   */
+  privateSource?: true
 }
+
+const PUBLIC_NPM = /^https:\/\/registry\.(npmjs\.org|yarnpkg\.com|npmjs\.com)\//
+const PUBLIC_CRATES =
+  /^(registry\+https:\/\/github\.com\/rust-lang\/crates\.io-index|sparse\+https:\/\/index\.crates\.io\/)/
+const PUBLIC_PYPI =
+  /^https:\/\/(pypi\.org|pypi\.python\.org|files\.pythonhosted\.org)\//
+const PUBLIC_GEMS = /^https?:\/\/(rubygems\.org|index\.rubygems\.org)\/?/
+
+/** `privateSource` for a resolved address, when there is one and it is not the public registry. */
+const from = (resolved: string | undefined, isPublic: RegExp) =>
+  resolved && !isPublic.test(resolved) ? { privateSource: true as const } : {}
+
+/** Whether a dependency's name and version may be sent to a public advisory database. */
+export const lookupable = (d: Dependency) => !d.privateSource
 
 const VENDORED = /(^|\/)(node_modules|vendor|third_party|dist|build|target)\//
 
@@ -49,7 +68,7 @@ function npmLock(file: string, text: string): Array<Dependency> {
   const j = JSON.parse(text) as {
     packages?: Record<
       string,
-      { version?: string; dev?: boolean; link?: boolean }
+      { version?: string; dev?: boolean; link?: boolean; resolved?: string }
     >
     dependencies?: Record<string, { version?: string }>
   }
@@ -65,6 +84,7 @@ function npmLock(file: string, text: string): Array<Dependency> {
         version: v.version,
         file,
         transitive: p.split('node_modules/').length > 2,
+        ...from(v.resolved, PUBLIC_NPM),
       })
     }
     return out
@@ -88,6 +108,8 @@ function bunLock(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
   for (const [key, v] of Object.entries(j.packages ?? {})) {
     const spec = typeof v[0] === 'string' ? v[0] : ''
+    // The registry it came from; empty for the default one.
+    const registry = typeof v[1] === 'string' ? v[1] : ''
     const at = spec.lastIndexOf('@')
     if (at <= 0) continue
     const name = spec.slice(0, at)
@@ -101,6 +123,7 @@ function bunLock(file: string, text: string): Array<Dependency> {
       file,
       // A nested package is keyed by its parent: `parent/child`.
       transitive: key.split('/').length > (key.startsWith('@') ? 2 : 1),
+      ...from(registry || undefined, PUBLIC_NPM),
     })
   }
   return out
@@ -108,9 +131,11 @@ function bunLock(file: string, text: string): Array<Dependency> {
 
 /** pnpm-lock.yaml: `packages:` keys like `/name@1.2.3` or `name@1.2.3`. */
 function pnpmLock(file: string, text: string): Array<Dependency> {
-  const j = parseYaml(text) as { packages?: Record<string, unknown> } | null
+  const j = parseYaml(text) as {
+    packages?: Record<string, { resolution?: { tarball?: string } } | null>
+  } | null
   const out: Array<Dependency> = []
-  for (const key of Object.keys(j?.packages ?? {})) {
+  for (const [key, entry] of Object.entries(j?.packages ?? {})) {
     const k = key.replace(/^\//, '').replace(/\(.*$/, '')
     const at = k.lastIndexOf('@')
     if (at <= 0) continue
@@ -120,6 +145,8 @@ function pnpmLock(file: string, text: string): Array<Dependency> {
       version: k.slice(at + 1),
       file,
       transitive: null,
+      // Only a package from another registry carries its tarball's address.
+      ...from(entry?.resolution?.tarball, PUBLIC_NPM),
     })
   }
   return out
@@ -141,6 +168,7 @@ function yarnLock(file: string, text: string): Array<Dependency> {
       version: v[1],
       file,
       transitive: null,
+      ...from(/\n\s+resolved:?\s+"?([^"\s#]+)/.exec(block)?.[1], PUBLIC_NPM),
     })
   }
   return out
@@ -156,11 +184,24 @@ function packageTables(
   for (const block of text.split(/\[\[package\]\]/).slice(1)) {
     const name = /\nname\s*=\s*"([^"]+)"/.exec(`\n${block}`)?.[1]
     const version = /\nversion\s*=\s*"([^"]+)"/.exec(`\n${block}`)?.[1]
+    const source = /\nsource\s*=\s*"([^"]+)"/.exec(`\n${block}`)?.[1]
     // A crate of the workspace itself has no source.
-    if (ecosystem === 'crates.io' && !/\nsource\s*=/.test(`\n${block}`))
-      continue
+    if (ecosystem === 'crates.io' && !source) continue
+    // poetry: a package from another index names it under [package.source].
+    const index = /\[package\.source\][^[]*?\burl\s*=\s*"([^"]+)"/.exec(
+      block,
+    )?.[1]
     if (name && version)
-      out.push({ ecosystem, name, version, file, transitive: null })
+      out.push({
+        ecosystem,
+        name,
+        version,
+        file,
+        transitive: null,
+        ...(ecosystem === 'crates.io'
+          ? from(source, PUBLIC_CRATES)
+          : from(index, PUBLIC_PYPI)),
+      })
   }
   return out
 }
@@ -198,6 +239,12 @@ function goMod(file: string, text: string): Array<Dependency> {
 /** requirements.txt: only exact pins (`name==1.2.3`) say a version. */
 function requirements(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
+  // Another index, or an extra one: which package comes from where is not
+  // said, so none of them is sent.
+  const indexes = [
+    ...text.matchAll(/^\s*(?:--index-url|-i|--extra-index-url)[\s=]+(\S+)/gm),
+  ].map((m) => m[1])
+  const elsewhere = indexes.some((u) => !PUBLIC_PYPI.test(u))
   for (const raw of text.split('\n')) {
     const m =
       /^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*==\s*([^\s;#]+)/.exec(
@@ -210,6 +257,7 @@ function requirements(file: string, text: string): Array<Dependency> {
         version: m[2],
         file,
         transitive: null,
+        ...(elsewhere ? { privateSource: true as const } : {}),
       })
   }
   return out
@@ -218,7 +266,17 @@ function requirements(file: string, text: string): Array<Dependency> {
 /** Gemfile.lock: the gems under `specs:`, four spaces in. */
 function gemfileLock(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
+  // GEM sections have a remote; GIT and PATH sections are not a registry.
+  let section = ''
+  let remote = ''
   for (const raw of text.split('\n')) {
+    if (/^[A-Z]/.test(raw)) {
+      section = raw.trim()
+      remote = ''
+      continue
+    }
+    const r = /^ {2}remote: (\S+)/.exec(raw)
+    if (r) remote = r[1]
     const m = /^ {4}([A-Za-z0-9_.-]+) \(([^)]+)\)$/.exec(raw)
     if (m)
       out.push({
@@ -227,6 +285,9 @@ function gemfileLock(file: string, text: string): Array<Dependency> {
         version: m[2].split('-')[0],
         file,
         transitive: null,
+        ...(section === 'GEM' && PUBLIC_GEMS.test(remote)
+          ? {}
+          : { privateSource: true as const }),
       })
   }
   return out

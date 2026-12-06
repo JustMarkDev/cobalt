@@ -43,6 +43,14 @@ export abstract class DomainCode extends DomainPeople {
     return { ...this.indexed(this.resolveSystem(full)).state }
   }
 
+  async repoSettings(full: string) {
+    const r = this.resolveSystem(full)
+    return {
+      dependencyLookups: r.dependencyLookups !== false,
+      deleteBranchOnLand: !!r.deleteBranchOnLand,
+    }
+  }
+
   async codeIndexPaths(full: string, after: string | null) {
     const paths = [...this.indexed(this.resolveSystem(full)).files.keys()]
       .sort()

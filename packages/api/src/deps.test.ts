@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { readLockfile } from './deps'
+import { lookupable, readLockfile } from './deps'
 import { advisoryOf, severityOf } from './osv'
 import { gitWith, harness } from './testing'
 import type { Osv, Vuln } from './osv'
@@ -13,6 +13,65 @@ const idem = () => ({
 })
 
 describe('lockfiles', () => {
+  test('a package from another registry, git or a path is marked, so it is never sent', () => {
+    const priv = (path: string, text: string) =>
+      readLockfile(path, text).map((d) => [d.name, !lookupable(d)])
+    expect(
+      priv(
+        'package-lock.json',
+        JSON.stringify({
+          packages: {
+            'node_modules/lodash': {
+              version: '4.17.21',
+              resolved:
+                'https://registry.npmjs.org/lodash/-/lodash-4.17.21.tgz',
+            },
+            'node_modules/@acme/core': {
+              version: '1.0.0',
+              resolved: 'https://npm.acme.internal/@acme/core/-/core-1.0.0.tgz',
+            },
+          },
+        }),
+      ),
+    ).toEqual([
+      ['lodash', false],
+      ['@acme/core', true],
+    ])
+    expect(
+      priv(
+        'bun.lock',
+        '{"packages": {"zod": ["zod@4.1.0", "", {}, "s"], "@acme/ui": ["@acme/ui@2.0.0", "https://npm.acme.internal/", {}, "s"]}}',
+      ),
+    ).toEqual([
+      ['zod', false],
+      ['@acme/ui', true],
+    ])
+    expect(
+      priv(
+        'Cargo.lock',
+        '[[package]]\nname = "serde"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n\n[[package]]\nname = "acme"\nversion = "0.1.0"\nsource = "git+https://git.acme.internal/acme#abc"\n',
+      ),
+    ).toEqual([
+      ['serde', false],
+      ['acme', true],
+    ])
+    expect(
+      priv(
+        'requirements.txt',
+        '--extra-index-url https://pypi.acme.internal/simple\nrequests==2.31.0\n',
+      ),
+    ).toEqual([['requests', true]])
+    expect(
+      priv(
+        'Gemfile.lock',
+        'GIT\n  remote: https://git.acme.internal/acme.git\n  specs:\n    acme (1.0.0)\n\nGEM\n  remote: https://rubygems.org/\n  specs:\n    rack (3.0.0)\n',
+      ),
+    ).toEqual([
+      ['acme', true],
+      ['rack', false],
+    ])
+  })
+
   test('each names the exact versions, as OSV names ecosystems', () => {
     const npm = readLockfile(
       'package-lock.json',
@@ -202,6 +261,62 @@ describe('through the API', () => {
     const r = (await h.call('GET', `${R}/dependencies`)).json
     expect(r.osv).toBe('unavailable')
     expect(r.vulnerable).toEqual([])
+  })
+
+  test('only public packages are sent, and a repository can turn lookups off', async () => {
+    const asked: Array<string> = []
+    const h = withOsv({
+      query: (deps) => {
+        asked.push(...deps.map((d) => d.name))
+        return lodashOsv.query(deps)
+      },
+    })
+    const d = (h.api as unknown as { port: DomainPort }).port
+    await d.svc.git.commitFiles!('dana/gitfs', {
+      branch: 'main',
+      base: 'main',
+      files: [
+        {
+          path: 'package-lock.json',
+          content: JSON.stringify({
+            packages: {
+              'node_modules/lodash': { version: '4.17.20' },
+              'node_modules/@acme/core': {
+                version: '1.0.0',
+                resolved: 'https://npm.acme.internal/core.tgz',
+              },
+            },
+          }),
+        },
+      ],
+      message: 'deps',
+      author: { name: 'dana', email: 'dana@example.test' },
+    })
+    const on = (await h.call('GET', `${R}/dependencies`)).json
+    expect(on).toMatchObject({
+      dependencies: 2,
+      not_looked_up: 1,
+      lookups: true,
+      osv: 'ok',
+    })
+    expect(asked).toEqual(['lodash'])
+
+    const repo = await h.call('GET', R)
+    expect(repo.json.dependency_lookups).toBe(true)
+    const off = await h.call('PATCH', R, {
+      body: { dependency_lookups: false },
+      headers: { 'if-match': repo.headers.get('etag')! },
+    })
+    expect(off.status).toBe(200)
+    expect(off.json.dependency_lookups).toBe(false)
+    asked.length = 0
+    const r = (await h.call('GET', `${R}/dependencies`)).json
+    expect(r).toMatchObject({
+      lookups: false,
+      osv: 'unavailable',
+      vulnerable: [],
+    })
+    expect(asked).toEqual([])
   })
 
   test('the policy can hold back a change that brings a vulnerable version', async () => {

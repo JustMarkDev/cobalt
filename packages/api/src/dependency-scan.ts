@@ -1,4 +1,4 @@
-import { isLockfile, readLockfile, uniqueDeps } from './deps'
+import { isLockfile, lookupable, readLockfile, uniqueDeps } from './deps'
 import type { Dependency } from './deps'
 import type { Advisory, Severity } from './osv'
 import type { DomainPort } from './domain/port'
@@ -14,6 +14,10 @@ export type DependencyScan = {
   dependencies: number
   /** `unavailable`: OSV is off here or did not answer, so nothing is known. */
   osv: 'ok' | 'unavailable'
+  /** False when the repository turned lookups off. Absent on scans from before. */
+  lookups?: boolean
+  /** Packages from another registry, git or a path: never sent, so not looked up. */
+  notLookedUp?: number
   vulnerable: Array<Vulnerable>
 }
 
@@ -44,18 +48,21 @@ export async function scanCommit(
     if (bytes) deps.push(...readLockfile(path, new TextDecoder().decode(bytes)))
   }
   const unique = uniqueDeps(deps)
+  const { dependencyLookups: lookups } = await d.repoSettings(full)
+  // Only what the public registries hold is ever sent.
+  const sent = unique.filter(lookupable)
   let osv: DependencyScan['osv'] = 'unavailable'
   const vulnerable: Array<Vulnerable> = []
-  if (d.svc.osv && unique.length) {
+  if (lookups && d.svc.osv && sent.length) {
     try {
-      const found = await d.svc.osv.query(unique)
+      const found = await d.svc.osv.query(sent)
       for (const [i, advisories] of found.entries())
-        if (advisories.length) vulnerable.push({ dep: unique[i], advisories })
+        if (advisories.length) vulnerable.push({ dep: sent[i], advisories })
       osv = 'ok'
     } catch {
       osv = 'unavailable'
     }
-  } else if (d.svc.osv) osv = 'ok'
+  } else if (lookups && d.svc.osv) osv = 'ok'
   vulnerable.sort(
     (a, b) => worst(b) - worst(a) || a.dep.name.localeCompare(b.dep.name),
   )
@@ -66,6 +73,8 @@ export async function scanCommit(
     lockfiles,
     dependencies: unique.length,
     osv,
+    lookups,
+    notLookedUp: unique.length - sent.length,
     vulnerable,
   }
 }
@@ -78,7 +87,14 @@ export async function repoScan(d: DomainPort, full: string) {
       ?.sha ?? null
   if (!sha) return null
   const kept = await d.getDependencyScan(full)
-  if (kept && kept.sha === sha && kept.osv === 'ok') return kept
+  const { dependencyLookups } = await d.repoSettings(full)
+  if (
+    kept &&
+    kept.sha === sha &&
+    kept.osv === 'ok' &&
+    kept.lookups === dependencyLookups
+  )
+    return kept
   const scan = await scanCommit(d, full, { sha, branch: st.branch })
   await d.putDependencyScan(full, scan)
   return scan
@@ -92,9 +108,10 @@ export async function changeScan(
   full: string,
   c: { sha: string; branch: string },
 ) {
+  const { dependencyLookups } = await d.repoSettings(full)
   const key = `${full}\u0000${c.sha}`
   const had = changeScans.get(key)
-  if (had && had.osv === 'ok') return had
+  if (had && had.osv === 'ok' && had.lookups === dependencyLookups) return had
   const scan = await scanCommit(d, full, c)
   changeScans.set(key, scan)
   if (changeScans.size > 500)
@@ -114,6 +131,16 @@ export async function vulnerabilitiesRequirement(
       ? 'No dependency with a high or critical advisory'
       : 'No dependency with a known advisory'
   const scan = await changeScan(d, full, c).catch(() => null)
+  if (scan && scan.lookups === false)
+    return {
+      id: 'trust:vulnerabilities',
+      rule,
+      state: 'fail' as const,
+      detail:
+        'The policy asks about advisories, but dependency lookups are off for this repository. Turn them on in settings, or take vulnerabilities out of the policy.',
+      needs: { vulnerabilities: level, dependency_lookups: true },
+      blocking: [],
+    }
   if (!scan || scan.osv === 'unavailable')
     return {
       id: 'trust:vulnerabilities',

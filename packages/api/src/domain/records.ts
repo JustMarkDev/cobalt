@@ -359,6 +359,10 @@ export type RepoRec = {
   autoLand?: { by: string } | null
   /** On unless false. */
   githubBotWrites?: boolean
+  /** osv.dev lookups for its lockfiles; undefined is on. */
+  dependencyLookups?: boolean
+  /** Delete a change's own branch once it lands. */
+  deleteBranchOnLand?: boolean
   vouched?: Array<string>
   denounced?: Array<{ handle: string; reason: string }>
   created: number

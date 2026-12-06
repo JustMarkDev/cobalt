@@ -190,6 +190,22 @@ function Dependencies({ repo, canWrite }: { repo: Repo; canWrite: boolean }) {
         Gemfile.lock are read.
       </p>
     )
+  if (!r.lookups)
+    return (
+      <p className="text-sm text-muted-foreground">
+        {r.dependencies} dependencies in {r.lockfiles.join(', ')}. Advisory
+        lookups are off for this repository, so nothing is sent to osv.dev and
+        nothing is known about them.{' '}
+        <Link
+          to="/$handle/$repo/$tab"
+          params={{ handle: repo.owner, repo: repo.name, tab: 'settings' }}
+          search={{ section: 'workflow' }}
+          className="underline underline-offset-4"
+        >
+          Repository settings
+        </Link>
+      </p>
+    )
   if (r.osv === 'unavailable')
     return (
       <p className="text-sm text-muted-foreground">
@@ -202,7 +218,10 @@ function Dependencies({ repo, canWrite }: { repo: Repo; canWrite: boolean }) {
       <p className="text-sm text-muted-foreground">
         {r.dependencies} dependencies in{' '}
         {r.lockfiles.length ? r.lockfiles.join(', ') : 'no lockfile'}, read at{' '}
-        {r.sha.slice(0, 7)} on {r.branch}. Advisories from OSV.
+        {r.sha.slice(0, 7)} on {r.branch}. Advisories from OSV, which is sent
+        only the names and versions of public packages.
+        {r.not_looked_up > 0 &&
+          ` ${r.not_looked_up} from another registry, git or a path ${r.not_looked_up === 1 ? 'is' : 'are'} never sent, so not looked up.`}
       </p>
       {r.vulnerable.length === 0 ? (
         <EmptyState title="No known advisories">

@@ -127,6 +127,8 @@ export async function presentRepo(
     declined_models: [...(x.declinedModels ?? [])],
     auto_land: !!x.autoLand,
     github_bot_writes: x.githubBotWrites !== false,
+    dependency_lookups: x.dependencyLookups !== false,
+    delete_branch_on_land: !!x.deleteBranchOnLand,
     vouched: [...(x.vouched ?? [])].sort(),
     denounced: (x.denounced ?? []).map((d) => ({
       handle: d.handle,

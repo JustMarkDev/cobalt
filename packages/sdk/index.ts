@@ -634,6 +634,10 @@ export type DependencyReport = {
   dependencies: number
   /** `unavailable`: nothing is known, which is not nothing found */
   osv: 'ok' | 'unavailable'
+  /** False when the repository turned dependency lookups off: nothing was sent, and `osv` is `unavailable` */
+  lookups: boolean
+  /** Packages from another registry, git or a path: their names are never sent, so they are not looked up */
+  not_looked_up: number
   vulnerable: Array<{
     ecosystem: string
     name: string
@@ -2308,6 +2312,10 @@ export type Repo = {
   declined_models: Array<string>
   /** Whether a change lands by itself once it can, under the account that turned this on */
   auto_land: boolean
+  /** Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent */
+  dependency_lookups: boolean
+  /** Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on */
+  delete_branch_on_land: boolean
   /** On a repository mirrored to GitHub: whether people without a linked GitHub account may write here, their issues, comments and changes posted on GitHub by the cobalt app with their name in the text (the default). Off, they need a linked account (`link_required`) */
   github_bot_writes: boolean
   /** Accounts the owners trust. Their changes come first */
@@ -5954,6 +5962,10 @@ export interface Operations {
         declined_models?: Array<string>
         /** Land a change by itself once it can. You answer for what lands this way */
         auto_land?: boolean
+        /** Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories */
+        dependency_lookups?: boolean
+        /** Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on */
+        delete_branch_on_land?: boolean
         /** On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them */
         github_bot_writes?: boolean
         /** Accounts you trust; their changes come first. Replaces the list */

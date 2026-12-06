@@ -428,6 +428,8 @@ ratelimit: "write";r=33;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -960,7 +962,7 @@ curl "https://api.cobaltforge.dev/v1/repos?limit=2" \
 
 ```http
 HTTP/1.1 200
-etag: W/"pyBzBN3SqbfmQ-lp"
+etag: W/"KdLraDvP33NUv55D"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -996,6 +998,8 @@ ratelimit: "read";r=1197;t=60
       "declined_models": [],
       "auto_land": false,
       "github_bot_writes": true,
+      "dependency_lookups": true,
+      "delete_branch_on_land": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 3,
@@ -1034,6 +1038,8 @@ ratelimit: "read";r=1197;t=60
       "declined_models": [],
       "auto_land": false,
       "github_bot_writes": true,
+      "dependency_lookups": true,
+      "delete_branch_on_land": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 0,
@@ -1132,6 +1138,8 @@ ratelimit: "write";r=79;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -1277,6 +1285,8 @@ ratelimit: "read";r=1196;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -1321,23 +1331,25 @@ Owners of the account and admins of the organization only. Send `If-Match` with 
 
 **Request body**
 
-| Member              | Type                                                                   | Notes                                                                                                                                                                                                                      |
-| ------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | string (pattern)                                                       |                                                                                                                                                                                                                            |
-| `description`       | string (up to 500 characters)                                          |                                                                                                                                                                                                                            |
-| `visibility`        | `public` or `private`                                                  |                                                                                                                                                                                                                            |
-| `default_branch`    | string (up to 200 characters, at least 1)                              |                                                                                                                                                                                                                            |
-| `maintainers`       | array of string                                                        | People who can approve core-path changes. A maintainer also has repository write access: adding one grants it, and removing one revokes the write access that maintainer list granted unless the person has another grant. |
-| `category`          | `Developer tools` or `Apps` or `Infrastructure` or `Databases` or null |                                                                                                                                                                                                                            |
-| `topics`            | array of string (pattern)                                              | What the project is about, for Discover. At most 20                                                                                                                                                                        |
-| `website`           | string (up to 300 characters, pattern) or null                         |                                                                                                                                                                                                                            |
-| `docs_url`          | string (up to 300 characters, pattern) or null                         |                                                                                                                                                                                                                            |
-| `install`           | string (up to 1000 characters, at least 1) or null                     |                                                                                                                                                                                                                            |
-| `declined_models`   | array of string (up to 80 characters, at least 1)                      | Declared models to take no changes from, compared without case. Replaces the list                                                                                                                                          |
-| `auto_land`         | boolean                                                                | Land a change by itself once it can. You answer for what lands this way                                                                                                                                                    |
-| `github_bot_writes` | boolean                                                                | On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them                                                                                           |
-| `vouched`           | array of string (pattern)                                              | Accounts you trust; their changes come first. Replaces the list                                                                                                                                                            |
-| `denounced`         | array of object                                                        | Accounts that may not open changes or issues here. Replaces the list                                                                                                                                                       |
+| Member                  | Type                                                                   | Notes                                                                                                                                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`                  | string (pattern)                                                       |                                                                                                                                                                                                                            |
+| `description`           | string (up to 500 characters)                                          |                                                                                                                                                                                                                            |
+| `visibility`            | `public` or `private`                                                  |                                                                                                                                                                                                                            |
+| `default_branch`        | string (up to 200 characters, at least 1)                              |                                                                                                                                                                                                                            |
+| `maintainers`           | array of string                                                        | People who can approve core-path changes. A maintainer also has repository write access: adding one grants it, and removing one revokes the write access that maintainer list granted unless the person has another grant. |
+| `category`              | `Developer tools` or `Apps` or `Infrastructure` or `Databases` or null |                                                                                                                                                                                                                            |
+| `topics`                | array of string (pattern)                                              | What the project is about, for Discover. At most 20                                                                                                                                                                        |
+| `website`               | string (up to 300 characters, pattern) or null                         |                                                                                                                                                                                                                            |
+| `docs_url`              | string (up to 300 characters, pattern) or null                         |                                                                                                                                                                                                                            |
+| `install`               | string (up to 1000 characters, at least 1) or null                     |                                                                                                                                                                                                                            |
+| `declined_models`       | array of string (up to 80 characters, at least 1)                      | Declared models to take no changes from, compared without case. Replaces the list                                                                                                                                          |
+| `auto_land`             | boolean                                                                | Land a change by itself once it can. You answer for what lands this way                                                                                                                                                    |
+| `dependency_lookups`    | boolean                                                                | Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories                                                                                                            |
+| `delete_branch_on_land` | boolean                                                                | Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on                                                                                                                 |
+| `github_bot_writes`     | boolean                                                                | On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them                                                                                           |
+| `vouched`               | array of string (pattern)                                              | Accounts you trust; their changes come first. Replaces the list                                                                                                                                                            |
+| `denounced`             | array of object                                                        | Accounts that may not open changes or issues here. Replaces the list                                                                                                                                                       |
 
 **Errors**
 
@@ -1386,6 +1398,8 @@ ratelimit: "write";r=15;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -1826,6 +1840,8 @@ ratelimit: "read";r=1195;t=60
     "declined_models": [],
     "auto_land": false,
     "github_bot_writes": true,
+    "dependency_lookups": true,
+    "delete_branch_on_land": false,
     "vouched": ["hollis", "ines"],
     "denounced": [],
     "open_changes": 5,
@@ -1971,7 +1987,7 @@ ratelimit: "read";r=1152;t=60
 
 **A repository's dependencies with known advisories**
 
-Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only package names and versions. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.
+Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only the names and versions of packages from the public registries: one from another registry, git or a path is never sent, and is counted in `not_looked_up`. A repository can turn lookups off (`dependency_lookups` on the repository); `lookups` says so. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.
 
 | About      |                                            |
 | ---------- | ------------------------------------------ |
@@ -2001,7 +2017,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/dependencies" \
 
 ```http
 HTTP/1.1 200
-etag: W/"NAV7M61hrqKIVJGg"
+etag: W/"ajl3ijT57_b1ybrc"
 ratelimit: "read";r=1192;t=60
 ```
 
@@ -2015,6 +2031,8 @@ ratelimit: "read";r=1192;t=60
   "lockfiles": [],
   "dependencies": 0,
   "osv": "unavailable",
+  "lookups": true,
+  "not_looked_up": 0,
   "vulnerable": []
 }
 ```
@@ -2162,6 +2180,8 @@ ratelimit: "write";r=99;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2282,7 +2302,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/forks" \
 
 ```http
 HTTP/1.1 200
-etag: W/"Tv-P8wfQVulB43rw"
+etag: W/"4ekXAEXnBkYyCb8B"
 ratelimit: "read";r=1196;t=60
 ```
 
@@ -2328,6 +2348,8 @@ ratelimit: "read";r=1196;t=60
       "declined_models": [],
       "auto_land": false,
       "github_bot_writes": true,
+      "dependency_lookups": true,
+      "delete_branch_on_land": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 0,
@@ -2441,6 +2463,8 @@ ratelimit: "write";r=116;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2612,6 +2636,8 @@ ratelimit: "write";r=107;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -2722,6 +2748,8 @@ ratelimit: "write";r=108;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -4636,6 +4664,8 @@ ratelimit: "write";r=14;t=60
   "declined_models": [],
   "auto_land": false,
   "github_bot_writes": true,
+  "dependency_lookups": true,
+  "delete_branch_on_land": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,

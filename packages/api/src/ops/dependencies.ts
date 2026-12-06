@@ -12,7 +12,7 @@ export const listDependencies = defineOp({
   id: 'dependencies.list',
   summary: "A repository's dependencies with known advisories",
   description:
-    'Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only package names and versions. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.',
+    'Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only the names and versions of packages from the public registries: one from another registry, git or a path is never sent, and is counted in `not_looked_up`. A repository can turn lookups off (`dependency_lookups` on the repository); `lookups` says so. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.',
   tags,
   method: 'GET',
   path: '/repos/{owner}/{repo}/dependencies',
@@ -40,6 +40,8 @@ export const listDependencies = defineOp({
           lockfiles: scan?.lockfiles ?? [],
           dependencies: scan?.dependencies ?? 0,
           osv: scan?.osv ?? ('ok' as const),
+          lookups: scan?.lookups ?? true,
+          not_looked_up: scan?.notLookedUp ?? 0,
           vulnerable: (scan?.vulnerable ?? []).map((v) => ({
             ecosystem: v.dep.ecosystem,
             name: v.dep.name,

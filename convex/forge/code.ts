@@ -48,6 +48,20 @@ export const state = query({
   },
 })
 
+/** Settings that background work reads: dependency lookups, branch deletion. */
+export const settings = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const sys = await system(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, sys)
+    return out({
+      dependencyLookups: repo.dependencyLookups !== false,
+      deleteBranchOnLand: !!repo.deleteBranchOnLand,
+    })
+  },
+})
+
 export const get = query({
   args: { owner: v.string(), name: v.string() },
   returns: v.string(),

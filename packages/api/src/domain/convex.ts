@@ -414,6 +414,8 @@ export class ConvexDomain implements DomainPort {
   }
   codeIndexState: Port['codeIndexState'] = (full) =>
     this.q('code:state', this.splitFull(full), 'system')
+  repoSettings: Port['repoSettings'] = (full) =>
+    this.q('code:settings', this.splitFull(full), 'system')
   codeIndexPaths: Port['codeIndexPaths'] = (full, after) =>
     this.q('code:paths', { ...this.splitFull(full), after }, 'system')
   putCodeIndex: Port['putCodeIndex'] = async (full, o) => {

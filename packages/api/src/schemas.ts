@@ -184,6 +184,16 @@ export const Repo = named(
       .describe(
         'Whether a change lands by itself once it can, under the account that turned this on',
       ),
+    dependency_lookups: z
+      .boolean()
+      .describe(
+        'Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent',
+      ),
+    delete_branch_on_land: z
+      .boolean()
+      .describe(
+        "Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on",
+      ),
     github_bot_writes: z
       .boolean()
       .describe(
@@ -3169,6 +3179,17 @@ export const DependencyReport = named(
     osv: z
       .enum(['ok', 'unavailable'])
       .describe('`unavailable`: nothing is known, which is not nothing found'),
+    lookups: z
+      .boolean()
+      .describe(
+        'False when the repository turned dependency lookups off: nothing was sent, and `osv` is `unavailable`',
+      ),
+    not_looked_up: z
+      .number()
+      .int()
+      .describe(
+        'Packages from another registry, git or a path: their names are never sent, so they are not looked up',
+      ),
     vulnerable: z.array(
       obj({
         ecosystem: z.string(),

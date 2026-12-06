@@ -301,6 +301,8 @@ export interface DomainPort {
       declined_models?: Array<string>
       auto_land?: boolean
       github_bot_writes?: boolean
+      dependency_lookups?: boolean
+      delete_branch_on_land?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -1344,6 +1346,11 @@ export interface DomainPort {
   readonly codeIndexOnSearch: boolean
   /** System: how far a repository's code is indexed. */
   codeIndexState: (full: string) => Promise<CodeIndexState>
+  /** System: the repository settings work in the background reads. */
+  repoSettings: (full: string) => Promise<{
+    dependencyLookups: boolean
+    deleteBranchOnLand: boolean
+  }>
   /** System: the paths indexed, a page at a time. */
   codeIndexPaths: (
     full: string,

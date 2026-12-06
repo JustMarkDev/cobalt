@@ -59,6 +59,18 @@ export const bodies = {
       .describe(
         'Land a change by itself once it can. You answer for what lands this way',
       ),
+    dependency_lookups: z
+      .boolean()
+      .optional()
+      .describe(
+        'Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories',
+      ),
+    delete_branch_on_land: z
+      .boolean()
+      .optional()
+      .describe(
+        "Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on",
+      ),
     github_bot_writes: z
       .boolean()
       .optional()

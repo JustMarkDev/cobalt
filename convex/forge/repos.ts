@@ -283,6 +283,8 @@ export const update = mutation({
       declined_models: v.optional(v.array(v.string())),
       auto_land: v.optional(v.boolean()),
       github_bot_writes: v.optional(v.boolean()),
+      dependency_lookups: v.optional(v.boolean()),
+      delete_branch_on_land: v.optional(v.boolean()),
       vouched: v.optional(v.array(v.string())),
       denounced: v.optional(
         v.array(v.object({ handle: v.string(), reason: v.string() })),
@@ -379,6 +381,20 @@ export const update = mutation({
     ) {
       patch.githubBotWrites = body.github_bot_writes
       changed.push('github_bot_writes')
+    }
+    if (
+      body.dependency_lookups !== undefined &&
+      body.dependency_lookups !== (repo.dependencyLookups !== false)
+    ) {
+      patch.dependencyLookups = body.dependency_lookups
+      changed.push('dependency_lookups')
+    }
+    if (
+      body.delete_branch_on_land !== undefined &&
+      body.delete_branch_on_land !== !!repo.deleteBranchOnLand
+    ) {
+      patch.deleteBranchOnLand = body.delete_branch_on_land
+      changed.push('delete_branch_on_land')
     }
     if (body.vouched !== undefined) {
       patch.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]

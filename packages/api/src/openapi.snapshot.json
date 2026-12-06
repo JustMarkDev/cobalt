@@ -14452,7 +14452,7 @@
       "get": {
         "operationId": "dependencies.list",
         "summary": "A repository's dependencies with known advisories",
-        "description": "Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only package names and versions. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.",
+        "description": "Read from the lockfiles at the tip of the default branch (package-lock.json, bun.lock, pnpm-lock.yaml, yarn.lock, Cargo.lock, go.mod, poetry.lock, pinned requirements.txt, Gemfile.lock) and asked of OSV (osv.dev), which is sent only the names and versions of packages from the public registries: one from another registry, git or a path is never sent, and is counted in `not_looked_up`. A repository can turn lookups off (`dependency_lookups` on the repository); `lookups` says so. Each vulnerable version with its advisories, worst first, and the version that fixes each when OSV knows it. Read again when the branch moves. `osv: unavailable` when OSV is off here or did not answer: nothing is known then, which is not the same as nothing found.",
         "tags": [
           "security"
         ],
@@ -31619,6 +31619,14 @@
                     "description": "Land a change by itself once it can. You answer for what lands this way",
                     "type": "boolean"
                   },
+                  "dependency_lookups": {
+                    "description": "Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories",
+                    "type": "boolean"
+                  },
+                  "delete_branch_on_land": {
+                    "description": "Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on",
+                    "type": "boolean"
+                  },
                   "github_bot_writes": {
                     "description": "On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them",
                     "type": "boolean"
@@ -38014,6 +38022,14 @@
             "type": "boolean",
             "description": "Whether a change lands by itself once it can, under the account that turned this on"
           },
+          "dependency_lookups": {
+            "type": "boolean",
+            "description": "Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent"
+          },
+          "delete_branch_on_land": {
+            "type": "boolean",
+            "description": "Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on"
+          },
           "github_bot_writes": {
             "type": "boolean",
             "description": "On a repository mirrored to GitHub: whether people without a linked GitHub account may write here, their issues, comments and changes posted on GitHub by the cobalt app with their name in the text (the default). Off, they need a linked account (`link_required`)"
@@ -38101,6 +38117,8 @@
           "maintainers",
           "declined_models",
           "auto_land",
+          "dependency_lookups",
+          "delete_branch_on_land",
           "github_bot_writes",
           "vouched",
           "denounced",
@@ -41800,6 +41818,16 @@
             ],
             "description": "`unavailable`: nothing is known, which is not nothing found"
           },
+          "lookups": {
+            "type": "boolean",
+            "description": "False when the repository turned dependency lookups off: nothing was sent, and `osv` is `unavailable`"
+          },
+          "not_looked_up": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Packages from another registry, git or a path: their names are never sent, so they are not looked up"
+          },
           "vulnerable": {
             "type": "array",
             "items": {
@@ -41906,6 +41934,8 @@
           "lockfiles",
           "dependencies",
           "osv",
+          "lookups",
+          "not_looked_up",
           "vulnerable"
         ]
       },
