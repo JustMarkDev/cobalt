@@ -1305,6 +1305,23 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       },
     })
     await call('changes.revert', 'POST', `${slackAt}/revert`, { body: {} })
+    await call(
+      'changes.auto_merge.set',
+      'PUT',
+      `${R}/changes/212/auto-merge?dry_run=true`,
+    )
+    await call(
+      'changes.auto_merge.cancel',
+      'DELETE',
+      `${R}/changes/216/auto-merge`,
+    )
+    await call(
+      'changes.queue.join',
+      'PUT',
+      `${R}/changes/212/queue?dry_run=true`,
+    )
+    await call('changes.queue.leave', 'DELETE', `${R}/changes/216/queue`)
+    await call('queues.get', 'GET', `${R}/queue?base=main`)
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',
@@ -1605,7 +1622,7 @@ const pages: Array<{
       'Changes, patch sets, reviews, line comments, findings, checks, landing and stacks.',
     icon: 'GitMergeIcon',
     match: (id) =>
-      /^(changes|patch_sets|reviews|change_comments|findings|checks|stacks)\./.test(
+      /^(changes|patch_sets|reviews|change_comments|findings|checks|stacks|queues)\./.test(
         id,
       ),
   },

@@ -1,10 +1,67 @@
 import { noteSignedLanding, signedRequirement } from './signatures'
 import { secretsRequirement } from './push-protection'
+import { mergeableRequirement } from './change-conflicts'
 import { vulnerabilitiesRequirement } from './dependency-scan'
 import { isSensitivePath } from './sensitive'
 import type { DomainPort } from './domain/port'
 
+/**
+ * Land a change by itself when it can: the repository lands everything
+ * (auto_land), or someone asked for this one (auto-merge or the queue).
+ * Then the queue of its base moves on.
+ */
 export async function tryAutoLand(
+  d: DomainPort,
+  owner: string,
+  name: string,
+  ref: string,
+): Promise<boolean> {
+  const landed = await landOne(d, owner, name, ref)
+  await advanceQueue(d, owner, name, ref)
+  return landed
+}
+
+/** The rules a store cannot read, for a candidate; the first that stops it. */
+async function gitStops(
+  d: DomainPort,
+  ready: NonNullable<Awaited<ReturnType<DomainPort['autoLandCandidate']>>>,
+): Promise<{ state: 'fail' | 'pending'; detail: string } | null> {
+  const reqs = [
+    await secretsRequirement(d, ready.full, {
+      base: ready.base,
+      sha: ready.sha,
+    }),
+    await mergeableRequirement(d, ready.full, {
+      base: ready.base,
+      branch: ready.branch,
+      sha: ready.sha,
+    }),
+  ]
+  if (ready.trust?.vulnerabilities)
+    reqs.push(
+      await vulnerabilitiesRequirement(
+        d,
+        ready.full,
+        { sha: ready.sha, branch: ready.branch },
+        ready.trust.vulnerabilities,
+      ),
+    )
+  if (ready.trust?.signed)
+    reqs.push(
+      await signedRequirement(d, ready.full, {
+        base: ready.base,
+        sha: ready.sha,
+      }),
+    )
+  const stop =
+    reqs.find((r) => r.state === 'fail') ??
+    reqs.find((r) => r.state === 'pending')
+  return stop
+    ? { state: stop.state as 'fail' | 'pending', detail: stop.detail }
+    : null
+}
+
+async function landOne(
   d: DomainPort,
   owner: string,
   name: string,
@@ -13,30 +70,13 @@ export async function tryAutoLand(
   try {
     const ready = await d.autoLandCandidate(owner, name, ref)
     if (!ready) return false
-    if (await touchesProtected(d, ready.full, ready.base, ready.sha))
+    // Nobody looked at this change: never what runs CI or holds the policy.
+    if (
+      !ready.explicit &&
+      (await touchesProtected(d, ready.full, ready.base, ready.sha))
+    )
       return false
-    // What a store cannot know: the diff's secrets and the lockfiles' advisories.
-    const secrets = await secretsRequirement(d, ready.full, {
-      base: ready.base,
-      sha: ready.sha,
-    })
-    if (secrets.state === 'fail') return false
-    if (ready.trust?.vulnerabilities) {
-      const v = await vulnerabilitiesRequirement(
-        d,
-        ready.full,
-        { sha: ready.sha, branch: ready.branch },
-        ready.trust.vulnerabilities,
-      )
-      if (v.state !== 'pass') return false
-    }
-    if (ready.trust?.signed) {
-      const s = await signedRequirement(d, ready.full, {
-        base: ready.base,
-        sha: ready.sha,
-      })
-      if (s.state !== 'pass') return false
-    }
+    if (await gitStops(d, ready)) return false
     const landed = await d.autoLand(owner, name, ref, ready.sha)
     if (landed)
       await noteSignedLanding(d, ready.full, {
@@ -47,6 +87,46 @@ export async function tryAutoLand(
     return landed
   } catch {
     return false
+  }
+}
+
+/**
+ * The queue of the base `ref`'s change is on: its first change lands when it
+ * can; one that cannot for good (a rule failed, it conflicts) is taken out,
+ * with why, and the next is tried. One still waiting holds the rest.
+ */
+export async function advanceQueue(
+  d: DomainPort,
+  owner: string,
+  name: string,
+  ref: string,
+) {
+  try {
+    for (let i = 0; i < 20; i++) {
+      const head = await d.queueHead(owner, name, ref)
+      if (!head) return
+      if (head.failed) {
+        await d.leaveQueue(owner, name, head.number, head.failed)
+        continue
+      }
+      const ready = await d.autoLandCandidate(owner, name, String(head.number))
+      if (!ready) return
+      const stop = await gitStops(d, ready)
+      if (stop?.state === 'fail') {
+        await d.leaveQueue(owner, name, head.number, stop.detail)
+        continue
+      }
+      if (stop) return
+      if (!(await d.autoLand(owner, name, String(head.number), ready.sha)))
+        return
+      await noteSignedLanding(d, ready.full, {
+        number: head.number,
+        base: ready.base,
+        sha: ready.sha,
+      })
+    }
+  } catch (e) {
+    console.error('[queue] could not move on', `${owner}/${name}`, e)
   }
 }
 

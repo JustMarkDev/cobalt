@@ -83,18 +83,37 @@ const lockFail = (
 }
 
 export abstract class DomainChanges extends DomainIssues {
+  /** The open changes queued on a base branch, first in first. */
+  private queued(repo: RepoRec, base: string) {
+    return [...repo.changes.values()]
+      .filter(
+        (x) =>
+          x.autoMerge?.mode === 'queue' &&
+          x.base === base &&
+          (x.state === 'open' || x.state === 'draft'),
+      )
+      .sort((a, b) => a.autoMerge!.at - b.autoMerge!.at || a.number - b.number)
+  }
+
   async autoLandCandidate(owner: string, name: string, ref: string) {
     const repo =
       this.repos.get(`${owner}/${name}`) ??
       this.byLower(`${owner}/${name}`.toLowerCase())
-    const by = repo?.autoLand?.by
-    if (!repo || !by) return null
+    if (!repo) return null
     let c: ChangeRec
     try {
       c = this.getChangeRec(repo, ref, 'internal')
     } catch {
       return null
     }
+    // The change's own setting first, then the repository's.
+    const by = c.autoMerge?.by ?? repo.autoLand?.by
+    if (!by) return null
+    if (
+      c.autoMerge?.mode === 'queue' &&
+      this.queued(repo, c.base)[0]?.number !== c.number
+    )
+      return null
     if (c.state !== 'open' || c.stackId) return null
     if (this.head(c).kind === 'rebase') return null
     if (hasAfterSteps(repo.landing ?? DEFAULT_LANDING)) return null
@@ -126,7 +145,129 @@ export abstract class DomainChanges extends DomainIssues {
       branch: c.branch,
       sha: this.head(c).sha,
       ...(repo.landing?.trust ? { trust: repo.landing.trust } : {}),
+      ...(c.autoMerge ? { explicit: true } : {}),
     }
+  }
+
+  async setAutoMerge(
+    owner: string,
+    name: string,
+    ref: string,
+    p: Viewer,
+    mode: 'auto' | 'queue' | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const c = this.getChangeRec(repo, ref, p)
+    if (mode !== null) {
+      if (c.state !== 'open')
+        throw apiError(
+          'invalid_state',
+          c.state === 'draft'
+            ? `#${c.number} is a draft: mark it ready first.`
+            : `#${c.number} is ${c.state}.`,
+        )
+      if (c.stackId)
+        throw apiError(
+          'invalid_state',
+          `#${c.number} is in a stack: a stack lands together, with stacks.land.`,
+        )
+    }
+    const next =
+      mode === null
+        ? null
+        : {
+            by: p!.handle,
+            // Changing between auto and queue keeps the place it had.
+            at: c.autoMerge?.mode === mode ? c.autoMerge.at : this.now(),
+            mode,
+          }
+    if (dry) return this.presentChange(repo, { ...c, autoMerge: next }, p)
+    this.touchChange(repo, c, () => {
+      c.autoMerge = next
+      if (next?.mode === 'queue') c.queueLeft = null
+    })
+    return this.presentChange(repo, c, p)
+  }
+
+  async listQueue(owner: string, name: string, base: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    return this.queued(repo, base)
+      .filter((c) => {
+        try {
+          this.getChangeRec(repo, String(c.number), p)
+          return true
+        } catch {
+          return false
+        }
+      })
+      .map((c) => ({
+        number: c.number,
+        title: c.title,
+        branch: c.headBranch ?? c.branch,
+        author: c.author.handle,
+        by: c.autoMerge!.by,
+        since: c.autoMerge!.at,
+        policy: this.policyState(this.evaluate(repo, c)),
+      }))
+  }
+
+  async queueHead(owner: string, name: string, ref: string) {
+    const repo =
+      this.repos.get(`${owner}/${name}`) ??
+      this.byLower(`${owner}/${name}`.toLowerCase())
+    if (!repo) return null
+    let c: ChangeRec
+    try {
+      c = this.getChangeRec(repo, ref, 'internal')
+    } catch {
+      return null
+    }
+    const head = this.queued(repo, c.base)[0] as ChangeRec | undefined
+    if (!head) return null
+    const by = head.autoMerge!.by
+    const canWrite =
+      this.isMember(repo.owner, by) ||
+      repo.collaborators.has(by) ||
+      this.teamLevel(repo, by) === 'write'
+    const reqs = this.evaluate(repo, head)
+    const failed = [
+      ...reqs,
+      ...landingWaits(
+        repo.landing ?? DEFAULT_LANDING,
+        head.checks,
+        this.head(head),
+      ),
+    ].filter((r) => r.state === 'fail')
+    return {
+      number: head.number,
+      base: head.base,
+      failed:
+        head.state === 'draft'
+          ? 'It went back to draft.'
+          : !canWrite
+            ? `${by}, who queued it, can no longer write here.`
+            : failed.length
+              ? failed.map((r) => r.detail).join(' ')
+              : null,
+    }
+  }
+
+  async leaveQueue(
+    owner: string,
+    name: string,
+    number: number,
+    reason: string,
+  ) {
+    const repo =
+      this.repos.get(`${owner}/${name}`) ??
+      this.byLower(`${owner}/${name}`.toLowerCase())
+    const c = repo?.changes.get(number)
+    if (!repo || !c || c.autoMerge?.mode !== 'queue') return
+    this.touchChange(repo, c, () => {
+      c.autoMerge = null
+      c.queueLeft = { reason, at: this.now() }
+    })
   }
 
   async autoLand(owner: string, name: string, ref: string, sha: string) {

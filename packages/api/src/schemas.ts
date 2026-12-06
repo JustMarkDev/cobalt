@@ -507,6 +507,22 @@ export const Change = named(
       .describe(
         'What the caller may do now. Null in events and sync, which are not tied to a viewer.',
       ),
+    auto_merge: obj({
+      mode: z
+        .enum(['auto', 'queue'])
+        .describe(
+          '`auto`: lands by itself once it can. `queue`: lands in turn, after the changes queued before it on the same base',
+        ),
+      by: z.string().describe('Who asked; it lands under their account'),
+      since: ts,
+    })
+      .nullable()
+      .describe('Set to land by itself; null otherwise'),
+    left_queue: obj({ reason: z.string(), at: ts })
+      .nullable()
+      .describe(
+        'Why it was last taken out of the queue: a rule failed, or it went back to draft. Null once queued again',
+      ),
     landed_at: ts.nullable(),
     created_at: ts,
     updated_at: ts,
@@ -553,6 +569,30 @@ export const PatchSetFiles = named(
           .string()
           .nullable()
           .describe('At this patch set. Null when it is deleted'),
+      }),
+    ),
+  }),
+)
+
+export const MergeQueue = named(
+  'MergeQueue',
+  obj({
+    object: z.literal('merge_queue'),
+    repo: z.string(),
+    base: z.string(),
+    data: z.array(
+      obj({
+        position: z.number().int().describe('1 lands next'),
+        change: z.number().int(),
+        title: z.string(),
+        branch: z.string(),
+        author: z.string(),
+        queued_by: z.string().describe('It lands under their account'),
+        queued_at: ts,
+        policy: z
+          .enum(['met', 'pending', 'blocked'])
+          .describe('Where its policy stands now'),
+        url: z.string(),
       }),
     ),
   }),

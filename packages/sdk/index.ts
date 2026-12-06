@@ -242,6 +242,21 @@ export type Change = {
       reasons: Array<string>
     }
   } | null
+  /** Set to land by itself; null otherwise */
+  auto_merge: {
+    /** `auto`: lands by itself once it can. `queue`: lands in turn, after the changes queued before it on the same base */
+    mode: 'auto' | 'queue'
+    /** Who asked; it lands under their account */
+    by: string
+    /** RFC 3339 time, UTC */
+    since: string
+  } | null
+  /** Why it was last taken out of the queue: a rule failed, or it went back to draft. Null once queued again */
+  left_queue: {
+    reason: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   landed_at: string | null
   /** RFC 3339 time, UTC */
   created_at: string
@@ -1414,6 +1429,27 @@ export type Member = {
   name: string
   role: 'owner' | 'admin' | 'member'
   url: string
+}
+
+export type MergeQueue = {
+  object: 'merge_queue'
+  repo: string
+  base: string
+  data: Array<{
+    /** 1 lands next */
+    position: number
+    change: number
+    title: string
+    branch: string
+    author: string
+    /** It lands under their account */
+    queued_by: string
+    /** RFC 3339 time, UTC */
+    queued_at: string
+    /** Where its policy stands now */
+    policy: 'met' | 'pending' | 'blocked'
+    url: string
+  }>
 }
 
 export type Milestone = {
@@ -3270,6 +3306,24 @@ export interface Operations {
     }
     output: Change
   }
+  /** Stop a change landing by itself (`DELETE /repos/{owner}/{repo}/changes/{number}/auto-merge`) */
+  'changes.auto_merge.cancel': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** Land a change by itself once it can (`PUT /repos/{owner}/{repo}/changes/{number}/auto-merge`) */
+  'changes.auto_merge.set': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
   /** What conflicts between a change and its base (`GET /repos/{owner}/{repo}/changes/{number}/conflicts`) */
   'changes.conflicts.get': {
     input: {
@@ -3462,6 +3516,24 @@ export interface Operations {
       }
     }
     output: Presence
+  }
+  /** Put a change in the queue of its base (`PUT /repos/{owner}/{repo}/changes/{number}/queue`) */
+  'changes.queue.join': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** Take a change out of the queue (`DELETE /repos/{owner}/{repo}/changes/{number}/queue`) */
+  'changes.queue.leave': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
   }
   /** Reopen an abandoned change (`POST /repos/{owner}/{repo}/changes/{number}/restore`) */
   'changes.restore': {
@@ -5476,6 +5548,16 @@ export interface Operations {
     }
     output: ProviderRepoPage
   }
+  /** A base branch's queue (`GET /repos/{owner}/{repo}/queue`) */
+  'queues.get': {
+    input: {
+      owner: string
+      repo: string
+      /** The base branch */
+      base: string
+    }
+    output: MergeQueue
+  }
   /** React (`PUT /repos/{owner}/{repo}/reactions`) */
   'reactions.add': {
     input: {
@@ -7074,6 +7156,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'changes.auto_merge.cancel': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/changes/{number}/auto-merge',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.auto_merge.set': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/changes/{number}/auto-merge',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.conflicts.get': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/changes/{number}/conflicts',
@@ -7222,6 +7326,28 @@ const OPERATIONS = {
     path: '/repos/{owner}/{repo}/changes/{number}/presence',
     query: [],
     body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.queue.join': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/changes/{number}/queue',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.queue.leave': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/changes/{number}/queue',
+    query: [],
+    body: false,
     rawBody: false,
     json: true,
     idempotent: true,
@@ -8802,6 +8928,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'queues.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/queue',
+    query: ['base'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'reactions.add': {
     method: 'PUT',
     path: '/repos/{owner}/{repo}/reactions',
@@ -10109,6 +10246,16 @@ export interface Client extends Core {
       input: Operations['changes.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.update']['output']>
+    auto_merge: {
+      cancel: (
+        input: Operations['changes.auto_merge.cancel']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.auto_merge.cancel']['output']>
+      set: (
+        input: Operations['changes.auto_merge.set']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.auto_merge.set']['output']>
+    }
     conflicts: {
       get: (
         input: Operations['changes.conflicts.get']['input'],
@@ -10138,6 +10285,16 @@ export interface Client extends Core {
         input: Operations['changes.presence.put']['input'],
         options?: RequestOptions,
       ) => Promise<Operations['changes.presence.put']['output']>
+    }
+    queue: {
+      join: (
+        input: Operations['changes.queue.join']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.queue.join']['output']>
+      leave: (
+        input: Operations['changes.queue.leave']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.queue.leave']['output']>
     }
     seen: {
       get: (
@@ -10775,6 +10932,12 @@ export interface Client extends Core {
         options?: RequestOptions,
       ) => Promise<Operations['providers.repos.list']['output']>
     }
+  }
+  queues: {
+    get: (
+      input: Operations['queues.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['queues.get']['output']>
   }
   reactions: {
     add: (

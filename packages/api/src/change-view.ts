@@ -37,6 +37,8 @@ export type PolicyState = 'met' | 'blocked' | 'pending'
 type Change = {
   id: string
   number: number
+  autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
+  queueLeft?: { reason: string; at: number } | null
   title: string
   description: string
   state: 'draft' | 'open' | 'landed' | 'abandoned'
@@ -491,6 +493,16 @@ export function presentChange(a: {
       ? c.checks.map((k) => presentCheck(k))
       : null,
     actions: a.actions,
+    auto_merge: c.autoMerge
+      ? {
+          mode: c.autoMerge.mode,
+          by: c.autoMerge.by,
+          since: iso(c.autoMerge.at),
+        }
+      : null,
+    left_queue: c.queueLeft
+      ? { reason: c.queueLeft.reason, at: iso(c.queueLeft.at) }
+      : null,
     landed_at: c.landed ? iso(c.landed) : null,
     created_at: iso(c.created),
     updated_at: iso(c.updated),

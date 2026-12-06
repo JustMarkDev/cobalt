@@ -7,7 +7,7 @@ import { changeConflicts, resolveConflicts } from '../change-conflicts'
 import { changeHead } from '../push-protection'
 import { merge3 } from '../merge3'
 import { tryAutoLand } from '../auto-land'
-import { changeParams } from './common'
+import { changeParams, repoParams } from './common'
 import type { DomainPort } from '../domain/port'
 import type { Viewer } from '../domain/records'
 
@@ -281,4 +281,156 @@ export const revertChange = defineOp({
     }),
 })
 
-export const mergingOps = [getConflicts, resolveChangeConflicts, revertChange]
+const autoMergeOp = (mode: 'auto' | 'queue') =>
+  defineOp({
+    id: mode === 'auto' ? 'changes.auto_merge.set' : 'changes.queue.join',
+    summary:
+      mode === 'auto'
+        ? 'Land a change by itself once it can'
+        : 'Put a change in the queue of its base',
+    description:
+      mode === 'auto'
+        ? 'The change lands under your account as soon as everything the repository asks for holds: the policy, checks, no conflicts, no secrets. Nothing is skipped. It stays set until it lands or you take it back with `DELETE`; a draft must be marked ready first, and a stacked change lands with its stack. Someone who can land here.'
+        : 'The change waits its turn behind the ones queued before it on the same base branch, and lands, under your account, when it is first and everything the repository asks for holds. One that cannot land for good (a rule fails, it conflicts with the base, it went back to draft) is taken out with the reason in `left_queue`, and the next one goes; one that is still waiting for checks or a review holds the queue. `DELETE` takes it out. Someone who can land here.',
+    tags,
+    method: 'PUT',
+    path:
+      mode === 'auto'
+        ? '/repos/{owner}/{repo}/changes/{number}/auto-merge'
+        : '/repos/{owner}/{repo}/changes/{number}/queue',
+    params: changeParams,
+    auth: 'required',
+    scopes: ['pulls:merge'],
+    pool: 'write',
+    safety: 'write',
+    idempotent: true,
+    dryRun: true,
+    response: S.Change,
+    errors: ['not_found', 'forbidden', 'invalid_state', 'moved'],
+    handler: (ctx) =>
+      Effect.gen(function* () {
+        const { run } = yield* Domain
+        return yield* run(async (d) => {
+          const { owner, repo, number } = ctx.params
+          const out = await d.setAutoMerge(
+            owner,
+            repo,
+            number,
+            ctx.principal,
+            mode,
+            ctx.dryRun,
+          )
+          if (ctx.dryRun) return out
+          await tryAutoLand(d, owner, repo, number)
+          return (await d.getChange(owner, repo, number, ctx.principal))
+            .obj as typeof out
+        })
+      }),
+  })
+
+const stopOp = (mode: 'auto' | 'queue') =>
+  defineOp({
+    id: mode === 'auto' ? 'changes.auto_merge.cancel' : 'changes.queue.leave',
+    summary:
+      mode === 'auto'
+        ? 'Stop a change landing by itself'
+        : 'Take a change out of the queue',
+    description:
+      'It stays open as it is, and lands only when someone lands it. Someone who can land here.',
+    tags,
+    method: 'DELETE',
+    path:
+      mode === 'auto'
+        ? '/repos/{owner}/{repo}/changes/{number}/auto-merge'
+        : '/repos/{owner}/{repo}/changes/{number}/queue',
+    params: changeParams,
+    auth: 'required',
+    scopes: ['pulls:merge'],
+    pool: 'write',
+    safety: 'write',
+    idempotent: true,
+    dryRun: true,
+    response: S.Change,
+    errors: ['not_found', 'forbidden', 'moved'],
+    handler: (ctx) =>
+      Effect.gen(function* () {
+        const { run } = yield* Domain
+        return yield* run(async (d) => {
+          const { owner, repo, number } = ctx.params
+          const out = await d.setAutoMerge(
+            owner,
+            repo,
+            number,
+            ctx.principal,
+            null,
+            ctx.dryRun,
+          )
+          // The next in the queue may go now.
+          if (!ctx.dryRun && mode === 'queue')
+            await tryAutoLand(d, owner, repo, number)
+          return out
+        })
+      }),
+  })
+
+export const listQueue = defineOp({
+  id: 'queues.get',
+  summary: "A base branch's queue",
+  description:
+    'The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn.',
+  tags,
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/queue',
+  params: repoParams,
+  query: z.strictObject({
+    base: z.string().min(1).max(200).describe('The base branch'),
+  }),
+  auth: 'optional',
+  scopes: ['pulls:read'],
+  pool: 'read',
+  safety: 'read',
+  idempotent: true,
+  response: S.MergeQueue,
+  errors: ['not_found'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run(async (d) => {
+        const { owner, repo } = ctx.params
+        const full = await d.repoAccess(owner, repo, ctx.principal, 'read')
+        const entries = await d.listQueue(
+          owner,
+          repo,
+          ctx.query.base,
+          ctx.principal,
+        )
+        return {
+          object: 'merge_queue' as const,
+          repo: full,
+          base: ctx.query.base,
+          data: entries.map((e, i) => ({
+            position: i + 1,
+            change: e.number,
+            title: e.title,
+            branch: e.branch,
+            author: e.author,
+            queued_by: e.by,
+            queued_at: new Date(e.since).toISOString(),
+            policy: e.policy,
+            url: `${d.urls.api}/repos/${full}/changes/${e.number}`,
+          })),
+        }
+      })
+    }),
+})
+
+export const mergingOps = [
+  getConflicts,
+  resolveChangeConflicts,
+  revertChange,
+  autoMergeOp('auto'),
+  stopOp('auto'),
+  autoMergeOp('queue'),
+  stopOp('queue'),
+  listQueue,
+]

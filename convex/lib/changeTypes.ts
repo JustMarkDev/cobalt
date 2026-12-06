@@ -47,6 +47,10 @@ export type EvidenceRec = {
 export type ChangeRec = {
   id: string
   number: number
+  /** Lands by itself once it can, or in turn in its base's queue. */
+  autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
+  /** Why it was last taken out of the queue. */
+  queueLeft?: { reason: string; at: number } | null
   title: string
   description: string
   state: ChangeState

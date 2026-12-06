@@ -155,9 +155,15 @@ export type CheckRec = {
   /** What it measures, when the reporter said: coverage, proof details. */
   quality?: CheckQuality
 }
+/** Landing by itself: once it can (`auto`), or in turn in its base's queue. */
+export type AutoMergeRec = { by: string; at: number; mode: 'auto' | 'queue' }
+
 export type ChangeRec = {
   id: string
   number: number
+  autoMerge?: AutoMergeRec | null
+  /** Why it was taken out of the queue, last time. */
+  queueLeft?: { reason: string; at: number } | null
   /** Landed with every commit signed by a key an account here added. */
   signed?: boolean
   title: string

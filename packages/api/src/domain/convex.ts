@@ -1114,6 +1114,19 @@ export class ConvexDomain implements DomainPort {
     this.m('changes:transition', { owner, name, ref, action, dry }, p)
   autoLandCandidate: Port['autoLandCandidate'] = (owner, name, ref) =>
     this.q('changes:autoLandCandidate', { owner, name, ref }, 'system')
+  setAutoMerge: Port['setAutoMerge'] = (owner, name, ref, p, mode, dry) =>
+    this.m('changes:setAutoMerge', { owner, name, ref, mode, dry }, p)
+  listQueue: Port['listQueue'] = (owner, name, base, p) =>
+    this.q('changes:listQueue', { owner, name, base }, p)
+  queueHead: Port['queueHead'] = (owner, name, ref) =>
+    this.q('changes:queueHead', { owner, name, ref }, 'system')
+  leaveQueue: Port['leaveQueue'] = async (owner, name, number, reason) => {
+    await this.m(
+      'changes:leaveQueue',
+      { owner, name, number, reason },
+      'system',
+    )
+  }
   autoLand: Port['autoLand'] = (owner, name, ref, sha) =>
     this.m('changes:autoLand', { owner, name, ref, sha }, 'system')
   land: Port['land'] = (owner, name, ref, p, body, dry) =>

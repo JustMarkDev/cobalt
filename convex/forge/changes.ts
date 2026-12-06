@@ -90,7 +90,7 @@ import type {
   ViaRec,
 } from '../lib/changeTypes'
 import { noteChange } from '../lib/achievements'
-import type { Doc } from '../_generated/dataModel'
+import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
 const position = v.union(
@@ -189,10 +189,16 @@ async function autoLandReady(
   ref: string,
 ) {
   const repo = await repoByKey(ctx, `${owner}/${name}`)
-  const by = repo?.autoLand?.by
-  if (!repo || !by) return null
+  if (!repo) return null
   const doc = await findChange(ctx, repo, ref)
   if (!doc) return null
+  // The change's own setting first, then the repository's.
+  const by = doc.autoMerge?.by ?? repo.autoLand?.by
+  if (!by) return null
+  if (doc.autoMerge?.mode === 'queue') {
+    const first = await queueFirst(ctx, repo._id, doc.base)
+    if (first?._id !== doc._id) return null
+  }
   const l = await hydrate(ctx, doc)
   const c = l.rec
   if (c.state !== 'open' || c.stackId) return null
@@ -234,8 +240,170 @@ async function autoLandReady(
     branch: c.branch,
     sha: head.sha,
     trust: view.policy.landing.trust,
+    explicit: !!doc.autoMerge,
   }
 }
+
+/** The first open change waiting in a base branch's queue. */
+async function queueFirst(ctx: QueryCtx, repoId: Id<'repos'>, base: string) {
+  for (const x of await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_queueBase_and_queueAt', (q) =>
+      q.eq('repoId', repoId).eq('queueBase', base),
+    )
+    .take(20))
+    if (x.state === 'open' || x.state === 'draft') return x
+  return null
+}
+
+export const setAutoMerge = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    ref: v.string(),
+    mode: v.union(v.null(), v.literal('auto'), v.literal('queue')),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    const l = await loadChange(ctx, repo, a.ref, p)
+    const c = l.rec
+    if (a.mode !== null) {
+      if (c.state !== 'open')
+        fail(
+          'invalid_state',
+          c.state === 'draft'
+            ? `#${c.number} is a draft: mark it ready first.`
+            : `#${c.number} is ${c.state}.`,
+        )
+      if (c.stackId)
+        fail(
+          'invalid_state',
+          `#${c.number} is in a stack: a stack lands together, with stacks.land.`,
+        )
+    }
+    c.autoMerge =
+      a.mode === null
+        ? null
+        : {
+            by: p.handle,
+            // Changing between auto and queue keeps the place it had.
+            at: c.autoMerge?.mode === a.mode ? c.autoMerge.at : Date.now(),
+            mode: a.mode,
+          }
+    if (a.mode === 'queue') c.queueLeft = null
+    touch(c)
+    await commit(ctx, repo, l, c.state, {
+      type: 'change.updated',
+      by: await actorFor(ctx, p.handle),
+      changes: ['auto_merge'],
+    })
+    return finish(a.dry, await shown(ctx, repo, c, p, Date.now()))
+  },
+})
+
+export const listQueue = query({
+  args: { owner: v.string(), name: v.string(), base: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'read')
+    const docs = (
+      await ctx.db
+        .query('changes')
+        .withIndex('by_repoId_and_queueBase_and_queueAt', (q) =>
+          q.eq('repoId', repo._id).eq('queueBase', a.base),
+        )
+        .take(100)
+    ).filter((x) => x.state === 'open' || x.state === 'draft')
+    const hidden = await hiddenChangeNumbers(ctx, repo, p)
+    const out_ = []
+    for (const doc of docs) {
+      if (hidden.has(doc.number)) continue
+      const l = await hydrate(ctx, doc)
+      const view = await viewFor(ctx, repo, p, Date.now(), [l.rec])
+      out_.push({
+        number: doc.number,
+        title: doc.title,
+        branch: doc.headBranch ?? doc.branch,
+        author: doc.author.handle,
+        by: doc.autoMerge!.by,
+        since: doc.autoMerge!.at,
+        policy: view.policyState(view.evaluate(l.rec)),
+      })
+    }
+    return out(out_)
+  },
+})
+
+export const queueHead = query({
+  args: { owner: v.string(), name: v.string(), ref: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(null)
+    const doc = await findChange(ctx, repo, a.ref)
+    if (!doc) return out(null)
+    const head = await queueFirst(ctx, repo._id, doc.base)
+    if (!head) return out(null)
+    const l = await hydrate(ctx, head)
+    const by = head.autoMerge!.by
+    const as: Actor = {
+      handle: by,
+      actingAs: by,
+      via: serverReceipt('auto-land'),
+      session: false,
+      scopes: new Set(['pulls:merge', 'repo:read']),
+      repos: null,
+      tokenId: null,
+      system: false,
+    }
+    const view = await viewFor(ctx, repo, as, Date.now(), [l.rec])
+    const ps = l.rec.patchSets[l.rec.patchSets.length - 1]
+    const failed = [
+      ...view.evaluate(l.rec),
+      ...landingWaits(view.policy.landing, l.rec.checks, ps),
+    ].filter((r) => r.state === 'fail')
+    return out({
+      number: head.number,
+      base: head.base,
+      failed:
+        head.state === 'draft'
+          ? 'It went back to draft.'
+          : !(await canWrite(ctx, repo, as))
+            ? `${by}, who queued it, can no longer write here.`
+            : failed.length
+              ? failed.map((r) => r.detail).join(' ')
+              : null,
+    })
+  },
+})
+
+export const leaveQueue = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    number: v.number(),
+    reason: v.string(),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(null)
+    const doc = await findChange(ctx, repo, String(a.number))
+    if (!doc || doc.autoMerge?.mode !== 'queue') return out(null)
+    const l = await hydrate(ctx, doc)
+    l.rec.autoMerge = null
+    l.rec.queueLeft = { reason: a.reason.slice(0, 1000), at: Date.now() }
+    touch(l.rec)
+    await saveChange(ctx, l)
+    return out(null)
+  },
+})
 
 export const autoLandCandidate = query({
   args: { owner: v.string(), name: v.string(), ref: v.string() },

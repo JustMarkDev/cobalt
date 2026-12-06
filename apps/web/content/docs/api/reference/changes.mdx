@@ -251,6 +251,8 @@ ratelimit: "write";r=113;t=60
       "reasons": []
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -414,6 +416,8 @@ ratelimit: "read";r=1192;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-06T09:00:00.000Z",
@@ -571,6 +575,8 @@ ratelimit: "write";r=114;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-02T09:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.002Z",
@@ -710,10 +716,323 @@ ratelimit: "write";r=111;t=60
       "reasons": ["state:abandoned"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.001Z",
   "version": 3
+}
+```
+
+### `changes.auto_merge.cancel`
+
+`DELETE /repos/{owner}/{repo}/changes/{number}/auto-merge`
+
+**Stop a change landing by itself**
+
+It stays open as it is, and lands only when someone lands it. Someone who can land here.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `pulls:merge`           |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `change`       |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/auto-merge" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=80;t=60
+```
+
+```json
+{
+  "object": "change",
+  "id": "chg_01m6dqs9m0g7q74420",
+  "number": 216,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/changes/216",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Cache negative ref lookups",
+  "description": "Remembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read…",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0bw4d69nd",
+    "handle": "dana"
+  },
+  "base": "main",
+  "branch": "neg-cache",
+  "head_repo": null,
+  "locked": null,
+  "patch_set_count": 3,
+  "head": {
+    "patch_set": 3,
+    "sha": "9c4d7e1000000000000000000000000000000000",
+    "tree": "9c4d7e1",
+    "via": null
+  },
+  "stack": {
+    "id": "stk_01m6jwjqm0ryrkz956",
+    "position": 1,
+    "size": 3,
+    "parent": null
+  },
+  "stats": {
+    "files": 2,
+    "additions": 23,
+    "deletions": 2
+  },
+  "checks": {
+    "state": "pending",
+    "passed": 0,
+    "failed": 0,
+    "pending": 1
+  },
+  "policy": {
+    "state": "blocked",
+    "blocking": 2
+  },
+  "reviewers": [
+    {
+      "actor": {
+        "object": "actor",
+        "id": "acc_01m203xrm08gbjfr85",
+        "handle": "hollis"
+      },
+      "state": "approved",
+      "patch_set": 2,
+      "carries_to_head": true
+    },
+    {
+      "actor": {
+        "object": "actor",
+        "id": "acc_01m203xrm0xgnjyxtd",
+        "handle": "greptile"
+      },
+      "state": "changes",
+      "patch_set": 3,
+      "carries_to_head": true
+    },
+    "…and 1 more"
+  ],
+  "mirrors": [
+    {
+      "host": "github",
+      "number": 231,
+      "origin": "here"
+    }
+  ],
+  "labels": ["perf"],
+  "evidence_count": 0,
+  "findings": null,
+  "check_runs": null,
+  "actions": {
+    "land": {
+      "allowed": false,
+      "reasons": ["policy:ci-evidence pending", "policy:findings fail"]
+    },
+    "abandon": {
+      "allowed": true,
+      "reasons": []
+    },
+    "restore": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    },
+    "mark_ready": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    }
+  },
+  "auto_merge": null,
+  "left_queue": null,
+  "landed_at": null,
+  "created_at": "2026-11-04T09:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 4
+}
+```
+
+### `changes.auto_merge.set`
+
+`PUT /repos/{owner}/{repo}/changes/{number}/auto-merge`
+
+**Land a change by itself once it can**
+
+The change lands under your account as soon as everything the repository asks for holds: the policy, checks, no conflicts, no secrets. Nothing is skipped. It stays set until it lands or you take it back with `DELETE`; a draft must be marked ready first, and a stacked change lands with its stack. Someone who can land here.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `pulls:merge`           |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `change`       |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/212/auto-merge?dry_run=true" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+cb-dry-run: true
+ratelimit: "write";r=81;t=60
+```
+
+```json
+{
+  "object": "change",
+  "id": "chg_01m6dqs9m0w3j6an18",
+  "number": 212,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/212",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/changes/212",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Normalize Windows path separators",
+  "description": "",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0pqcgp142",
+    "handle": "ines"
+  },
+  "base": "main",
+  "branch": "win-paths",
+  "head_repo": null,
+  "locked": null,
+  "patch_set_count": 2,
+  "head": {
+    "patch_set": 2,
+    "sha": "f31c8de000000000000000000000000000000000",
+    "tree": "f31c8de",
+    "via": null
+  },
+  "stack": null,
+  "stats": {
+    "files": 2,
+    "additions": 77,
+    "deletions": 12
+  },
+  "checks": {
+    "state": "fail",
+    "passed": 0,
+    "failed": 1,
+    "pending": 0
+  },
+  "policy": {
+    "state": "blocked",
+    "blocking": 1
+  },
+  "reviewers": [
+    {
+      "actor": {
+        "object": "actor",
+        "id": "acc_01m203xrm08gbjfr85",
+        "handle": "hollis"
+      },
+      "state": "changes",
+      "patch_set": 2,
+      "carries_to_head": true
+    }
+  ],
+  "mirrors": [
+    {
+      "host": "github",
+      "number": 226,
+      "origin": "there"
+    }
+  ],
+  "labels": [],
+  "evidence_count": 0,
+  "findings": null,
+  "check_runs": null,
+  "actions": {
+    "land": {
+      "allowed": false,
+      "reasons": ["policy:ci-evidence fail"]
+    },
+    "abandon": {
+      "allowed": true,
+      "reasons": []
+    },
+    "restore": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    },
+    "mark_ready": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    }
+  },
+  "auto_merge": {
+    "mode": "auto",
+    "by": "dana",
+    "since": "2026-11-07T10:00:00.000Z"
+  },
+  "left_queue": null,
+  "landed_at": null,
+  "created_at": "2026-11-02T09:00:00.000Z",
+  "updated_at": "2026-11-03T09:00:00.000Z",
+  "version": 1
 }
 ```
 
@@ -2347,6 +2666,8 @@ ratelimit: "write";r=119;t=60
       "reasons": ["state:landed"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": "2026-11-07T10:00:00.000Z",
   "created_at": "2026-11-05T10:00:00.000Z",
   "updated_at": "2026-11-06T04:00:00.000Z",
@@ -2600,6 +2921,8 @@ ratelimit: "write";r=109;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-06T09:00:00.000Z",
@@ -2771,6 +3094,8 @@ ratelimit: "write";r=110;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-06T09:00:00.000Z",
@@ -3200,6 +3525,317 @@ ratelimit: "write";r=76;t=60
 }
 ```
 
+### `changes.queue.leave`
+
+`DELETE /repos/{owner}/{repo}/changes/{number}/queue`
+
+**Take a change out of the queue**
+
+It stays open as it is, and lands only when someone lands it. Someone who can land here.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `pulls:merge`           |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `change`       |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/queue" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=78;t=60
+```
+
+```json
+{
+  "object": "change",
+  "id": "chg_01m6dqs9m0g7q74420",
+  "number": 216,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/changes/216",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Cache negative ref lookups",
+  "description": "Remembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read…",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0bw4d69nd",
+    "handle": "dana"
+  },
+  "base": "main",
+  "branch": "neg-cache",
+  "head_repo": null,
+  "locked": null,
+  "patch_set_count": 3,
+  "head": {
+    "patch_set": 3,
+    "sha": "9c4d7e1000000000000000000000000000000000",
+    "tree": "9c4d7e1",
+    "via": null
+  },
+  "stack": {
+    "id": "stk_01m6jwjqm0ryrkz956",
+    "position": 1,
+    "size": 3,
+    "parent": null
+  },
+  "stats": {
+    "files": 2,
+    "additions": 23,
+    "deletions": 2
+  },
+  "checks": {
+    "state": "pending",
+    "passed": 0,
+    "failed": 0,
+    "pending": 1
+  },
+  "policy": {
+    "state": "blocked",
+    "blocking": 2
+  },
+  "reviewers": [
+    {
+      "actor": {
+        "object": "actor",
+        "id": "acc_01m203xrm08gbjfr85",
+        "handle": "hollis"
+      },
+      "state": "approved",
+      "patch_set": 2,
+      "carries_to_head": true
+    },
+    {
+      "actor": {
+        "object": "actor",
+        "id": "acc_01m203xrm0xgnjyxtd",
+        "handle": "greptile"
+      },
+      "state": "changes",
+      "patch_set": 3,
+      "carries_to_head": true
+    },
+    "…and 1 more"
+  ],
+  "mirrors": [
+    {
+      "host": "github",
+      "number": 231,
+      "origin": "here"
+    }
+  ],
+  "labels": ["perf"],
+  "evidence_count": 0,
+  "findings": null,
+  "check_runs": null,
+  "actions": {
+    "land": {
+      "allowed": false,
+      "reasons": ["policy:ci-evidence pending", "policy:findings fail"]
+    },
+    "abandon": {
+      "allowed": true,
+      "reasons": []
+    },
+    "restore": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    },
+    "mark_ready": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    }
+  },
+  "auto_merge": null,
+  "left_queue": null,
+  "landed_at": null,
+  "created_at": "2026-11-04T09:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.001Z",
+  "version": 5
+}
+```
+
+### `changes.queue.join`
+
+`PUT /repos/{owner}/{repo}/changes/{number}/queue`
+
+**Put a change in the queue of its base**
+
+The change waits its turn behind the ones queued before it on the same base branch, and lands, under your account, when it is first and everything the repository asks for holds. One that cannot land for good (a rule fails, it conflicts with the base, it went back to draft) is taken out with the reason in `left_queue`, and the next one goes; one that is still waiting for checks or a review holds the queue. `DELETE` takes it out. Someone who can land here.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `pulls:merge`           |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `change`       |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/212/queue?dry_run=true" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+cb-dry-run: true
+ratelimit: "write";r=79;t=60
+```
+
+```json
+{
+  "object": "change",
+  "id": "chg_01m6dqs9m0w3j6an18",
+  "number": 212,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/212",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/changes/212",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Normalize Windows path separators",
+  "description": "",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0pqcgp142",
+    "handle": "ines"
+  },
+  "base": "main",
+  "branch": "win-paths",
+  "head_repo": null,
+  "locked": null,
+  "patch_set_count": 2,
+  "head": {
+    "patch_set": 2,
+    "sha": "f31c8de000000000000000000000000000000000",
+    "tree": "f31c8de",
+    "via": null
+  },
+  "stack": null,
+  "stats": {
+    "files": 2,
+    "additions": 77,
+    "deletions": 12
+  },
+  "checks": {
+    "state": "fail",
+    "passed": 0,
+    "failed": 1,
+    "pending": 0
+  },
+  "policy": {
+    "state": "blocked",
+    "blocking": 1
+  },
+  "reviewers": [
+    {
+      "actor": {
+        "object": "actor",
+        "id": "acc_01m203xrm08gbjfr85",
+        "handle": "hollis"
+      },
+      "state": "changes",
+      "patch_set": 2,
+      "carries_to_head": true
+    }
+  ],
+  "mirrors": [
+    {
+      "host": "github",
+      "number": 226,
+      "origin": "there"
+    }
+  ],
+  "labels": [],
+  "evidence_count": 0,
+  "findings": null,
+  "check_runs": null,
+  "actions": {
+    "land": {
+      "allowed": false,
+      "reasons": ["policy:ci-evidence fail"]
+    },
+    "abandon": {
+      "allowed": true,
+      "reasons": []
+    },
+    "restore": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    },
+    "mark_ready": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    }
+  },
+  "auto_merge": {
+    "mode": "queue",
+    "by": "dana",
+    "since": "2026-11-07T10:00:00.000Z"
+  },
+  "left_queue": null,
+  "landed_at": null,
+  "created_at": "2026-11-02T09:00:00.000Z",
+  "updated_at": "2026-11-03T09:00:00.000Z",
+  "version": 1
+}
+```
+
 ### `changes.mark_ready`
 
 `POST /repos/{owner}/{repo}/changes/{number}/ready`
@@ -3328,6 +3964,8 @@ ratelimit: "write";r=112;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -3463,6 +4101,8 @@ ratelimit: "write";r=110;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.002Z",
@@ -3595,6 +4235,8 @@ ratelimit: "write";r=82;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -3804,6 +4446,8 @@ ratelimit: "write";r=98;t=60
       "reasons": ["state:open"]
     }
   },
+  "auto_merge": null,
+  "left_queue": null,
   "landed_at": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.001Z",
@@ -4072,6 +4716,61 @@ ratelimit: "read";r=1155;t=60
   ],
   "has_more": true,
   "next_cursor": "c_WzE3OTM5NzAwMDAwMDAwMDAsInJldmlldzpyZXZfMDFtNnJmM200MHF0eXJ2c3I5IiwicDV4MGI5Il0"
+}
+```
+
+### `queues.get`
+
+`GET /repos/{owner}/{repo}/queue`
+
+**A base branch's queue**
+
+The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `pulls:read`                               |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `merge_queue`                     |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name   | Type                                      | Notes                     |
+| ------ | ----------------------------------------- | ------------------------- |
+| `base` | string (up to 200 characters, at least 1) | Required. The base branch |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/queue?base=main" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"Eybu3D4RmJEBbTbl"
+ratelimit: "read";r=1178;t=60
+```
+
+```json
+{
+  "object": "merge_queue",
+  "repo": "dana/gitfs",
+  "base": "main",
+  "data": []
 }
 ```
 

@@ -3,7 +3,7 @@ import { CATEGORIES, readSarif } from '../sarif'
 import { CHECK_KINDS, PROOF_TOOLS, qualityOfReport } from '../quality'
 import { assertGitRequirements } from '../push-protection'
 import { noteSignedLanding } from '../signatures'
-import { tryAutoLand } from '../auto-land'
+import { advanceQueue, tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { bodies } from '../bodies'
@@ -1178,6 +1178,11 @@ export const landChange = defineOp({
           }),
         )
       if (!ctx.dryRun) yield* run((d) => settleRunsOn(d))
+      // Landed by hand: the queue of its base moves on.
+      if (!ctx.dryRun && !('operation' in out))
+        yield* run((d) =>
+          advanceQueue(d, ctx.params.owner, ctx.params.repo, ctx.params.number),
+        )
       if (!('operation' in out)) return out
       return reply(out.operation, {
         status: 202,

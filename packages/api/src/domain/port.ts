@@ -44,6 +44,18 @@ import type {
 
 type Out<TSchema extends z.ZodType> = z.output<TSchema>
 
+/** A change waiting in a queue. */
+export type QueueEntry = {
+  number: number
+  title: string
+  branch: string
+  author: string
+  by: string
+  since: number
+  /** The policy as it stands: met, pending or blocked. */
+  policy: 'met' | 'pending' | 'blocked'
+}
+
 export type WaitBody = {
   kind: 'person' | 'agent' | 'approval'
   reason: string
@@ -1492,7 +1504,41 @@ export interface DomainPort {
     branch: string
     sha: string
     trust?: TrustRequire
+    /** Asked for on this change by a person, not by the repository's setting. */
+    explicit?: boolean
   } | null>
+  /** Land this change by itself once it can, or in turn in its base's queue; null stops. */
+  setAutoMerge: (
+    owner: string,
+    name: string,
+    ref: string,
+    p: Viewer,
+    mode: 'auto' | 'queue' | null,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Change>>
+  /** The queue of a base branch, in order. */
+  listQueue: (
+    owner: string,
+    name: string,
+    base: string,
+    p: Viewer,
+  ) => Promise<Array<QueueEntry>>
+  /**
+   * System: the first change in the queue of the base `ref`'s change is on,
+   * and what stops it for good (a failed rule, a closed change), if anything.
+   */
+  queueHead: (
+    owner: string,
+    name: string,
+    ref: string,
+  ) => Promise<{ number: number; base: string; failed: string | null } | null>
+  /** System: take a change out of its queue, saying why. */
+  leaveQueue: (
+    owner: string,
+    name: string,
+    number: number,
+    reason: string,
+  ) => Promise<void>
   autoLand: (
     owner: string,
     name: string,

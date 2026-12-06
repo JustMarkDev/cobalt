@@ -689,6 +689,24 @@ export default defineSchema({
     landed: v.union(v.null(), v.number()),
     /** Landed with every commit signed by a key an account here added. */
     signed: v.optional(v.boolean()),
+    /** Lands by itself once it can, or in turn in its base's queue. */
+    autoMerge: v.optional(
+      v.union(
+        v.null(),
+        v.object({
+          by: v.string(),
+          at: v.number(),
+          mode: v.union(v.literal('auto'), v.literal('queue')),
+        }),
+      ),
+    ),
+    /** Set while it waits in a queue: its base, and since when. */
+    queueBase: v.optional(v.string()),
+    queueAt: v.optional(v.number()),
+    /** Why it was last taken out of the queue. */
+    queueLeft: v.optional(
+      v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
+    ),
     /** Merging a landed change in git: claimed by one API server, then done. */
     gitMerge: v.optional(
       v.object({
@@ -708,6 +726,11 @@ export default defineSchema({
     ])
     .index('by_repoId_and_branch', ['repoId', 'branch'])
     .index('by_repoId_and_stackId', ['repoId', 'stackId'])
+    .index('by_repoId_and_queueBase_and_queueAt', [
+      'repoId',
+      'queueBase',
+      'queueAt',
+    ])
     .index('by_headRepoId_and_headBranch', ['headRepoId', 'headBranch'])
     .index('by_publicId', ['publicId'])
     .searchIndex('search_text', {
