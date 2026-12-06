@@ -56,12 +56,16 @@ cb change list [--all]
 cb change view [id]
 cb change create [--draft] [--branch b] [--title t] [--base main]
 cb change land [id]
+cb change conflicts [id] [--write]
+cb change resolve [id]
 cb change checkout <id>
 ```
 
 `change create` needs nothing from you. Title defaults to your last commit and base to `change.base`. Running it again for the same branch returns `action: "patch_set_added"` and the same change.
 
 Changes are named by number, `216`, the same number the API and the web use. With no number, `change view` and `change land` use the open change for your current branch. `change land` lands exactly the tree it just read, so nothing lands that was not looked at.
+
+When a change conflicts with its base, `change conflicts --write` puts each conflicting file in your clone with git's markers. Fix them, then `change resolve` sends them: cobalt makes one commit on top of the base, and it becomes the next patch set. It refuses while a marker is left, and when the change moved since you read it.
 
 `change land` exits `5` when policy blocks it:
 

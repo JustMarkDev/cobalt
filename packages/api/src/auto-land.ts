@@ -25,7 +25,7 @@ export async function tryAutoLand(
 async function gitStops(
   d: DomainPort,
   ready: NonNullable<Awaited<ReturnType<DomainPort['autoLandCandidate']>>>,
-): Promise<{ state: 'fail' | 'pending'; detail: string } | null> {
+): Promise<{ id: string; state: 'fail' | 'pending'; detail: string } | null> {
   const reqs = [
     await secretsRequirement(d, ready.full, {
       base: ready.base,
@@ -57,8 +57,24 @@ async function gitStops(
     reqs.find((r) => r.state === 'fail') ??
     reqs.find((r) => r.state === 'pending')
   return stop
-    ? { state: stop.state as 'fail' | 'pending', detail: stop.detail }
+    ? {
+        id: stop.id,
+        state: stop.state as 'fail' | 'pending',
+        detail: stop.detail,
+      }
     : null
+}
+
+/** Someone asked for it to land and it conflicts: their agent resolves it. */
+async function handConflicts(
+  d: DomainPort,
+  ready: { full: string; by: string; explicit?: boolean },
+  number: number,
+  stop: { id: string; state: string } | null,
+) {
+  if (!ready.explicit || stop?.id !== 'mergeable' || stop.state !== 'fail')
+    return false
+  return (await d.handConflictsToAgent?.(ready.full, number, ready.by)) ?? false
 }
 
 async function landOne(
@@ -76,7 +92,11 @@ async function landOne(
       (await touchesProtected(d, ready.full, ready.base, ready.sha))
     )
       return false
-    if (await gitStops(d, ready)) return false
+    const stop = await gitStops(d, ready)
+    if (stop) {
+      await handConflicts(d, ready, Number(ref), stop)
+      return false
+    }
     const landed = await d.autoLand(owner, name, ref, ready.sha)
     if (landed)
       await noteSignedLanding(d, ready.full, {
@@ -113,7 +133,15 @@ export async function advanceQueue(
       if (!ready) return
       const stop = await gitStops(d, ready)
       if (stop?.state === 'fail') {
-        await d.leaveQueue(owner, name, head.number, stop.detail)
+        const handed = await handConflicts(d, ready, head.number, stop)
+        await d.leaveQueue(
+          owner,
+          name,
+          head.number,
+          handed
+            ? `${stop.detail} It was handed to ${ready.by}'s agent to resolve; queue it again once it is.`
+            : stop.detail,
+        )
         continue
       }
       if (stop) return

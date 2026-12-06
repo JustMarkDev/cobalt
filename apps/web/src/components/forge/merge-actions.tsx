@@ -5,14 +5,22 @@ import {
   ArrowCounterClockwiseIcon,
   GitMergeIcon,
   QueueIcon,
+  RobotIcon,
   WarningIcon,
 } from '@phosphor-icons/react'
+import { File, UnresolvedFile } from '@pierre/diffs/react'
+import { cn } from 'cn'
 import type { Change, ChangeConflicts } from '@cobaltforge/sdk'
 import { Chip } from './bits'
+import { EditingProvider, useEditorFactory } from './diff-editing'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
 import { op, useOpMaybe, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
+import { codeTheme, useCodeOverflow } from '~/lib/highlight'
+import { useIsDark } from '~/lib/theme'
+import { blocks, problemsOf, resolveAll, resolveBlock } from '~/lib/conflicts'
+import type { Problem, Side } from '~/lib/conflicts'
 
 type At = { owner: string; repo: string; number: string }
 
@@ -116,22 +124,12 @@ export function MergeActions({
       )}
 
       {conflicted && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2">
-          <span className="text-sm">
-            This change conflicts with {api.base}.
-          </span>
-          {canWrite && !api.head_repo ? (
-            <Button size="sm" onClick={() => setResolving(true)}>
-              Resolve conflicts
-            </Button>
-          ) : (
-            <span className="text-sm text-muted-foreground">
-              {api.head_repo
-                ? `Resolve them in ${api.head_repo} and push.`
-                : 'Someone who can write here resolves them.'}
-            </span>
-          )}
-        </div>
+        <ConflictBox
+          at={at}
+          api={api}
+          canWrite={canWrite}
+          onResolve={() => setResolving(true)}
+        />
       )}
 
       {am ? <AutoMergeState at={at} api={api} /> : null}
@@ -184,8 +182,107 @@ export function MergeActions({
         <ConflictEditor
           at={at}
           base={api.base}
+          branch={api.branch}
           onClose={() => setResolving(false)}
         />
+      )}
+    </div>
+  )
+}
+
+/**
+ * The change does not merge into its base: resolve it here, or let your
+ * agent do it (a hand-off: it reads the conflicts and sends the files).
+ */
+function ConflictBox({
+  at,
+  api,
+  canWrite,
+  onResolve,
+}: {
+  at: At
+  api: Change
+  canWrite: boolean
+  onResolve: () => void
+}) {
+  const write = useWrite()
+  const [sent, setSent] = React.useState<
+    | { state: 'idle' | 'sending' }
+    | { state: 'sent'; agent: boolean }
+    | { state: 'failed'; message: string }
+  >({ state: 'idle' })
+  const handOff = () => {
+    setSent({ state: 'sending' })
+    void write('handoffs.start', {
+      owner: at.owner,
+      repo: at.repo,
+      body: { subject: `conflicts:${api.number}`, to: 't3' },
+    }).then((r) =>
+      setSent(
+        r.error
+          ? { state: 'failed', message: r.error.message }
+          : { state: 'sent', agent: r.data.agent },
+      ),
+    )
+  }
+  return (
+    <div className="space-y-2 rounded-xl border border-warning/40 bg-warning/5 px-3 py-2.5">
+      <p className="flex items-center gap-2 text-sm">
+        <WarningIcon className="size-4 shrink-0 text-warning" />
+        This change conflicts with {api.base}.
+      </p>
+      {api.head_repo ? (
+        <p className="text-sm text-muted-foreground">
+          Resolve them in {api.head_repo} and push.
+        </p>
+      ) : canWrite ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={onResolve}>
+              Resolve
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={sent.state === 'sending' || sent.state === 'sent'}
+              onClick={handOff}
+            >
+              <RobotIcon className="size-4" />
+              {sent.state === 'sent'
+                ? 'Handed to your agent'
+                : 'Let your agent resolve it'}
+            </Button>
+          </div>
+          {sent.state === 'sent' &&
+            (sent.agent ? (
+              <p className="text-xs text-muted-foreground">
+                Your agent reads the conflicts, fixes the files and sends them
+                back as the next patch set.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Queued, but no agent takes hand-offs yet. Once, on the machine
+                with T3 Code:{' '}
+                <code className="font-mono">
+                  cb runner register my-mac --labels t3
+                </code>
+                , then <code className="font-mono">cb runner start</code>.
+              </p>
+            ))}
+          {sent.state === 'failed' && (
+            <p className="text-xs text-danger">{sent.message}</p>
+          )}
+          {sent.state === 'idle' && api.auto_merge && (
+            <p className="text-xs text-muted-foreground">
+              Set to land: if {api.auto_merge.by} has an agent, it gets these
+              conflicts by itself.
+            </p>
+          )}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Someone who can write here resolves them.
+        </p>
       )}
     </div>
   )
@@ -219,27 +316,24 @@ function AutoMergeState({ at, api }: { at: At; api: Change }) {
   )
 }
 
-const OURS = /^<{7} [^\n]*\n([\s\S]*?)^={7}\n([\s\S]*?)^>{7} [^\n]*\n/gm
-
-/** One side of every conflict block, the rest kept as merged. */
-const take = (merged: string, side: 'base' | 'change') =>
-  merged.replace(OURS, (_, base: string, change: string) =>
-    side === 'base' ? base : change,
-  )
-
-const markers = (text: string) => /^<{7} |^={7}$|^>{7} /m.test(text)
+/** The text a file starts from in the editor: git's merge, or the side that kept it. */
+const startOf = (f: ChangeConflicts['files'][number]) =>
+  f.kind === 'content' ? f.merged : (f.change ?? f.base)
 
 /**
- * The conflicts of a change, file by file: start from git's merge with its
- * markers, take a side, or edit by hand; every file is sent together.
+ * The conflicts of a change, file by file, highlighted: each conflict
+ * offers its two sides, or both; a resolved file can be edited by hand.
+ * Problems (markers left, broken syntax) are marked on their lines.
  */
 function ConflictEditor({
   at,
   base,
+  branch,
   onClose,
 }: {
   at: At
   base: string
+  branch: string
   onClose: () => void
 }) {
   const write = useWrite()
@@ -254,22 +348,31 @@ function ConflictEditor({
   const data: ChangeConflicts | undefined = found.data
   React.useEffect(() => {
     if (!data) return
-    setFiles(
-      Object.fromEntries(
-        data.files.map((f) => [
-          f.path,
-          f.kind === 'content' ? f.merged : (f.change ?? f.base),
-        ]),
-      ),
-    )
+    setFiles(Object.fromEntries(data.files.map((f) => [f.path, startOf(f)])))
   }, [data])
+  const set = (path: string, text: string | null) =>
+    setFiles((x) => ({ ...x, [path]: text }))
 
-  const left = data
-    ? data.files.filter((f) => {
-        const v = files[f.path] as string | null | undefined
-        return typeof v === 'string' && markers(v)
-      })
-    : []
+  const textual = data?.files.filter((f) => f.kind !== 'binary') ?? []
+  const problems = Object.fromEntries(
+    textual.map((f) => {
+      const v = files[f.path] as string | null | undefined
+      return [f.path, typeof v === 'string' ? problemsOf(f.path, v) : []]
+    }),
+  )
+  const unresolved = textual.filter((f) =>
+    problems[f.path].some((p) => p.level === 'error'),
+  )
+  const binary = data?.files.some((f) => f.kind === 'binary') ?? false
+  const everywhere = (side: Side) =>
+    setFiles((x) => {
+      const out = { ...x }
+      for (const f of textual) {
+        const v = out[f.path]
+        if (typeof v === 'string') out[f.path] = resolveAll(v, side)
+      }
+      return out
+    })
   const save = async () => {
     if (!data) return
     setBusy(true)
@@ -288,7 +391,7 @@ function ConflictEditor({
       open
       onClose={onClose}
       title="Resolve conflicts"
-      description={`Each file both this change and ${base} edited. The result is one commit on top of ${base}, the next patch set; approvals do not carry over.`}
+      description={`Pick a side for each conflict, or edit by hand. The result is one commit on top of ${base}: the next patch set.`}
       wide
     >
       {found.isPending && (
@@ -305,136 +408,243 @@ function ConflictEditor({
         </p>
       )}
       {data && data.files.length > 0 && (
-        <div className="space-y-5">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-auto text-sm text-muted-foreground">
+              {unresolved.length === 0
+                ? 'Every file is resolved.'
+                : `${unresolved.length} of ${data.files.length} file${data.files.length === 1 ? '' : 's'} still to resolve.`}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => everywhere('base')}
+            >
+              Keep {base} everywhere
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => everywhere('change')}
+            >
+              Keep this change everywhere
+            </Button>
+          </div>
+          {data.files.map((f) => (
+            <ConflictFile
+              key={f.path}
+              f={f}
+              base={base}
+              branch={branch}
+              text={files[f.path] as string | null | undefined}
+              problems={problems[f.path] ?? []}
+              onChange={(t) => set(f.path, t)}
+            />
+          ))}
           {data.merged_cleanly > 0 && (
             <p className="text-xs text-muted-foreground">
               {data.merged_cleanly} other file
-              {data.merged_cleanly === 1 ? '' : 's'} edited on both sides merge
-              by themselves.
+              {data.merged_cleanly === 1 ? '' : 's'} changed on both sides merge
+              {data.merged_cleanly === 1 ? 's' : ''} by{' '}
+              {data.merged_cleanly === 1 ? 'itself' : 'themselves'}.
             </p>
           )}
-          {data.files.map((f) => (
-            <section key={f.path} className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="font-mono text-sm">{f.path}</h4>
-                <div className="flex gap-1">
-                  {f.kind === 'content' && f.merged !== null ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setFiles((x) => ({
-                            ...x,
-                            [f.path]: take(f.merged!, 'base'),
-                          }))
-                        }
-                      >
-                        Take {base}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setFiles((x) => ({
-                            ...x,
-                            [f.path]: take(f.merged!, 'change'),
-                          }))
-                        }
-                      >
-                        Take this change
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setFiles((x) => ({ ...x, [f.path]: f.merged }))
-                        }
-                      >
-                        Start over
-                      </Button>
-                    </>
-                  ) : null}
-                  {f.kind === 'delete' && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setFiles((x) => ({
-                            ...x,
-                            [f.path]: f.base ?? f.change,
-                          }))
-                        }
-                      >
-                        Keep the file
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setFiles((x) => ({ ...x, [f.path]: null }))
-                        }
-                      >
-                        Delete it
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </div>
-              {f.kind === 'binary' ? (
-                <p className="text-sm text-muted-foreground">
-                  A binary file changed on both sides: rebase and push instead.
-                </p>
-              ) : files[f.path] === null ? (
-                <p className="rounded-xl border border-dashed px-3 py-2 text-sm text-muted-foreground">
-                  Deleted in the result.
-                </p>
-              ) : (
-                <textarea
-                  aria-label={`Resolved ${f.path}`}
-                  value={files[f.path] ?? ''}
-                  onChange={(e) =>
-                    setFiles((x) => ({ ...x, [f.path]: e.target.value }))
-                  }
-                  spellCheck={false}
-                  rows={Math.min(
-                    24,
-                    (files[f.path] ?? '').split('\n').length + 1,
-                  )}
-                  className="w-full rounded-xl border bg-background p-3 font-mono text-xs leading-relaxed focus-ring"
-                />
-              )}
-              {f.kind === 'delete' && (
-                <p className="text-xs text-muted-foreground">
-                  {f.base === null
-                    ? `${base} deleted it; this change edited it.`
-                    : `This change deletes it; ${base} edited it.`}
-                </p>
-              )}
-            </section>
-          ))}
           <div className="flex flex-wrap items-center gap-3">
             <Button
-              disabled={
-                busy ||
-                left.length > 0 ||
-                data.files.some((f) => f.kind === 'binary')
-              }
+              variant="brand"
+              disabled={busy || unresolved.length > 0 || binary}
               onClick={() => void save()}
             >
-              Commit the resolution
+              {busy ? 'Committing' : 'Commit the resolution'}
             </Button>
-            {left.length > 0 && (
+            {binary && (
               <span className="text-sm text-muted-foreground">
-                Conflict markers are still in{' '}
-                {left.map((f) => f.path).join(', ')}.
+                A binary file changed on both sides: rebase and push instead.
               </span>
             )}
           </div>
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          )}
         </div>
       )}
     </Modal>
   )
+}
+
+function ConflictFile({
+  f,
+  base,
+  branch,
+  text,
+  problems,
+  onChange,
+}: {
+  f: ChangeConflicts['files'][number]
+  base: string
+  branch: string
+  text: string | null | undefined
+  problems: Array<Problem>
+  onChange: (text: string | null) => void
+}) {
+  const dark = useIsDark()
+  const overflow = useCodeOverflow()
+  const [editing, setEditing] = React.useState(false)
+  const factory = useEditorFactory(editing)
+  const left = typeof text === 'string' ? blocks(text).length : 0
+  const errors = problems.filter((p) => p.level === 'error').length
+  const options = { theme: codeTheme(dark), overflow, disableFileHeader: true }
+
+  let body: React.ReactNode
+  if (f.kind === 'binary')
+    body = (
+      <p className="px-4 py-3 text-sm text-muted-foreground">
+        A binary file changed on both sides; it cannot be merged here.
+      </p>
+    )
+  else if (text === null)
+    body = (
+      <p className="px-4 py-3 text-sm text-muted-foreground">
+        Deleted in the result.
+      </p>
+    )
+  else if (text === undefined) body = null
+  else if (left > 0 && !editing)
+    body = (
+      <UnresolvedFile
+        key={text}
+        file={{ name: f.path, contents: text }}
+        options={{ ...options, mergeConflictActionsType: 'none' }}
+        renderMergeConflictUtility={(action) => (
+          <span className="flex flex-wrap gap-1 px-2 py-1">
+            {(
+              [
+                ['base', `Keep ${base}`],
+                ['change', 'Keep this change'],
+                ['both', 'Keep both'],
+              ] as const
+            ).map(([side, label]) => (
+              <button
+                key={side}
+                type="button"
+                onClick={() =>
+                  onChange(resolveBlock(text, action.conflictIndex, side))
+                }
+                className="rounded-md border bg-card px-2 py-0.5 font-sans text-xs hover:bg-muted focus-ring"
+              >
+                {label}
+              </button>
+            ))}
+          </span>
+        )}
+      />
+    )
+  else
+    body = (
+      <EditingProvider factory={factory}>
+        <File
+          file={{
+            name: f.path,
+            contents: text,
+            cacheKey: `${f.path}:${text.length}:${hashOf(text)}`,
+          }}
+          options={options}
+          lineAnnotations={problems.map((p) => ({
+            lineNumber: p.line,
+            metadata: p,
+          }))}
+          renderAnnotation={(a) => (
+            <p
+              className={cn(
+                'flex items-center gap-2 px-3 py-1 font-sans text-xs',
+                a.metadata.level === 'error'
+                  ? 'bg-danger/10 text-danger'
+                  : 'bg-warning/10 text-warning',
+              )}
+            >
+              <WarningIcon className="size-3.5 shrink-0" />
+              {a.metadata.message}
+            </p>
+          )}
+          edit={editing && Boolean(factory)}
+          editStateKey={`conflict:${f.path}`}
+          onEditComplete={(e) => {
+            if (e.file.contents !== text) onChange(e.file.contents)
+            return 'accept'
+          }}
+        />
+      </EditingProvider>
+    )
+
+  return (
+    <section className="pierre surface overflow-hidden rounded-2xl border bg-card">
+      <header className="flex flex-wrap items-center gap-2 border-b px-4 py-2">
+        <h4 className="mr-auto font-mono text-sm">{f.path}</h4>
+        {f.kind !== 'binary' && (
+          <Chip tone={errors ? 'warning' : 'success'}>
+            {text === null
+              ? 'deleted'
+              : left > 0
+                ? `${left} conflict${left === 1 ? '' : 's'}`
+                : errors
+                  ? `${errors} problem${errors === 1 ? '' : 's'}`
+                  : 'resolved'}
+          </Chip>
+        )}
+        {f.kind === 'delete' && (
+          <>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onChange(f.base ?? f.change)}
+            >
+              Keep the file
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
+              Delete it
+            </Button>
+          </>
+        )}
+        {typeof text === 'string' && (
+          <Button
+            size="sm"
+            variant={editing ? 'outline' : 'ghost'}
+            onClick={() => setEditing((e) => !e)}
+          >
+            {editing ? 'Done editing' : 'Edit by hand'}
+          </Button>
+        )}
+        {f.kind === 'content' && text !== startOf(f) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setEditing(false)
+              onChange(startOf(f))
+            }}
+          >
+            Start over
+          </Button>
+        )}
+      </header>
+      {f.kind === 'delete' && (
+        <p className="border-b px-4 py-1.5 text-xs text-muted-foreground">
+          {f.base === null
+            ? `${base} deleted it; ${branch} edited it.`
+            : `${branch} deletes it; ${base} edited it.`}
+        </p>
+      )}
+      {body}
+    </section>
+  )
+}
+
+/** A short fingerprint, so the viewer re-renders when the text changes. */
+function hashOf(s: string) {
+  let h = 0
+  for (let i = 0; i < s.length; i++)
+    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
+  return (h >>> 0).toString(36)
 }

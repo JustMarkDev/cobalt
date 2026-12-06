@@ -4284,7 +4284,7 @@ export interface Operations {
       owner: string
       repo: string
       body: {
-        /** An issue or change number, `run:N` for a pipeline run, or `dep:<ecosystem>:<name>` to update a dependency */
+        /** An issue or change number, `run:N` for a pipeline run, `conflicts:N` to resolve the conflicts of change N, or `dep:<ecosystem>:<name>` to update a dependency */
         subject: string
         to?: 't3'
       }

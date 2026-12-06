@@ -1530,6 +1530,16 @@ export interface DomainPort {
     /** Asked for on this change by a person, not by the repository's setting. */
     explicit?: boolean
   } | null>
+  /**
+   * A change set to land that conflicts with its base, handed to the agent
+   * of whoever set it (a runner labelled t3), once per head. Stores without
+   * agents leave it to a person.
+   */
+  handConflictsToAgent?: (
+    full: string,
+    number: number,
+    by: string,
+  ) => Promise<boolean>
   /** Land this change by itself once it can, or in turn in its base's queue; null stops. */
   setAutoMerge: (
     owner: string,

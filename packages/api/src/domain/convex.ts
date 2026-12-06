@@ -1048,6 +1048,12 @@ export class ConvexDomain implements DomainPort {
     }
     // The branch's real head (or the given commit) and files, from git.
     const real = p ? await this.branchDiff(owner, name, p, body) : null
+    if (real === 'missing')
+      throw apiError(
+        'not_found',
+        `No branch ${body.branch} in ${owner}/${name}.`,
+        { hint: 'Push it first, or commit to it with files.put.' },
+      )
     return this.m(
       'changes:create',
       {
@@ -1085,7 +1091,19 @@ export class ConvexDomain implements DomainPort {
             p,
           )
         ).default_branch
-      const sha = body.sha ?? (await this.svc.git.head?.(full, body.branch))
+      let sha = body.sha
+      if (!sha && this.svc.git.head) {
+        const head = await this.svc.git
+          .head(full, body.branch)
+          .catch((e: unknown) =>
+            (e as { code?: string } | null)?.code === 'not_found'
+              ? null
+              : undefined,
+          )
+        // The store answered, and the branch is not there.
+        if (head === null) return 'missing' as const
+        sha = head
+      }
       if (!sha) return null
       const [d, commit] = await Promise.all([
         this.svc.git.diff(full, sha, base),
@@ -2036,6 +2054,19 @@ export class ConvexDomain implements DomainPort {
     const full = await this.repoAccess(owner, name, p, 'write')
     const run_ = /^run:(\d+)$/.exec(subject)
     const dep = depSubject(subject)
+    const conflicts = /^conflicts:(\d+)$/.exec(subject)
+    if (conflicts) {
+      const runs = await this.queueConflictHandoff(
+        full,
+        Number(conflicts[1]),
+        p.handle,
+        p,
+      )
+      return {
+        run: runs[0] ?? null,
+        agent: await this.agentOnline(owner, 't3'),
+      }
+    }
     let title = subject
     if (dep) title = `Update ${dep.name} (${dep.ecosystem})`
     else if (run_)
@@ -2088,6 +2119,52 @@ export class ConvexDomain implements DomainPort {
       run: runs[0] ?? null,
       agent: await this.agentOnline(owner, 't3'),
     }
+  }
+
+  async handConflictsToAgent(full: string, number: number, by: string) {
+    if (!(await this.agentOnline(full.split('/')[0], 't3'))) return false
+    const runs = await this.queueConflictHandoff(full, number, by).catch(
+      () => [],
+    )
+    return runs.length > 0
+  }
+
+  /**
+   * A change that does not merge into its base, handed to the agent of
+   * `by`: on its branch at its head, so a new head is a new job. The agent
+   * reads the conflicts with cb change conflicts and sends the files back.
+   */
+  async queueConflictHandoff(
+    full: string,
+    number: number,
+    by: string,
+    p: Principal | 'system' = 'system',
+  ) {
+    const [owner, name] = full.split('/')
+    const c = await this.q<{
+      title: string
+      branch: string
+      state: string
+      head: { sha: string }
+    }>(
+      'changes:get',
+      { owner, name, ref: String(number), expand: [], at: this.now() },
+      p,
+    ).catch(() => null)
+    if (!c)
+      throw apiError('not_found', `#${number} is not a change in ${full}.`)
+    if (c.state !== 'open' && c.state !== 'draft')
+      throw apiError('invalid_state', `Change #${number} is ${c.state}.`)
+    return this.queueAgent(
+      full,
+      handoffPlan({
+        subject: `conflicts:${number}`,
+        title: `Resolve the conflicts of #${number}: ${c.title}`,
+        branch: c.branch,
+        sha: c.head.sha,
+      }),
+      by,
+    )
   }
 
   /**

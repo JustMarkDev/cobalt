@@ -22,7 +22,11 @@ export async function handOffHere(
     { slug: repo, path: `/repos/${repo}` },
     subject,
   )
-  const ref = subject.startsWith('run:') ? subject : `#${subject}`
+  const ref = subject.startsWith('run:')
+    ? subject
+    : subject.startsWith('conflicts:')
+      ? `conflicts of #${subject.slice('conflicts:'.length)}`
+      : `#${subject}`
   const t = await startT3Thread(
     prompt,
     branch,

@@ -57,6 +57,10 @@ export const groupHelp: Record<string, string> = {
                           --set '{"summary":…,"order":[{"path","why","risk"}]}'
   ready [number]          a draft is ready for review (and can land)
   land [number]           land exactly the tree it just read, if policy allows
+  conflicts [number]      what conflicts with its base
+                          --write puts the files here with conflict markers
+  resolve [number]        send the files conflicts --write put here, fixed;
+                          they become the next patch set
   checkout <number>       print the git command to switch to its branch
 `,
   repo: `cb repo <command>
@@ -166,7 +170,7 @@ export const groupHelp: Record<string, string> = {
               CB_REVIEW_COMMAND) reads the diff and posts findings
   Example: cb runner register my-mac --labels ubuntu-latest,self-hosted,t3,reviewer
 `,
-  handoff: `cb handoff <issue|change|run:N>   (--to t3|boat)
+  handoff: `cb handoff <issue|change|run:N|conflicts:N>   (--to t3|boat)
 
   Builds the prompt from the issue or change and prints the command that hands
   it to the orchestrator. cobalt runs no agent: the orchestrator starts

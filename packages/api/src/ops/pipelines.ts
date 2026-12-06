@@ -417,10 +417,10 @@ export const startHandoff = defineOp({
     subject: z
       .string()
       .regex(
-        /^(#?\d+|run:\d+|dep:(npm|crates\.io|PyPI|Go|RubyGems):\S{1,214})$/,
+        /^(#?\d+|run:\d+|conflicts:\d+|dep:(npm|crates\.io|PyPI|Go|RubyGems):\S{1,214})$/,
       )
       .describe(
-        'An issue or change number, `run:N` for a pipeline run, or `dep:<ecosystem>:<name>` to update a dependency',
+        'An issue or change number, `run:N` for a pipeline run, `conflicts:N` to resolve the conflicts of change N, or `dep:<ecosystem>:<name>` to update a dependency',
       ),
     to: z.enum(['t3']).default('t3'),
   }),
