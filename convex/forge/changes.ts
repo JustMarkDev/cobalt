@@ -3135,9 +3135,52 @@ export const gitMerge = mutation({
           ? { state: 'done', at: now, ...(a.sha ? { sha: a.sha } : {}) }
           : undefined,
     })
+    if (a.action === 'done') return out(await branchToDelete(ctx, repo, c))
     return out(true)
   },
 })
+
+/**
+ * After a landing: the change's branch, when the repository deletes branches
+ * that landed and nothing else needs it. Never a fork's branch (its copy here
+ * is deleted anyway), the base or the default branch, nor one another open
+ * change is on or builds on.
+ */
+async function branchToDelete(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  c: Doc<'changes'>,
+): Promise<string | null> {
+  if (!repo.deleteBranchOnLand || c.headRepoId) return null
+  if (c.branch === c.base || c.branch === repo.defaultBranch) return null
+  const open = (x: Doc<'changes'>) =>
+    x._id !== c._id && (x.state === 'open' || x.state === 'draft')
+  const onIt = await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_branch', (q) =>
+      q.eq('repoId', repo._id).eq('branch', c.branch),
+    )
+    .take(50)
+  if (onIt.some(open)) return null
+  if (c.stackId) {
+    const stack = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_stackId', (q) =>
+        q.eq('repoId', repo._id).eq('stackId', c.stackId),
+      )
+      .take(50)
+    if (stack.some((x) => open(x) && x.base === c.branch)) return null
+  }
+  const recent = await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_updated_and_publicId', (q) =>
+      q.eq('repoId', repo._id),
+    )
+    .order('desc')
+    .take(300)
+  if (recent.some((x) => open(x) && x.base === c.branch)) return null
+  return c.branch
+}
 
 /** Every commit of a landed change was signed by a known key (from the API server). */
 export const markSigned = mutation({

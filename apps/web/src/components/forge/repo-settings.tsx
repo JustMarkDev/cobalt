@@ -717,6 +717,7 @@ function Contributions({ repo }: { repo: Repo }) {
     auto_land?: boolean
     github_bot_writes?: boolean
     dependency_lookups?: boolean
+    delete_branch_on_land?: boolean
     declined_models?: Array<string>
     vouched?: Array<string>
     denounced?: Array<{ handle: string; reason: string }>
@@ -731,6 +732,13 @@ function Contributions({ repo }: { repo: Repo }) {
         onChange={(on) => save({ auto_land: on })}
         label="Land changes when everything is green"
         hint="Checks pass, no open high finding, the policy is met: it lands under your account, with no button to press. Never a draft, a stacked change, or one that touches CI, policies or the env schema."
+      />
+
+      <SwitchRow
+        checked={shown.delete_branch_on_land}
+        onChange={(on) => save({ delete_branch_on_land: on })}
+        label="Delete a branch once its change lands"
+        hint="The change keeps its patch sets and diff. A branch from a fork is never touched, and a branch stays while another open change is on it or builds on it."
       />
 
       <SwitchRow

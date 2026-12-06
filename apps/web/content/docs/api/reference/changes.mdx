@@ -1436,6 +1436,145 @@ ratelimit: "heavy";r=117;t=60
 }
 ```
 
+### `changes.conflicts.get`
+
+`GET /repos/{owner}/{repo}/changes/{number}/conflicts`
+
+**What conflicts between a change and its base**
+
+Each file both the change and its base branch changed since they split, merged line by line: the ones that merge by themselves are counted, the ones that do not are listed with the file where they split, on the base now, in the change, and merged with git's conflict markers. `kind` is `content` (the same lines changed differently), `delete` (one side deleted what the other changed) or `binary`.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `pulls:read`                               |
+| Rate limit | `heavy` pool, 1 unit                       |
+| Success    | `200`, a `change_conflicts`                |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/221/conflicts" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"GqF_4PRDZW8wD0B3"
+ratelimit: "heavy";r=119;t=60
+```
+
+```json
+{
+  "object": "change_conflicts",
+  "change": 221,
+  "base": "main",
+  "base_sha": "a9b78134614188aee0bf3db36fa3217a25d8b300",
+  "head_sha": "d6d0309893117e8c5b382756d487fbc145587456",
+  "merge_base": "0d7ea025d6435534567508c0bad217edd4f25618",
+  "mergeable": false,
+  "merged_cleanly": 0,
+  "resolvable": true,
+  "files": [
+    {
+      "path": "docs/tides.md",
+      "kind": "content",
+      "ancestor": "High water\nLow water\nSlack\n",
+      "base": "High water\nLow water\nSlack tide\n",
+      "change": "High water\nLow water\nSlack water\n",
+      "merged": "High water\nLow water\n<<<<<<< main\nSlack tide\n=======\nSlack water\n>>>>>>> slack-water\n"
+    }
+  ]
+}
+```
+
+### `changes.conflicts.resolve`
+
+`POST /repos/{owner}/{repo}/changes/{number}/conflicts`
+
+**Resolve the conflicts of a change**
+
+Send what each conflicting file should be (null deletes it), and the head you read with `expected_head`. One commit is made on the tip of the base branch with every file of the change, the files that merged by themselves, and yours; the change's branch is pointed at it, and it is the next patch set. Approvals do not carry over, since the files changed. A change from a fork is resolved in the fork. Someone who can write to the repository.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `repo:write`                        |
+| Rate limit | `write` pool, 1 unit                |
+| Success    | `201`, a `patch_set`                |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Request body**
+
+| Member          | Type                                                | Notes                                                            |
+| --------------- | --------------------------------------------------- | ---------------------------------------------------------------- |
+| `expected_head` | string (pattern)                                    | Required. The head commit the conflicts were read at             |
+| `files`         | object of string (up to 1048576 characters) or null | Required. Each conflicting file, whole, by path; null deletes it |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`stale_base`](/docs/api/errors#stale_base), [`stale_head`](/docs/api/errors#stale_head), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/221/conflicts" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"expected_head":"d6d0309893117e8c5b382756d487fbc145587456","files":{"docs/tides.md":"High water\nLow water\nSlack water (slack tide)\n"}}'
+```
+
+```http
+HTTP/1.1 201
+location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/221/patch-sets/2
+ratelimit: "write";r=86;t=60
+```
+
+```json
+{
+  "object": "patch_set",
+  "number": 2,
+  "change": 221,
+  "sha": "80c2dfd762d4f6c6376dbb5e6147b5bafe57b029",
+  "tree": "80c2dfd",
+  "note": "Resolved conflicts with main: docs/tides.md",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0bw4d69nd",
+    "handle": "dana"
+  },
+  "files": 1,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/221/patch-sets/2",
+  "via": {
+    "machine": "Laptop",
+    "tool": null,
+    "model": null
+  },
+  "created_at": "2026-11-07T10:00:00.000Z"
+}
+```
+
 ### `findings.list`
 
 `GET /repos/{owner}/{repo}/changes/{number}/findings`
@@ -2252,7 +2391,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/landability" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rGsPThzFqzybnB8m"
+etag: W/"Fqbg3uj2Hlt2Bs77"
 ratelimit: "read";r=1158;t=60
 ```
 
@@ -2298,7 +2437,7 @@ ratelimit: "read";r=1158;t=60
       "needs": null,
       "blocking": []
     },
-    "…and 2 more"
+    "…and 3 more"
   ],
   "landing": {
     "strategy": "squash",
@@ -3328,6 +3467,138 @@ ratelimit: "write";r=110;t=60
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.002Z",
   "version": 4
+}
+```
+
+### `changes.revert`
+
+`POST /repos/{owner}/{repo}/changes/{number}/revert`
+
+**Revert a landed change**
+
+Opens a change that undoes a landed one, on a new branch from the tip of its base: each file goes back to what it was before, merged line by line with anything that changed since. When a later change edited the same lines it is `invalid_state` with the files, to revert by hand. The new change goes through the repository's policy like any other. Someone who can write to the repository.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `repo:write`                        |
+| Rate limit | `write` pool, 1 unit                |
+| Success    | `201`, a `change`                   |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `owner`  | string |       |
+| `repo`   | string |       |
+| `number` | string |       |
+
+**Request body**
+
+| Member  | Type    | Notes              |
+| ------- | ------- | ------------------ |
+| `draft` | boolean | Open it as a draft |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/221/revert" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{}'
+```
+
+```http
+HTTP/1.1 201
+location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/222
+ratelimit: "write";r=82;t=60
+```
+
+```json
+{
+  "object": "change",
+  "id": "chg_01m6tq6r80eqf5s0af",
+  "number": 222,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/222",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/changes/222",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Revert “Name the slack water”",
+  "description": "Reverts #221.",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0bw4d69nd",
+    "handle": "dana"
+  },
+  "base": "main",
+  "branch": "revert-221",
+  "head_repo": null,
+  "locked": null,
+  "patch_set_count": 1,
+  "head": {
+    "patch_set": 1,
+    "sha": "06849d65e3872fcdc528a6fa54c48c08262531b9",
+    "tree": "06849d6",
+    "via": {
+      "machine": "Laptop",
+      "tool": null,
+      "model": null
+    }
+  },
+  "stack": null,
+  "stats": {
+    "files": 1,
+    "additions": 1,
+    "deletions": 1
+  },
+  "checks": {
+    "state": "none",
+    "passed": 0,
+    "failed": 0,
+    "pending": 0
+  },
+  "policy": {
+    "state": "pending",
+    "blocking": 1
+  },
+  "reviewers": [],
+  "mirrors": [],
+  "labels": [],
+  "evidence_count": 0,
+  "findings": null,
+  "check_runs": null,
+  "actions": {
+    "land": {
+      "allowed": false,
+      "reasons": ["policy:ci-evidence pending"]
+    },
+    "abandon": {
+      "allowed": true,
+      "reasons": []
+    },
+    "restore": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    },
+    "mark_ready": {
+      "allowed": false,
+      "reasons": ["state:open"]
+    }
+  },
+  "landed_at": null,
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 1
 }
 ```
 

@@ -1232,6 +1232,79 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
         },
       },
     )
+    // A change and main that both rename the slack: a conflict to resolve,
+    // then the change lands and is reverted.
+    const mainTip = async () =>
+      (
+        (await call(null, 'GET', `${R}/git/commits?ref=main&limit=1`))
+          .json as Json
+      ).data[0].sha as string
+    const tides = (third: string) => `High water\nLow water\n${third}\n`
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack'),
+        message: 'Describe the tides',
+        branch: 'main',
+        base_sha: await mainTip(),
+      },
+    })
+    const split = await mainTip()
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack water'),
+        message: 'Name the slack water',
+        branch: 'slack-water',
+        from: 'main',
+        base_sha: split,
+      },
+    })
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack tide'),
+        message: 'Call it slack tide',
+        branch: 'main',
+        base_sha: split,
+      },
+    })
+    const slack = (
+      await call(null, 'POST', `${R}/changes`, {
+        body: { branch: 'slack-water', title: 'Name the slack water' },
+      })
+    ).json as Json
+    const slackAt = `${R}/changes/${slack.number}`
+    await call('changes.conflicts.get', 'GET', `${slackAt}/conflicts`)
+    await call('changes.conflicts.resolve', 'POST', `${slackAt}/conflicts`, {
+      body: {
+        expected_head: (slack.head as Json).sha,
+        files: { 'docs/tides.md': tides('Slack water (slack tide)') },
+      },
+    })
+    const resolved = (await call(null, 'GET', slackAt)).json as Json
+    const slackTree = (resolved.head as Json).tree as string
+    await call(null, 'POST', `${slackAt}/reviews`, {
+      token: t.hollis,
+      body: { state: 'approved' },
+    })
+    await call(null, 'POST', `${slackAt}/checks`, {
+      body: { key: 'ci/test', state: 'pass', tree: slackTree },
+    })
+    await call(null, 'POST', `${slackAt}/land`, {
+      body: { expected_tree: slackTree },
+    })
+    // What the store does when it lands.
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack water (slack tide)'),
+        message: `Name the slack water (#${slack.number})`,
+        branch: 'main',
+        base_sha: await mainTip(),
+      },
+    })
+    await call('changes.revert', 'POST', `${slackAt}/revert`, { body: {} })
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',

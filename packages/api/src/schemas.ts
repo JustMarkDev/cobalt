@@ -558,6 +558,48 @@ export const PatchSetFiles = named(
   }),
 )
 
+export const ChangeConflicts = named(
+  'ChangeConflicts',
+  obj({
+    object: z.literal('change_conflicts'),
+    change: z.number().int(),
+    base: z.string().describe('The base branch'),
+    base_sha: z.string().describe('Its commit, compared with'),
+    head_sha: z.string().describe("The change's head; send it to resolve"),
+    merge_base: z.string().nullable().describe('Where the two histories split'),
+    mergeable: z.boolean().describe('Nothing conflicts'),
+    merged_cleanly: z
+      .number()
+      .int()
+      .describe('Files changed on both sides that merge by themselves'),
+    resolvable: z
+      .boolean()
+      .describe('False for a change from a fork: its branch is in the fork'),
+    files: z.array(
+      obj({
+        path: z.string(),
+        kind: z.enum(['content', 'delete', 'binary']),
+        ancestor: z
+          .string()
+          .nullable()
+          .describe('Where they split; null when the file was not there'),
+        base: z
+          .string()
+          .nullable()
+          .describe('On the base now; null when deleted'),
+        change: z
+          .string()
+          .nullable()
+          .describe('In the change; null when it deletes the file'),
+        merged: z
+          .string()
+          .nullable()
+          .describe("A text conflict merged with git's conflict markers"),
+      }),
+    ),
+  }),
+)
+
 export const PatchSetComparison = named(
   'PatchSetComparison',
   obj({

@@ -299,6 +299,37 @@ export type ChangeComment = {
   version: number
 }
 
+export type ChangeConflicts = {
+  object: 'change_conflicts'
+  change: number
+  /** The base branch */
+  base: string
+  /** Its commit, compared with */
+  base_sha: string
+  /** The change's head; send it to resolve */
+  head_sha: string
+  /** Where the two histories split */
+  merge_base: string | null
+  /** Nothing conflicts */
+  mergeable: boolean
+  /** Files changed on both sides that merge by themselves */
+  merged_cleanly: number
+  /** False for a change from a fork: its branch is in the fork */
+  resolvable: boolean
+  files: Array<{
+    path: string
+    kind: 'content' | 'delete' | 'binary'
+    /** Where they split; null when the file was not there */
+    ancestor: string | null
+    /** On the base now; null when deleted */
+    base: string | null
+    /** In the change; null when it deletes the file */
+    change: string | null
+    /** A text conflict merged with git's conflict markers */
+    merged: string | null
+  }>
+}
+
 export type ChangeGuide = {
   object: 'change_guide'
   change: number
@@ -3239,6 +3270,30 @@ export interface Operations {
     }
     output: Change
   }
+  /** What conflicts between a change and its base (`GET /repos/{owner}/{repo}/changes/{number}/conflicts`) */
+  'changes.conflicts.get': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: ChangeConflicts
+  }
+  /** Resolve the conflicts of a change (`POST /repos/{owner}/{repo}/changes/{number}/conflicts`) */
+  'changes.conflicts.resolve': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** The head commit the conflicts were read at */
+        expected_head: string
+        /** Each conflicting file, whole, by path; null deletes it */
+        files: Record<string, string | null>
+      }
+    }
+    output: PatchSet
+  }
   /** Create a change from a branch (`POST /repos/{owner}/{repo}/changes`) */
   'changes.create': {
     input: {
@@ -3414,6 +3469,19 @@ export interface Operations {
       owner: string
       repo: string
       number: string
+    }
+    output: Change
+  }
+  /** Revert a landed change (`POST /repos/{owner}/{repo}/changes/{number}/revert`) */
+  'changes.revert': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** Open it as a draft */
+        draft?: boolean
+      }
     }
     output: Change
   }
@@ -7006,6 +7074,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'changes.conflicts.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/changes/{number}/conflicts',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'changes.conflicts.resolve': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/conflicts',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes',
@@ -7143,6 +7233,17 @@ const OPERATIONS = {
     path: '/repos/{owner}/{repo}/changes/{number}/restore',
     query: [],
     body: false,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.revert': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/revert',
+    query: [],
+    body: true,
     rawBody: false,
     json: true,
     idempotent: false,
@@ -9992,6 +10093,10 @@ export interface Client extends Core {
       input: Operations['changes.restore']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.restore']['output']>
+    revert: (
+      input: Operations['changes.revert']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.revert']['output']>
     timeline: (
       input: Operations['changes.timeline']['input'],
       options?: RequestOptions,
@@ -10004,6 +10109,16 @@ export interface Client extends Core {
       input: Operations['changes.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.update']['output']>
+    conflicts: {
+      get: (
+        input: Operations['changes.conflicts.get']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.conflicts.get']['output']>
+      resolve: (
+        input: Operations['changes.conflicts.resolve']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.conflicts.resolve']['output']>
+    }
     guide: {
       get: (
         input: Operations['changes.guide.get']['input'],

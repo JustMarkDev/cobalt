@@ -2241,7 +2241,14 @@ export class ConvexDomain implements DomainPort {
       await settle('release')
       throw err
     })
-    await settle('done', r.sha)
+    const drop = await settle('done', r.sha)
+    // The repository deletes branches once they land, and nothing needs this one.
+    if (typeof drop === 'string')
+      await this.svc.git
+        .deleteBranch?.(e.repo, drop)
+        .catch((err: unknown) =>
+          console.error('[land] could not delete', drop, err),
+        )
     // The copy of a fork's branch was only there to land; the fork keeps its own.
     if (r.source !== c.branch)
       await this.svc.git

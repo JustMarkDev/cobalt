@@ -1,4 +1,5 @@
 import { signedRequirement } from './signatures'
+import { mergeableRequirement } from './change-conflicts'
 import { vulnerabilitiesRequirement } from './dependency-scan'
 import { describeHit, scanDiff, scanText } from './secret-scan'
 import { apiError } from './problem'
@@ -277,13 +278,14 @@ export async function changeHead(
     base: string
     branch: string
     head: { sha: string }
+    head_repo?: string | null
   }
 }
 
 /**
- * The rules that read git, which a store cannot: secrets in the diff, and
- * when the policy asks, advisories in the lockfiles. Empty for a change that
- * is no longer open.
+ * The rules that read git, which a store cannot: secrets in the diff, that
+ * it merges without conflicts, and when the policy asks, advisories in the
+ * lockfiles and signatures. Empty for a change that is no longer open.
  */
 export async function gitRequirements(
   d: DomainPort,
@@ -298,6 +300,11 @@ export async function gitRequirements(
   const full = `${owner}/${name}`
   const out = [
     await secretsRequirement(d, full, { base: c.base, sha: c.head.sha }),
+    await mergeableRequirement(d, full, {
+      base: c.base,
+      branch: c.branch,
+      sha: c.head.sha,
+    }),
   ]
   if (trust?.vulnerabilities)
     out.push(

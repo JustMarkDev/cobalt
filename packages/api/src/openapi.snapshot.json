@@ -9234,6 +9234,263 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/changes/{number}/conflicts": {
+      "get": {
+        "operationId": "changes.conflicts.get",
+        "summary": "What conflicts between a change and its base",
+        "description": "Each file both the change and its base branch changed since they split, merged line by line: the ones that merge by themselves are counted, the ones that do not are listed with the file where they split, on the base now, in the change, and merged with git's conflict markers. `kind` is `content` (the same lines changed differently), `delete` (one side deleted what the other changed) or `binary`.",
+        "tags": [
+          "changes"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The change number, or its `chg_` id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeConflicts"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "pulls:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "heavy",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "pulls:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      },
+      "post": {
+        "operationId": "changes.conflicts.resolve",
+        "summary": "Resolve the conflicts of a change",
+        "description": "Send what each conflicting file should be (null deletes it), and the head you read with `expected_head`. One commit is made on the tip of the base branch with every file of the change, the files that merged by themselves, and yours; the change's branch is pointed at it, and it is the next patch set. Approvals do not carry over, since the files changed. A change from a fork is resolved in the fork. Someone who can write to the repository.",
+        "tags": [
+          "changes"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The change number, or its `chg_` id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expected_head": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{40}$",
+                    "description": "The head commit the conflicts were read at"
+                  },
+                  "files": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 1048576
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "description": "Each conflicting file, whole, by path; null deletes it"
+                  }
+                },
+                "required": [
+                  "expected_head",
+                  "files"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PatchSet"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "moved",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "stale_base",
+          "stale_head",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/changes/{number}/evidence": {
       "get": {
         "operationId": "evidence.list",
@@ -12405,6 +12662,130 @@
           "token_invalid",
           "token_revoked",
           "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
+    "/repos/{owner}/{repo}/changes/{number}/revert": {
+      "post": {
+        "operationId": "changes.revert",
+        "summary": "Revert a landed change",
+        "description": "Opens a change that undoes a landed one, on a new branch from the tip of its base: each file goes back to what it was before, merged line by line with anything that changed since. When a later change edited the same lines it is `invalid_state` with the files, to revert by hand. The new change goes through the repository's policy like any other. Someone who can write to the repository.",
+        "tags": [
+          "changes"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The change number, or its `chg_` id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "draft": {
+                    "description": "Open it as a draft",
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": false,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "moved",
+          "not_found",
+          "payload_too_large",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_media_type",
           "unsupported_version"
         ],
         "x-cb-async": false,
@@ -40285,6 +40666,187 @@
           "unchanged_files"
         ]
       },
+      "ChangeConflicts": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "change_conflicts"
+          },
+          "change": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "base": {
+            "type": "string",
+            "description": "The base branch"
+          },
+          "base_sha": {
+            "type": "string",
+            "description": "Its commit, compared with"
+          },
+          "head_sha": {
+            "type": "string",
+            "description": "The change's head; send it to resolve"
+          },
+          "merge_base": {
+            "description": "Where the two histories split",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mergeable": {
+            "type": "boolean",
+            "description": "Nothing conflicts"
+          },
+          "merged_cleanly": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Files changed on both sides that merge by themselves"
+          },
+          "resolvable": {
+            "type": "boolean",
+            "description": "False for a change from a fork: its branch is in the fork"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "content",
+                    "delete",
+                    "binary"
+                  ]
+                },
+                "ancestor": {
+                  "description": "Where they split; null when the file was not there",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "base": {
+                  "description": "On the base now; null when deleted",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "change": {
+                  "description": "In the change; null when it deletes the file",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "merged": {
+                  "description": "A text conflict merged with git's conflict markers",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "kind",
+                "ancestor",
+                "base",
+                "change",
+                "merged"
+              ]
+            }
+          }
+        },
+        "required": [
+          "object",
+          "change",
+          "base",
+          "base_sha",
+          "head_sha",
+          "merge_base",
+          "mergeable",
+          "merged_cleanly",
+          "resolvable",
+          "files"
+        ]
+      },
+      "PatchSet": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "patch_set"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "change": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "sha": {
+            "type": "string"
+          },
+          "tree": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "author": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "type": "string"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Via"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How it got here; null for old records"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "RFC 3339 time, UTC"
+          }
+        },
+        "required": [
+          "object",
+          "number",
+          "change",
+          "sha",
+          "tree",
+          "note",
+          "author",
+          "files",
+          "url",
+          "via",
+          "created_at"
+        ]
+      },
       "Evidence": {
         "type": "object",
         "properties": {
@@ -40815,73 +41377,6 @@
           "patch_set",
           "available",
           "files"
-        ]
-      },
-      "PatchSet": {
-        "type": "object",
-        "properties": {
-          "object": {
-            "type": "string",
-            "const": "patch_set"
-          },
-          "number": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "change": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "sha": {
-            "type": "string"
-          },
-          "tree": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          },
-          "author": {
-            "$ref": "#/components/schemas/Actor"
-          },
-          "files": {
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "url": {
-            "type": "string"
-          },
-          "via": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Via"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How it got here; null for old records"
-          },
-          "created_at": {
-            "type": "string",
-            "description": "RFC 3339 time, UTC"
-          }
-        },
-        "required": [
-          "object",
-          "number",
-          "change",
-          "sha",
-          "tree",
-          "note",
-          "author",
-          "files",
-          "url",
-          "via",
-          "created_at"
         ]
       },
       "PolicyEvaluation": {

@@ -18,7 +18,15 @@ export async function patchSetFilesFromGit(
   base: string | null
   content: string | null
 }> | null> {
-  const diff = await git.diff(full, sha, base).catch(() => null)
+  // From where the change split off its base: the base may have moved since.
+  const compared = await git.compare(full, base, sha).catch(() => null)
+  const diff = compared
+    ? {
+        sha: compared.sha,
+        base: compared.mergeBase ?? compared.base,
+        files: compared.files,
+      }
+    : await git.diff(full, sha, base).catch(() => null)
   if (!diff || diff.files.length > MAX_FILES) return null
   const text = (bytes: Uint8Array | null) =>
     bytes && bytes.length <= MAX_BYTES && !bytes.includes(0)

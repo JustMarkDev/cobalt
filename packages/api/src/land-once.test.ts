@@ -100,3 +100,73 @@ describe.if(onConvex)('landing a change from a fork', () => {
     expect(fork).toContain('faq')
   })
 })
+
+describe.if(onConvex)('deleting a branch once it lands', () => {
+  test('only when the repository asks, and never while another change builds on it', async () => {
+    const base = gitWith({})
+    const git = {
+      ...base,
+      merge: () =>
+        Promise.resolve({ sha: 'f'.repeat(40), before: 'e'.repeat(40) }),
+    }
+    const h = harness({ git })
+    const d = (h.api as unknown as { port: ConvexDomain }).port
+    const branches = async () =>
+      (await base.refs!('dana/gitfs')).branches.map((b) => b.name)
+    const branch = async (name: string, from: string) => {
+      const tip = (await h.call('GET', `${R}/git/commits?ref=${from}&limit=1`))
+        .json.data[0].sha as string
+      const r = await h.call('POST', `${R}/files`, {
+        body: {
+          path: `notes/${name}.md`,
+          content: `${name}\n`,
+          message: name,
+          branch: name,
+          from,
+          base_sha: tip,
+        },
+      })
+      expect(r.status, r.text).toBe(201)
+    }
+    const landIt = async (b: string, baseBranch = 'main') => {
+      const c = await h.call('POST', `${R}/changes`, {
+        body: { branch: b, base: baseBranch },
+      })
+      const n = c.json.number as number
+      const tree = c.json.head.tree as string
+      await h.call('POST', `${R}/changes/${n}/checks`, {
+        body: { key: 'ci/test', name: 'ci/test', state: 'pass', tree },
+      })
+      const l = await h.call('POST', `${R}/changes/${n}/land`, {
+        body: { expected_tree: tree },
+      })
+      expect(l.status, l.text).toBe(200)
+      await d.landInGit({ repo: 'dana/gitfs', number: n, by: 'dana' })
+    }
+
+    // Off (the default): the branch stays.
+    await branch('kept', 'main')
+    await landIt('kept')
+    expect(await branches()).toContain('kept')
+
+    const repo = await h.call('GET', R)
+    const on = await h.call('PATCH', R, {
+      body: { delete_branch_on_land: true },
+      headers: { 'if-match': repo.headers.get('etag')! },
+    })
+    expect(on.json.delete_branch_on_land).toBe(true)
+
+    await branch('gone', 'main')
+    await landIt('gone')
+    expect(await branches()).not.toContain('gone')
+
+    // Another open change builds on it: it stays.
+    await branch('parent', 'main')
+    await branch('child', 'parent')
+    await h.call('POST', `${R}/changes`, {
+      body: { branch: 'child', base: 'parent' },
+    })
+    await landIt('parent')
+    expect(await branches()).toContain('parent')
+  })
+})
