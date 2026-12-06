@@ -34,6 +34,8 @@ import { EvidenceSection, TestReport } from './evidence'
 import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
 import { TrustCard } from './trust-card'
+import { MergeActions } from './merge-actions'
+import { useCanWrite } from './file-editor'
 import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
 import { LockButton, LockedBanner, ReactionBar } from './reactions'
@@ -268,6 +270,7 @@ function ChangeList({ repo }: { repo: Repo }) {
           {newButton}
         </div>
       </div>
+      {filter === 'open' && <QueueStrip repo={repo} />}
       <Panel className="overflow-hidden">
         <ul className="divide-y">
           {rows.map((c, i) => (
@@ -291,6 +294,46 @@ function ChangeList({ repo }: { repo: Repo }) {
         </ul>
       </Panel>
     </div>
+  )
+}
+
+/** What waits in the default branch's queue, in order, when anything does. */
+function QueueStrip({ repo }: { repo: Repo }) {
+  const branch = useOp('repos.get', {
+    owner: repo.owner,
+    repo: repo.name,
+  }).default_branch
+  const q = useOpMaybe('queues.get', {
+    owner: repo.owner,
+    repo: repo.name,
+    base: branch,
+  })
+  if (!q?.data.length) return null
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="font-medium">Queue for {branch}:</span>
+      {q.data.map((e, i) => (
+        <React.Fragment key={e.change}>
+          {i > 0 && <span className="text-muted-foreground">then</span>}
+          <Link
+            to="/$handle/$repo/changes/$n"
+            params={{
+              handle: repo.owner,
+              repo: repo.name,
+              n: String(e.change),
+            }}
+            className="underline-offset-4 hover:underline"
+          >
+            #{e.change} {e.title}
+          </Link>
+          {e.policy !== 'met' && (
+            <Chip tone={e.policy === 'blocked' ? 'danger' : 'muted'}>
+              {e.policy === 'blocked' ? 'blocked' : 'waiting'}
+            </Chip>
+          )}
+        </React.Fragment>
+      ))}
+    </p>
   )
 }
 
@@ -640,6 +683,7 @@ function ChangeDetail({
   const parentWaiting = Boolean(change.stack && change.stack.index > 1)
 
   const landability = useOpMaybe('changes.landability', at)
+  const canWrite = useCanWrite(repo)
   // Landability reads git, so it comes from the API, not live. The change
   // itself is live: when its head, reviews or checks move, read it again.
   const client = useQueryClient()
@@ -944,6 +988,16 @@ function ChangeDetail({
             {(landing.message ?? error) && (
               <p className="text-sm text-danger">{landing.message ?? error}</p>
             )}
+            <MergeActions
+              at={at}
+              api={api}
+              canWrite={canWrite}
+              conflicted={
+                landability?.requirements.some(
+                  (r) => r.id === 'mergeable' && r.state === 'fail',
+                ) ?? false
+              }
+            />
             <StackCard repo={repo} change={change} all={stack} />
             <section className="space-y-2">
               <h3 className="text-sm font-medium">Description</h3>

@@ -1977,6 +1977,8 @@ export abstract class DomainChanges extends DomainIssues {
     this.touchChange(repo, c, () => {
       c.state = 'landed'
       c.landed = this.now()
+      // Landed: nothing left to land by itself.
+      c.autoMerge = null
     })
     const event = this.changeEvent(repo, c, 'change.landed', by, [
       'state',

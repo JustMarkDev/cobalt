@@ -1775,6 +1775,8 @@ async function doLand(
     fail('invalid_state', `#${c.number} is ${c.state}; it cannot land.`)
   c.state = 'landed'
   c.landed = Date.now()
+  // Landed: nothing left to land by itself.
+  c.autoMerge = null
   touch(c)
   if (!(await hasLanded(ctx, repo, c.author.handle)))
     await ctx.db.insert('landers', {

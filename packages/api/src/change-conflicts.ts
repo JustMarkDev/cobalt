@@ -172,7 +172,7 @@ export async function mergeableRequirement(
       id: 'mergeable',
       rule,
       state: 'fail',
-      detail: `${paths.length} file${paths.length === 1 ? '' : 's'} conflict with ${c.base}: ${paths.slice(0, 5).join(', ')}${paths.length > 5 ? ', …' : ''}. Resolve them in the browser, or rebase and push.`,
+      detail: `${paths.length} file${paths.length === 1 ? ' conflicts' : 's conflict'} with ${c.base}: ${paths.slice(0, 5).join(', ')}${paths.length > 5 ? ', …' : ''}. Resolve them in the browser, or rebase and push.`,
       needs: { resolve_conflicts: paths },
       blocking: [],
     }

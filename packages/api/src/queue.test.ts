@@ -50,7 +50,10 @@ describe('auto-merge', () => {
     await approve(h, c.n)
     expect((await stateOf(h, c.n)).state).toBe('open')
     await check(h, c, 'pass')
-    expect((await stateOf(h, c.n)).state).toBe('landed')
+    expect(await stateOf(h, c.n)).toMatchObject({
+      state: 'landed',
+      auto_merge: null,
+    })
   })
 
   test('it can be taken back, and is refused for a draft or without access', async () => {
