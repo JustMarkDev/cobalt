@@ -96,6 +96,7 @@ export abstract class DomainPresent extends DomainAccess {
       github_bot_writes: r.githubBotWrites !== false,
       dependency_lookups: r.dependencyLookups !== false,
       delete_branch_on_land: !!r.deleteBranchOnLand,
+      immutable_releases: !!r.immutableReleases,
       vouched: [...(r.vouched ?? [])].sort(),
       denounced: (r.denounced ?? []).map((d) => ({
         handle: d.handle,

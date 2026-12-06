@@ -29127,6 +29127,117 @@
         "x-cb-secret-request": false
       }
     },
+    "/repos/{owner}/{repo}/release-notes": {
+      "get": {
+        "operationId": "releases.notes",
+        "summary": "Notes from what landed since the last release",
+        "description": "What a release would say, written from the changes that landed after the newest published release (or `since`, a tag): a title starting with feat or add, or a feature label, is added; fix or a bug label is fixed; the rest changed. Each line names its change. Nothing is published; send them with `releases.create` as they are or edited.",
+        "tags": [
+          "releases"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Start after this release",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseNotesDraft"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified. Costs no rate-limit units."
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {},
+          {
+            "bearer": [
+              "repo:read"
+            ]
+          }
+        ],
+        "x-cb-safety": "read",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": false,
+        "x-cb-pool": "read",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:read"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      }
+    },
     "/repos/{owner}/{repo}/releases/{tag}/assets/{asset}/download": {
       "post": {
         "operationId": "releases.download",
@@ -29244,6 +29355,113 @@
       }
     },
     "/repos/{owner}/{repo}/releases/{tag}": {
+      "delete": {
+        "operationId": "releases.delete",
+        "summary": "Delete a release",
+        "description": "A draft, or a release that is not immutable, goes with its files and their counts. An immutable release cannot be deleted: withdraw it instead. The tag stays in git.",
+        "tags": [
+          "releases"
+        ],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Account handle. A repository `rep_` id can stand in for owner and repo."
+            }
+          },
+          {
+            "name": "repo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Repository name"
+            }
+          },
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "description": "The release tag, such as v2.4.1"
+            }
+          },
+          {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "description": "Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content",
+            "headers": {
+              "Cb-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": [
+              "repo:write"
+            ]
+          }
+        ],
+        "x-cb-safety": "write",
+        "x-cb-idempotent": true,
+        "x-cb-dry-run": true,
+        "x-cb-pool": "write",
+        "x-cb-cost": 1,
+        "x-cb-scopes": [
+          "repo:write"
+        ],
+        "x-cb-errors": [
+          "backend_unavailable",
+          "concurrency_limited",
+          "forbidden",
+          "idempotency_key_reused",
+          "insufficient_scope",
+          "internal",
+          "invalid_request",
+          "invalid_state",
+          "moved",
+          "not_found",
+          "rate_limited",
+          "request_in_progress",
+          "token_expired",
+          "token_invalid",
+          "token_revoked",
+          "unauthenticated",
+          "unsupported_version"
+        ],
+        "x-cb-async": false,
+        "x-cb-secret-response": false,
+        "x-cb-secret-request": false
+      },
       "get": {
         "operationId": "releases.get",
         "summary": "One release",
@@ -29355,7 +29573,7 @@
       "patch": {
         "operationId": "releases.update",
         "summary": "Edit or withdraw a release",
-        "description": "A reason in `withdrawn` pulls it: it stays listed with the reason, and its files stop downloading. `null` puts it back.",
+        "description": "A reason in `withdrawn` pulls it: it stays listed with the reason, and its files stop downloading. `null` puts it back. `draft: false` publishes a draft: it is dated now and the people who starred the repository are told. An immutable release takes only `withdrawn`; anything else is `invalid_state`.",
         "tags": [
           "releases"
         ],
@@ -29452,6 +29670,14 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "draft": {
+                    "description": "Publish a draft",
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "prerelease": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -29511,6 +29737,7 @@
           "insufficient_scope",
           "internal",
           "invalid_request",
+          "invalid_state",
           "moved",
           "not_found",
           "payload_too_large",
@@ -29786,6 +30013,14 @@
                   "commit": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{7,40}$"
+                  },
+                  "draft": {
+                    "description": "Keep it unpublished: only people who can write see it",
+                    "type": "boolean"
+                  },
+                  "prerelease": {
+                    "description": "Mark it not for everyone yet; by default any channel but stable is",
+                    "type": "boolean"
                   },
                   "assets": {
                     "maxItems": 50,
@@ -33558,6 +33793,10 @@
                   },
                   "dependency_lookups": {
                     "description": "Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories",
+                    "type": "boolean"
+                  },
+                  "immutable_releases": {
+                    "description": "Make releases published from now on immutable. Ones already published stay as they are",
                     "type": "boolean"
                   },
                   "delete_branch_on_land": {
@@ -40410,6 +40649,10 @@
             "type": "boolean",
             "description": "Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent"
           },
+          "immutable_releases": {
+            "type": "boolean",
+            "description": "Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn"
+          },
           "delete_branch_on_land": {
             "type": "boolean",
             "description": "Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on"
@@ -40502,6 +40745,7 @@
           "declined_models",
           "auto_land",
           "dependency_lookups",
+          "immutable_releases",
           "delete_branch_on_land",
           "github_bot_writes",
           "vouched",
@@ -48219,6 +48463,65 @@
           "counts"
         ]
       },
+      "ReleaseNotesDraft": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "const": "release_notes"
+          },
+          "since": {
+            "description": "The release they start after; null when there is none",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "added": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "changed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fixed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "added",
+              "changed",
+              "fixed"
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            },
+            "description": "The landed changes they come from"
+          }
+        },
+        "required": [
+          "object",
+          "since",
+          "notes",
+          "changes"
+        ]
+      },
       "Download": {
         "type": "object",
         "properties": {
@@ -48394,6 +48697,18 @@
             "type": "string",
             "description": "RFC 3339 time, UTC"
           },
+          "draft": {
+            "type": "boolean",
+            "description": "Not published: only people who can write see it, and nobody was told"
+          },
+          "prerelease": {
+            "type": "boolean",
+            "description": "Not for everyone yet; by default, any channel but stable"
+          },
+          "immutable": {
+            "type": "boolean",
+            "description": "Published while the repository kept releases immutable: it can only be withdrawn"
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -48417,6 +48732,9 @@
           "downloads",
           "author",
           "published_at",
+          "draft",
+          "prerelease",
+          "immutable",
           "version"
         ]
       },

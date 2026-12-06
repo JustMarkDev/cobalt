@@ -208,6 +208,8 @@ export default defineSchema({
     deleteBranchOnLand: v.optional(v.boolean()),
     /** JSON: who approves jobs for each environment, and from which branches. */
     deployEnvs: v.optional(v.string()),
+    /** Releases published from now on can only be withdrawn. */
+    immutableReleases: v.optional(v.boolean()),
     ownerSince: v.optional(v.number()),
     vouched: v.optional(v.array(v.string())),
     denounced: v.optional(
@@ -939,6 +941,8 @@ export default defineSchema({
     published: v.number(),
     json: v.string(),
     version: v.number(),
+    /** Not published yet: only people who can write see it. */
+    draft: v.optional(v.boolean()),
   })
     .index('by_repoId_and_published', ['repoId', 'published'])
     .index('by_repoId_and_tag', ['repoId', 'tag']),

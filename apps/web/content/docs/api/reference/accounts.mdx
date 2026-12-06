@@ -130,7 +130,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/accounts" \
 HTTP/1.1 201
 location: https://api.cobaltforge.dev/v1/accounts/harbor-tools
 cb-outcome: created
-ratelimit: "write";r=29;t=60
+ratelimit: "write";r=27;t=60
 ```
 
 ```json
@@ -406,7 +406,7 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/accounts/harbor-tools" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=28;t=60
+ratelimit: "write";r=26;t=60
 ```
 
 ```json
@@ -647,7 +647,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/integrations" \
 ```http
 HTTP/1.1 200
 etag: W/"dana.int0-lg2b_cbZq8ASWDxZ"
-ratelimit: "read";r=1131;t=60
+ratelimit: "read";r=1130;t=60
 ```
 
 ```json
@@ -720,7 +720,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/dana/integrations/boat" 
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=40;t=60
+ratelimit: "write";r=38;t=60
 ```
 
 ### `integrations.connect`
@@ -774,7 +774,7 @@ curl -X PUT "https://api.cobaltforge.dev/v1/accounts/dana/integrations/boat" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=42;t=60
+ratelimit: "write";r=40;t=60
 ```
 
 ```json
@@ -824,7 +824,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations" \
 ```http
 HTTP/1.1 200
 etag: W/"acc_01m6tq6r80xfyz652f.4-On-y_6txzS7Ml4td"
-ratelimit: "read";r=1121;t=60
+ratelimit: "read";r=1120;t=60
 ```
 
 ```json
@@ -833,14 +833,14 @@ ratelimit: "read";r=1121;t=60
   "data": [
     {
       "object": "invitation",
-      "id": "inv_01m6tq6r80aq5p0afp",
+      "id": "inv_01m6tq6r80xtf37yp9",
       "account": "harbor-tools",
       "email": "yuki@example.com",
       "role": "member",
       "invited_by": "dana",
       "created_at": "2026-11-07T10:00:00.000Z",
       "expires_at": "2026-11-14T10:00:00.000Z",
-      "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80aq5p0afp"
+      "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80xtf37yp9"
     }
   ],
   "has_more": false,
@@ -900,20 +900,20 @@ curl -X POST "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations" 
 ```http
 HTTP/1.1 201
 cb-outcome: created
-ratelimit: "write";r=26;t=60
+ratelimit: "write";r=24;t=60
 ```
 
 ```json
 {
   "object": "invitation",
-  "id": "inv_01m6tq6r80aq5p0afp",
+  "id": "inv_01m6tq6r80xtf37yp9",
   "account": "harbor-tools",
   "email": "yuki@example.com",
   "role": "member",
   "invited_by": "dana",
   "created_at": "2026-11-07T10:00:00.000Z",
   "expires_at": "2026-11-14T10:00:00.000Z",
-  "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80aq5p0afp"
+  "url": "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80xtf37yp9"
 }
 ```
 
@@ -954,13 +954,13 @@ Owners and admins only. Its link stops working. Revoking one that is gone change
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80aq5p0afp" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/invitations/inv_01m6tq6r80xtf37yp9" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=24;t=60
+ratelimit: "write";r=22;t=60
 ```
 
 ### `ssh_keys.public`
@@ -998,7 +998,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/keys" \
 
 ```http
 HTTP/1.1 200
-etag: W/"9quPskSCmpIxPZ67"
+etag: W/"YVIVx9Im6zReouSo"
 ratelimit: "read";r=1198;t=60
 ```
 
@@ -1008,7 +1008,7 @@ ratelimit: "read";r=1198;t=60
   "data": [
     {
       "object": "public_key",
-      "id": "ssh_01m6tq6r80fef4p8av",
+      "id": "ssh_01m6tq6r80yqj30pe3",
       "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD",
       "type": "ssh-ed25519",
       "fingerprint": "SHA256:V/RurFYMWXEhSeTqOni6Knlx+8DivqG72f7G7Gm8lDE"
@@ -1053,7 +1053,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/dana/links" \
 ```http
 HTTP/1.1 200
 etag: W/"uAT56aSLO6vqD0Ud"
-ratelimit: "read";r=1129;t=60
+ratelimit: "read";r=1128;t=60
 ```
 
 ```json
@@ -1115,7 +1115,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/dana/links/gitlab" \
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=38;t=60
+ratelimit: "write";r=36;t=60
 ```
 
 ### `links.set`
@@ -1163,7 +1163,7 @@ curl -X PUT "https://api.cobaltforge.dev/v1/accounts/dana/links/gitlab" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=39;t=60
+ratelimit: "write";r=37;t=60
 ```
 
 ```json
@@ -1214,7 +1214,7 @@ curl "https://api.cobaltforge.dev/v1/accounts/harbor-tools/members" \
 ```http
 HTTP/1.1 200
 etag: W/"acc_01m6tq6r80xfyz652f.3-On-y_6txzS7Ml4td"
-ratelimit: "read";r=1122;t=60
+ratelimit: "read";r=1121;t=60
 ```
 
 ```json
@@ -1286,7 +1286,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/harbor-tools/members/hol
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=23;t=60
+ratelimit: "write";r=21;t=60
 ```
 
 ### `members.set`
@@ -1341,7 +1341,7 @@ curl -X PUT "https://api.cobaltforge.dev/v1/accounts/harbor-tools/members/hollis
 ```http
 HTTP/1.1 201
 cb-outcome: created
-ratelimit: "write";r=27;t=60
+ratelimit: "write";r=25;t=60
 ```
 
 ```json
@@ -1708,8 +1708,8 @@ curl "https://api.cobaltforge.dev/v1/accounts/northwind/teams" \
 
 ```http
 HTTP/1.1 200
-etag: W/"x5XFpLQEDXEeFePL"
-ratelimit: "read";r=1120;t=60
+etag: W/"A8EZLwqdT1-EC4_o"
+ratelimit: "read";r=1119;t=60
 ```
 
 ```json
@@ -1718,7 +1718,7 @@ ratelimit: "read";r=1120;t=60
   "data": [
     {
       "object": "team",
-      "id": "tem_01m6tq6r80w6z6r5br",
+      "id": "tem_01m6tq6r80gysb9e7h",
       "org": "northwind",
       "slug": "support",
       "name": "Support",
@@ -1790,13 +1790,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/accounts/northwind/teams" \
 HTTP/1.1 201
 location: https://api.cobaltforge.dev/v1/accounts/northwind/teams/support
 cb-outcome: created
-ratelimit: "write";r=22;t=60
+ratelimit: "write";r=20;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r80w6z6r5br",
+  "id": "tem_01m6tq6r80gysb9e7h",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1853,7 +1853,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support"
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=16;t=60
+ratelimit: "write";r=14;t=60
 ```
 
 ### `teams.get`
@@ -1892,14 +1892,14 @@ curl "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support" \
 
 ```http
 HTTP/1.1 200
-etag: W/"tem_01m6tq6r80w6z6r5br.1-IdiBhiRqyEgMjrlC"
-ratelimit: "read";r=1119;t=60
+etag: W/"tem_01m6tq6r80gysb9e7h.1-IdiBhiRqyEgMjrlC"
+ratelimit: "read";r=1118;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r80w6z6r5br",
+  "id": "tem_01m6tq6r80gysb9e7h",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -1965,13 +1965,13 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support" 
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=21;t=60
+ratelimit: "write";r=19;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r80w6z6r5br",
+  "id": "tem_01m6tq6r80gysb9e7h",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2027,7 +2027,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support/
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=17;t=60
+ratelimit: "write";r=15;t=60
 ```
 
 ### `teams.members.add`
@@ -2074,13 +2074,13 @@ curl -X PUT "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support/mem
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=20;t=60
+ratelimit: "write";r=18;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r80w6z6r5br",
+  "id": "tem_01m6tq6r80gysb9e7h",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2137,7 +2137,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support/
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=18;t=60
+ratelimit: "write";r=16;t=60
 ```
 
 ### `teams.repos.set`
@@ -2193,13 +2193,13 @@ curl -X PUT "https://api.cobaltforge.dev/v1/accounts/northwind/teams/support/rep
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=19;t=60
+ratelimit: "write";r=17;t=60
 ```
 
 ```json
 {
   "object": "team",
-  "id": "tem_01m6tq6r80w6z6r5br",
+  "id": "tem_01m6tq6r80gysb9e7h",
   "org": "northwind",
   "slug": "support",
   "name": "Support",
@@ -2508,7 +2508,7 @@ Send the token from the link in the email. You join with the role the invitation
 curl -X POST "https://api.cobaltforge.dev/v1/invitations/accept" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"token":"cbi_0hJWwLSUPRw_rD-2_uvKjyMVwZ-6x3Rh"}'
+  -d '{"token":"cbi_MMoehDFgHkm7n3voIgst9lgC5eGcA01w"}'
 ```
 
 ```http
@@ -2566,7 +2566,7 @@ curl "https://api.cobaltforge.dev/v1/notifications?limit=2" \
 ```http
 HTTP/1.1 200
 etag: W/"dana.8.4-K58HAIxv5z0QxThw"
-ratelimit: "read";r=1126;t=60
+ratelimit: "read";r=1125;t=60
 ```
 
 ```json
@@ -2632,7 +2632,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/notifications/ntf_01m6tq6r801tm8xw3
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=32;t=60
+ratelimit: "write";r=30;t=60
 ```
 
 ### `notifications.count`
@@ -2665,7 +2665,7 @@ curl "https://api.cobaltforge.dev/v1/notifications/count" \
 ```http
 HTTP/1.1 200
 etag: W/"dana.8.4-cdDRVa-SJA3uQa9Y"
-ratelimit: "read";r=1125;t=60
+ratelimit: "read";r=1124;t=60
 ```
 
 ```json
@@ -2703,7 +2703,7 @@ curl "https://api.cobaltforge.dev/v1/notifications/preferences" \
 ```http
 HTTP/1.1 200
 etag: W/"NEDeJpHfBELx3I9Y"
-ratelimit: "read";r=1123;t=60
+ratelimit: "read";r=1122;t=60
 ```
 
 ```json
@@ -2764,7 +2764,7 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/notifications/preferences" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=30;t=60
+ratelimit: "write";r=28;t=60
 ```
 
 ```json
@@ -2808,7 +2808,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/notifications/read" \
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=31;t=60
+ratelimit: "write";r=29;t=60
 ```
 
 ### `people.list`
@@ -2922,7 +2922,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/integrations" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.int1.3-lg2b_cbZq8ASWDxZ"
-ratelimit: "read";r=1130;t=60
+ratelimit: "read";r=1129;t=60
 ```
 
 ```json
@@ -2996,7 +2996,7 @@ curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/integrations/boat" 
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=41;t=60
+ratelimit: "write";r=39;t=60
 ```
 
 ```json
@@ -3231,7 +3231,7 @@ curl "https://api.cobaltforge.dev/v1/user/keys" \
 
 ```http
 HTTP/1.1 200
-etag: W/"WNVSUqd0nc9OANH9"
+etag: W/"DjuLEfWWTW-bIOPo"
 ratelimit: "read";r=1199;t=60
 ```
 
@@ -3241,7 +3241,7 @@ ratelimit: "read";r=1199;t=60
   "data": [
     {
       "object": "ssh_key",
-      "id": "ssh_01m6tq6r80fef4p8av",
+      "id": "ssh_01m6tq6r80yqj30pe3",
       "title": "Laptop",
       "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD",
       "type": "ssh-ed25519",
@@ -3305,7 +3305,7 @@ ratelimit: "write";r=118;t=60
 ```json
 {
   "object": "ssh_key",
-  "id": "ssh_01m6tq6r80fef4p8av",
+  "id": "ssh_01m6tq6r80yqj30pe3",
   "title": "Laptop",
   "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD",
   "type": "ssh-ed25519",
@@ -3348,7 +3348,7 @@ ratelimit: "write";r=118;t=60
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/user/keys/ssh_01m6tq6r80fef4p8av" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/user/keys/ssh_01m6tq6r80yqj30pe3" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -3493,7 +3493,7 @@ curl "https://api.cobaltforge.dev/v1/user/security-log?limit=5" \
 
 ```http
 HTTP/1.1 200
-etag: W/"ukrcT37QVryltp_d"
+etag: W/"Q1XfsVwpbZ8wd5VA"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -3503,7 +3503,7 @@ ratelimit: "read";r=1197;t=60
   "data": [
     {
       "object": "security_event",
-      "id": "sec_01m6tq6r809hjgpjyc",
+      "id": "sec_01m6tq6r80wfdnnarg",
       "action": "ssh_key_removed",
       "at": "2026-11-07T10:00:00.000Z",
       "ip": null,
@@ -3512,7 +3512,7 @@ ratelimit: "read";r=1197;t=60
     },
     {
       "object": "security_event",
-      "id": "sec_01m6tq6r80dzca46cf",
+      "id": "sec_01m6tq6r809hjgpjyc",
       "action": "ssh_key_added",
       "at": "2026-11-07T10:00:00.000Z",
       "ip": null,
@@ -3561,7 +3561,7 @@ curl "https://api.cobaltforge.dev/v1/user/views?scope=issues" \
 
 ```http
 HTTP/1.1 200
-etag: W/"U5eVNztC7h8hvsjf"
+etag: W/"o0tECoKfCQ87-Gfa"
 ratelimit: "read";r=1177;t=60
 ```
 
@@ -3571,7 +3571,7 @@ ratelimit: "read";r=1177;t=60
   "data": [
     {
       "object": "saved_view",
-      "id": "svw_01m6tq6r80cbkfcd82",
+      "id": "svw_01m6tq6r80ty4tyjzp",
       "scope": "issues",
       "repo": "dana/gitfs",
       "name": "Windows bugs",
@@ -3641,7 +3641,7 @@ ratelimit: "write";r=77;t=60
 ```json
 {
   "object": "saved_view",
-  "id": "svw_01m6tq6r80cbkfcd82",
+  "id": "svw_01m6tq6r80ty4tyjzp",
   "scope": "issues",
   "repo": "dana/gitfs",
   "name": "Windows bugs",
@@ -3690,7 +3690,7 @@ Only the view goes; what it showed stays as it is.
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/user/views/svw_01m6tq6r80cbkfcd82" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/user/views/svw_01m6tq6r80ty4tyjzp" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -3742,7 +3742,7 @@ Send `name`, `query` or both; `query` replaces the filters whole.
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/user/views/svw_01m6tq6r80cbkfcd82" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/user/views/svw_01m6tq6r80ty4tyjzp" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Open Windows bugs"}'
@@ -3756,7 +3756,7 @@ ratelimit: "write";r=76;t=60
 ```json
 {
   "object": "saved_view",
-  "id": "svw_01m6tq6r80cbkfcd82",
+  "id": "svw_01m6tq6r80ty4tyjzp",
   "scope": "issues",
   "repo": "dana/gitfs",
   "name": "Open Windows bugs",

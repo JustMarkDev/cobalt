@@ -129,6 +129,7 @@ export async function presentRepo(
     github_bot_writes: x.githubBotWrites !== false,
     dependency_lookups: x.dependencyLookups !== false,
     delete_branch_on_land: !!x.deleteBranchOnLand,
+    immutable_releases: !!x.immutableReleases,
     vouched: [...(x.vouched ?? [])].sort(),
     denounced: (x.denounced ?? []).map((d) => ({
       handle: d.handle,

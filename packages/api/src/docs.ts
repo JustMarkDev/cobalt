@@ -806,6 +806,11 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('releases.update', 'PATCH', `${R}/releases/v0.9.1`, {
       body: { withdrawn: 'Built from the wrong commit. Use v0.9.2.' },
     })
+    await call('releases.notes', 'GET', `${R}/release-notes`)
+    await call(null, 'POST', `${R}/releases`, {
+      body: { tag: 'v0.9.3', title: 'Not ready', draft: true },
+    })
+    await call('releases.delete', 'DELETE', `${R}/releases/v0.9.3`)
     await call(
       'releases.download',
       'POST',

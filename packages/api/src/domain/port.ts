@@ -322,6 +322,7 @@ export interface DomainPort {
       github_bot_writes?: boolean
       dependency_lookups?: boolean
       delete_branch_on_land?: boolean
+      immutable_releases?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -569,6 +570,8 @@ export interface DomainPort {
       }
       signed?: boolean
       commit?: string
+      draft?: boolean
+      prerelease?: boolean
       assets?: Array<{
         name: string
         platform: 'macos' | 'windows' | 'linux'
@@ -596,9 +599,19 @@ export interface DomainPort {
         fixed?: Array<string>
       }
       withdrawn?: string | null
+      draft?: boolean
+      prerelease?: boolean
     },
     dry: Dry,
   ) => Promise<Out<typeof S.Release>>
+  /** A draft, or a release that is not immutable. */
+  deleteRelease: (
+    owner: string,
+    name: string,
+    tag: string,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<void>
   downloadAsset: (
     owner: string,
     name: string,

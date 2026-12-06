@@ -285,6 +285,7 @@ export const update = mutation({
       github_bot_writes: v.optional(v.boolean()),
       dependency_lookups: v.optional(v.boolean()),
       delete_branch_on_land: v.optional(v.boolean()),
+      immutable_releases: v.optional(v.boolean()),
       vouched: v.optional(v.array(v.string())),
       denounced: v.optional(
         v.array(v.object({ handle: v.string(), reason: v.string() })),
@@ -395,6 +396,13 @@ export const update = mutation({
     ) {
       patch.deleteBranchOnLand = body.delete_branch_on_land
       changed.push('delete_branch_on_land')
+    }
+    if (
+      body.immutable_releases !== undefined &&
+      body.immutable_releases !== !!repo.immutableReleases
+    ) {
+      patch.immutableReleases = body.immutable_releases
+      changed.push('immutable_releases')
     }
     if (body.vouched !== undefined) {
       patch.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]

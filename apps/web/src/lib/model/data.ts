@@ -55,6 +55,11 @@ export type Release = {
   assets: Array<Asset>
   commit?: string
   withdrawn?: string
+  /** Not published yet; only people who can write see it. */
+  draft?: boolean
+  prerelease?: boolean
+  /** It can only be withdrawn. */
+  immutable?: boolean
 }
 
 export type Repo = {
@@ -117,7 +122,9 @@ export function compact(n: number) {
 }
 
 export function latestStable(repo: Repo) {
-  return repo.releases.find((r) => r.channel === 'stable')
+  return repo.releases.find(
+    (r) => r.channel === 'stable' && !r.draft && !r.prerelease,
+  )
 }
 
 export function totalDownloads(release: Release) {

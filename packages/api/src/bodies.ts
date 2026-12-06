@@ -65,6 +65,12 @@ export const bodies = {
       .describe(
         'Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories',
       ),
+    immutable_releases: z
+      .boolean()
+      .optional()
+      .describe(
+        'Make releases published from now on immutable. Ones already published stay as they are',
+      ),
     delete_branch_on_land: z
       .boolean()
       .optional()

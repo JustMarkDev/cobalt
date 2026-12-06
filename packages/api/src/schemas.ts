@@ -189,6 +189,11 @@ export const Repo = named(
       .describe(
         'Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent',
       ),
+    immutable_releases: z
+      .boolean()
+      .describe(
+        'Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn',
+      ),
     delete_branch_on_land: z
       .boolean()
       .describe(
@@ -933,7 +938,39 @@ export const Release = named(
     downloads: z.number().int().describe('Every asset, added up'),
     author: Actor,
     published_at: ts,
+    draft: z
+      .boolean()
+      .describe(
+        'Not published: only people who can write see it, and nobody was told',
+      ),
+    prerelease: z
+      .boolean()
+      .describe('Not for everyone yet; by default, any channel but stable'),
+    immutable: z
+      .boolean()
+      .describe(
+        'Published while the repository kept releases immutable: it can only be withdrawn',
+      ),
     version: z.number().int(),
+  }),
+)
+
+export const ReleaseNotesDraft = named(
+  'ReleaseNotesDraft',
+  obj({
+    object: z.literal('release_notes'),
+    since: z
+      .string()
+      .nullable()
+      .describe('The release they start after; null when there is none'),
+    notes: obj({
+      added: z.array(z.string()),
+      changed: z.array(z.string()),
+      fixed: z.array(z.string()),
+    }),
+    changes: z
+      .array(z.number().int())
+      .describe('The landed changes they come from'),
   }),
 )
 

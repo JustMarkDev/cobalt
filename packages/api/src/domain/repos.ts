@@ -322,6 +322,7 @@ export abstract class DomainRepos extends DomainAccounts {
       github_bot_writes?: boolean
       dependency_lookups?: boolean
       delete_branch_on_land?: boolean
+      immutable_releases?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -419,6 +420,7 @@ export abstract class DomainRepos extends DomainAccounts {
         dependencyLookups: body.dependency_lookups ?? repo.dependencyLookups,
         deleteBranchOnLand:
           body.delete_branch_on_land ?? repo.deleteBranchOnLand,
+        immutableReleases: body.immutable_releases ?? repo.immutableReleases,
         vouched: body.vouched ?? repo.vouched,
         denounced: body.denounced ?? repo.denounced,
         maintainers: nextMaintainers
@@ -503,6 +505,13 @@ export abstract class DomainRepos extends DomainAccounts {
     ) {
       repo.deleteBranchOnLand = body.delete_branch_on_land
       changed.push('delete_branch_on_land')
+    }
+    if (
+      body.immutable_releases !== undefined &&
+      body.immutable_releases !== !!repo.immutableReleases
+    ) {
+      repo.immutableReleases = body.immutable_releases
+      changed.push('immutable_releases')
     }
     if (body.vouched !== undefined) {
       repo.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]

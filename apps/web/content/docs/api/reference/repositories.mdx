@@ -39,7 +39,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/device" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=37;t=60
+ratelimit: "write";r=35;t=60
 ```
 
 ```json
@@ -90,7 +90,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/device/poll" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=36;t=60
+ratelimit: "write";r=34;t=60
 ```
 
 ```json
@@ -142,7 +142,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=35;t=60
+ratelimit: "write";r=33;t=60
 ```
 
 ```json
@@ -192,7 +192,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=34;t=60
+ratelimit: "write";r=32;t=60
 ```
 
 ```json
@@ -242,7 +242,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/github/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1128;t=60
+ratelimit: "read";r=1127;t=60
 ```
 
 ```json
@@ -301,7 +301,7 @@ curl "https://api.cobaltforge.dev/v1/imports" \
 ```http
 HTTP/1.1 200
 etag: W/"959EAKoSqJQJXYZv"
-ratelimit: "read";r=1127;t=60
+ratelimit: "read";r=1126;t=60
 ```
 
 ```json
@@ -384,13 +384,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports" \
 ```http
 HTTP/1.1 201
 cb-outcome: created
-ratelimit: "write";r=33;t=60
+ratelimit: "write";r=31;t=60
 ```
 
 ```json
 {
   "object": "repo",
-  "id": "rep_01m6tq6r800ngr8qx1",
+  "id": "rep_01m6tq6r80az5fdv1k",
   "owner": "dana",
   "name": "dotfiles",
   "full_name": "dana/dotfiles",
@@ -430,6 +430,7 @@ ratelimit: "write";r=33;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -489,7 +490,7 @@ ratelimit: "write";r=41;t=60
 ```json
 {
   "object": "import_job",
-  "id": "imj_6oomzj0n0ghf",
+  "id": "imj_03fp3x1fm7ie",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -537,20 +538,20 @@ ratelimit: "write";r=41;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_g8ihowsu03fp" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_mskh5ea9kbqw" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"ZvjTZR0CVSwxB7ez"
+etag: W/"A0-1QZiQYjf1OruV"
 ratelimit: "read";r=1171;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_g8ihowsu03fp",
+  "id": "imj_mskh5ea9kbqw",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -962,7 +963,7 @@ curl "https://api.cobaltforge.dev/v1/repos?limit=2" \
 
 ```http
 HTTP/1.1 200
-etag: W/"KdLraDvP33NUv55D"
+etag: W/"xVLj49IntdkuL9zP"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -1000,6 +1001,7 @@ ratelimit: "read";r=1197;t=60
       "github_bot_writes": true,
       "dependency_lookups": true,
       "delete_branch_on_land": false,
+      "immutable_releases": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 3,
@@ -1040,6 +1042,7 @@ ratelimit: "read";r=1197;t=60
       "github_bot_writes": true,
       "dependency_lookups": true,
       "delete_branch_on_land": false,
+      "immutable_releases": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 0,
@@ -1140,6 +1143,7 @@ ratelimit: "write";r=79;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -1196,7 +1200,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/repos/northwind/scratch2?confirm=
 
 ```http
 HTTP/1.1 204
-ratelimit: "write";r=13;t=60
+ratelimit: "write";r=11;t=60
 ```
 
 ### `repos.get`
@@ -1287,6 +1291,7 @@ ratelimit: "read";r=1196;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -1346,6 +1351,7 @@ Owners of the account and admins of the organization only. Send `If-Match` with 
 | `declined_models`       | array of string (up to 80 characters, at least 1)                      | Declared models to take no changes from, compared without case. Replaces the list                                                                                                                                          |
 | `auto_land`             | boolean                                                                | Land a change by itself once it can. You answer for what lands this way                                                                                                                                                    |
 | `dependency_lookups`    | boolean                                                                | Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories                                                                                                            |
+| `immutable_releases`    | boolean                                                                | Make releases published from now on immutable. Ones already published stay as they are                                                                                                                                     |
 | `delete_branch_on_land` | boolean                                                                | Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on                                                                                                                 |
 | `github_bot_writes`     | boolean                                                                | On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them                                                                                           |
 | `vouched`               | array of string (pattern)                                              | Accounts you trust; their changes come first. Replaces the list                                                                                                                                                            |
@@ -1366,7 +1372,7 @@ curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/notes2" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=15;t=60
+ratelimit: "write";r=13;t=60
 ```
 
 ```json
@@ -1400,6 +1406,7 @@ ratelimit: "write";r=15;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -1842,6 +1849,7 @@ ratelimit: "read";r=1195;t=60
     "github_bot_writes": true,
     "dependency_lookups": true,
     "delete_branch_on_land": false,
+    "immutable_releases": false,
     "vouched": ["hollis", "ines"],
     "denounced": [],
     "open_changes": 5,
@@ -2144,7 +2152,7 @@ ratelimit: "write";r=99;t=60
 ```json
 {
   "object": "repo",
-  "id": "rep_01m6tq6r80bpnr36ws",
+  "id": "rep_01m6tq6r800v9pfp4q",
   "owner": "northwind",
   "name": "gitfs",
   "full_name": "northwind/gitfs",
@@ -2182,6 +2190,7 @@ ratelimit: "write";r=99;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2302,7 +2311,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/forks" \
 
 ```http
 HTTP/1.1 200
-etag: W/"4ekXAEXnBkYyCb8B"
+etag: W/"2e-sbzUtrqdTZ4QP"
 ratelimit: "read";r=1196;t=60
 ```
 
@@ -2312,7 +2321,7 @@ ratelimit: "read";r=1196;t=60
   "data": [
     {
       "object": "repo",
-      "id": "rep_01m6tq6r80bpnr36ws",
+      "id": "rep_01m6tq6r800v9pfp4q",
       "owner": "northwind",
       "name": "gitfs",
       "full_name": "northwind/gitfs",
@@ -2350,6 +2359,7 @@ ratelimit: "read";r=1196;t=60
       "github_bot_writes": true,
       "dependency_lookups": true,
       "delete_branch_on_land": false,
+      "immutable_releases": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 0,
@@ -2427,7 +2437,7 @@ ratelimit: "write";r=116;t=60
 ```json
 {
   "object": "repo",
-  "id": "rep_01m6tq6r80bpnr36ws",
+  "id": "rep_01m6tq6r800v9pfp4q",
   "owner": "northwind",
   "name": "gitfs",
   "full_name": "northwind/gitfs",
@@ -2465,6 +2475,7 @@ ratelimit: "write";r=116;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2638,6 +2649,7 @@ ratelimit: "write";r=107;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -2750,6 +2762,7 @@ ratelimit: "write";r=108;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -2907,7 +2920,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/provenance?path=src/refs.r
 ```http
 HTTP/1.1 200
 etag: W/"f_nlctTORiHfwlKq"
-ratelimit: "read";r=1114;t=60
+ratelimit: "read";r=1113;t=60
 ```
 
 ```json
@@ -3721,6 +3734,65 @@ ratelimit: "read";r=1161;t=60
 }
 ```
 
+### `releases.notes`
+
+`GET /repos/{owner}/{repo}/release-notes`
+
+**Notes from what landed since the last release**
+
+What a release would say, written from the changes that landed after the newest published release (or `since`, a tag): a title starting with feat or add, or a feature label, is added; fix or a bug label is fixed; the rest changed. Each line names its change. Nothing is published; send them with `releases.create` as they are or edited.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `release_notes`                   |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name    | Type                                      | Notes                    |
+| ------- | ----------------------------------------- | ------------------------ |
+| `since` | string (up to 100 characters, at least 1) | Start after this release |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/release-notes" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"7ep8nlLcTmfi1ekM"
+ratelimit: "read";r=1131;t=60
+```
+
+```json
+{
+  "object": "release_notes",
+  "since": "v0.9.1",
+  "notes": {
+    "added": [],
+    "changed": [],
+    "fixed": []
+  },
+  "changes": []
+}
+```
+
 ### `releases.list`
 
 `GET /repos/{owner}/{repo}/releases`
@@ -3825,6 +3897,9 @@ ratelimit: "read";r=1133;t=60
         "handle": "dana"
       },
       "published_at": "2026-10-29T00:00:00.000Z",
+      "draft": false,
+      "prerelease": true,
+      "immutable": false,
       "version": 1
     }
   ],
@@ -3865,15 +3940,17 @@ Naturally idempotent by tag: publishing one that exists returns it with `Cb-Outc
 
 **Request body**
 
-| Member    | Type                                      | Notes               |
-| --------- | ----------------------------------------- | ------------------- |
-| `tag`     | string (pattern)                          | Required.           |
-| `channel` | `stable` or `beta` or `nightly`           | Default `"stable"`. |
-| `title`   | string (up to 200 characters, at least 1) | Required.           |
-| `notes`   | object                                    |                     |
-| `signed`  | boolean                                   |                     |
-| `commit`  | string (pattern)                          |                     |
-| `assets`  | array of object                           |                     |
+| Member       | Type                                      | Notes                                                              |
+| ------------ | ----------------------------------------- | ------------------------------------------------------------------ |
+| `tag`        | string (pattern)                          | Required.                                                          |
+| `channel`    | `stable` or `beta` or `nightly`           | Default `"stable"`.                                                |
+| `title`      | string (up to 200 characters, at least 1) | Required.                                                          |
+| `notes`      | object                                    |                                                                    |
+| `signed`     | boolean                                   |                                                                    |
+| `commit`     | string (pattern)                          |                                                                    |
+| `draft`      | boolean                                   | Keep it unpublished: only people who can write see it              |
+| `prerelease` | boolean                                   | Mark it not for everyone yet; by default any channel but stable is |
+| `assets`     | array of object                           |                                                                    |
 
 **Errors**
 
@@ -3931,8 +4008,58 @@ ratelimit: "write";r=45;t=60
     "handle": "dana"
   },
   "published_at": "2026-11-07T10:00:00.000Z",
+  "draft": false,
+  "prerelease": false,
+  "immutable": false,
   "version": 1
 }
+```
+
+### `releases.delete`
+
+`DELETE /repos/{owner}/{repo}/releases/{tag}`
+
+**Delete a release**
+
+A draft, or a release that is not immutable, goes with its files and their counts. An immutable release cannot be deleted: withdraw it instead. The tag stays in git.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `repo:write`            |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `204`, no body          |
+
+**Path parameters**
+
+| Name    | Type                                      | Notes |
+| ------- | ----------------------------------------- | ----- |
+| `owner` | string                                    |       |
+| `repo`  | string                                    |       |
+| `tag`   | string (up to 100 characters, at least 1) |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.3" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=42;t=60
 ```
 
 ### `releases.get`
@@ -3970,7 +4097,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.0" \
 
 ```http
 HTTP/1.1 200
-etag: W/"VYAWxOKpyPwLNnrw"
+etag: W/"tnv_ZN2Kd9KF2jGz"
 ratelimit: "read";r=1132;t=60
 ```
 
@@ -4028,6 +4155,9 @@ ratelimit: "read";r=1132;t=60
     "handle": "dana"
   },
   "published_at": "2026-10-20T00:00:00.000Z",
+  "draft": false,
+  "prerelease": false,
+  "immutable": false,
   "version": 1
 }
 ```
@@ -4038,7 +4168,7 @@ ratelimit: "read";r=1132;t=60
 
 **Edit or withdraw a release**
 
-A reason in `withdrawn` pulls it: it stays listed with the reason, and its files stop downloading. `null` puts it back.
+A reason in `withdrawn` pulls it: it stays listed with the reason, and its files stop downloading. `null` puts it back. `draft: false` publishes a draft: it is dated now and the people who starred the repository are told. An immutable release takes only `withdrawn`; anything else is `invalid_state`.
 
 | About      |                         |
 | ---------- | ----------------------- |
@@ -4065,15 +4195,17 @@ A reason in `withdrawn` pulls it: it stays listed with the reason, and its files
 
 **Request body**
 
-| Member      | Type                                              | Notes |
-| ----------- | ------------------------------------------------- | ----- |
-| `title`     | string (up to 200 characters, at least 1)         |       |
-| `notes`     | object                                            |       |
-| `withdrawn` | string (up to 500 characters, at least 1) or null |       |
+| Member       | Type                                              | Notes           |
+| ------------ | ------------------------------------------------- | --------------- |
+| `title`      | string (up to 200 characters, at least 1)         |                 |
+| `notes`      | object                                            |                 |
+| `withdrawn`  | string (up to 500 characters, at least 1) or null |                 |
+| `draft`      | `false`                                           | Publish a draft |
+| `prerelease` | boolean                                           |                 |
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -4129,6 +4261,9 @@ ratelimit: "write";r=44;t=60
     "handle": "dana"
   },
   "published_at": "2026-11-07T10:00:00.000Z",
+  "draft": false,
+  "prerelease": false,
+  "immutable": false,
   "version": 2
 }
 ```
@@ -4171,7 +4306,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases/v0.9.0/as
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=43;t=60
+ratelimit: "write";r=41;t=60
 ```
 
 ```json
@@ -4229,7 +4364,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts" \
 
 ```http
 HTTP/1.1 200
-etag: W/"bYPI3_3rkM_1IYBS"
+etag: W/"WZyaxmbtYBNF6SFt"
 ratelimit: "read";r=1183;t=60
 ```
 
@@ -4239,7 +4374,7 @@ ratelimit: "read";r=1183;t=60
   "data": [
     {
       "object": "secret_alert",
-      "id": "sal_01m6tq6r80pb081sm1",
+      "id": "sal_01m6tq6r80tzdc59mf",
       "repo": "dana/gitfs",
       "rule": "aws_access_key",
       "rule_name": "AWS access key ID",
@@ -4312,7 +4447,7 @@ ratelimit: "read";r=1183;t=60
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts/sal_01m6tq6r80pb081sm1/resolve" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/secret-alerts/sal_01m6tq6r80tzdc59mf/resolve" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"resolution":"false_positive","note":"The documented example key."}'
@@ -4326,7 +4461,7 @@ ratelimit: "write";r=91;t=60
 ```json
 {
   "object": "secret_alert",
-  "id": "sal_01m6tq6r80pb081sm1",
+  "id": "sal_01m6tq6r80tzdc59mf",
   "repo": "dana/gitfs",
   "rule": "aws_access_key",
   "rule_name": "AWS access key ID",
@@ -4408,7 +4543,7 @@ ratelimit: "write";r=93;t=60
 ```json
 {
   "object": "secret_bypass",
-  "id": "sby_01m6tq6r80xchk6eba",
+  "id": "sby_01m6tq6r80knk6q05k",
   "repo": "dana/gitfs",
   "fingerprint": "1a5d44a2dca19669d72edf4c4f1c27c4c1ca4b4408fbb17f6ce4ad452d78ddb3",
   "by": "dana",
@@ -4632,7 +4767,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/scratch2/transfer" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=14;t=60
+ratelimit: "write";r=12;t=60
 ```
 
 ```json
@@ -4666,6 +4801,7 @@ ratelimit: "write";r=14;t=60
   "github_bot_writes": true,
   "dependency_lookups": true,
   "delete_branch_on_land": false,
+  "immutable_releases": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,

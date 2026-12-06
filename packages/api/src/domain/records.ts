@@ -369,6 +369,8 @@ export type RepoRec = {
   dependencyLookups?: boolean
   /** Delete a change's own branch once it lands. */
   deleteBranchOnLand?: boolean
+  /** Releases published from now on cannot be edited or deleted, only withdrawn. */
+  immutableReleases?: boolean
   /** Who approves jobs for each environment, and from which branches. */
   deployEnvs?: EnvSettings
   vouched?: Array<string>
@@ -548,9 +550,10 @@ export type ReleaseRec = {
   author: ActorRec
   published: number
   version: number
-}
+} & ReleaseFlags
 
 export type { PipelineStatus } from '../lifecycles'
+import type { ReleaseFlags } from '../release-rules'
 import type { PipelineStatus, PipelineWait } from '../lifecycles'
 import type {
   ArtifactRec,

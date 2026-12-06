@@ -718,6 +718,7 @@ function Contributions({ repo }: { repo: Repo }) {
     github_bot_writes?: boolean
     dependency_lookups?: boolean
     delete_branch_on_land?: boolean
+    immutable_releases?: boolean
     declined_models?: Array<string>
     vouched?: Array<string>
     denounced?: Array<{ handle: string; reason: string }>
@@ -739,6 +740,13 @@ function Contributions({ repo }: { repo: Repo }) {
         onChange={(on) => save({ delete_branch_on_land: on })}
         label="Delete a branch once its change lands"
         hint="The change keeps its patch sets and diff. A branch from a fork is never touched, and a branch stays while another open change is on it or builds on it."
+      />
+
+      <SwitchRow
+        checked={shown.immutable_releases}
+        onChange={(on) => save({ immutable_releases: on })}
+        label="Make releases immutable"
+        hint="A release published from now on keeps its notes, files and tag for good: it can be withdrawn, with a reason, but not edited or deleted. Drafts can still change until they are published. Releases already out stay as they are."
       />
 
       <SwitchRow

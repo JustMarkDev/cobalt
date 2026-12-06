@@ -2252,6 +2252,12 @@ export type Release = {
   author: Actor
   /** RFC 3339 time, UTC */
   published_at: string
+  /** Not published: only people who can write see it, and nobody was told */
+  draft: boolean
+  /** Not for everyone yet; by default, any channel but stable */
+  prerelease: boolean
+  /** Published while the repository kept releases immutable: it can only be withdrawn */
+  immutable: boolean
   version: number
 }
 
@@ -2268,6 +2274,19 @@ export type ReleaseAsset = {
   content_url: string | null
   /** Where the file is kept when it is not stored here, such as on the provider the repository was imported from */
   source_url: string | null
+}
+
+export type ReleaseNotesDraft = {
+  object: 'release_notes'
+  /** The release they start after; null when there is none */
+  since: string | null
+  notes: {
+    added: Array<string>
+    changed: Array<string>
+    fixed: Array<string>
+  }
+  /** The landed changes they come from */
+  changes: Array<number>
 }
 
 export type RemoteComment = {
@@ -2437,6 +2456,8 @@ export type Repo = {
   auto_land: boolean
   /** Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent */
   dependency_lookups: boolean
+  /** Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn */
+  immutable_releases: boolean
   /** Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on */
   delete_branch_on_land: boolean
   /** On a repository mirrored to GitHub: whether people without a linked GitHub account may write here, their issues, comments and changes posted on GitHub by the cobalt app with their name in the text (the default). Off, they need a linked account (`link_required`) */
@@ -5784,6 +5805,10 @@ export interface Operations {
         }
         signed?: boolean
         commit?: string
+        /** Keep it unpublished: only people who can write see it */
+        draft?: boolean
+        /** Mark it not for everyone yet; by default any channel but stable is */
+        prerelease?: boolean
         assets?: Array<{
           name: string
           platform: 'macos' | 'windows' | 'linux'
@@ -5798,6 +5823,15 @@ export interface Operations {
       }
     }
     output: Release
+  }
+  /** Delete a release (`DELETE /repos/{owner}/{repo}/releases/{tag}`) */
+  'releases.delete': {
+    input: {
+      owner: string
+      repo: string
+      tag: string
+    }
+    output: void
   }
   /** Download a file of a release (`POST /repos/{owner}/{repo}/releases/{tag}/assets/{asset}/download`) */
   'releases.download': {
@@ -5836,6 +5870,16 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Notes from what landed since the last release (`GET /repos/{owner}/{repo}/release-notes`) */
+  'releases.notes': {
+    input: {
+      owner: string
+      repo: string
+      /** Start after this release */
+      since?: string
+    }
+    output: ReleaseNotesDraft
+  }
   /** Edit or withdraw a release (`PATCH /repos/{owner}/{repo}/releases/{tag}`) */
   'releases.update': {
     input: {
@@ -5850,6 +5894,9 @@ export interface Operations {
           fixed?: Array<string>
         }
         withdrawn?: string | null
+        /** Publish a draft */
+        draft?: false
+        prerelease?: boolean
       }
     }
     output: Release
@@ -6274,6 +6321,8 @@ export interface Operations {
         auto_land?: boolean
         /** Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories */
         dependency_lookups?: boolean
+        /** Make releases published from now on immutable. Ones already published stay as they are */
+        immutable_releases?: boolean
         /** Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on */
         delete_branch_on_land?: boolean
         /** On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them */
@@ -9269,6 +9318,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'releases.delete': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/releases/{tag}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'releases.download': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/releases/{tag}/assets/{asset}/download',
@@ -9295,6 +9355,17 @@ const OPERATIONS = {
     method: 'GET',
     path: '/repos/{owner}/{repo}/releases',
     query: ['limit', 'cursor', 'channel'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'releases.notes': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/release-notes',
+    query: ['since'],
     body: false,
     rawBody: false,
     json: true,
@@ -11327,6 +11398,10 @@ export interface Client extends Core {
       input: Operations['releases.create']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['releases.create']['output']>
+    delete: (
+      input: Operations['releases.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['releases.delete']['output']>
     download: (
       input: Operations['releases.download']['input'],
       options?: RequestOptions,
@@ -11339,6 +11414,10 @@ export interface Client extends Core {
       input: Operations['releases.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['releases.list']['output']>
+    notes: (
+      input: Operations['releases.notes']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['releases.notes']['output']>
     update: (
       input: Operations['releases.update']['input'],
       options?: RequestOptions,

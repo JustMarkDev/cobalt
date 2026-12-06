@@ -1926,6 +1926,9 @@ export class ConvexDomain implements DomainPort {
       { owner, name, tag, ...body, fields: Object.keys(body), dry },
       p,
     )
+  deleteRelease: Port['deleteRelease'] = async (owner, name, tag, p, dry) => {
+    await this.m('releases:remove', { owner, name, tag, dry }, p)
+  }
   downloadAsset: Port['downloadAsset'] = (owner, name, tag, asset, p) =>
     this.m('releases:download', { owner, name, tag, asset }, p)
 

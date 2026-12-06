@@ -24,6 +24,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'preferences.get': '/user/preferences',
   'people.list': '/people',
   'workflows.list': `${REPO}/workflows`,
+  'releases.notes': `${REPO}/release-notes`,
   'environments.list': `${REPO}/environments`,
   'status.get': '/status',
   'issue_evidence.list': `${REPO}/issues/4/evidence`,

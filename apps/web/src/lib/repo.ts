@@ -96,6 +96,9 @@ export function toRelease(r: ApiRelease): Release {
     })),
     commit: r.commit ?? undefined,
     withdrawn: r.withdrawn?.reason,
+    draft: r.draft,
+    prerelease: r.prerelease,
+    immutable: r.immutable,
   }
 }
 
