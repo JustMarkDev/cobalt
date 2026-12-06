@@ -1064,3 +1064,58 @@ describe('tokens API', () => {
     expect((await h.call('GET', '/authorizations')).json.data).toEqual([])
   })
 })
+
+describe('applications an account registers', () => {
+  test('registered, approved under its owner, and cut off once deleted', async () => {
+    const h = setup()
+    const bad = await h.call('POST', '/user/apps', {
+      body: { name: 'Tide bot', redirect_uris: ['http://example.com/cb'] },
+    })
+    expect(bad.status).toBe(400)
+    expect(bad.json.errors[0].pointer).toBe('/body/redirect_uris/0')
+    const made = await h.call('POST', '/user/apps', {
+      body: {
+        name: 'Tide bot',
+        redirect_uris: [REDIRECT],
+        homepage: 'https://tide.example.com',
+      },
+    })
+    expect(made.status).toBe(201)
+    expect(made.json.client_id).toMatch(/^cla_/)
+    expect(made.json.owner).toBe('dana')
+    const list = await h.call('GET', '/user/apps')
+    expect(list.json.data.map((a: { name: string }) => a.name)).toEqual([
+      'Tide bot',
+    ])
+    // Nobody else sees or changes it.
+    const other = await h.call('PATCH', `/user/apps/${made.json.id}`, {
+      token: h.tokens.hollis,
+      body: { name: 'Mine now' },
+    })
+    expect(other.status).toBe(404)
+
+    const client = made.json.client_id as string
+    const { verifier, challenge } = h.pkce()
+    const r = await h.approve(client, challenge, {}, 'hollis')
+    expect(r.html).toContain('Registered by <strong>dana</strong>')
+    expect(r.html).toContain('https://tide.example.com')
+    const tok = await h.exchange(
+      h.tokenRequest(client, r.location.searchParams.get('code')!, verifier),
+    )
+    expect(tok.status).toBe(200)
+
+    expect((await h.call('DELETE', `/user/apps/${made.json.id}`)).status).toBe(
+      204,
+    )
+    const again = await h.fetchRaw(h.authorizeUrl(client, challenge), {
+      headers: { cookie: r.cookie },
+    })
+    expect(await again.text()).toContain('not registered')
+    const refresh = await h.exchange({
+      grant_type: 'refresh_token',
+      refresh_token: tok.json.refresh_token,
+      client_id: client,
+    })
+    expect(refresh.status).toBe(400)
+  })
+})

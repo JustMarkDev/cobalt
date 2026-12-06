@@ -484,13 +484,13 @@ curl -X POST "https://api.cobaltforge.dev/v1/imports/batch" \
 
 ```http
 HTTP/1.1 202
-ratelimit: "write";r=41;t=60
+ratelimit: "write";r=38;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_03fp3x1fm7ie",
+  "id": "imj_hijv0gyrrsrv",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -538,20 +538,20 @@ ratelimit: "write";r=41;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_mskh5ea9kbqw" \
+curl "https://api.cobaltforge.dev/v1/imports/jobs/imj_rsgqtt77uwxl" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"A0-1QZiQYjf1OruV"
-ratelimit: "read";r=1171;t=60
+etag: W/"6UgHyKm1WIxo1h0S"
+ratelimit: "read";r=1170;t=60
 ```
 
 ```json
 {
   "object": "import_job",
-  "id": "imj_mskh5ea9kbqw",
+  "id": "imj_rsgqtt77uwxl",
   "provider": "github",
   "owner": "dana",
   "state": "running",
@@ -602,7 +602,7 @@ curl "https://api.cobaltforge.dev/v1/providers" \
 ```http
 HTTP/1.1 200
 etag: W/"Qv0DUGugjpJOzQo6"
-ratelimit: "read";r=1170;t=60
+ratelimit: "read";r=1169;t=60
 ```
 
 ```json
@@ -669,7 +669,7 @@ curl -X DELETE "https://api.cobaltforge.dev/v1/providers/gitlab?dry_run=true" \
 ```http
 HTTP/1.1 204
 cb-dry-run: true
-ratelimit: "write";r=25;t=60
+ratelimit: "write";r=22;t=60
 ```
 
 ### `providers.oauth.start`
@@ -716,7 +716,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth" \
 
 ```http
 HTTP/1.1 201
-ratelimit: "write";r=30;t=60
+ratelimit: "write";r=27;t=60
 ```
 
 ```json
@@ -772,7 +772,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/oauth/finish" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=29;t=60
+ratelimit: "write";r=26;t=60
 ```
 
 ```json
@@ -840,7 +840,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/providers/gitlab/repos" \
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1169;t=60
+ratelimit: "read";r=1168;t=60
 ```
 
 ```json
@@ -896,7 +896,7 @@ curl "https://api.cobaltforge.dev/v1/providers/audit" \
 ```http
 HTTP/1.1 200
 etag: W/"-n4H3utghGFeuKof"
-ratelimit: "read";r=1160;t=60
+ratelimit: "read";r=1159;t=60
 ```
 
 ```json
@@ -2981,7 +2981,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/dotfiles/provider" \
 ```http
 HTTP/1.1 200
 etag: W/"ESIh5qratFCOWTXn"
-ratelimit: "read";r=1172;t=60
+ratelimit: "read";r=1171;t=60
 ```
 
 ```json
@@ -3050,7 +3050,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/adopt?dry_
 ```http
 HTTP/1.1 200
 cb-dry-run: true
-ratelimit: "write";r=26;t=60
+ratelimit: "write";r=23;t=60
 ```
 
 ```json
@@ -3116,7 +3116,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues" \
 ```http
 HTTP/1.1 200
 etag: W/"-yzDtHfX1v170u9c"
-ratelimit: "read";r=1164;t=60
+ratelimit: "read";r=1163;t=60
 ```
 
 ```json
@@ -3191,7 +3191,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5" \
 ```http
 HTTP/1.1 200
 etag: W/"zVDEFZdDEdG5el1D"
-ratelimit: "read";r=1163;t=60
+ratelimit: "read";r=1162;t=60
 ```
 
 ```json
@@ -3259,7 +3259,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/issues/5/comments"
 ```http
 HTTP/1.1 200
 etag: W/"EWjKdlq5i3dUu-mN"
-ratelimit: "read";r=1162;t=60
+ratelimit: "read";r=1161;t=60
 ```
 
 ```json
@@ -3325,7 +3325,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls" \
 ```http
 HTTP/1.1 200
 etag: W/"fPOGpW7FTWDftIDO"
-ratelimit: "read";r=1168;t=60
+ratelimit: "read";r=1167;t=60
 ```
 
 ```json
@@ -3436,7 +3436,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3" \
 ```http
 HTTP/1.1 200
 etag: W/"zzU4UiH3f5BLZIgc"
-ratelimit: "read";r=1167;t=60
+ratelimit: "read";r=1166;t=60
 ```
 
 ```json
@@ -3510,7 +3510,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/comments" 
 ```http
 HTTP/1.1 200
 etag: W/"-T5pdBz8ghkxVSQN"
-ratelimit: "read";r=1165;t=60
+ratelimit: "read";r=1164;t=60
 ```
 
 ```json
@@ -3577,7 +3577,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/pulls/3/patch" \
 ```http
 HTTP/1.1 200
 etag: W/"BZwLBoWIL2mtZGLk"
-ratelimit: "read";r=1166;t=60
+ratelimit: "read";r=1165;t=60
 ```
 
 ```json
@@ -3633,7 +3633,7 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/refresh" \
 ```http
 HTTP/1.1 202
 location: https://gitlab.com/dana.okafor/zine
-ratelimit: "write";r=27;t=60
+ratelimit: "write";r=24;t=60
 ```
 
 ```json
@@ -3699,7 +3699,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/zine/provider/releases" \
 ```http
 HTTP/1.1 200
 etag: W/"wb-zs-BpY1H1O62y"
-ratelimit: "read";r=1161;t=60
+ratelimit: "read";r=1160;t=60
 ```
 
 ```json

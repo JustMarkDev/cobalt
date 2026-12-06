@@ -43,6 +43,8 @@ import { secretOps } from './ops/secret-alerts'
 import { dependencyOps } from './ops/dependencies'
 import { mergingOps } from './ops/merging'
 import { viewOps } from './ops/views'
+import { appOps } from './ops/apps'
+import { appClients } from './oauth-apps'
 import { deployOps } from './ops/deploy'
 import { accessOps } from './ops/access'
 import { policyRuleOps } from './ops/policy-rules'
@@ -113,6 +115,7 @@ export const operations: ReadonlyArray<Op> = [
   ...dependencyOps,
   ...mergingOps,
   ...viewOps,
+  ...appOps,
   ...deployOps,
   ...releaseOps,
   ...pipelineOps,
@@ -220,6 +223,7 @@ export function createSampleApi(
   const oauth = new OAuthServer({
     auth: tokens,
     state: (port as { oauthState?: OAuthState }).oauthState,
+    apps: appClients(port),
     issuer,
     apiBase: urls.api,
     resources: { api: urls.api, mcp: `${urls.html}/mcp` },

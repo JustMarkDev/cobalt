@@ -18,6 +18,7 @@ import type * as deletion from "../deletion.js";
 import type * as forge_access from "../forge/access.js";
 import type * as forge_accounts from "../forge/accounts.js";
 import type * as forge_achievements from "../forge/achievements.js";
+import type * as forge_apps from "../forge/apps.js";
 import type * as forge_audit from "../forge/audit.js";
 import type * as forge_changes from "../forge/changes.js";
 import type * as forge_code from "../forge/code.js";
@@ -121,6 +122,7 @@ declare const fullApi: ApiFromModules<{
   "forge/access": typeof forge_access;
   "forge/accounts": typeof forge_accounts;
   "forge/achievements": typeof forge_achievements;
+  "forge/apps": typeof forge_apps;
   "forge/audit": typeof forge_audit;
   "forge/changes": typeof forge_changes;
   "forge/code": typeof forge_code;

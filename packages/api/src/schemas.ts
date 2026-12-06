@@ -1068,6 +1068,25 @@ const stepStatus = z.enum([
   'skipped',
 ])
 
+export const OAuthApp = named(
+  'OAuthApp',
+  obj({
+    object: z.literal('oauth_app'),
+    id: z.string(),
+    client_id: z
+      .string()
+      .describe('Send it as `client_id`; it is not a secret'),
+    owner: z.string(),
+    name: z.string(),
+    description: z.string(),
+    homepage: z.string().nullable(),
+    redirect_uris: z.array(z.string()),
+    authorize_url: z.string().describe('Where to send people to approve it'),
+    created_at: ts,
+    updated_at: ts,
+  }),
+)
+
 export const DispatchInput = named(
   'DispatchInput',
   obj({

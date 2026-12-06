@@ -1569,6 +1569,24 @@ export type NumberRef = {
   url: string
 }
 
+export type OAuthApp = {
+  object: 'oauth_app'
+  id: string
+  /** Send it as `client_id`; it is not a secret */
+  client_id: string
+  owner: string
+  name: string
+  description: string
+  homepage: string | null
+  redirect_uris: Array<string>
+  /** Where to send people to approve it */
+  authorize_url: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
 export type Operation = {
   object: 'operation'
   /** Starts with op_ */
@@ -3262,6 +3280,50 @@ export interface Operations {
   'api.root': {
     input: Record<string, never>
     output: Root
+  }
+  /** Register an OAuth application (`POST /user/apps`) */
+  'apps.create': {
+    input: {
+      body: {
+        name: string
+        /** Where people are sent back after approving: https, or http on a loopback address */
+        redirect_uris: Array<string>
+        homepage?: string | null
+        description?: string
+      }
+    }
+    output: OAuthApp
+  }
+  /** Delete an OAuth application (`DELETE /user/apps/{id}`) */
+  'apps.delete': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Your OAuth applications (`GET /user/apps`) */
+  'apps.list': {
+    input: Record<string, never>
+    output: {
+      object: 'list'
+      data: Array<OAuthApp>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Change an OAuth application (`PATCH /user/apps/{id}`) */
+  'apps.update': {
+    input: {
+      id: string
+      body: {
+        name?: string
+        /** Where people are sent back after approving: https, or http on a loopback address */
+        redirect_uris?: Array<string>
+        homepage?: string | null
+        description?: string
+      }
+    }
+    output: OAuthApp
   }
   /** Who this token is (`GET /auth/principal`) */
   'auth.principal': {
@@ -7282,6 +7344,50 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'apps.create': {
+    method: 'POST',
+    path: '/user/apps',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'apps.delete': {
+    method: 'DELETE',
+    path: '/user/apps/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'apps.list': {
+    method: 'GET',
+    path: '/user/apps',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'apps.update': {
+    method: 'PATCH',
+    path: '/user/apps/{id}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'auth.principal': {
     method: 'GET',
     path: '/auth/principal',
@@ -10548,6 +10654,24 @@ export interface Client extends Core {
       input?: Operations['api.root']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['api.root']['output']>
+  }
+  apps: {
+    create: (
+      input: Operations['apps.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.create']['output']>
+    delete: (
+      input: Operations['apps.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.delete']['output']>
+    list: (
+      input?: Operations['apps.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.list']['output']>
+    update: (
+      input: Operations['apps.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.update']['output']>
   }
   auth: {
     principal: (

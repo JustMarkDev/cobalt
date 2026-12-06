@@ -47,7 +47,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/environments" \
 ```http
 HTTP/1.1 200
 etag: W/"pCp5BGINZ5DBNfaJ"
-ratelimit: "read";r=1174;t=60
+ratelimit: "read";r=1173;t=60
 ```
 
 ```json
@@ -128,7 +128,7 @@ curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/environments/produc
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=73;t=60
+ratelimit: "write";r=70;t=60
 ```
 
 ```json
@@ -656,7 +656,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/artifacts/r
 
 ```http
 HTTP/1.1 200
-ratelimit: "read";r=1173;t=60
+ratelimit: "read";r=1172;t=60
 ```
 
 ### `pipelines.cancel`
@@ -863,7 +863,7 @@ ratelimit: "write";r=118;t=60
 ```json
 {
   "object": "pipeline_run",
-  "id": "pip_01m6tq6r80qs9t59tp",
+  "id": "pip_01m6tq6r803b82xn20",
   "number": 1843,
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843",
   "html_url": "https://cobaltforge.dev/dana/gitfs/pipelines?n=1843",
@@ -968,7 +968,7 @@ curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/jobs
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=52;t=60
+ratelimit: "write";r=49;t=60
 ```
 
 ```json
@@ -1024,7 +1024,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/jobs/1/env"
 
 ```http
 HTTP/1.1 200
-ratelimit: "write";r=54;t=60
+ratelimit: "write";r=51;t=60
 ```
 
 ```json
@@ -1867,7 +1867,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/workflows" \
 ```http
 HTTP/1.1 200
 etag: W/"NSYim3lWIuTIDizI"
-ratelimit: "read";r=1175;t=60
+ratelimit: "read";r=1174;t=60
 ```
 
 ```json

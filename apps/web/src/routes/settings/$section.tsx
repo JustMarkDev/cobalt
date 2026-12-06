@@ -37,6 +37,7 @@ import { startGithubLink } from '~/lib/github-link'
 import { startProviderLink } from '~/lib/provider-link'
 import { liveProviders } from '~/components/forge/provider-picker'
 import { ProfileMdEditor } from '~/components/forge/profile-md-editor'
+import { AppsPanel } from '~/components/forge/apps-panel'
 
 const sections = [
   ['profile', 'Profile', UserIcon],
@@ -131,6 +132,9 @@ function Settings() {
               the login of the machine they run on.
             </Header>
             <MachinesPanel />
+            <div className="mt-10">
+              <AppsPanel />
+            </div>
           </div>
         )}
         {current === 'runners' && (

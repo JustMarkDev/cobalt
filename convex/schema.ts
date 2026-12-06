@@ -270,6 +270,21 @@ export default defineSchema({
     .index('by_full', ['full'])
     .index('by_key', ['key']),
 
+  /** OAuth applications an account registered. */
+  oauthApps: defineTable({
+    accountId: v.id('accounts'),
+    clientId: v.string(),
+    owner: v.string(),
+    name: v.string(),
+    redirectUris: v.array(v.string()),
+    homepage: v.union(v.null(), v.string()),
+    description: v.string(),
+    created: v.number(),
+    updated: v.number(),
+  })
+    .index('by_accountId', ['accountId'])
+    .index('by_clientId', ['clientId']),
+
   /** A level someone set for a repository (`subject: ''`) or one issue or change. */
   savedViews: defineTable({
     accountId: v.id('accounts'),

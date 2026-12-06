@@ -1,3 +1,4 @@
+import type { AppRec } from '../oauth-apps'
 import type {
   ArtifactRec,
   DeployEnvironment,
@@ -1126,6 +1127,32 @@ export interface DomainPort {
     dry: Dry,
   ) => Promise<ViewRec>
   deleteView: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** OAuth applications the signed-in account registered. */
+  listApps: (p: Viewer) => Promise<Array<AppRec>>
+  createApp: (
+    p: Viewer,
+    body: {
+      name: string
+      redirectUris: Array<string>
+      homepage: string | null
+      description: string
+    },
+    dry: Dry,
+  ) => Promise<AppRec>
+  updateApp: (
+    p: Viewer,
+    id: string,
+    body: {
+      name?: string
+      redirectUris?: Array<string>
+      homepage?: string | null
+      description?: string
+    },
+    dry: Dry,
+  ) => Promise<AppRec>
+  deleteApp: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** System: a registered app by its client id, for the OAuth server. */
+  appClient: (clientId: string) => Promise<AppRec | null>
   listSshKeys: (p: Viewer) => Promise<Array<Out<typeof S.SshKey>>>
   addSshKey: (
     p: Viewer,

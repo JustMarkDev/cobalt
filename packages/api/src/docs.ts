@@ -1342,6 +1342,27 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       body: { name: 'Open Windows bugs' },
     })
     await call('views.delete', 'DELETE', `/user/views/${view.id}`)
+    const app = (
+      await call('apps.create', 'POST', '/user/apps', {
+        body: {
+          name: 'Tide tables',
+          redirect_uris: ['https://tides.example.com/auth/callback'],
+          homepage: 'https://tides.example.com',
+          description:
+            'Tide tables for your harbour, from your forecasts here.',
+        },
+      })
+    ).json as Json
+    await call('apps.list', 'GET', '/user/apps')
+    await call('apps.update', 'PATCH', `/user/apps/${app.id as string}`, {
+      body: {
+        redirect_uris: [
+          'https://tides.example.com/auth/callback',
+          'http://127.0.0.1:5173/auth/callback',
+        ],
+      },
+    })
+    await call('apps.delete', 'DELETE', `/user/apps/${app.id as string}`)
     // Deploying: a workflow started by hand, a protected environment, the
     // approval it waits for, the values its runner reads, an artifact.
     await call(null, 'POST', `${R}/files`, {
@@ -1686,7 +1707,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements|views)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements|views|apps)\./.test(
         id,
       ),
   },

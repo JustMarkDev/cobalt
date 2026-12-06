@@ -53,6 +53,7 @@ export const TABLES: Record<TableNames, string> = {
   watches: 'wipe: by handle, and with its repository',
   sshKeys: 'wipe: by accountId',
   savedViews: 'wipe: by accountId',
+  oauthApps: 'wipe: by accountId',
   landers: 'wipe: with its repository',
   codeFiles: 'wipe: with its repository',
   codeIndexes: 'wipe: with its repository',
@@ -451,6 +452,16 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
       await ctx.db
         .query('watches')
         .withIndex('by_handle_and_repoId_and_subject', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'oauthApps',
+      await ctx.db
+        .query('oauthApps')
+        .withIndex('by_accountId', (q) => q.eq('accountId', account._id))
         .take(BATCH),
     ),
   )

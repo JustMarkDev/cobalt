@@ -6,6 +6,7 @@ import { createApi } from './pipeline'
 import { EventLog } from './events'
 import { ConvexDomain, run } from './domain/convex'
 import { OAuthServer } from './oauth'
+import { appClients } from './oauth-apps'
 import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
 import { indexPending, indexRepo } from './code-index'
@@ -335,6 +336,7 @@ export function createConvexApi(o: ConvexApiOptions) {
   const oauth = new OAuthServer({
     auth: svc.auth,
     state: domain.oauthState,
+    apps: appClients(domain),
     issuer: o.htmlBase,
     apiBase: o.base,
     resources: { api: o.base, mcp: `${o.htmlBase}/mcp` },

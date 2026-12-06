@@ -1,3 +1,4 @@
+import { MAX_APPS, newClientId } from '../oauth-apps'
 import { depSubject } from '../dependency-scan'
 import { patchSetFilesFromGit } from '../patch-set-files'
 import { handoffPlan, reviewPlan } from '../agent-runs'
@@ -3020,6 +3021,20 @@ export class ConvexDomain implements DomainPort {
       this.m('people:updatePrefs', { body: JSON.stringify(body) }, p),
       false,
     )
+  listApps: Port['listApps'] = (p) => this.q('apps:list', {}, p)
+  createApp: Port['createApp'] = (p, body, dry) =>
+    this.m(
+      'apps:create',
+      { ...body, clientId: newClientId(), max: MAX_APPS, dry },
+      p,
+    )
+  updateApp: Port['updateApp'] = (p, id, body, dry) =>
+    this.m('apps:update', { id, ...body, dry }, p)
+  deleteApp: Port['deleteApp'] = async (p, id, dry) => {
+    await this.m('apps:remove', { id, dry }, p)
+  }
+  appClient: Port['appClient'] = (clientId) =>
+    this.q('apps:client', { clientId }, 'system')
   listViews: Port['listViews'] = (p, scope, repo) =>
     this.q(
       'views:list',

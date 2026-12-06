@@ -1,3 +1,4 @@
+import { WebhooksPanel } from './webhooks-panel'
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
@@ -1117,6 +1118,20 @@ export function RepoSettings({
                   </Link>
                 </Title>
                 <IntegrationsPanel repo={slug} />
+              </div>
+              <div>
+                <Title title="Webhooks">
+                  Events posted to your servers as they happen, signed so you
+                  can tell they came from here.{' '}
+                  <Link
+                    to="/docs/$"
+                    params={{ _splat: 'api/webhooks' }}
+                    className="underline underline-offset-4"
+                  >
+                    How deliveries work
+                  </Link>
+                </Title>
+                <WebhooksPanel repo={repo} />
               </div>
             </Stack>
           )}

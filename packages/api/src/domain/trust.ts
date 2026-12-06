@@ -9,6 +9,8 @@ import {
 } from '../secret-alerts'
 import { DomainCode } from './code'
 import { MAX_VIEWS } from '../saved-views'
+import { MAX_APPS, newClientId } from '../oauth-apps'
+import type { AppRec } from '../oauth-apps'
 import type { ViewRec, ViewScope } from '../saved-views'
 import type { Resolution, SecretAlertRec } from '../secret-alerts'
 import type { SecretHit } from '../secret-scan'
@@ -89,6 +91,96 @@ export abstract class DomainTrust extends DomainCode {
     const i = list.findIndex((x) => x.id === id)
     if (i < 0) throw apiError('not_found', `No saved view ${id}.`)
     if (!dry) list.splice(i, 1)
+  }
+
+  private apps = new Map<string, AppRec>()
+
+  private ownerOf(p: Viewer) {
+    if (!p)
+      throw apiError('unauthenticated', 'Sign in to register applications.')
+    return p.handle.toLowerCase()
+  }
+
+  private appOf(p: Viewer, id: string) {
+    const a = this.apps.get(id)
+    if (!a || a.owner !== this.ownerOf(p))
+      throw apiError('not_found', `No application ${id}.`)
+    return a
+  }
+
+  async listApps(p: Viewer) {
+    const owner = this.ownerOf(p)
+    return [...this.apps.values()]
+      .filter((a) => a.owner === owner)
+      .sort((a, b) => a.created - b.created)
+  }
+
+  async createApp(
+    p: Viewer,
+    body: {
+      name: string
+      redirectUris: Array<string>
+      homepage: string | null
+      description: string
+    },
+    dry: boolean,
+  ) {
+    const owner = this.ownerOf(p)
+    if ((await this.listApps(p)).length >= MAX_APPS)
+      throw apiError(
+        'limit_reached',
+        `An account registers at most ${MAX_APPS} applications.`,
+      )
+    const at = this.now()
+    const a: AppRec = {
+      id: newClientId(),
+      owner,
+      name: body.name,
+      redirectUris: body.redirectUris,
+      homepage: body.homepage,
+      description: body.description,
+      created: at,
+      updated: at,
+    }
+    if (!dry) this.apps.set(a.id, a)
+    return a
+  }
+
+  async updateApp(
+    p: Viewer,
+    id: string,
+    body: {
+      name?: string
+      redirectUris?: Array<string>
+      homepage?: string | null
+      description?: string
+    },
+    dry: boolean,
+  ) {
+    const a = this.appOf(p, id)
+    const next: AppRec = {
+      ...a,
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.redirectUris !== undefined
+        ? { redirectUris: body.redirectUris }
+        : {}),
+      ...(body.homepage !== undefined ? { homepage: body.homepage } : {}),
+      ...(body.description !== undefined
+        ? { description: body.description }
+        : {}),
+      updated: this.now(),
+    }
+    if (!dry) this.apps.set(id, next)
+    return next
+  }
+
+  async deleteApp(p: Viewer, id: string, dry: boolean) {
+    this.appOf(p, id)
+    if (!dry) this.apps.delete(id)
+  }
+
+  async appClient(clientId: string) {
+    return this.apps.get(clientId) ?? null
   }
 
   private repoByFull(full: string): RepoRec {
