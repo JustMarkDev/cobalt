@@ -16,6 +16,7 @@ import {
 } from '~/components/forge/work'
 import { Button } from '~/components/ui/button'
 import { field } from '~/components/ui/input'
+import { SavedViews } from '~/components/forge/saved-views'
 import { Select, SelectItem } from '~/components/ui/select'
 import { useAccounts } from '~/lib/auth/accounts'
 import { useOp, useOpMaybe } from '~/lib/forge'
@@ -95,6 +96,26 @@ function WorkFor({ account }: { account: Account }) {
           <KeyHints />
         </header>
         <FilterBar filters={filters} onChange={set} />
+        <SavedViews
+          scope="work"
+          current={{
+            repo: filters.repo ?? '',
+            type: filters.type ?? '',
+            state: filters.state ?? '',
+            author: filters.author ?? '',
+            label: filters.label ?? '',
+          }}
+          onApply={(q) =>
+            set({
+              repo: q.repo || undefined,
+              type:
+                q.type === 'change' || q.type === 'issue' ? q.type : undefined,
+              state: states.find((s) => s === q.state),
+              author: q.author || undefined,
+              label: q.label || undefined,
+            })
+          }
+        />
         <React.Suspense fallback={null}>
           <NeedsSection filters={{ repo: filters.repo, type: filters.type }} />
         </React.Suspense>

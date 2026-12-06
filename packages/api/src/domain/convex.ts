@@ -2879,6 +2879,34 @@ export class ConvexDomain implements DomainPort {
       this.m('people:updatePrefs', { body: JSON.stringify(body) }, p),
       false,
     )
+  listViews: Port['listViews'] = (p, scope, repo) =>
+    this.q(
+      'views:list',
+      { ...(scope ? { scope } : {}), ...(repo ? { repo } : {}) },
+      p,
+    )
+  createView: Port['createView'] = (p, body, dry) =>
+    this.m(
+      'views:create',
+      { ...body, query: JSON.stringify(body.query), dry },
+      p,
+    )
+  updateView: Port['updateView'] = (p, id, body, dry) =>
+    this.m(
+      'views:update',
+      {
+        id,
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.query !== undefined
+          ? { query: JSON.stringify(body.query) }
+          : {}),
+        dry,
+      },
+      p,
+    )
+  deleteView: Port['deleteView'] = async (p, id, dry) => {
+    await this.m('views:remove', { id, dry }, p)
+  }
   listSshKeys: Port['listSshKeys'] = (p) => this.q('security:listKeys', {}, p)
   addSshKey: Port['addSshKey'] = (p, body, dry) =>
     this.m('security:addKey', { ...body, dry }, p)

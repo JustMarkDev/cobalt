@@ -58,6 +58,7 @@ import type * as forge_tokens from "../forge/tokens.js";
 import type * as forge_triggers from "../forge/triggers.js";
 import type * as forge_uploads from "../forge/uploads.js";
 import type * as forge_upstreams from "../forge/upstreams.js";
+import type * as forge_views from "../forge/views.js";
 import type * as forge_watches from "../forge/watches.js";
 import type * as forge_webhooks from "../forge/webhooks.js";
 import type * as http from "../http.js";
@@ -159,6 +160,7 @@ declare const fullApi: ApiFromModules<{
   "forge/triggers": typeof forge_triggers;
   "forge/uploads": typeof forge_uploads;
   "forge/upstreams": typeof forge_upstreams;
+  "forge/views": typeof forge_views;
   "forge/watches": typeof forge_watches;
   "forge/webhooks": typeof forge_webhooks;
   http: typeof http;

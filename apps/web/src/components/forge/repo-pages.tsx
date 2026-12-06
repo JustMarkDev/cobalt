@@ -16,6 +16,7 @@ import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
 import { LockButton, LockedBanner, ReactionBar } from './reactions'
 import type { Repo } from '~/lib/model/data'
+import { SavedViews } from './saved-views'
 import type { Label, Milestone } from '@cobaltforge/sdk'
 import { useCanWrite } from './file-editor'
 import {
@@ -247,6 +248,34 @@ function IssueList({ repo, milestones }: { repo: Repo; milestones: boolean }) {
                 </SelectItem>
               ))}
             </Select>
+            <SavedViews
+              scope="issues"
+              repo={`${repo.owner}/${repo.name}`}
+              current={{
+                state: filter.state,
+                label: filter.label ?? '',
+                assignee: filter.assignee ?? '',
+                milestone:
+                  filter.milestone === undefined
+                    ? ''
+                    : String(filter.milestone),
+                sort: filter.sort === 'newest' ? '' : filter.sort,
+              }}
+              onApply={(q) =>
+                setFilter({
+                  state: q.state === 'closed' ? 'closed' : 'open',
+                  sort: q.sort === 'oldest' ? 'oldest' : 'newest',
+                  ...(q.label ? { label: q.label } : {}),
+                  ...(q.assignee ? { assignee: q.assignee } : {}),
+                  ...(q.milestone
+                    ? {
+                        milestone:
+                          q.milestone === 'none' ? 'none' : Number(q.milestone),
+                      }
+                    : {}),
+                })
+              }
+            />
             <Select
               aria-label="Sort"
               value={filter.sort}

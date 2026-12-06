@@ -3525,6 +3525,250 @@ ratelimit: "read";r=1197;t=60
 }
 ```
 
+### `views.list`
+
+`GET /user/views`
+
+**Your saved views**
+
+Filters you named and kept: for one repository's issues, or for the Work queue. Oldest first. Only you see yours.
+
+| About      |                               |
+| ---------- | ----------------------------- |
+| Safety     | `read`, safe to repeat        |
+| Needs      | a token                       |
+| Scopes     | none                          |
+| Rate limit | `read` pool, 1 unit           |
+| Success    | `200`, a list of `saved_view` |
+
+**Query parameters**
+
+| Name    | Type               | Notes                                           |
+| ------- | ------------------ | ----------------------------------------------- |
+| `scope` | `issues` or `work` | Only issues or Work views                       |
+| `repo`  | string (pattern)   | Only the views of this repository, `owner/name` |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`invalid_request`](/docs/api/errors#invalid_request), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/user/views?scope=issues" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"U5eVNztC7h8hvsjf"
+ratelimit: "read";r=1177;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "saved_view",
+      "id": "svw_01m6tq6r80cbkfcd82",
+      "scope": "issues",
+      "repo": "dana/gitfs",
+      "name": "Windows bugs",
+      "query": {
+        "label": "windows",
+        "state": "open"
+      },
+      "created_at": "2026-11-07T10:00:00.000Z",
+      "updated_at": "2026-11-07T10:00:00.000Z"
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `views.create`
+
+`POST /user/views`
+
+**Save a view**
+
+Name a set of filters to open again. An issues view belongs to one repository you can read and filters by state, label, assignee, author, milestone, sort; a Work view filters by repo, type, state, author, label. Values are kept as given and applied when the view is opened. At most 50 per account.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | none                                |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `201`, a `saved_view`               |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member  | Type                                     | Notes                            |
+| ------- | ---------------------------------------- | -------------------------------- |
+| `scope` | `issues` or `work`                       | Required.                        |
+| `repo`  | string (pattern)                         | For an issues view: `owner/name` |
+| `name`  | string (up to 80 characters, at least 1) | Required.                        |
+| `query` | object of string (up to 200 characters)  | Required.                        |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`limit_reached`](/docs/api/errors#limit_reached), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/user/views" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"issues","repo":"dana/gitfs","name":"Windows bugs","query":{"label":"windows","state":"open"}}'
+```
+
+```http
+HTTP/1.1 201
+ratelimit: "write";r=77;t=60
+```
+
+```json
+{
+  "object": "saved_view",
+  "id": "svw_01m6tq6r80cbkfcd82",
+  "scope": "issues",
+  "repo": "dana/gitfs",
+  "name": "Windows bugs",
+  "query": {
+    "label": "windows",
+    "state": "open"
+  },
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z"
+}
+```
+
+### `views.delete`
+
+`DELETE /user/views/{id}`
+
+**Delete a saved view**
+
+Only the view goes; what it showed stays as it is.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `204`, no body          |
+
+**Path parameters**
+
+| Name | Type   | Notes |
+| ---- | ------ | ----- |
+| `id` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/user/views/svw_01m6tq6r80cbkfcd82" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=75;t=60
+```
+
+### `views.update`
+
+`PATCH /user/views/{id}`
+
+**Rename a view or change its filters**
+
+Send `name`, `query` or both; `query` replaces the filters whole.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `saved_view`   |
+
+**Path parameters**
+
+| Name | Type   | Notes |
+| ---- | ------ | ----- |
+| `id` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member  | Type                                     | Notes |
+| ------- | ---------------------------------------- | ----- |
+| `name`  | string (up to 80 characters, at least 1) |       |
+| `query` | object of string (up to 200 characters)  |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PATCH "https://api.cobaltforge.dev/v1/user/views/svw_01m6tq6r80cbkfcd82" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Open Windows bugs"}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=76;t=60
+```
+
+```json
+{
+  "object": "saved_view",
+  "id": "svw_01m6tq6r80cbkfcd82",
+  "scope": "issues",
+  "repo": "dana/gitfs",
+  "name": "Open Windows bugs",
+  "query": {
+    "label": "windows",
+    "state": "open"
+  },
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z"
+}
+```
+
 ### `work.list`
 
 `GET /work`

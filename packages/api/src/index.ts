@@ -42,6 +42,7 @@ import { codeOps } from './ops/code'
 import { secretOps } from './ops/secret-alerts'
 import { dependencyOps } from './ops/dependencies'
 import { mergingOps } from './ops/merging'
+import { viewOps } from './ops/views'
 import { accessOps } from './ops/access'
 import { policyRuleOps } from './ops/policy-rules'
 import { integrationOps } from './ops/integrations'
@@ -110,6 +111,7 @@ export const operations: ReadonlyArray<Op> = [
   ...secretOps,
   ...dependencyOps,
   ...mergingOps,
+  ...viewOps,
   ...releaseOps,
   ...pipelineOps,
   ...triggerOps,

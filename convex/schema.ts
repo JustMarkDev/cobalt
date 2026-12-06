@@ -267,6 +267,18 @@ export default defineSchema({
     .index('by_key', ['key']),
 
   /** A level someone set for a repository (`subject: ''`) or one issue or change. */
+  savedViews: defineTable({
+    accountId: v.id('accounts'),
+    publicId: v.string(),
+    scope: v.union(v.literal('issues'), v.literal('work')),
+    repo: v.union(v.null(), v.string()),
+    name: v.string(),
+    /** The filters, as JSON. */
+    query: v.string(),
+    created: v.number(),
+    updated: v.number(),
+  }).index('by_accountId', ['accountId']),
+
   sshKeys: defineTable({
     accountId: v.id('accounts'),
     publicId: v.string(),

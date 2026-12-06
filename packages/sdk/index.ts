@@ -2570,6 +2570,23 @@ export type SarifImport = {
   }>
 }
 
+export type SavedView = {
+  object: 'saved_view'
+  /** Starts with svw_ */
+  id: string
+  /** `issues`: one repository's issues. `work`: the Work queue */
+  scope: 'issues' | 'work'
+  /** The repository of an issues view */
+  repo: string | null
+  name: string
+  /** The filters, as the list it opens takes them */
+  query: Record<string, string>
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
 export type SearchResult = {
   object: 'search_result'
   type: 'change' | 'issue' | 'repo'
@@ -6654,6 +6671,52 @@ export interface Operations {
     }
     output: Upload
   }
+  /** Save a view (`POST /user/views`) */
+  'views.create': {
+    input: {
+      body: {
+        scope: 'issues' | 'work'
+        /** For an issues view: `owner/name` */
+        repo?: string
+        name: string
+        query: Record<string, string>
+      }
+    }
+    output: SavedView
+  }
+  /** Delete a saved view (`DELETE /user/views/{id}`) */
+  'views.delete': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Your saved views (`GET /user/views`) */
+  'views.list': {
+    input: {
+      /** Only issues or Work views */
+      scope?: 'issues' | 'work'
+      /** Only the views of this repository, `owner/name` */
+      repo?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<SavedView>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Rename a view or change its filters (`PATCH /user/views/{id}`) */
+  'views.update': {
+    input: {
+      id: string
+      body: {
+        name?: string
+        query?: Record<string, string>
+      }
+    }
+    output: SavedView
+  }
   /** How closely you follow a repository, issue or change (`GET /repos/{owner}/{repo}/watch`) */
   'watches.get': {
     input: {
@@ -9896,6 +9959,50 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'views.create': {
+    method: 'POST',
+    path: '/user/views',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'views.delete': {
+    method: 'DELETE',
+    path: '/user/views/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'views.list': {
+    method: 'GET',
+    path: '/user/views',
+    query: ['scope', 'repo'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'views.update': {
+    method: 'PATCH',
+    path: '/user/views/{id}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'watches.get': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/watch',
@@ -11342,6 +11449,24 @@ export interface Client extends Core {
       input: Operations['uploads.put']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['uploads.put']['output']>
+  }
+  views: {
+    create: (
+      input: Operations['views.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.create']['output']>
+    delete: (
+      input: Operations['views.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.delete']['output']>
+    list: (
+      input?: Operations['views.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.list']['output']>
+    update: (
+      input: Operations['views.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.update']['output']>
   }
   watches: {
     get: (

@@ -37,6 +37,7 @@ export const idPrefixes = {
   report: 'rpt',
   secretAlert: 'sal',
   secretBypass: 'sby',
+  savedView: 'svw',
 } as const
 
 export type IdKind = keyof typeof idPrefixes

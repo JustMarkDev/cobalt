@@ -574,6 +574,24 @@ export const PatchSetFiles = named(
   }),
 )
 
+export const SavedView = named(
+  'SavedView',
+  obj({
+    object: z.literal('saved_view'),
+    id: id('svw'),
+    scope: z
+      .enum(['issues', 'work'])
+      .describe("`issues`: one repository's issues. `work`: the Work queue"),
+    repo: z.string().nullable().describe('The repository of an issues view'),
+    name: z.string(),
+    query: z
+      .record(z.string(), z.string())
+      .describe('The filters, as the list it opens takes them'),
+    created_at: ts,
+    updated_at: ts,
+  }),
+)
+
 export const MergeQueue = named(
   'MergeQueue',
   obj({

@@ -111,6 +111,7 @@ const SHAPE_PATHS: Record<string, string> = {
   'secret_alerts.list': '/repos/dana/gitfs/secret-alerts',
   'dependencies.list': '/repos/dana/gitfs/dependencies',
   'queues.get': '/repos/dana/gitfs/queue?base=main',
+  'views.list': '/user/views',
   'achievements.list': '/accounts/dana/achievements',
   'profile_md.versions': '/accounts/dana/profile.md/versions',
   'reports.list': '/repos/dana/gitfs/reports',

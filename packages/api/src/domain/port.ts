@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import type { ViewRec, ViewScope } from '../saved-views'
 import type { ProposalEditBody } from '../policy-proposals'
 import type { Principal } from '../auth'
 import type { CursorPosition, Page } from '../cursor'
@@ -1035,6 +1036,28 @@ export interface DomainPort {
     body: Partial<Omit<Out<typeof S.AccountPreferences>, 'object'>>,
   ) => Promise<Out<typeof S.AccountPreferences>>
   follow: (p: Viewer, handle: string, on: boolean) => Promise<void>
+  listViews: (
+    p: Viewer,
+    scope: ViewScope | undefined,
+    repo: string | undefined,
+  ) => Promise<Array<ViewRec>>
+  createView: (
+    p: Viewer,
+    body: {
+      scope: ViewScope
+      repo: string | null
+      name: string
+      query: Record<string, string>
+    },
+    dry: Dry,
+  ) => Promise<ViewRec>
+  updateView: (
+    p: Viewer,
+    id: string,
+    body: { name?: string; query?: Record<string, string> },
+    dry: Dry,
+  ) => Promise<ViewRec>
+  deleteView: (p: Viewer, id: string, dry: Dry) => Promise<void>
   listSshKeys: (p: Viewer) => Promise<Array<Out<typeof S.SshKey>>>
   addSshKey: (
     p: Viewer,

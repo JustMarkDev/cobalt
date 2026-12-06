@@ -8,6 +8,8 @@ import {
   presentSecretAlert,
 } from '../secret-alerts'
 import { DomainCode } from './code'
+import { MAX_VIEWS } from '../saved-views'
+import type { ViewRec, ViewScope } from '../saved-views'
 import type { Resolution, SecretAlertRec } from '../secret-alerts'
 import type { SecretHit } from '../secret-scan'
 import type { DependencyScan } from '../dependency-scan'
@@ -16,6 +18,79 @@ import type { RepoRec, Viewer } from './records'
 
 /** Secret alerts and bypasses, kept in memory. */
 export abstract class DomainTrust extends DomainCode {
+  private views = new Map<string, Array<ViewRec>>()
+
+  private viewsOf(p: Viewer) {
+    if (!p) throw apiError('unauthenticated', 'Sign in to keep views.')
+    const h = p.handle.toLowerCase()
+    let list = this.views.get(h)
+    if (!list) this.views.set(h, (list = []))
+    return list
+  }
+
+  async listViews(p: Viewer, scope?: ViewScope, repo?: string) {
+    return this.viewsOf(p).filter(
+      (v) =>
+        (!scope || v.scope === scope) &&
+        (!repo || v.repo?.toLowerCase() === repo.toLowerCase()),
+    )
+  }
+
+  async createView(
+    p: Viewer,
+    body: {
+      scope: ViewScope
+      repo: string | null
+      name: string
+      query: Record<string, string>
+    },
+    dry: boolean,
+  ) {
+    const list = this.viewsOf(p)
+    if (list.length >= MAX_VIEWS)
+      throw apiError(
+        'limit_reached',
+        `An account keeps at most ${MAX_VIEWS} views.`,
+      )
+    const at = this.now()
+    const v: ViewRec = {
+      id: newId('savedView', at),
+      scope: body.scope,
+      repo: body.repo,
+      name: body.name,
+      query: body.query,
+      created: at,
+      updated: at,
+    }
+    if (!dry) list.push(v)
+    return v
+  }
+
+  async updateView(
+    p: Viewer,
+    id: string,
+    body: { name?: string; query?: Record<string, string> },
+    dry: boolean,
+  ) {
+    const v = this.viewsOf(p).find((x) => x.id === id)
+    if (!v) throw apiError('not_found', `No saved view ${id}.`)
+    const next = {
+      ...v,
+      ...(body.name !== undefined ? { name: body.name } : {}),
+      ...(body.query !== undefined ? { query: body.query } : {}),
+      updated: this.now(),
+    }
+    if (!dry) Object.assign(v, next)
+    return next
+  }
+
+  async deleteView(p: Viewer, id: string, dry: boolean) {
+    const list = this.viewsOf(p)
+    const i = list.findIndex((x) => x.id === id)
+    if (i < 0) throw apiError('not_found', `No saved view ${id}.`)
+    if (!dry) list.splice(i, 1)
+  }
+
   private repoByFull(full: string): RepoRec {
     const r = this.repos.get(full) ?? this.byLower(full.toLowerCase())
     if (!r) throw apiError('not_found', `No repository ${full}.`)

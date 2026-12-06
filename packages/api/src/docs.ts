@@ -1322,6 +1322,21 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     )
     await call('changes.queue.leave', 'DELETE', `${R}/changes/216/queue`)
     await call('queues.get', 'GET', `${R}/queue?base=main`)
+    const view = (
+      await call('views.create', 'POST', '/user/views', {
+        body: {
+          scope: 'issues',
+          repo: 'dana/gitfs',
+          name: 'Windows bugs',
+          query: { label: 'windows', state: 'open' },
+        },
+      })
+    ).json as Json
+    await call('views.list', 'GET', '/user/views?scope=issues')
+    await call('views.update', 'PATCH', `/user/views/${view.id}`, {
+      body: { name: 'Open Windows bugs' },
+    })
+    await call('views.delete', 'DELETE', `/user/views/${view.id}`)
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',
@@ -1584,7 +1599,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements|views)\./.test(
         id,
       ),
   },
