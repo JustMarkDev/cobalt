@@ -87,12 +87,15 @@ curl "$CB/search/code?q=negcache+lang:rust" -H "Authorization: Bearer $CB_TOKEN"
 | You write         | It means                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------- |
 | `parseQuery`      | An identifier, or a part of one: `parse` and `query` find it too. The last word is a prefix |
-| `"spring tide"`   | The exact text, read from the file                                                          |
+| `"spring tide"`   | The exact text, ignoring case, anywhere: `"rmonic_con"` finds `harmonic_constants`          |
+| `/period = \d+/`  | A regular expression, line by line, with one `repo:`. `/…/i` ignores case                   |
 | `repo:dana/gitfs` | Only this repository                                                                        |
 | `org:northwind`   | Only repositories this account owns                                                         |
 | `path:src/lib`    | Files under this path                                                                       |
 | `lang:rust`       | Files in this language, by extension                                                        |
 | `branch:tides`    | With one `repo:`, read that branch directly: it has no index. At most 300 files             |
+
+Quoted text is found by the trigrams (runs of three letters or digits) of each file, then checked in the file itself. Text shorter than three letters is matched as words instead. A regular expression reads the repository's files directly, at most 2,000 of them for 8 seconds; `partial` says when it stopped, and `path:` narrows it. One that nests a repeat inside a repeated group (`(a+)+`), or uses a back-reference, is a `400` with `bad_regex`; without a `repo:` it is a `400` with `regex_needs_repo`.
 
 Each result is a file with up to three matching lines and a link to it at the commit that was searched. Files named after the words come first, then files that define them, then the newest repositories. Files over 1 MB, binaries, lockfiles and vendored folders (`node_modules`, `vendor`, `dist` and the like) are not indexed, and paths or branches an access rule hides from you are left out.
 

@@ -4,6 +4,7 @@ import {
   matchingLines,
   parseCodeQuery,
   passes,
+  regexProblem,
   tokenize,
 } from './code-search'
 import { indexPending } from './code-index'
@@ -76,12 +77,14 @@ describe('the index of a file', () => {
       repo: ['dana/gitfs'],
       lang: ['rust'],
       path: ['src'],
-      terms: ['evict', 'oldest', 'cache'],
+      terms: ['cache'],
+      grams: ['evi', 'vic', 'ict', 'old', 'lde', 'des', 'est'],
     })
     const doc = {
       path: 'src/neg_cache.rs',
       lang: 'Rust',
       tokens: 'evict oldest cache',
+      grams: 'evi vic ict old lde des est cac ach che',
     }
     expect(passes(q, 'dana/gitfs', doc)).toBe(true)
     expect(passes(q, 'dana/other', doc)).toBe(false)
@@ -89,6 +92,22 @@ describe('the index of a file', () => {
     // The last word may be the start of a token.
     expect(passes(parseCodeQuery('evict cach'), 'dana/gitfs', doc)).toBe(true)
     expect(passes(parseCodeQuery('cach evict'), 'dana/gitfs', doc)).toBe(false)
+  })
+
+  test('a regular expression is read as one, and a slow one is refused', () => {
+    expect(parseCodeQuery('/fn\\s+ev\\w+/i repo:dana/gitfs').regex).toEqual({
+      source: 'fn\\s+ev\\w+',
+      flags: 'i',
+    })
+    expect(parseCodeQuery('src/lib/ word').regex).toBeNull()
+    expect(regexProblem({ source: '(a+)+$', flags: '' })).toContain('forever')
+    expect(regexProblem({ source: '(\\w)\\1', flags: '' })).toContain(
+      'Back-references',
+    )
+    expect(regexProblem({ source: '[', flags: '' })).toContain(
+      'Not a regular expression',
+    )
+    expect(regexProblem({ source: 'fn\\s+\\w+', flags: '' })).toBeNull()
   })
 
   test('the lines shown are the ones that match', () => {
@@ -153,6 +172,31 @@ describe('code search', () => {
       'dana/gitfs:src/tidal.rs',
     ])
     expect(where(await search(h, '"tide spring"'))).toEqual([])
+    // Quoted text is found inside a word too.
+    expect(where(await search(h, '"rmonic_cons"'))).toEqual([
+      'dana/gitfs:src/tidal.rs',
+    ])
+    expect(where(await search(h, '"rmonic_conz"'))).toEqual([])
+  })
+
+  test('a regular expression reads one repository, line by line', async () => {
+    const h = harness({ git: gitWith({}) })
+    await commit(h, 'src/moon.rs', 'fn lunar_day() {}\nlet period = 24.84;\n')
+    await indexed(h)
+    const r = await search(h, '/period = \\d+\\.\\d+/ repo:dana/gitfs')
+    expect(r.status).toBe(200)
+    expect(where(r)).toEqual(['dana/gitfs:src/moon.rs'])
+    expect(r.json.data[0].matches).toEqual([
+      { line: 2, text: 'let period = 24.84;' },
+    ])
+    expect(where(await search(h, '/LUNAR_DAY/i repo:dana/gitfs'))).toEqual([
+      'dana/gitfs:src/moon.rs',
+    ])
+    const none = await search(h, '/period/')
+    expect(none.status).toBe(400)
+    expect(none.json.errors[0].code).toBe('regex_needs_repo')
+    const slow = await search(h, '/(a+)+b/ repo:dana/gitfs')
+    expect(slow.json.errors[0].code).toBe('bad_regex')
   })
 
   test('private code stays private; paths an access rule hides are left out', async () => {

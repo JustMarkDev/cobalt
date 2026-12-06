@@ -12,7 +12,14 @@ export const CODE_MAX_BYTES = 1 << 20
 export const CODE_MAX_FILES = 20_000
 /** The token text kept per file, so a file stays one small index entry. */
 const TOKENS_MAX = 16_000
+/** The trigram text kept per file: about 6,000 distinct trigrams. */
+const GRAMS_MAX = 24_000
 const SYMBOLS_MAX = 200
+/**
+ * Bumped when what an entry holds changes, so every repository is read
+ * again. 2: trigrams, for substrings.
+ */
+export const CODE_INDEX_VERSION = 2
 
 export type CodeDoc = {
   path: string
@@ -20,6 +27,11 @@ export type CodeDoc = {
   size: number
   /** Space-separated, lowercased, each once: what the full-text index reads. */
   tokens: string
+  /**
+   * Space-separated, each once: every run of three letters or digits in the
+   * file, lowercased. What a quoted substring is found by.
+   */
+  grams?: string
   symbols: Array<string>
 }
 
@@ -66,6 +78,19 @@ export function tokenize(text: string): Array<string> {
 const SYMBOL =
   /(?:^|\s)(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function\*?|class|interface|type|enum|struct|trait|impl|def|fn|func|module|const|let|var)\s+([A-Za-z_$][\w$]*)/gm
 
+/** The trigrams of a text: runs of three letters or digits, lowercased, each once. */
+export function gramsOf(text: string, max = Infinity): Array<string> {
+  const out = new Set<string>()
+  for (const m of text.toLowerCase().matchAll(/[a-z0-9]{3,}/g)) {
+    const w = m[0]
+    for (let i = 0; i + 3 <= w.length; i++) {
+      out.add(w.slice(i, i + 3))
+      if (out.size >= max) return [...out]
+    }
+  }
+  return [...out]
+}
+
 /** Names a file defines, as far as a pattern can tell. */
 export function symbolsOf(text: string): Array<string> {
   const out = new Set<string>()
@@ -94,12 +119,25 @@ export function codeDocOf(path: string, bytes: Uint8Array): CodeDoc | null {
     seen.add(t)
     tokens += tokens ? ` ${t}` : t
   }
-  return { path, lang: languageOf(path), size: bytes.length, tokens, symbols }
+  // The path's trigrams first, then the text's.
+  const grams = gramsOf(`${path}\n${text}`, GRAMS_MAX / 4).join(' ')
+  return {
+    path,
+    lang: languageOf(path),
+    size: bytes.length,
+    tokens,
+    grams,
+    symbols,
+  }
 }
 
 export type CodeQuery = {
   terms: Array<string>
   phrases: Array<string>
+  /** Trigrams every quoted phrase needs: a phrase matches anywhere, inside a word too. */
+  grams: Array<string>
+  /** `/pattern/` or `/pattern/i`: read file by file in one repository. */
+  regex: { source: string; flags: string } | null
   repo: Array<string>
   org: Array<string>
   path: Array<string>
@@ -107,24 +145,57 @@ export type CodeQuery = {
   branch: string | null
 }
 
+/** Longest regular expression accepted. */
+export const REGEX_MAX = 200
+
 /**
- * `free text "exact phrase" repo:dana/gitfs org:northwind path:src lang:rust
- * branch:main`. Terms all match; a phrase is matched in the file itself.
+ * Why a regular expression is refused, or null. One that nests repeats
+ * (`(a+)+`) can take exponential time on a line, so it is refused.
+ */
+export function regexProblem(r: { source: string; flags: string }) {
+  if (r.source.length > REGEX_MAX)
+    return `A regular expression is at most ${REGEX_MAX} characters.`
+  if (/\((?:[^()\\]|\\.)*[*+}](?:[^()\\]|\\.)*\)\s*[*+{]/.test(r.source))
+    return 'A repeat inside a repeated group, like (a+)+, can take forever; write it without one.'
+  if (/\\[1-9]/.test(r.source)) return 'Back-references are not supported.'
+  try {
+    new RegExp(r.source, r.flags)
+  } catch (e) {
+    return `Not a regular expression: ${(e as Error).message}`
+  }
+  return null
+}
+
+/**
+ * `free text "exact phrase" /regex/ repo:dana/gitfs org:northwind path:src
+ * lang:rust branch:main`. Terms all match as tokens; a phrase is a substring
+ * found by trigrams and checked in the file itself.
  */
 export function parseCodeQuery(q: string): CodeQuery {
   const out: CodeQuery = {
     terms: [],
     phrases: [],
+    grams: [],
+    regex: null,
     repo: [],
     org: [],
     path: [],
     lang: [],
     branch: null,
   }
-  for (const m of q.matchAll(/(\w+):("[^"]*"|\S+)|"([^"]+)"|(\S+)/g)) {
+  for (const m of q.matchAll(
+    /(\w+):("[^"]*"|\S+)|"([^"]+)"|(?<![^\s])\/((?:\\.|[^/\\])+)\/(i?)(?!\S)|(\S+)/g,
+  )) {
     if (m[3]) {
       out.phrases.push(m[3])
-      for (const t of tokenize(m[3])) out.terms.push(t)
+      const grams = gramsOf(m[3])
+      // Too short for a trigram: find it by its tokens instead.
+      if (grams.length) out.grams.push(...grams)
+      else for (const t of tokenize(m[3])) out.terms.push(t)
+      continue
+    }
+    if (m[4]) {
+      out.regex = { source: m[4], flags: m[5] }
       continue
     }
     if (m[1]) {
@@ -140,9 +211,10 @@ export function parseCodeQuery(q: string): CodeQuery {
       else for (const t of tokenize(m[0])) out.terms.push(t)
       continue
     }
-    for (const t of tokenize(m[4])) out.terms.push(t)
+    for (const t of tokenize(m[6])) out.terms.push(t)
   }
   out.terms = [...new Set(out.terms)]
+  out.grams = [...new Set(out.grams)]
   return out
 }
 
@@ -150,7 +222,7 @@ export function parseCodeQuery(q: string): CodeQuery {
 export function passes(
   q: CodeQuery,
   repo: string,
-  doc: Pick<CodeDoc, 'path' | 'lang' | 'tokens'>,
+  doc: Pick<CodeDoc, 'path' | 'lang' | 'tokens' | 'grams'>,
 ) {
   const r = repo.toLowerCase()
   if (q.repo.length && !q.repo.includes(r)) return false
@@ -171,7 +243,19 @@ export function passes(
       if (!have.has(t) && !(i === last && tokens.some((x) => x.startsWith(t))))
         return false
   }
+  // An entry from before trigrams says nothing: the file is read anyway.
+  if (q.grams.length && doc.grams !== undefined) {
+    const have = new Set(doc.grams.split(' '))
+    if (!q.grams.every((g) => have.has(g))) return false
+  }
   return true
+}
+
+/** A few of a query's trigrams, spread out, for a full-text index that takes 16 terms. */
+export function gramsToSearch(q: CodeQuery, max = 16) {
+  if (q.grams.length <= max) return q.grams
+  const step = q.grams.length / max
+  return Array.from({ length: max }, (_, i) => q.grams[Math.floor(i * step)])
 }
 
 /** Higher first: the file's name, then its path, then its symbols. */
@@ -180,6 +264,11 @@ export function scoreOf(q: CodeQuery, doc: Pick<CodeDoc, 'path' | 'symbols'>) {
   const path = doc.path.toLowerCase()
   const symbols = new Set(doc.symbols.flatMap(tokenize))
   let s = 0
+  for (const p of q.phrases) {
+    const low = p.toLowerCase()
+    if (name.includes(low)) s += 8
+    else if (path.includes(low)) s += 4
+  }
   for (const t of q.terms) {
     if (name.includes(t)) s += 8
     else if (path.includes(t)) s += 4
@@ -190,6 +279,18 @@ export function scoreOf(q: CodeQuery, doc: Pick<CodeDoc, 'path' | 'symbols'>) {
 
 export type LineMatch = { line: number; text: string }
 
+/** A regular expression reads at most this much of a line. */
+const LINE_MAX = 1000
+
+/** Whether a regular expression matches some line of the text. */
+export function hasRegex(text: string, q: CodeQuery) {
+  if (!q.regex) return true
+  const re = new RegExp(q.regex.source, q.regex.flags)
+  for (const l of text.split('\n'))
+    if (re.test(l.slice(0, LINE_MAX))) return true
+  return false
+}
+
 /** Lines that hold a phrase, else every term; at most `max`, each cut to 200 characters. */
 export function matchingLines(
   text: string,
@@ -199,7 +300,10 @@ export function matchingLines(
   const out: Array<LineMatch> = []
   const phrases = q.phrases.map((p) => p.toLowerCase())
   const lines = text.split('\n')
+  const re = q.regex ? new RegExp(q.regex.source, q.regex.flags) : null
   const want = (l: string) => {
+    if (re && !re.test(l.slice(0, LINE_MAX))) return false
+    if (re && !phrases.length && !q.terms.length) return true
     const low = l.toLowerCase()
     if (phrases.length) return phrases.some((p) => low.includes(p))
     const toks = new Set(tokenize(l))

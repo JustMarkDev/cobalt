@@ -2,7 +2,7 @@ import { CODE_MAX_FILES, codeDocOf, indexablePath } from './code-search'
 import type { CodeDoc } from './code-search'
 import type { DomainPort } from './domain/port'
 
-const BATCH = 25
+const BATCH = 15
 const EMPTY = '0'.repeat(40)
 
 /**

@@ -386,9 +386,15 @@ export default defineSchema({
     lang: v.union(v.null(), v.string()),
     size: v.number(),
     tokens: v.string(),
+    /** Trigrams of the file, for quoted substrings; absent on entries from before them. */
+    grams: v.optional(v.string()),
     symbols: v.array(v.string()),
   })
     .index('by_repoId_and_path', ['repoId', 'path'])
+    .searchIndex('search_grams', {
+      searchField: 'grams',
+      filterFields: ['repoId', 'owner', 'visibility'],
+    })
     .searchIndex('search_tokens', {
       searchField: 'tokens',
       filterFields: ['repoId', 'owner', 'visibility'],
@@ -404,6 +410,8 @@ export default defineSchema({
     updated: v.number(),
     /** Asked for again: the next pass reads every file. */
     wanted: v.boolean(),
+    /** What the entries hold (CODE_INDEX_VERSION); older ones are read again. */
+    version: v.optional(v.number()),
   })
     .index('by_repoId', ['repoId'])
     .index('by_wanted', ['wanted']),

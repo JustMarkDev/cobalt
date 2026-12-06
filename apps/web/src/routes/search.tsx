@@ -71,7 +71,7 @@ function SearchPage() {
             onChange={(e) => setText(e.target.value)}
             placeholder={
               type === 'code'
-                ? 'Identifiers, “a phrase”, repo:dana/gitfs, org:, path:src, lang:rust'
+                ? 'Identifiers, “any text”, /regex/ with repo:, org:, path:src, lang:rust'
                 : 'Words, “a phrase”, repo:dana/gitfs, state:open, author:ines, label:bug'
             }
             aria-label="Search"
@@ -325,8 +325,9 @@ function CodeResults({ q }: { q: string }) {
   if (all.length === 0)
     return (
       <EmptyState title={`No code found for “${q}”`}>
-        Words match whole identifiers or their parts. Only default branches are
-        indexed; add <code className="font-mono text-xs">repo:</code> and{' '}
+        Words match whole identifiers or their parts; put text in quotes to find
+        it inside words. Only default branches are indexed; add{' '}
+        <code className="font-mono text-xs">repo:</code> and{' '}
         <code className="font-mono text-xs">branch:</code> to read another.
       </EmptyState>
     )
@@ -336,7 +337,7 @@ function CodeResults({ q }: { q: string }) {
     <div className="space-y-4">
       {found.data.partial && (
         <p className="text-sm text-muted-foreground">
-          That branch has more files than one search reads; narrow it with{' '}
+          The search stopped before reading every file; narrow it with{' '}
           <code className="font-mono text-xs">path:</code>.
         </p>
       )}

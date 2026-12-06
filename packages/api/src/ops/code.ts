@@ -9,11 +9,13 @@ import {
   CODE_MAX_BYTES,
   codeDocOf,
   hasPhrases,
+  hasRegex,
   indexablePath,
   matchingLines,
   parseCodeQuery,
   passes,
   rankHits,
+  regexProblem,
   scoreOf,
 } from '../code-search'
 import { repoParams } from './common'
@@ -23,6 +25,9 @@ import type { Viewer } from '../domain/records'
 
 /** Files read on another branch at most: it has no index. */
 const SCAN_MAX = 300
+/** Files a regular expression reads at most, and for how long. */
+const REGEX_FILES_MAX = 2000
+const REGEX_MS = 8000
 
 const iso = (t: number | null) =>
   t === null ? null : new Date(t).toISOString()
@@ -37,12 +42,16 @@ const presentIndex = (full: string, s: CodeIndexState) => ({
   pending: s.wanted || s.sha === null,
 })
 
-/** A branch other than the default has no index: read its files, up to a limit. */
+/**
+ * Read a branch's files directly, up to a limit: a branch other than the
+ * default has no index, and a regular expression is matched file by file.
+ */
 async function scanBranch(
   d: DomainPort,
   q: CodeQuery,
   p: Viewer,
   branch: string,
+  max = SCAN_MAX,
 ): Promise<{ hits: Array<CodeHit>; partial: boolean }> {
   const [key] = q.repo
   const [owner = '', name = ''] = key.split('/')
@@ -56,27 +65,34 @@ async function scanBranch(
       (!q.path.length || q.path.some((x) => path.startsWith(x))),
   )
   const hits: Array<CodeHit> = []
-  for (const path of paths.slice(0, SCAN_MAX)) {
+  const until = Date.now() + REGEX_MS
+  let partial = paths.length > max
+  for (const path of paths.slice(0, max)) {
+    if (q.regex && Date.now() > until) {
+      partial = true
+      break
+    }
     const bytes = await d.svc.git.blob(full, path, sha).catch(() => null)
     if (!bytes || bytes.length > CODE_MAX_BYTES) continue
     const doc = codeDocOf(path, bytes)
     if (!doc || !passes(q, full, doc)) continue
+    if (q.regex && !hasRegex(new TextDecoder().decode(bytes), q)) continue
     hits.push({
       repo: full,
       sha,
       branch,
-      doc: { ...doc, tokens: '' },
+      doc: { ...doc, tokens: '', grams: undefined },
       score: scoreOf(q, doc),
       updated: 0,
     })
   }
-  return { hits: rankHits(hits), partial: paths.length > SCAN_MAX }
+  return { hits: rankHits(hits), partial }
 }
 
 export const searchCode = defineOp({
   id: 'search.code',
   summary: 'Search code',
-  description: `Files in every repository you can read, at the tip of its default branch. Words must all match, as whole identifiers or their parts (\`parseQuery\` matches parse and query); the last may be the start of one. \`"Quoted phrases"\` match exactly. Qualifiers: \`repo:owner/name\` \`org:owner\` \`path:src/lib\` \`lang:rust\`, and \`branch:name\` with one \`repo:\` to read another branch directly (at most ${SCAN_MAX} files; \`partial\` says when it stopped). Ranked by the file's name and path, then the names it defines, then the newest repository. Files over 1 MB, binaries, lockfiles and vendored folders are not searched. Paths and branches an access rule hides from you are left out. A repository is searched once it has been indexed: after its first push here, or soon after it was made.`,
+  description: `Files in every repository you can read, at the tip of its default branch. Words must all match, as whole identifiers or their parts (\`parseQuery\` matches parse and query); the last may be the start of one. \`"Quoted text"\` matches exactly, ignoring case, anywhere: inside a word too (\`"seQuer"\` finds parseQuery). \`/regular expression/\` (or \`/…/i\` to ignore case) is matched line by line, in one \`repo:\` only, reading at most ${REGEX_FILES_MAX} files for ${REGEX_MS / 1000} seconds; repeats nested in a repeated group and back-references are refused. Qualifiers: \`repo:owner/name\` \`org:owner\` \`path:src/lib\` \`lang:rust\`, and \`branch:name\` with one \`repo:\` to read another branch directly (at most ${SCAN_MAX} files; \`partial\` says when it stopped). Ranked by the file's name and path, then the names it defines, then the newest repository. Files over 1 MB, binaries, lockfiles and vendored folders are not searched. Paths and branches an access rule hides from you are left out. A repository is searched once it has been indexed: after its first push here, or soon after it was made.`,
   tags: ['search'],
   method: 'GET',
   path: '/search/code',
@@ -103,17 +119,41 @@ export const searchCode = defineOp({
       const { run } = yield* Domain
       return yield* run(async (d) => {
         const q = parseCodeQuery(ctx.query.q)
-        if (!q.terms.length)
+        if (!q.terms.length && !q.grams.length && !q.regex)
           throw apiError('invalid_request', 'The query has no words.', {
             errors: [
               {
                 pointer: '/query/q',
                 code: 'empty_query',
                 message:
-                  'Give a word or a "phrase"; qualifiers alone narrow a search, they do not make one.',
+                  'Give a word, a "phrase" or a /regular expression/; qualifiers alone narrow a search, they do not make one.',
               },
             ],
           })
+        if (q.regex) {
+          const problem = regexProblem(q.regex)
+          if (problem)
+            throw apiError('invalid_request', problem, {
+              errors: [
+                { pointer: '/query/q', code: 'bad_regex', message: problem },
+              ],
+            })
+          if (q.repo.length !== 1)
+            throw apiError(
+              'invalid_request',
+              'A regular expression reads one repository: add one repo:owner/name.',
+              {
+                errors: [
+                  {
+                    pointer: '/query/q',
+                    code: 'regex_needs_repo',
+                    message:
+                      'Add one repo:owner/name to search with a regular expression.',
+                  },
+                ],
+              },
+            )
+        }
         if (q.branch !== null && q.repo.length !== 1)
           throw apiError(
             'invalid_request',
@@ -131,7 +171,19 @@ export const searchCode = defineOp({
         if (d.codeIndexOnSearch) await indexPending(d, 1000)
         let partial = false
         let hits: Array<CodeHit>
-        if (q.branch !== null) {
+        if (q.regex) {
+          const [o = '', n = ''] = q.repo[0].split('/')
+          const st = await d.getCodeIndex(o, n, ctx.principal)
+          const scanned = await scanBranch(
+            d,
+            q,
+            ctx.principal,
+            q.branch ?? st.branch,
+            REGEX_FILES_MAX,
+          )
+          hits = scanned.hits
+          partial = scanned.partial
+        } else if (q.branch !== null) {
           const [o = '', n = ''] = q.repo[0].split('/')
           const st = await d.getCodeIndex(o, n, ctx.principal)
           if (q.branch === st.branch && st.sha !== null)
@@ -180,6 +232,7 @@ export const searchCode = defineOp({
             : null
           const text = bytes ? new TextDecoder().decode(bytes) : ''
           if (q.phrases.length && !hasPhrases(text, q)) continue
+          if (!hasRegex(text, q)) continue
           const at = h.sha ?? h.branch
           data.push({
             object: 'code_match' as const,

@@ -1,5 +1,10 @@
 import { v } from 'convex/values'
-import { passes, scoreOf } from '@cobaltforge/api/code-search'
+import {
+  CODE_INDEX_VERSION,
+  gramsToSearch,
+  passes,
+  scoreOf,
+} from '@cobaltforge/api/code-search'
 import type { CodeDoc, CodeQuery } from '@cobaltforge/api/code-search'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
@@ -20,7 +25,7 @@ async function stateOf(ctx: QueryCtx, repo: Doc<'repos'>) {
     sha: s?.sha ?? null,
     files: s?.files ?? 0,
     updated: s?.updated ?? null,
-    wanted: s ? s.wanted : true,
+    wanted: s ? s.wanted || (s.version ?? 1) < CODE_INDEX_VERSION : true,
   }
 }
 
@@ -159,6 +164,7 @@ export const put = mutation({
         files: a.done.files,
         updated: Date.now(),
         wanted: false,
+        version: CODE_INDEX_VERSION,
       }
       if (s) await ctx.db.replace('codeIndexes', s._id, row)
       else await ctx.db.insert('codeIndexes', row)
@@ -181,6 +187,14 @@ export const pending = query({
       const r = await ctx.db.get('repos', s.repoId)
       if (r) found.push(`${r.owner}/${r.name}`)
     }
+    // Indexed before the entries held what they hold now.
+    if (found.length < a.limit)
+      for (const s of await ctx.db.query('codeIndexes').take(500)) {
+        if (found.length >= a.limit) break
+        if (s.wanted || (s.version ?? 1) >= CODE_INDEX_VERSION) continue
+        const r = await ctx.db.get('repos', s.repoId)
+        if (r) found.push(`${r.owner}/${r.name}`)
+      }
     if (found.length < a.limit)
       for (const r of await ctx.db.query('repos').take(500)) {
         if (found.length >= a.limit) break
@@ -216,7 +230,9 @@ export const search = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const q = JSON.parse(a.q) as CodeQuery
-    const text = q.terms.join(' ')
+    // Words go through the token index; quoted text alone, through trigrams.
+    const byTokens = q.terms.length > 0
+    const text = byTokens ? q.terms.join(' ') : gramsToSearch(q).join(' ')
     if (!text) return out([])
     type Filter = {
       repoId?: Id<'repos'>
@@ -266,16 +282,27 @@ export const search = query({
     const seen = new Set<Id<'codeFiles'>>()
     const hits: Array<Hit> = []
     for (const f of filters) {
-      const rows = await ctx.db
-        .query('codeFiles')
-        .withSearchIndex('search_tokens', (x) => {
-          let s = x.search('tokens', text)
-          if (f.repoId) s = s.eq('repoId', f.repoId)
-          if (f.owner) s = s.eq('owner', f.owner)
-          if (f.visibility) s = s.eq('visibility', f.visibility)
-          return s
-        })
-        .take(256)
+      const rows = byTokens
+        ? await ctx.db
+            .query('codeFiles')
+            .withSearchIndex('search_tokens', (x) => {
+              let s = x.search('tokens', text)
+              if (f.repoId) s = s.eq('repoId', f.repoId)
+              if (f.owner) s = s.eq('owner', f.owner)
+              if (f.visibility) s = s.eq('visibility', f.visibility)
+              return s
+            })
+            .take(256)
+        : await ctx.db
+            .query('codeFiles')
+            .withSearchIndex('search_grams', (x) => {
+              let s = x.search('grams', text)
+              if (f.repoId) s = s.eq('repoId', f.repoId)
+              if (f.owner) s = s.eq('owner', f.owner)
+              if (f.visibility) s = s.eq('visibility', f.visibility)
+              return s
+            })
+            .take(256)
       for (const row of rows) {
         if (seen.has(row._id)) continue
         seen.add(row._id)
@@ -293,6 +320,7 @@ export const search = query({
           lang: row.lang,
           size: row.size,
           tokens: row.tokens,
+          grams: row.grams,
           symbols: row.symbols,
         }
         if (!passes(q, full, doc)) continue
@@ -301,7 +329,7 @@ export const search = query({
           repo: full,
           sha: ix.sha,
           branch: ix.branch,
-          doc: { ...doc, tokens: '' },
+          doc: { ...doc, tokens: '', grams: undefined },
           score: scoreOf(q, doc),
           updated: r.updated,
         })

@@ -89,7 +89,7 @@ export abstract class DomainCode extends DomainPeople {
   }
 
   async searchCode(q: CodeQuery, p: Viewer, limit: number) {
-    if (!q.terms.length) return []
+    if (!q.terms.length && !q.grams.length) return []
     const hits: Array<CodeHit> = []
     for (const repo of this.repos.values()) {
       if (!this.canRead(repo, p)) continue
@@ -102,7 +102,7 @@ export abstract class DomainCode extends DomainPeople {
           repo: full,
           sha: x.state.sha,
           branch: x.state.branch,
-          doc: { ...doc, tokens: '' },
+          doc: { ...doc, tokens: '', grams: undefined },
           score: scoreOf(q, doc),
           updated: repo.updated,
         })
