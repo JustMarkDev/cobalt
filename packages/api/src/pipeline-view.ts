@@ -3,6 +3,7 @@ import type { PipelineWait } from './lifecycles'
 import { waitingForLabels } from './runners'
 import type { RunnerLike } from './runners'
 import { newId } from './ids'
+import { presentJobEnvironment } from './deployments'
 import type { PipelineRunRec } from './domain/records'
 
 const iso = (t: number) => new Date(t).toISOString()
@@ -25,6 +26,7 @@ export function presentPipelineRun(a: {
   detail: boolean
   runners?: ReadonlyArray<RunnerLike>
   lineCount?: (job: number, step: number) => number | undefined
+  now?: number
 }) {
   const { run: r, repo } = a
   const base = `${a.repoUrl}/pipelines/${r.number}`
@@ -64,6 +66,7 @@ export function presentPipelineRun(a: {
                 )
               : null,
           wait: presentWait(jobWait(j)),
+          environment: presentJobEnvironment(j),
           steps: j.steps.map((s, si) => ({
             name: s.name,
             status: s.status,
@@ -75,6 +78,19 @@ export function presentPipelineRun(a: {
         }))
       : null,
     runs_on_pending: !!r.runsOnPending,
+    inputs: r.inputs ?? null,
+    artifacts: (r.artifacts ?? []).map((x) => ({
+      object: 'artifact' as const,
+      name: x.name,
+      job: x.job,
+      filename: x.filename,
+      content_type: x.contentType,
+      size: x.size,
+      created_at: iso(x.created),
+      expires_at: iso(x.expires),
+      expired: x.expires <= (a.now ?? Date.now()),
+      download_url: `${base}/artifacts/${encodeURIComponent(x.name)}`,
+    })),
     annotations: r.annotations,
     version: r.version,
   }
@@ -100,6 +116,8 @@ export function presentClaimedJob(
     runs_on: [...(j.runsOn ?? [])],
     runner_id: j.runnerId ?? null,
     lease_expires_at: j.lease ? iso(j.lease) : null,
+    inputs: r.inputs ?? {},
+    environment: j.environment ?? null,
   }
 }
 
@@ -146,8 +164,11 @@ export function queuedCopy(
     started: a.at,
     finished: null,
     annotations: [],
+    // A run again is approved again, and keeps its own files.
+    artifacts: [],
     jobs: from.jobs.map((j) => ({
       ...j,
+      approval: null,
       status: 'queued',
       runner: '',
       runnerId: null,

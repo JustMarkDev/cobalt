@@ -369,6 +369,8 @@ export type RepoRec = {
   dependencyLookups?: boolean
   /** Delete a change's own branch once it lands. */
   deleteBranchOnLand?: boolean
+  /** Who approves jobs for each environment, and from which branches. */
+  deployEnvs?: EnvSettings
   vouched?: Array<string>
   denounced?: Array<{ handle: string; reason: string }>
   created: number
@@ -550,6 +552,12 @@ export type ReleaseRec = {
 
 export type { PipelineStatus } from '../lifecycles'
 import type { PipelineStatus, PipelineWait } from '../lifecycles'
+import type {
+  ArtifactRec,
+  DeployEnvironment,
+  EnvSettings,
+  JobApproval,
+} from '../deployments'
 export type LogLevel = 'cmd' | 'info' | 'dim' | 'ok' | 'warn' | 'error'
 export type TriggerRunRec = {
   triggerId: string
@@ -596,6 +604,10 @@ export type PipelineRunRec = {
   started: number
   finished: number | null
   file: string
+  /** What it was started with by hand (`workflow_dispatch` inputs). */
+  inputs?: Record<string, string>
+  /** Files its jobs kept, for a short time. */
+  artifacts?: Array<ArtifactRec>
   annotations: Array<{
     level: 'error' | 'warn'
     text: string
@@ -612,6 +624,9 @@ export type PipelineRunRec = {
     needs?: Array<string>
     runnerId?: string | null
     lease?: number | null
+    /** Where it deploys: its values are given to it, once approved when protected. */
+    environment?: DeployEnvironment | null
+    approval?: JobApproval | null
     steps: Array<{
       name: string
       status: PipelineStatus | 'skipped'

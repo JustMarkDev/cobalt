@@ -206,6 +206,8 @@ export default defineSchema({
     githubBotWrites: v.optional(v.boolean()),
     dependencyLookups: v.optional(v.boolean()),
     deleteBranchOnLand: v.optional(v.boolean()),
+    /** JSON: who approves jobs for each environment, and from which branches. */
+    deployEnvs: v.optional(v.string()),
     ownerSince: v.optional(v.number()),
     vouched: v.optional(v.array(v.string())),
     denounced: v.optional(

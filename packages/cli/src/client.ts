@@ -19,6 +19,8 @@ export type Reply = {
 type Init = {
   query?: Record<string, string | number | boolean | undefined>
   body?: unknown
+  /** Bytes sent as they are, with their content type. */
+  raw?: { bytes: Uint8Array; type: string }
   headers?: Record<string, string>
   dryRun?: boolean
 }
@@ -65,8 +67,11 @@ export class ApiClient {
     const token =
       typeof this.token === 'function' ? await this.token() : this.token
     if (token) headers.authorization = `Bearer ${token}`
-    let body: string | undefined
-    if (init.body !== undefined) {
+    let body: BodyInit | undefined
+    if (init.raw) {
+      body = init.raw.bytes as BodyInit
+      headers['content-type'] = init.raw.type
+    } else if (init.body !== undefined) {
       body = JSON.stringify(init.body)
       headers['content-type'] = 'application/json'
     }

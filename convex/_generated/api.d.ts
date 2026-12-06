@@ -21,6 +21,7 @@ import type * as forge_achievements from "../forge/achievements.js";
 import type * as forge_audit from "../forge/audit.js";
 import type * as forge_changes from "../forge/changes.js";
 import type * as forge_code from "../forge/code.js";
+import type * as forge_deploy from "../forge/deploy.js";
 import type * as forge_events from "../forge/events.js";
 import type * as forge_extras from "../forge/extras.js";
 import type * as forge_fanout from "../forge/fanout.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   "forge/audit": typeof forge_audit;
   "forge/changes": typeof forge_changes;
   "forge/code": typeof forge_code;
+  "forge/deploy": typeof forge_deploy;
   "forge/events": typeof forge_events;
   "forge/extras": typeof forge_extras;
   "forge/fanout": typeof forge_fanout;

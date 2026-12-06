@@ -334,6 +334,12 @@ export type Runtime = {
   env: Env
   path: Array<string>
   log: (line: Line) => void
+  /** Keep files from the workspace on the run (actions/upload-artifact). */
+  upload?: (a: {
+    name: string
+    paths: Array<string>
+    retentionDays?: number
+  }) => Promise<string>
 }
 
 async function spawn(
@@ -533,6 +539,37 @@ export async function runStep(
       text: `Checked out ${String(ctx.github.sha).slice(0, 7)} in ${rt.workspace}`,
       level: 'info',
     })
+  } else if (uses && uses.startsWith('actions/upload-artifact@')) {
+    if (!rt.upload) {
+      rt.log({ text: 'This runner cannot keep artifacts.', level: 'error' })
+      return 'failure'
+    }
+    const paths = String(withs.path || '')
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean)
+    if (!paths.length) {
+      rt.log({ text: 'upload-artifact needs a path.', level: 'error' })
+      return 'failure'
+    }
+    try {
+      const said = await rt.upload({
+        name: withs.name || 'artifact',
+        paths: paths.map((x) => resolvePath(rt.workspace, x)),
+        ...(withs['retention-days']
+          ? { retentionDays: Number(withs['retention-days']) }
+          : {}),
+      })
+      rt.log({ text: said, level: 'ok' })
+    } catch (e) {
+      const text = e instanceof Error ? e.message : String(e)
+      if (withs['if-no-files-found'] === 'ignore' && /no files/i.test(text))
+        rt.log({ text, level: 'info' })
+      else {
+        rt.log({ text, level: 'error' })
+        return withs['if-no-files-found'] === 'warn' ? 'success' : 'failure'
+      }
+    }
   } else if (uses?.startsWith('docker://')) {
     const args = withs.args ? withs.args.split(/\s+/).filter(Boolean) : []
     code = await docker(

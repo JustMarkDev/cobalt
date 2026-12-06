@@ -979,6 +979,15 @@ export const PipelineJob = named(
       .describe(
         'When the job goes back to the queue unless the runner reports or sends a heartbeat',
       ),
+    inputs: z
+      .record(z.string(), z.string())
+      .describe('What the run was started with by hand, as `inputs.<name>`'),
+    environment: z
+      .enum(['development', 'preview', 'production'])
+      .nullable()
+      .describe(
+        'Where the job deploys: read its values with GET …/jobs/{job}/env while it runs',
+      ),
   }),
 )
 
@@ -1021,6 +1030,67 @@ const stepStatus = z.enum([
   'canceled',
   'skipped',
 ])
+
+export const DispatchInput = named(
+  'DispatchInput',
+  obj({
+    name: z.string(),
+    description: z.string(),
+    type: z.enum(['string', 'boolean', 'number', 'choice', 'environment']),
+    required: z.boolean(),
+    default: z.string().nullable(),
+    options: z.array(z.string()).describe('For a choice or an environment'),
+  }),
+)
+
+export const Workflow = named(
+  'Workflow',
+  obj({
+    object: z.literal('workflow'),
+    name: z.string(),
+    file: z.string(),
+    dispatch: obj({ inputs: z.array(DispatchInput) })
+      .nullable()
+      .describe(
+        'Present when it can be started by hand (`on: workflow_dispatch`), with its inputs',
+      ),
+  }),
+)
+
+export const EnvironmentProtection = named(
+  'EnvironmentProtection',
+  obj({
+    object: z.literal('environment'),
+    name: z.enum(['development', 'preview', 'production']),
+    reviewers: z
+      .array(z.string())
+      .describe('Who can approve a job for it; empty lets jobs run at once'),
+    branches: z
+      .array(z.string())
+      .describe('Branch patterns a job may run from; empty allows any'),
+    values: z
+      .boolean()
+      .describe(
+        'Whether a job gets its values: production only once it has reviewers',
+      ),
+  }),
+)
+
+export const Artifact = named(
+  'Artifact',
+  obj({
+    object: z.literal('artifact'),
+    name: z.string(),
+    job: z.number().int().describe('The job that kept it, counted from 1'),
+    filename: z.string(),
+    content_type: z.string(),
+    size: z.number().int(),
+    created_at: ts,
+    expires_at: ts.describe('When it is deleted'),
+    expired: z.boolean(),
+    download_url: z.string(),
+  }),
+)
 
 export const PipelineRun = named(
   'PipelineRun',
@@ -1065,6 +1135,21 @@ export const PipelineRun = named(
           wait: PipelineWait.nullable().describe(
             'What its waiting step waits for',
           ),
+          environment: obj({
+            name: z.enum(['development', 'preview', 'production']),
+            approval: obj({
+              state: z.enum(['pending', 'approved', 'rejected']),
+              by: z.string().nullable(),
+              at: ts.nullable(),
+              comment: z.string().nullable(),
+            })
+              .nullable()
+              .describe(
+                'Null when the environment has no reviewers; `pending` holds the job until one answers',
+              ),
+          })
+            .nullable()
+            .describe("The job's `environment:`, when it has one"),
           steps: z.array(
             obj({
               name: z.string(),
@@ -1084,6 +1169,13 @@ export const PipelineRun = named(
       .describe(
         "A trigger started it and its jobs' `runs-on` is still being read from the workflow file at `sha`; no runner takes it until then",
       ),
+    inputs: z
+      .record(z.string(), z.string())
+      .nullable()
+      .describe('The `workflow_dispatch` inputs it was started with by hand'),
+    artifacts: z
+      .array(Artifact)
+      .describe('Files its jobs kept; each is deleted when it expires'),
     annotations: z
       .array(
         obj({

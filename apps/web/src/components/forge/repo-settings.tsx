@@ -33,7 +33,7 @@ const sections = [
   ['moderation', 'Moderation'],
   ['workflow', 'Workflow'],
   ['connections', 'Connections'],
-  ['secrets', 'Secrets'],
+  ['secrets', 'Secrets and environments'],
   ['runners', 'Runners'],
 ] as const
 
@@ -782,6 +782,55 @@ function Contributions({ repo }: { repo: Repo }) {
   )
 }
 
+function EnvironmentsPanel({ repo }: { repo: Repo }) {
+  const at = { owner: repo.owner, repo: repo.name }
+  const envs = useOp('environments.list', at).data
+  const write = useWrite()
+  const [error, setError] = React.useState('')
+  const save = (
+    name: 'development' | 'preview' | 'production',
+    body: { reviewers: Array<string>; branches: Array<string> },
+  ) =>
+    void write('environments.update', { ...at, environment: name, body }).then(
+      (r) => setError(r.error?.message ?? ''),
+    )
+  return (
+    <div className="max-w-2xl space-y-8">
+      {envs.map((e) => (
+        <section key={e.name} className="space-y-4 rounded-2xl border p-4">
+          <h3 className="flex items-center gap-2 font-medium capitalize">
+            {e.name}
+            {!e.values && (
+              <span className="text-xs font-normal text-muted-foreground normal-case">
+                No job gets its values until it has a reviewer.
+              </span>
+            )}
+          </h3>
+          <ListEditor
+            label="Reviewers"
+            hint="Any one of them approves a job before it runs. None: jobs run at once."
+            placeholder="handle"
+            items={e.reviewers}
+            onChange={(reviewers) =>
+              save(e.name, { reviewers, branches: e.branches })
+            }
+          />
+          <ListEditor
+            label="Branches"
+            hint="Patterns such as main or release/*. None: any branch."
+            placeholder="main"
+            items={e.branches}
+            onChange={(branches) =>
+              save(e.name, { reviewers: e.reviewers, branches })
+            }
+          />
+        </section>
+      ))}
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </div>
+  )
+}
+
 function ListEditor({
   label,
   hint,
@@ -1063,7 +1112,22 @@ export function RepoSettings({
               </div>
             </Stack>
           )}
-          {current === 'secrets' && <SecretsPage repo={repo} />}
+          {current === 'secrets' && (
+            <Stack>
+              <SecretsPage repo={repo} />
+              <div>
+                <Title title="Deployment environments">
+                  A pipeline job with{' '}
+                  <code className="font-mono">environment:</code> gets that
+                  environment&apos;s values. Name reviewers and a job waits for
+                  one of them to approve it before a runner takes it; name
+                  branches and it runs only from those. Production values reach
+                  a job only once production has reviewers.
+                </Title>
+                <EnvironmentsPanel repo={repo} />
+              </div>
+            </Stack>
+          )}
           {current === 'runners' && <RepoRunnersPage repo={repo} />}
         </div>
       </div>

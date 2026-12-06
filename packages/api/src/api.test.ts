@@ -23,6 +23,8 @@ const SHAPE_PATHS: Record<string, string> = {
   'follows.following': '/accounts/dana/following',
   'preferences.get': '/user/preferences',
   'people.list': '/people',
+  'workflows.list': `${REPO}/workflows`,
+  'environments.list': `${REPO}/environments`,
   'status.get': '/status',
   'issue_evidence.list': `${REPO}/issues/4/evidence`,
   'change_comments.list': `${REPO}/changes/216/comments`,
@@ -122,6 +124,9 @@ const SHAPE_PATHS: Record<string, string> = {
   'providers.audit': '/providers/audit',
 }
 const SHAPE_DYNAMIC = [
+  // Need a job running on a runner: deploy.test.ts reads them.
+  'pipelines.env',
+  'pipelines.artifacts.get',
   // Needs a change with commits in git: merging.test.ts reads it.
   'changes.conflicts.get',
   'milestones.get',

@@ -5,6 +5,7 @@
 import { parse } from 'yaml'
 import { globMatcher } from './glob'
 import { newId } from './ids'
+import { environmentOf } from './deployments'
 import type { PipelineRunRec } from './domain/records'
 
 export const WORKFLOWS_DIR = '.github/workflows'
@@ -158,7 +159,7 @@ export function takesPush(
 }
 
 /** A workflow file's name: its `name:`, else the file name. */
-function workflowName(file: string, doc: Obj) {
+export function workflowName(file: string, doc: Obj) {
   return typeof doc.name === 'string' && doc.name
     ? doc.name
     : (file.split('/').pop() ?? file).replace(/\.ya?ml$/, '')
@@ -335,6 +336,14 @@ function planJobs(
       jobs.push(...inner)
       continue
     }
+    const env = environmentOf(raw.environment)
+    if (env && 'unknown' in env)
+      o.annotations.push({
+        level: 'warn',
+        text: `Job ${base} names the environment ${env.unknown}; cobalt has development, preview and production (staging means preview, prod production), so it runs without one and gets no values.`,
+        job: base,
+        step: '',
+      })
     for (const m of matrixOf(raw)) {
       const name = jobName(base, m)
       const labels = (strings(raw['runs-on']) ?? []).map((l) =>
@@ -371,6 +380,7 @@ function planJobs(
         ...(needs.length ? { needs } : {}),
         runnerId: null,
         lease: null,
+        ...(env && 'env' in env ? { environment: env.env } : {}),
         steps,
       })
     }

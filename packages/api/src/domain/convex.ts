@@ -1665,12 +1665,73 @@ export class ConvexDomain implements DomainPort {
         }
       }
     }
+    const { plan, ...rest } = body
     return this.m(
       'pipelines:start',
-      { owner, name, ...body, sha, runsOn, dry },
+      {
+        owner,
+        name,
+        ...rest,
+        ...(plan ? { plan: JSON.stringify(plan) } : {}),
+        sha: plan?.sha ?? sha,
+        runsOn,
+        dry,
+      },
       p,
     )
   }
+  environments: Port['environments'] = (owner, name, p) =>
+    this.q('deploy:environments', { owner, name }, p)
+  setEnvironment: Port['setEnvironment'] = (
+    owner,
+    name,
+    p,
+    environment,
+    body,
+    dry,
+  ) =>
+    this.m(
+      'deploy:setEnvironment',
+      { owner, name, environment, ...body, dry },
+      p,
+    )
+  decidePipelineJob: Port['decidePipelineJob'] = (
+    owner,
+    name,
+    n,
+    job,
+    p,
+    state,
+    comment,
+    dry,
+  ) =>
+    this.m(
+      'deploy:decide',
+      { owner, name, n, job, state, ...(comment ? { comment } : {}), dry },
+      p,
+    )
+  pipelineJobEnvironment: Port['pipelineJobEnvironment'] = (
+    owner,
+    name,
+    n,
+    job,
+    p,
+  ) => this.q('deploy:jobEnvironment', { owner, name, n, job }, p)
+  addPipelineArtifact: Port['addPipelineArtifact'] = async (
+    owner,
+    name,
+    n,
+    p,
+    rec,
+  ) => {
+    await this.m(
+      'deploy:addArtifact',
+      { owner, name, n, artifact: JSON.stringify(rec) },
+      p,
+    )
+  }
+  pipelineArtifact: Port['pipelineArtifact'] = (owner, name, n, artifact, p) =>
+    this.q('deploy:artifact', { owner, name, n, artifact }, p)
   claimPipelineJob: Port['claimPipelineJob'] = (owner, name, p, body) =>
     this.m('pipelines:claim', { owner, name, runner: body.runner }, p)
   reportPipelineStep: Port['reportPipelineStep'] = (

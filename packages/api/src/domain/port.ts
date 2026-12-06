@@ -1,3 +1,9 @@
+import type {
+  ArtifactRec,
+  DeployEnvironment,
+  EnvProtection,
+  EnvSettings,
+} from '../deployments'
 import type { z } from 'zod'
 import type { ViewRec, ViewScope } from '../saved-views'
 import type { ProposalEditBody } from '../policy-proposals'
@@ -635,9 +641,58 @@ export interface DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    body: { workflow: string; branch?: string },
+    body: {
+      workflow: string
+      branch?: string
+      /** Planned from the workflow file at the branch's head; without one the last run is copied. */
+      plan?: Planned | null
+      inputs?: Record<string, string>
+    },
     dry: Dry,
   ) => Promise<Out<typeof S.PipelineRun>>
+  /** Who approves jobs for each environment, and from which branches. */
+  environments: (owner: string, name: string, p: Viewer) => Promise<EnvSettings>
+  setEnvironment: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    environment: DeployEnvironment,
+    body: EnvProtection,
+    dry: Dry,
+  ) => Promise<EnvSettings>
+  /** A reviewer approves or rejects a job waiting for its environment. */
+  decidePipelineJob: (
+    owner: string,
+    name: string,
+    n: number,
+    job: number,
+    p: Viewer,
+    state: 'approved' | 'rejected',
+    comment: string | null,
+    dry: Dry,
+  ) => Promise<Out<typeof S.PipelineRun>>
+  /** For the runner holding a job: the environment whose values it may read. */
+  pipelineJobEnvironment: (
+    owner: string,
+    name: string,
+    n: number,
+    job: number,
+    p: Viewer,
+  ) => Promise<{ environment: DeployEnvironment }>
+  addPipelineArtifact: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    rec: ArtifactRec,
+  ) => Promise<void>
+  pipelineArtifact: (
+    owner: string,
+    name: string,
+    n: number,
+    artifact: string,
+    p: Viewer,
+  ) => Promise<ArtifactRec>
   claimPipelineJob: (
     owner: string,
     name: string,

@@ -1,3 +1,8 @@
+import {
+  approvedToRun,
+  gateJobs,
+  readEnvSettings,
+} from '@cobaltforge/api/deployments'
 import { v } from 'convex/values'
 import { newId } from '@cobaltforge/api/ids'
 import { scopesForRunner } from '@cobaltforge/api/auth'
@@ -497,9 +502,14 @@ export const claim = mutation({
         run.version++
         await save(ctx, repo, doc, run)
       }
+      if (gateJobs(run, readEnvSettings(repo.deployEnvs))) {
+        run.version++
+        await save(ctx, repo, doc, run)
+      }
       const ji = run.jobs.findIndex(
         (j) =>
           j.status === 'queued' &&
+          approvedToRun(j) &&
           needsState(j, run.jobs) === 'ready' &&
           labelsMatch(j.runsOn ?? [], r.labels),
       )

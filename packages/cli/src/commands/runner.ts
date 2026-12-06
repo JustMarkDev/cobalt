@@ -1,5 +1,17 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve as resolvePath } from 'node:path'
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import {
+  basename,
+  dirname,
+  join,
+  relative,
+  resolve as resolvePath,
+} from 'node:path'
 import { tmpdir } from 'node:os'
 import { agentJobOf } from '@cobaltforge/api/agent-runs'
 import type { AgentJob } from '@cobaltforge/api/agent-runs'
@@ -43,6 +55,8 @@ type Job = {
   sha: string
   steps: Array<{ number: number; name: string }>
   url: string
+  inputs?: Record<string, string>
+  environment?: string | null
 }
 
 const list = (v: string | undefined) =>
@@ -385,12 +399,93 @@ async function runJob(
     temp,
     matrix: found.matrix,
   })
-  context.inputs = Object.fromEntries(
-    Object.entries(found.inputs).map(([k, v]) => [
-      k,
-      typeof v === 'string' ? interpolate(v, context) : v,
-    ]),
-  )
+  context.inputs = {
+    ...Object.fromEntries(
+      Object.entries(found.inputs).map(([k, v]) => [
+        k,
+        typeof v === 'string' ? interpolate(v, context) : v,
+      ]),
+    ),
+    ...job.inputs,
+  }
+  if (job.inputs && Object.keys(job.inputs).length) {
+    context.github.event_name = 'workflow_dispatch'
+    context.github.event = { inputs: job.inputs }
+  }
+  // A job with an environment gets its values, once approved; they never
+  // reach a report as they are.
+  let hidden: Array<string> = []
+  if (job.environment) {
+    try {
+      const got = (
+        await api.get(`/repos/${repo}/pipelines/${job.run}/jobs/${job.job}/env`)
+      ).json as { values: Record<string, string> }
+      context.secrets = got.values
+      hidden = Object.values(got.values)
+        .filter((x) => x.length >= 4)
+        .sort((a, b) => b.length - a.length)
+    } catch (e) {
+      await report({
+        step: 1,
+        status: 'failure',
+        lines: [
+          {
+            text: `Could not read the values of ${job.environment}: ${e instanceof Error ? e.message : String(e)}`,
+            level: 'error',
+          },
+        ],
+      })
+      return 'failure'
+    }
+  }
+  const scrub = (l: { text: string; level: string | null }) => {
+    let shown = l.text
+    for (const h of hidden) shown = shown.split(h).join('***')
+    return { ...l, text: shown }
+  }
+  const upload = async (a: {
+    name: string
+    paths: Array<string>
+    retentionDays?: number
+  }) => {
+    const kept = a.paths.filter((x) => existsSync(x))
+    if (!kept.length)
+      throw new Error(`No files found at ${a.paths.join(', ')}.`)
+    let bytes: Uint8Array
+    let type: string
+    let filename: string
+    if (kept.length === 1 && statSync(kept[0]).isFile()) {
+      bytes = readFileSync(kept[0])
+      type = 'application/octet-stream'
+      filename = basename(kept[0])
+    } else {
+      const out = join(temp, `${a.name.replace(/[^\w.-]+/g, '_')}.tar.gz`)
+      const rel = kept.map((x) => relative(dir, x) || '.')
+      const t = Bun.spawnSync(['tar', 'czf', out, '-C', dir, ...rel], {
+        stdout: 'pipe',
+        stderr: 'pipe',
+      })
+      if (t.exitCode !== 0)
+        throw new Error(`tar failed: ${t.stderr.toString().trim()}`)
+      bytes = readFileSync(out)
+      type = 'application/gzip'
+      filename = `${a.name}.tar.gz`
+    }
+    const r = (
+      await api.call(
+        'PUT',
+        `/repos/${repo}/pipelines/${job.run}/jobs/${job.job}/artifacts/${encodeURIComponent(a.name)}`,
+        {
+          query: {
+            filename,
+            ...(a.retentionDays ? { retention_days: a.retentionDays } : {}),
+          },
+          raw: { bytes, type },
+        },
+      )
+    ).json as { size: number; expires_at: string }
+    return `Kept ${a.name} (${r.size.toLocaleString('en')} bytes) until ${r.expires_at.slice(0, 10)}.`
+  }
   const env: Record<string, string> = {}
   for (const [k, v] of Object.entries({
     ...found.workflowEnv,
@@ -427,7 +522,8 @@ async function runJob(
         cache: workdir,
         env,
         path: [],
-        log: (l) => lines.push(l),
+        log: (l) => lines.push(scrub(l)),
+        upload,
       },
       id,
     ).catch((e: unknown) => {

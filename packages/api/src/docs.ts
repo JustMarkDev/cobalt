@@ -1337,6 +1337,88 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       body: { name: 'Open Windows bugs' },
     })
     await call('views.delete', 'DELETE', `/user/views/${view.id}`)
+    // Deploying: a workflow started by hand, a protected environment, the
+    // approval it waits for, the values its runner reads, an artifact.
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: '.github/workflows/ship.yml',
+        content: [
+          'name: Ship',
+          'on:',
+          '  workflow_dispatch:',
+          '    inputs:',
+          '      target:',
+          '        description: Which colour goes live',
+          '        type: choice',
+          '        options: [blue, green]',
+          '        required: true',
+          'jobs:',
+          '  ship:',
+          '    runs-on: deploy',
+          '    environment: production',
+          '    steps:',
+          '      - run: ./ship ${{ inputs.target }}',
+          '',
+        ].join('\n'),
+        message: 'Add the ship workflow',
+        branch: 'main',
+        base_sha: await mainTip(),
+      },
+    })
+    await call('workflows.list', 'GET', `${R}/workflows`)
+    await call('environments.update', 'PUT', `${R}/environments/production`, {
+      body: { reviewers: ['hollis'], branches: ['main'] },
+    })
+    await call('environments.list', 'GET', `${R}/environments`)
+    const ship = (
+      await call(null, 'POST', `${R}/pipelines`, {
+        body: { workflow: 'Ship', inputs: { target: 'blue' } },
+      })
+    ).json as Json
+    const shipAt = `${R}/pipelines/${ship.number as number}`
+    await call('pipelines.approve', 'POST', `${shipAt}/jobs/1/approval`, {
+      token: t.hollis,
+      body: { state: 'approved', comment: 'Blue is ready.' },
+    })
+    const deployer = (
+      await call(null, 'POST', '/runners', {
+        body: { name: 'deployer', labels: ['deploy'], repos: ['dana/gitfs'] },
+      })
+    ).json as Json
+    const dt = deployer.secret as string
+    // It takes jobs until it is given the ship job.
+    for (let i = 0; i < 20; i++) {
+      const got = (await call(null, 'POST', '/runners/claim', { token: dt }))
+        .json as Json | null
+      if (!got || got.run === ship.number) break
+      for (const st of got.steps as Array<Json>)
+        await call(null, 'POST', '/runners/report', {
+          token: dt,
+          body: {
+            repo: 'dana/gitfs',
+            run: got.run,
+            job: got.job,
+            step: st.number,
+            status: 'success',
+          },
+        })
+    }
+    await call('pipelines.env', 'GET', `${shipAt}/jobs/1/env`, { token: dt })
+    await call(
+      'pipelines.artifacts.put',
+      'PUT',
+      `${shipAt}/jobs/1/artifacts/release-notes?filename=notes.txt`,
+      {
+        token: dt,
+        bytes: new TextEncoder().encode('Blue is live.\n'),
+        headers: { 'content-type': 'text/plain' },
+      },
+    )
+    await call(
+      'pipelines.artifacts.get',
+      'GET',
+      `${shipAt}/artifacts/release-notes`,
+    )
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',
@@ -1620,7 +1702,10 @@ const pages: Array<{
     description:
       'Pipeline runs, their jobs, steps and logs; steps that wait on a person; the runners that take jobs; the triggers that start them.',
     icon: 'PlayIcon',
-    match: (id) => /^(pipelines|runners|triggers|handoffs)\./.test(id),
+    match: (id) =>
+      /^(pipelines|runners|triggers|handoffs|workflows|environments)\./.test(
+        id,
+      ),
   },
   {
     file: 'git-data',

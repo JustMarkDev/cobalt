@@ -102,6 +102,22 @@ export type Actor = {
   handle: string
 }
 
+export type Artifact = {
+  object: 'artifact'
+  name: string
+  /** The job that kept it, counted from 1 */
+  job: number
+  filename: string
+  content_type: string
+  size: number
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** When it is deleted */
+  expires_at: string
+  expired: boolean
+  download_url: string
+}
+
 export type AuditEntry = {
   object: 'audit_entry'
   /** RFC 3339 time, UTC */
@@ -716,6 +732,16 @@ export type DependencyUpdate = {
   agent: boolean
 }
 
+export type DispatchInput = {
+  name: string
+  description: string
+  type: 'string' | 'boolean' | 'number' | 'choice' | 'environment'
+  required: boolean
+  default: string | null
+  /** For a choice or an environment */
+  options: Array<string>
+}
+
 export type Download = {
   object: 'download'
   release: string
@@ -757,6 +783,17 @@ export type EnvVar = {
   /** When a value was last set */
   rotated_at: string | null
   rotated_by: string | null
+}
+
+export type EnvironmentProtection = {
+  object: 'environment'
+  name: 'development' | 'preview' | 'production'
+  /** Who can approve a job for it; empty lets jobs run at once */
+  reviewers: Array<string>
+  /** Branch patterns a job may run from; empty allows any */
+  branches: Array<string>
+  /** Whether a job gets its values: production only once it has reviewers */
+  values: boolean
 }
 
 export type ErrorCatalog = {
@@ -1649,6 +1686,10 @@ export type PipelineJob = {
   runner_id: string | null
   /** When the job goes back to the queue unless the runner reports or sends a heartbeat */
   lease_expires_at: string | null
+  /** What the run was started with by hand, as `inputs.<name>` */
+  inputs: Record<string, string>
+  /** Where the job deploys: read its values with GET …/jobs/{job}/env while it runs */
+  environment: 'development' | 'preview' | 'production' | null
 }
 
 export type PipelineLog = {
@@ -1713,6 +1754,17 @@ export type PipelineRun = {
     waiting_for_labels: Array<string> | null
     /** What its waiting step waits for */
     wait: PipelineWait | null
+    /** The job's `environment:`, when it has one */
+    environment: {
+      name: 'development' | 'preview' | 'production'
+      /** Null when the environment has no reviewers; `pending` holds the job until one answers */
+      approval: {
+        state: 'pending' | 'approved' | 'rejected'
+        by: string | null
+        at: string | null
+        comment: string | null
+      } | null
+    } | null
     steps: Array<{
       name: string
       status:
@@ -1732,6 +1784,10 @@ export type PipelineRun = {
   }> | null
   /** A trigger started it and its jobs' `runs-on` is still being read from the workflow file at `sha`; no runner takes it until then */
   runs_on_pending: boolean
+  /** The `workflow_dispatch` inputs it was started with by hand */
+  inputs: Record<string, string> | null
+  /** Files its jobs kept; each is deleted when it expires */
+  artifacts: Array<Artifact>
   /** What to look at first */
   annotations: Array<{
     level: 'error' | 'warn'
@@ -3049,6 +3105,16 @@ export type WorkItem = {
   updated_at: string
 }
 
+export type Workflow = {
+  object: 'workflow'
+  name: string
+  file: string
+  /** Present when it can be started by hand (`on: workflow_dispatch`), with its inputs */
+  dispatch: {
+    inputs: Array<DispatchInput>
+  } | null
+}
+
 // ----- Operations
 export interface Operations {
   /** Remove an access rule (`DELETE /repos/{owner}/{repo}/access-rules/{rule}`) */
@@ -3875,6 +3941,32 @@ export interface Operations {
       check_only?: 'true' | 'false'
     }
     output: EnvValues
+  }
+  /** Where pipeline jobs deploy (`GET /repos/{owner}/{repo}/environments`) */
+  'environments.list': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: {
+      object: 'list'
+      data: Array<EnvironmentProtection>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Protect an environment (`PUT /repos/{owner}/{repo}/environments/{environment}`) */
+  'environments.update': {
+    input: {
+      owner: string
+      repo: string
+      environment: 'development' | 'preview' | 'production'
+      body: {
+        reviewers: Array<string>
+        branches?: Array<string>
+      }
+    }
+    output: EnvironmentProtection
   }
   /** The event log, oldest first (`GET /events`) */
   'events.list': {
@@ -5070,6 +5162,45 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Approve or reject a job for its environment (`POST /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/approval`) */
+  'pipelines.approve': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      job: number
+      body: {
+        state: 'approved' | 'rejected'
+        comment?: string
+      }
+    }
+    output: PipelineRun
+  }
+  /** Download an artifact (`GET /repos/{owner}/{repo}/pipelines/{run}/artifacts/{name}`) */
+  'pipelines.artifacts.get': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      name: string
+    }
+    output: Response
+  }
+  /** Keep a file from a job, as its runner (`PUT /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/artifacts/{name}`) */
+  'pipelines.artifacts.put': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      job: number
+      name: string
+      filename?: string
+      retention_days?: number
+      body: BodyInit
+      contentType?: string
+    }
+    output: Artifact
+  }
   /** Cancel a run (`POST /repos/{owner}/{repo}/pipelines/{run}/cancel`) */
   'pipelines.cancel': {
     input: {
@@ -5090,6 +5221,16 @@ export interface Operations {
       }
     }
     output: PipelineJob
+  }
+  /** A running job's environment values, for its runner (`GET /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/env`) */
+  'pipelines.env': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      job: number
+    }
+    output: EnvValues
   }
   /** One pipeline run, with its jobs and steps (`GET /repos/{owner}/{repo}/pipelines/{run}`) */
   'pipelines.get': {
@@ -5191,6 +5332,8 @@ export interface Operations {
       body: {
         workflow: string
         branch?: string
+        /** `workflow_dispatch` inputs, by name */
+        inputs?: Record<string, string | number | boolean>
       }
     }
     output: PipelineRun
@@ -6918,6 +7061,20 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** The workflows of a repository (`GET /repos/{owner}/{repo}/workflows`) */
+  'workflows.list': {
+    input: {
+      owner: string
+      repo: string
+      ref?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Workflow>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
 }
 
 /** The facts about each operation that the client needs at run time. */
@@ -7680,6 +7837,28 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: true,
     safety: 'read',
+  },
+  'environments.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/environments',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'environments.update': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/environments/{environment}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'events.list': {
     method: 'GET',
@@ -8661,6 +8840,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'pipelines.approve': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/approval',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'pipelines.artifacts.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/artifacts/{name}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: false,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'pipelines.artifacts.put': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/artifacts/{name}',
+    query: ['filename', 'retention_days'],
+    body: false,
+    rawBody: true,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'pipelines.cancel': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/pipelines/{run}/cancel',
@@ -8682,6 +8894,17 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: false,
     safety: 'write',
+  },
+  'pipelines.env': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/env',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: true,
+    safety: 'read',
   },
   'pipelines.get': {
     method: 'GET',
@@ -10177,6 +10400,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'workflows.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/workflows',
+    query: ['ref'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
 } as const
 
 export interface Client extends Core {
@@ -10495,6 +10729,16 @@ export interface Client extends Core {
       input: Operations['env.values']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['env.values']['output']>
+  }
+  environments: {
+    list: (
+      input: Operations['environments.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['environments.list']['output']>
+    update: (
+      input: Operations['environments.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['environments.update']['output']>
   }
   events: {
     list: (
@@ -10905,6 +11149,10 @@ export interface Client extends Core {
     ) => Promise<Operations['people.list']['output']>
   }
   pipelines: {
+    approve: (
+      input: Operations['pipelines.approve']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['pipelines.approve']['output']>
     cancel: (
       input: Operations['pipelines.cancel']['input'],
       options?: RequestOptions,
@@ -10913,6 +11161,10 @@ export interface Client extends Core {
       input: Operations['pipelines.claim']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['pipelines.claim']['output']>
+    env: (
+      input: Operations['pipelines.env']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['pipelines.env']['output']>
     get: (
       input: Operations['pipelines.get']['input'],
       options?: RequestOptions,
@@ -10945,6 +11197,16 @@ export interface Client extends Core {
       input: Operations['pipelines.wait']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['pipelines.wait']['output']>
+    artifacts: {
+      get: (
+        input: Operations['pipelines.artifacts.get']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['pipelines.artifacts.get']['output']>
+      put: (
+        input: Operations['pipelines.artifacts.put']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['pipelines.artifacts.put']['output']>
+    }
   }
   policy: {
     add_exception: (
@@ -11535,6 +11797,12 @@ export interface Client extends Core {
       input?: Operations['work.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['work.list']['output']>
+  }
+  workflows: {
+    list: (
+      input: Operations['workflows.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['workflows.list']['output']>
   }
 }
 

@@ -11,7 +11,6 @@ import {
   MagnifyingGlassIcon,
   MinusCircleIcon,
   PauseCircleIcon,
-  PlayIcon,
   StopIcon,
   WarningIcon,
   XCircleIcon,
@@ -20,6 +19,7 @@ import { cn } from 'cn'
 import { Chip, EmptyState, Panel, Seg } from './bits'
 import { slugOf } from './repo-shell'
 import { HandOff } from './hand-off'
+import { RunDeploy, RunWorkflow } from './pipeline-deploy'
 import type { Repo } from '~/lib/model/data'
 import type {
   Job,
@@ -31,7 +31,6 @@ import type {
   StepStatus,
 } from '~/lib/model/pipelines'
 import { Button } from '~/components/ui/button'
-import { Select, SelectItem } from '~/components/ui/select'
 import { failureOf } from '~/lib/model/pipelines'
 import { opQuery, useOp, useWrite } from '~/lib/forge'
 import { toRun, toRunDetail } from '~/lib/pipeline'
@@ -106,11 +105,7 @@ function RunList({ repo }: { repo: Repo }) {
     repo: repo.name,
     limit: 100,
   }).data.map(toRun)
-  const write = useWrite()
-  const navigate = useNavigate()
-  const [error, setError] = React.useState('')
   const [filter, setFilter] = React.useState<Filter>('all')
-  const [workflow, setWorkflow] = React.useState(list[0]?.workflow ?? '')
   const shown = list.filter(
     (r) =>
       filter === 'all' ||
@@ -121,25 +116,14 @@ function RunList({ repo }: { repo: Repo }) {
     return (
       <EmptyState title="No pipelines yet">
         Add a workflow file under{' '}
-        <code className="font-mono text-xs">.source/workflows/</code> to run
+        <code className="font-mono text-xs">.github/workflows/</code> to run
         something on every push or change. Its runs, with the full log of each
         step, appear here.
+        <span className="mt-4 flex justify-center">
+          <RunWorkflow repo={repo} />
+        </span>
       </EmptyState>
     )
-  const workflows = [...new Set(list.map((r) => r.workflow))]
-  const start = (name: string) =>
-    void write('pipelines.start', {
-      owner: repo.owner,
-      repo: repo.name,
-      body: { workflow: name },
-    }).then((r) => {
-      if (r.error) return setError(r.error.message)
-      void navigate({
-        to: '/$handle/$repo/$tab',
-        params: { handle: repo.owner, repo: repo.name, tab: 'pipelines' },
-        search: { n: r.data.number },
-      })
-    })
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -152,27 +136,8 @@ function RunList({ repo }: { repo: Repo }) {
             ['failure', 'Failed'],
           ]}
         />
-        <div className="flex items-center gap-2">
-          <Select
-            value={workflow}
-            onValueChange={(v) => setWorkflow(String(v))}
-          >
-            {workflows.map((w) => (
-              <SelectItem key={w} value={w}>
-                {w}
-              </SelectItem>
-            ))}
-          </Select>
-          <Button
-            onClick={() => start(workflow)}
-            title={`Run ${workflow} on the default branch`}
-          >
-            <PlayIcon className="size-4" />
-            Run workflow
-          </Button>
-        </div>
+        <RunWorkflow repo={repo} />
       </div>
-      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
       <Panel className="divide-y overflow-hidden">
         {shown.length === 0 && (
           <div className="p-8 text-center text-sm text-muted-foreground">
@@ -330,11 +295,14 @@ function RunLoader({ repo, n }: { repo: Repo; n: number }) {
     queries: steps.map((s) => opQuery('pipelines.log', { ...at, ...s })),
   }).map((q) => q.data)
   return (
-    <RunView
-      key={`${api.number}.${api.version}`}
-      repo={repo}
-      detail={toRunDetail(api, logs)}
-    />
+    <>
+      <RunDeploy repo={repo} run={api} />
+      <RunView
+        key={`${api.number}.${api.version}`}
+        repo={repo}
+        detail={toRunDetail(api, logs)}
+      />
+    </>
   )
 }
 
@@ -547,10 +515,12 @@ function RunView({ repo, detail }: { repo: Repo; detail: RunDetail }) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{j.name}</span>
                 <span className="block text-xs font-normal text-muted-foreground">
-                  {j.status === 'queued' && j.waitingFor
-                    ? `Waiting for a runner with: ${j.waitingFor.join(', ')}`
-                    : j.runner ||
-                      (j.status === 'queued' ? 'Queued for a runner' : '')}
+                  {j.status === 'queued' && j.approval
+                    ? `Waiting for approval for ${j.approval}`
+                    : j.status === 'queued' && j.waitingFor
+                      ? `Waiting for a runner with: ${j.waitingFor.join(', ')}`
+                      : j.runner ||
+                        (j.status === 'queued' ? 'Queued for a runner' : '')}
                 </span>
                 {j.runsOn.length > 0 && (
                   <span className="block truncate font-mono text-[11px] font-normal text-muted-foreground">

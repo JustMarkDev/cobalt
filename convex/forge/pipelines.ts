@@ -13,9 +13,15 @@ import {
 } from '@cobaltforge/api/lifecycles'
 import type { PipelineWait } from '@cobaltforge/api/lifecycles'
 import { LEASE_MS } from '@cobaltforge/api/runners'
+import {
+  approvedToRun,
+  gateJobs,
+  readEnvSettings,
+} from '@cobaltforge/api/deployments'
 import type { RunnerLike } from '@cobaltforge/api/runners'
 import type { PipelineRunRec } from '@cobaltforge/api/domain/records'
 import type { Planned } from '@cobaltforge/api/actions'
+import { runOf as planRun } from '@cobaltforge/api/actions'
 import { v } from 'convex/values'
 import { applyRunsOn } from '@cobaltforge/api/runs-on'
 import {
@@ -86,6 +92,8 @@ export async function insertRun(
   repo: Doc<'repos'>,
   r: PipelineRun,
 ) {
+  // A job for a protected environment waits for its reviewer from the start.
+  gateJobs(r, readEnvSettings(repo.deployEnvs))
   const id = await ctx.db.insert('pipelineRuns', {
     repoId: repo._id,
     publicId: r.id,
@@ -470,12 +478,29 @@ export const start = mutation({
     branch: v.optional(v.string()),
     sha: v.optional(v.string()),
     runsOn: runsOnArg,
+    /** JSON of the run planned from the workflow file at `sha`. */
+    plan: v.optional(v.string()),
+    inputs: v.optional(v.record(v.string(), v.string())),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    if (a.plan) {
+      const c = await counters(ctx, repo)
+      const r = planRun(JSON.parse(a.plan) as Planned, {
+        number: (c.pipelineNumber ?? 0) + 1,
+        actor: p.handle,
+        at: Date.now(),
+      })
+      if (a.inputs) r.inputs = a.inputs
+      if (!a.dry) await insertRun(ctx, repo, r)
+      return finish(
+        a.dry,
+        present(repo, r, true, undefined, await runnersOf(ctx, repo.owner)),
+      )
+    }
     const r = await startWorkflow(ctx, repo, a.workflow, p.handle, a)
     return finish(
       a.dry,
@@ -566,8 +591,12 @@ export const claim = mutation({
     for (const doc of candidates) {
       const r = await load(ctx, doc)
       if (r.runsOnPending) continue
+      if (gateJobs(r, readEnvSettings(repo.deployEnvs))) {
+        r.version++
+        await save(ctx, repo, doc, r)
+      }
       const ji = r.jobs.findIndex(
-        (j) => j.status === 'queued' && !j.runsOn?.length,
+        (j) => j.status === 'queued' && !j.runsOn?.length && approvedToRun(j),
       )
       if (ji < 0) continue
       const j = r.jobs[ji]
