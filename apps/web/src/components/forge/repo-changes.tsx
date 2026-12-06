@@ -1,6 +1,10 @@
 import * as React from 'react'
 import { shownHandle } from '~/lib/shown-handle'
-import { useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MultiFileDiff } from '@pierre/diffs/react'
 import { FileTree, useFileTree } from '@pierre/trees/react'
@@ -636,6 +640,22 @@ function ChangeDetail({
   const parentWaiting = Boolean(change.stack && change.stack.index > 1)
 
   const landability = useOpMaybe('changes.landability', at)
+  // Landability reads git, so it comes from the API, not live. The change
+  // itself is live: when its head, reviews or checks move, read it again.
+  const client = useQueryClient()
+  const moved = JSON.stringify([
+    api.head.sha,
+    api.state,
+    api.reviewers.map((r) => [r.actor.handle, r.state, r.carries_to_head]),
+    (api.check_runs ?? []).map((k) => [k.key, k.state, k.tree]),
+  ])
+  React.useEffect(() => {
+    void client.invalidateQueries({
+      queryKey: ['cb', 'changes.landability', at],
+    })
+    // `at` is rebuilt each render; the number and repository are in `moved`'s change.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [moved, client])
   const items: Array<StatusItem> = [
     ...(landability
       ? statusRows(

@@ -202,8 +202,9 @@ const apiQuery = <TId extends OperationId>(
   queryOptions({
     queryKey: ['cb', id, input] as const,
     queryFn: () => op(id, input),
-    // Not live: checks and reviews arrive from elsewhere while it is open.
-    ...(id === 'changes.landability' ? { refetchInterval: 10_000 } : {}),
+    // Not live: the change page reads it again when the change moves; this
+    // catches what moves elsewhere (the policy, a parent in a stack).
+    ...(id === 'changes.landability' ? { refetchInterval: 60_000 } : {}),
     staleTime: STALE,
   })
 
