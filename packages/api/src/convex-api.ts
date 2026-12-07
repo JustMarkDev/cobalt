@@ -233,7 +233,7 @@ export function createConvexApi(o: ConvexApiOptions) {
         blobs,
         lfs: lfsStore,
         onError: (e) => console.error('[store-worker]', e),
-      }).start()
+      }).start(60_000)
     }
     providers.start()
     await feed.start()

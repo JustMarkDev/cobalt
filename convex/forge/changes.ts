@@ -2760,6 +2760,7 @@ export const importChecks = mutation({
     repo: v.string(),
     host: v.string(),
     number: v.number(),
+    digest: v.optional(v.string()),
     checks: v.array(
       v.object({
         id: v.string(),
@@ -2780,12 +2781,27 @@ export const importChecks = mutation({
     await system(ctx)
     const repo = await repoByKey(ctx, a.repo)
     if (!repo) fail('not_found', `No repository ${a.repo}.`)
+    const remote = await ctx.db
+      .query('remoteItems')
+      .withIndex('by_repoId_and_kind_and_key', (q) =>
+        q.eq('repoId', repo._id).eq('kind', 'pull').eq('key', String(a.number)),
+      )
+      .unique()
+    if (remote && a.digest && remote.checksDigest === a.digest)
+      return out('unchanged')
     const doc = await findChange(ctx, repo, String(a.number))
     if (!doc) return out('missing')
     const l = await hydrate(ctx, doc)
     const c = l.rec
     if (!c.mirrors.some((m) => m.host === a.host && m.origin === 'there'))
       return out('taken')
+    const remember = async (digest: string) => {
+      if (!remote) return
+      await ctx.db.patch('remoteItems', remote._id, {
+        checksDigest: digest,
+        checksAt: Date.now(),
+      })
+    }
     const prefix = `chk_${a.host}_`
     const head = c.patchSets[c.patchSets.length - 1]
     const theirs = a.checks.slice(0, 200).map((x) => ({
@@ -2802,6 +2818,7 @@ export const importChecks = mutation({
     const before = JSON.stringify(
       c.checks.filter((x) => x.id.startsWith(prefix)),
     )
+    if (a.digest) await remember(a.digest)
     if (before === JSON.stringify(theirs)) return out('unchanged')
     c.checks = [...mine, ...theirs]
     c.version++

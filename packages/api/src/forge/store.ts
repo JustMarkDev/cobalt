@@ -63,6 +63,7 @@ export type RemoteRec = {
   lastSync: number | null
   etags: Record<string, string>
   importedAt: number | null
+  itemsDue?: number
   at: number
 }
 
@@ -158,6 +159,8 @@ export type ItemRec = {
   flags: { draft: boolean; prerelease: boolean } | null
   hasPatch: boolean
   comments: number
+  checksDigest?: string | null
+  checksAt?: number | null
   removed: { at: number; by: (ActorRec & { id: string }) | null } | null
 }
 
@@ -295,6 +298,11 @@ export interface ProviderStore {
   setItemsDue: (repo: string, at: number | null) => Promise<void>
   putItem: (repo: string, item: ItemWrite) => Promise<string | null>
   itemsOf: (
+    repo: string,
+    kind: ItemKind,
+    max: number,
+  ) => Promise<Array<ItemRec>>
+  itemsOpen: (
     repo: string,
     kind: ItemKind,
     max: number,
@@ -639,6 +647,18 @@ export class MemoryProviderStore implements ProviderStore {
     return [...this.itemRecs.values()]
       .filter(
         (i) => i.repo.toLowerCase() === repo.toLowerCase() && i.kind === kind,
+      )
+      .sort((a, b) => b.updated - a.updated)
+      .slice(0, max)
+      .map((i) => this.present(i))
+  }
+  async itemsOpen(repo: string, kind: ItemKind, max: number) {
+    return [...this.itemRecs.values()]
+      .filter(
+        (i) =>
+          i.repo.toLowerCase() === repo.toLowerCase() &&
+          i.kind === kind &&
+          (i.state === 'open' || i.state === 'draft'),
       )
       .sort((a, b) => b.updated - a.updated)
       .slice(0, max)
