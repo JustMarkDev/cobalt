@@ -117,6 +117,8 @@ export class ConvexProviderStore implements ProviderStore {
     this.m<string | null>('putItem', { repo, item })
   itemsOf = (repo: string, kind: ItemKind, max: number) =>
     this.q<Array<ItemRec>>('itemsOf', { repo, kind, max })
+  itemsOpen = (repo: string, kind: ItemKind, max: number) =>
+    this.q<Array<ItemRec>>('openItems', { repo, kind, max })
   item = (repo: string, kind: ItemKind, key: string) =>
     this.q<ItemRec | null>('item', { repo, kind, key })
   markRemoved = async (

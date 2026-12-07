@@ -779,7 +779,13 @@ export const upsertActor = mutation({
       )
       .unique()
     if (had) {
-      await ctx.db.patch('externalActors', had._id, { ...a, updated: now })
+      if (
+        had.login !== a.login ||
+        had.name !== a.name ||
+        had.avatar !== a.avatar ||
+        had.deleted !== a.deleted
+      )
+        await ctx.db.patch('externalActors', had._id, { ...a, updated: now })
       return out(had._id)
     }
     return out(await ctx.db.insert('externalActors', { ...a, updated: now }))
@@ -858,14 +864,6 @@ async function actorOf(ctx: QueryCtx, id: Id<'externalActors'> | null) {
 }
 
 async function itemOut(ctx: QueryCtx, repo: string, i: Doc<'remoteItems'>) {
-  const comments = await ctx.db
-    .query('remoteComments')
-    .withIndex('by_itemId_and_externalId', (q) => q.eq('itemId', i._id))
-    .take(1000)
-  const patch = await ctx.db
-    .query('remotePatches')
-    .withIndex('by_itemId', (q) => q.eq('itemId', i._id))
-    .first()
   return {
     id: i._id as string,
     repo,
@@ -884,8 +882,10 @@ async function itemOut(ctx: QueryCtx, repo: string, i: Doc<'remoteItems'>) {
     merged: i.merged,
     head: i.head ?? null,
     flags: i.flags ?? null,
-    hasPatch: Boolean(patch),
-    comments: comments.filter((c) => c.removed === null).length,
+    hasPatch: i.hasPatch,
+    comments: i.comments,
+    checksDigest: i.checksDigest ?? null,
+    checksAt: i.checksAt ?? null,
     removed: i.removed
       ? { at: i.removed.at, by: await actorOf(ctx, i.removed.byId) }
       : null,
@@ -1027,6 +1027,32 @@ export const itemsOf = query({
   },
 })
 
+export const openItems = query({
+  args: { repo: v.string(), kind: itemKind, max: v.number() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, a.repo)
+    if (!repo) return out([])
+    const max = Math.min(a.max, 200)
+    const rows: Array<Doc<'remoteItems'>> = []
+    for (const state of ['open', 'draft'] as const) {
+      if (rows.length >= max) break
+      rows.push(
+        ...(await ctx.db
+          .query('remoteItems')
+          .withIndex('by_repoId_and_kind_and_state_and_updated', (q) =>
+            q.eq('repoId', repo._id).eq('kind', a.kind).eq('state', state),
+          )
+          .order('desc')
+          .take(max - rows.length)),
+      )
+    }
+    const full = `${repo.owner}/${repo.name}`
+    return out(await Promise.all(rows.map((i) => itemOut(ctx, full, i))))
+  },
+})
+
 export const item = query({
   args: { repo: v.string(), kind: itemKind, key: v.string() },
   returns: v.string(),
@@ -1092,7 +1118,8 @@ export const putComments = mutation({
   handler: async (ctx, a) => {
     await system(ctx)
     const itemId = ctx.db.normalizeId('remoteItems', a.itemId)
-    if (!itemId || !(await ctx.db.get('remoteItems', itemId))) return out(null)
+    const it = itemId && (await ctx.db.get('remoteItems', itemId))
+    if (!itemId || !it) return out(null)
     const had = await ctx.db
       .query('remoteComments')
       .withIndex('by_itemId_and_externalId', (q) => q.eq('itemId', itemId))
@@ -1119,6 +1146,9 @@ export const putComments = mutation({
     for (const gone of byId.values())
       if (gone.removed === null)
         await ctx.db.patch('remoteComments', gone._id, { removed: a.now })
+    const live = Math.min(a.comments.length, 1000)
+    if (it.comments !== live)
+      await ctx.db.patch('remoteItems', it._id, { comments: live })
     return out(null)
   },
 })

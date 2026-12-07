@@ -55,6 +55,20 @@ export const githubLinksToRemoteRepos = migrations.define({
   },
 })
 
+export const remoteItemCommentCounts = migrations.define({
+  table: 'remoteItems',
+  migrateOne: async (ctx, i) => {
+    const comments = await ctx.db
+      .query('remoteComments')
+      .withIndex('by_itemId_and_externalId', (q) => q.eq('itemId', i._id))
+      .take(1000)
+    const live = comments.filter((c) => c.removed === null).length
+    if (live !== i.comments)
+      await ctx.db.patch('remoteItems', i._id, { comments: live })
+  },
+})
+
 export const all = migrations.runner([
   internal.migrations.githubLinksToRemoteRepos,
+  internal.migrations.remoteItemCommentCounts,
 ])

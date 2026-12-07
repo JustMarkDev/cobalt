@@ -34,6 +34,8 @@ const BACKOFF_MS = 15 * 60_000
  * 304, which the providers do not count against the rate limit.
  */
 export const ITEMS_EVERY_MS = 30 * 60_000
+/** CI sends a delivery per check, so reading the lists again waits for a batch. */
+const CHECKS_BATCH_MS = 2 * 60_000
 /** While the first git sync runs, how soon to look again whether it settled. */
 const SETTLE_RETRY_MS = 60_000
 /**
@@ -43,6 +45,14 @@ const SETTLE_RETRY_MS = 60_000
 const FORMAT = '2'
 
 const iso = (t: number) => new Date(t).toISOString()
+
+export function checksDigest(sha: string, checks: Array<RemoteCheck>) {
+  const parts = checks
+    .map((c) => `${c.id}:${c.state}:${c.updated}`)
+    .sort()
+    .join('|')
+  return `${sha}:${parts}`.slice(0, 2048)
+}
 
 export function presentActor(a: (ActorRec & { id: string }) | null) {
   if (!a) return null
@@ -207,6 +217,7 @@ export type Materialize = (
         kind: 'checks'
         host: ProviderId
         number: number
+        digest: string
         checks: Array<RemoteCheck>
       }
     | {
@@ -883,20 +894,24 @@ export class RemoteItems {
 
   private async checks(r: RemoteRec, forge: ForgeProvider, auth: ProviderAuth) {
     if (!forge.checksOf || !this.materialize) return
-    const open = (await this.store.itemsOf(r.repo, 'pull', 200)).filter(
-      (p) => (p.state === 'open' || p.state === 'draft') && p.head,
+    const open = (await this.store.itemsOpen(r.repo, 'pull', 200)).filter((p) =>
+      Boolean(p.head),
     )
     for (const p of open.slice(0, 50)) {
+      const sha = p.head!.sha
       const checks = await forge
-        .checksOf(auth, r.fullName, p.head!.sha)
+        .checksOf(auth, r.fullName, sha)
         .catch(() => null)
-      if (checks)
-        await this.materialize(r.repo, {
-          kind: 'checks',
-          host: r.provider,
-          number: p.number,
-          checks,
-        })
+      if (!checks) continue
+      const digest = checksDigest(sha, checks)
+      if (p.checksDigest === digest) continue
+      await this.materialize(r.repo, {
+        kind: 'checks',
+        host: r.provider,
+        number: p.number,
+        digest,
+        checks,
+      })
     }
   }
 
@@ -930,7 +945,14 @@ export class RemoteItems {
     }
     if (ev.action === 'deleted')
       await this.store.patchRemote(r.id, { importedAt: null })
-    await this.store.setItemsDue(r.repo, this.sync.now())
+    const now = this.sync.now()
+    if (ev.kind === 'checks') {
+      const due = r.itemsDue
+      if (due !== undefined && due <= now + CHECKS_BATCH_MS) return
+      await this.store.setItemsDue(r.repo, now + CHECKS_BATCH_MS)
+      return
+    }
+    await this.store.setItemsDue(r.repo, now)
   }
 }
 

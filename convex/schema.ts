@@ -807,6 +807,8 @@ export default defineSchema({
     ),
     hasPatch: v.boolean(),
     comments: v.number(),
+    checksDigest: v.optional(v.string()),
+    checksAt: v.optional(v.number()),
     removed: v.union(
       v.null(),
       v.object({
@@ -816,7 +818,13 @@ export default defineSchema({
     ),
   })
     .index('by_repoId_and_kind_and_key', ['repoId', 'kind', 'key'])
-    .index('by_repoId_and_kind_and_updated', ['repoId', 'kind', 'updated']),
+    .index('by_repoId_and_kind_and_updated', ['repoId', 'kind', 'updated'])
+    .index('by_repoId_and_kind_and_state_and_updated', [
+      'repoId',
+      'kind',
+      'state',
+      'updated',
+    ]),
 
   remoteComments: defineTable({
     itemId: v.id('remoteItems'),
