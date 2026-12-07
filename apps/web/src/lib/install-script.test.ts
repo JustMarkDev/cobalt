@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { CLI_RELEASES, installPs1, installSh } from './install-script'
+import { installPs1, installSh } from './install-script'
 
 describe('install script', () => {
   test.skipIf(process.platform === 'win32')(
@@ -15,7 +15,7 @@ describe('install script', () => {
       const p = Bun.spawnSync(['sh', '-n', file])
       expect(p.exitCode).toBe(0)
       expect(readFileSync(file, 'utf8')).toContain(
-        `${CLI_RELEASES}/latest/download`,
+        'https://github.com/JustMarkDev/cobalt/releases/latest/download',
       )
       expect(installPs1('https://cobaltforge.dev')).toContain(
         'cb-windows-x64.exe',

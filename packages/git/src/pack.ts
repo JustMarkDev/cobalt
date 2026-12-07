@@ -406,25 +406,3 @@ export class PackScanner {
     return rest
   }
 }
-
-/**
- * Read a whole request body through a scanner, passing every byte on. Stops
- * early, with the finding, as soon as the push is known to be over a limit.
- */
-export async function scanBody(
-  body: ReadableStream<Uint8Array>,
-  scanner: PackScanner,
-): Promise<PackFinding | null> {
-  const reader = body.getReader()
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      const f = await scanner.push(value)
-      if (f) return f
-    }
-  } finally {
-    reader.releaseLock()
-  }
-  return scanner.end()
-}

@@ -10,7 +10,6 @@ for React state, rendering or UI. Components stay plain React.
 errors.ts              tagged errors: NotFound, BackendUnavailable, InvalidInput, Refused
 services/              one file per dependency (`forge.ts`: the API, as the signed-in person)
 runtime.ts             wires every service's Live layer; `runServer` boundary
-client.ts              `settleWithin`: cap a promise, never throw
 ```
 
 ## Add a service
@@ -67,7 +66,6 @@ operation (`packages/api/README.md`) and then call it.
 - Test a program by providing a different layer
   (`Effect.provide(Layer.succeed(Thing)(Thing.of({...})))`). See
   `effect.test.ts`.
-- Do not import `effect` into route components. If a loader needs a timeout,
-  use `settleWithin`.
+- Do not import `effect` into route components.
 - Do not use Effect inside `convex/`. Convex functions have their own
   validators and transactions.

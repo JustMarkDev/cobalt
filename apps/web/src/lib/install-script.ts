@@ -5,15 +5,6 @@
 /** Where the CLI releases are published. */
 export const CLI_RELEASES = 'https://github.com/JustMarkDev/cobalt/releases'
 
-/** The binaries a release carries, by `uname -s`/`uname -m` as the script sees them. */
-export const CLI_TARGETS = [
-  'darwin-arm64',
-  'darwin-x64',
-  'linux-arm64',
-  'linux-x64',
-  'windows-x64',
-] as const
-
 export const installCommand = (origin: string) =>
   `curl -fsSL ${origin}/install.sh | sh`
 

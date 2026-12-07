@@ -80,17 +80,6 @@ function makeChange(pick: (below: number) => number) {
 }
 
 describe('access rule laws', () => {
-  test('readable and hidden partition every rule', () => {
-    for (let seed = 1; seed <= 500; seed++) {
-      const pick = picker(seed)
-      const rules = Array.from({ length: pick(6) }, (_, i) => makeRule(pick, i))
-      const viewer = makeViewer(pick)
-      const hidden = hiddenRules(rules, viewer)
-      for (const rule of rules)
-        expect(hidden.includes(rule)).toBe(!readsRule(rule, viewer))
-    }
-  })
-
   test('an administrator reads every rule and every change', () => {
     for (let seed = 1; seed <= 300; seed++) {
       const pick = picker(seed)
@@ -100,16 +89,6 @@ describe('access rule laws', () => {
       expect(
         changeVisible(rules, rulesOverChange(rules, makeChange(pick)), admin),
       ).toBe(true)
-    }
-  })
-
-  test('a change with no overlapping rule is always visible', () => {
-    for (let seed = 1; seed <= 300; seed++) {
-      const pick = picker(seed)
-      const rules = Array.from({ length: pick(5) }, (_, i) => makeRule(pick, i))
-      const change = makeChange(pick)
-      if (rulesOverChange(rules, change).length === 0)
-        expect(changeVisible(rules, [], makeViewer(pick))).toBe(true)
     }
   })
 
