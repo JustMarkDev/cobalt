@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'bun:test'
 import { Effect } from 'effect'
 import { z } from 'zod'
@@ -299,7 +300,7 @@ describe('shape', () => {
   })
 
   test('every error code used in the source is in the catalog', () => {
-    const dir = new URL('.', import.meta.url).pathname
+    const dir = fileURLToPath(new URL('.', import.meta.url))
     const files = [
       ...readdirSync(dir)
         .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))

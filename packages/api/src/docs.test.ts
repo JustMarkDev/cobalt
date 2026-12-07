@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'bun:test'
 import { allScopes } from './auth'
 import { captureExamples, exampleless, generateReference } from './docs'
@@ -9,8 +10,9 @@ import { sampleTokens } from './sample'
 import { harness } from './testing'
 import { allOperations } from './index'
 
-const root = new URL('../../../apps/web/content/docs/', import.meta.url)
-  .pathname
+const root = fileURLToPath(
+  new URL('../../../apps/web/content/docs/', import.meta.url),
+)
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
 
 function mdxFiles(dir: string): Array<string> {
@@ -25,7 +27,7 @@ function mdxFiles(dir: string): Array<string> {
 }
 
 function allEventTypes(): Array<string> {
-  const dir = new URL('.', import.meta.url).pathname
+  const dir = fileURLToPath(new URL('.', import.meta.url))
   const sources = [
     ...readdirSync(dir + 'domain').map((f) => `domain/${f}`),
     'webhooks.ts',

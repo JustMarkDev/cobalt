@@ -1,21 +1,25 @@
 import { describe, expect, test } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 import { convexTest } from 'convex-test'
 import { api, internal } from '../../../convex/_generated/api'
 import schema from '../../../convex/schema'
 
 process.env.API_JWT_ISSUER = 'https://convex.test'
 
-const dir = new URL('../../../convex/', import.meta.url).pathname
+const dir = fileURLToPath(new URL('../../../convex/', import.meta.url))
 const modules: Record<string, () => Promise<never>> = {}
 for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
   if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f}`] = () => import(`${dir}${f}`) as Promise<never>
+    modules[`./${f.replaceAll('\\', '/')}`] = () =>
+      import(`${dir}${f}`) as Promise<never>
 
 function component(entry: string) {
-  const root = `${entry.slice(0, entry.lastIndexOf('/dist/'))}/dist/component/`
+  const found = entry.replaceAll('\\', '/')
+  const root = `${found.slice(0, found.lastIndexOf('/dist/'))}/dist/component/`
   const mods: Record<string, () => Promise<never>> = {}
   for (const f of new Bun.Glob('**/*.js').scanSync(root))
-    mods[`./component/${f}`] = () => import(`${root}${f}`) as Promise<never>
+    mods[`./component/${f.replaceAll('\\', '/')}`] = () =>
+      import(`${root}${f}`) as Promise<never>
   const own = require(`${root}schema.js`) as { default: never }
   return { schema: own.default, modules: mods }
 }

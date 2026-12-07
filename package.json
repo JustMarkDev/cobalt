@@ -18,6 +18,7 @@
     "format": "vp fmt .",
     "lint": "vp lint",
     "test": "bun test",
+    "test:e2e": "bun run e2e/ardia/index.ts",
     "test:convex": "CB_DOMAIN=convex bun test --timeout 60000 packages/api",
     "prepare": "vp config"
   },

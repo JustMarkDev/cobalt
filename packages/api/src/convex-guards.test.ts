@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 const guard =
   /\b(signedIn|actorOf|system|resolve|who|assertSecret|bodyOf|payer)\(/
@@ -16,7 +17,7 @@ const PUBLIC: Record<string, string> = {
 }
 
 function publicFunctions() {
-  const root = new URL('../../../convex/', import.meta.url).pathname
+  const root = fileURLToPath(new URL('../../../convex/', import.meta.url))
   const found: Array<{ id: string; body: string }> = []
   for (const file of new Bun.Glob('**/*.ts').scanSync(root)) {
     if (file.startsWith('_generated/') || file.includes('.test.')) continue
@@ -25,7 +26,10 @@ function publicFunctions() {
     starts.forEach((m, i) => {
       if (!['query', 'mutation', 'action'].includes(m[2])) return
       const end = starts[i + 1]?.index ?? src.length
-      found.push({ id: `${file}:${m[1]}`, body: src.slice(m.index, end) })
+      found.push({
+        id: `${file.replaceAll('\\', '/')}:${m[1]}`,
+        body: src.slice(m.index, end),
+      })
     })
   }
   return found
@@ -59,11 +63,12 @@ describe('an anonymous caller', () => {
     const { exportWorld } = await import('./seed-export')
     const { createSampleApi } = await import('./index')
     const { convexFactory } = await import('./convex-testing')
-    const dir = new URL('../../../convex/', import.meta.url).pathname
+    const dir = fileURLToPath(new URL('../../../convex/', import.meta.url))
     const modules: Record<string, () => Promise<never>> = {}
     for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
       if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-        modules[`./${f}`] = () => import(`${dir}${f}`) as Promise<never>
+        modules[`./${f.replaceAll('\\', '/')}`] = () =>
+          import(`${dir}${f}`) as Promise<never>
     let from: Parameters<typeof convexFactory>[0] | undefined
     createSampleApi({
       ephemeralSecrets: true,
