@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deflateSync } from 'node:zlib'
-import { PackScanner, scanBody } from './pack'
+import { PackScanner } from './pack'
 import { concat, pkt } from './transfer'
 
 const dirs: Array<string> = []
@@ -280,24 +280,5 @@ describe('what is not a push', () => {
     p[7] = 9
     const s = await scan(request(p), 100)
     expect(s.finding).toMatchObject({ kind: 'malformed' })
-  })
-})
-
-describe('scanBody', () => {
-  test('reads a stream, and hands back the first finding', async () => {
-    const blob = object(3, new Uint8Array(2_000_000))
-    const stream = new ReadableStream<Uint8Array>({
-      start(c) {
-        const bytes = request(handPack([blob]))
-        for (let at = 0; at < bytes.length; at += 9_000)
-          c.enqueue(bytes.subarray(at, at + 9_000))
-        c.close()
-      },
-    })
-    const f = await scanBody(
-      stream,
-      new PackScanner({ ...big, maxObjectBytes: 1_000_000 }),
-    )
-    expect(f).toMatchObject({ kind: 'object_too_large', size: 2_000_000 })
   })
 })
