@@ -18,7 +18,23 @@ import { DomainState } from './state'
 export abstract class DomainAccess extends DomainState {
   protected isMember(handle: string, who: string) {
     const acc = this.accounts.get(handle)
-    return !!acc && (handle === who || acc.members.has(who))
+    return !!acc && (handle === who || this.roleIn(acc, who) !== undefined)
+  }
+
+  /**
+   * Someone's role in an account, as it counts for access: an organization
+   * that requires a second factor leaves out admins and members without one.
+   */
+  protected roleIn(acc: AccountRec | undefined, who: string) {
+    const role = acc?.members.get(who)
+    if (!acc || !role) return undefined
+    if (
+      acc.requireTwoFactor &&
+      role !== 'owner' &&
+      !this.accounts.get(who)?.twoFactor
+    )
+      return undefined
+    return role
   }
 
   protected canRead(repo: RepoRec, p: Viewer) {
@@ -36,6 +52,8 @@ export abstract class DomainAccess extends DomainState {
   protected teamLevel(repo: RepoRec, handle: string): 'read' | 'write' | null {
     const keys = this.teamsOf.get(handle)
     if (!keys) return null
+    const org = this.accounts.get(repo.owner)
+    if (org?.requireTwoFactor && !this.roleIn(org, handle)) return null
     const full = `${repo.owner}/${repo.name}`
     let level: 'read' | 'write' | null = null
     for (const k of keys) {
@@ -105,7 +123,7 @@ export abstract class DomainAccess extends DomainState {
     if (!p) return null
     const owner = this.accounts.get(repo.owner)
     const role =
-      repo.owner === p.handle ? 'owner' : owner?.members.get(p.handle)
+      repo.owner === p.handle ? 'owner' : this.roleIn(owner, p.handle)
     const runner =
       !!p.runnerId && repo.owner.toLowerCase() === p.actingAs.toLowerCase()
     const teams = new Set<string>()
@@ -234,7 +252,7 @@ export abstract class DomainAccess extends DomainState {
 
   protected assertAdmin(repo: RepoRec, p: Principal) {
     const acct = this.accounts.get(repo.owner)
-    const role = repo.owner === p.handle ? 'owner' : acct?.members.get(p.handle)
+    const role = repo.owner === p.handle ? 'owner' : this.roleIn(acct, p.handle)
     if (role !== 'owner' && role !== 'admin')
       throw apiError(
         'forbidden',
@@ -345,7 +363,7 @@ export abstract class DomainAccess extends DomainState {
     const role =
       owner === p.handle
         ? 'owner'
-        : this.accounts.get(owner)?.members.get(p.handle)
+        : this.roleIn(this.accounts.get(owner), p.handle)
     return role === 'owner' || role === 'admin'
   }
 

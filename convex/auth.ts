@@ -1,4 +1,5 @@
 import { createClient } from '@convex-dev/better-auth'
+import { bumpAccess } from './lib/acl'
 import { convex } from '@convex-dev/better-auth/plugins'
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
 import type { BetterAuthPlugin } from 'better-auth'
@@ -59,6 +60,14 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
           .withIndex('by_authId', (q) => q.eq('authId', user._id))
           .unique()
         if (!account) return
+        if (
+          Boolean(user.twoFactorEnabled) !== Boolean(before.twoFactorEnabled)
+        ) {
+          await ctx.db.patch('accounts', account._id, {
+            twoFactor: Boolean(user.twoFactorEnabled),
+          })
+          await bumpAccess(ctx)
+        }
         if (Boolean(user.twoFactorEnabled) !== Boolean(before.twoFactorEnabled))
           await logByAuthId(
             ctx,

@@ -56,6 +56,10 @@ export type AccountRec = {
   blocked?: Map<string, { by: string; at: number }>
   /** Every profile.md written, oldest first. */
   profile?: Array<{ version: number; source: string; by: string; at: number }>
+  /** A person signs in with a second factor. */
+  twoFactor?: boolean
+  /** An organization lets only members with a second factor in (owners always). */
+  requireTwoFactor?: boolean
 }
 
 export type InviteRec = {
@@ -385,6 +389,8 @@ export type RepoRec = {
   collaborators: Set<string>
   maintainers: Set<string>
   maintainerGrants: Set<string>
+  /** People invited to write here, until they accept. */
+  invites?: Array<RepoInviteRec>
   changes: Map<number, ChangeRec>
   issues: Map<number, IssueRec>
   releases?: Array<ReleaseRec>
@@ -554,6 +560,7 @@ export type ReleaseRec = {
 
 export type { PipelineStatus } from '../lifecycles'
 import type { ReleaseFlags } from '../release-rules'
+import type { RepoInviteRec } from '../repo-invites'
 import type { PipelineStatus, PipelineWait } from '../lifecycles'
 import type {
   ArtifactRec,

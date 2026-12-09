@@ -1,3 +1,4 @@
+import { TeamsPanel, TwoFactorRule } from './org-people'
 import * as React from 'react'
 import { BlocksPanel } from './blocks-panel'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -184,7 +185,7 @@ export type OrgSection =
   | 'audit'
 export const orgSections: Array<[OrgSection, string]> = [
   ['general', 'General'],
-  ['members', 'Members'],
+  ['members', 'People & teams'],
   ['plan', 'Plan'],
   ['policies', 'Policies'],
   ['blocked', 'Blocked'],
@@ -249,7 +250,15 @@ export function OrgSettings({
       {section === 'general' ? (
         <General key={`${org.id}.${org.name}`} {...ctx} />
       ) : section === 'members' ? (
-        <Members key={org.id} {...ctx} />
+        <div className="space-y-10">
+          <Members key={org.id} {...ctx} />
+          <TwoFactorRule handle={org.handle} role={role} />
+          <TeamsPanel
+            handle={org.handle}
+            people={members.map((m) => m.person.handle)}
+            canManage={role === 'owner' || role === 'admin'}
+          />
+        </div>
       ) : section === 'plan' ? (
         <OrgPlan handle={org.handle} choice={choice} />
       ) : section === 'policies' ? (

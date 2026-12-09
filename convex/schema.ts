@@ -51,6 +51,10 @@ export default defineSchema({
     aclRev: v.number(),
     deletionRequested: v.optional(v.number()),
     purgeAt: v.optional(v.number()),
+    /** A person signs in with a second factor (mirrored from the login). */
+    twoFactor: v.optional(v.boolean()),
+    /** An organization lets only members with a second factor in (owners always). */
+    requireTwoFactor: v.optional(v.boolean()),
   })
     .index('by_handle', ['handle'])
     .index('by_authId', ['authId'])
@@ -269,6 +273,18 @@ export default defineSchema({
     .index('by_publicId', ['publicId'])
     .index('by_full', ['full'])
     .index('by_key', ['key']),
+
+  /** Someone outside the account invited to write to one repository. */
+  repoInvites: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    login: v.string(),
+    by: v.string(),
+    created: v.number(),
+  })
+    .index('by_repoId', ['repoId'])
+    .index('by_login', ['login'])
+    .index('by_publicId', ['publicId']),
 
   /** OAuth applications an account registered. */
   oauthApps: defineTable({

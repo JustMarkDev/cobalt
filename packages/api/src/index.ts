@@ -44,6 +44,8 @@ import { dependencyOps } from './ops/dependencies'
 import { mergingOps } from './ops/merging'
 import { viewOps } from './ops/views'
 import { appOps } from './ops/apps'
+import { collaboratorOps } from './ops/collaborators'
+import { orgSecurityOps } from './ops/org-security'
 import { appClients } from './oauth-apps'
 import { deployOps } from './ops/deploy'
 import { accessOps } from './ops/access'
@@ -116,6 +118,8 @@ export const operations: ReadonlyArray<Op> = [
   ...mergingOps,
   ...viewOps,
   ...appOps,
+  ...collaboratorOps,
+  ...orgSecurityOps,
   ...deployOps,
   ...releaseOps,
   ...pipelineOps,

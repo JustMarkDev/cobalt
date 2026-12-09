@@ -7,6 +7,8 @@ import type { Actor } from './actor'
 export type AuditAction =
   | 'organization.created'
   | 'organization.updated'
+  | 'organization.two_factor_required'
+  | 'organization.two_factor_optional'
   | 'member.added'
   | 'member.role_changed'
   | 'member.removed'

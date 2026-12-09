@@ -1673,6 +1673,135 @@ ratelimit: "read";r=1189;t=60
 }
 ```
 
+### `org_security.get`
+
+`GET /accounts/{handle}/security`
+
+**An organization's sign-in rule**
+
+Whether members must sign in with a second factor, and, for owners and admins, who does not yet. Members only.
+
+| About      |                                  |
+| ---------- | -------------------------------- |
+| Safety     | `read`, safe to repeat           |
+| Needs      | a token                          |
+| Scopes     | none                             |
+| Rate limit | `read` pool, 1 unit              |
+| Success    | `200`, a `organization_security` |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `handle` | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/accounts/northwind/security" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"xug1PCOAahfoLim-"
+ratelimit: "read";r=1175;t=60
+```
+
+```json
+{
+  "object": "organization_security",
+  "account": "northwind",
+  "require_two_factor": false,
+  "without_two_factor": [
+    {
+      "handle": "dana",
+      "role": "owner"
+    },
+    {
+      "handle": "hollis",
+      "role": "member"
+    }
+  ]
+}
+```
+
+### `org_security.update`
+
+`PATCH /accounts/{handle}/security`
+
+**Require a second factor in an organization**
+
+On, admins and members who sign in without a second factor are left out of the organization (its repositories, teams and settings) until they turn one on; they stay members and can still leave. Owners keep access so they can always change it, and must have a second factor themselves to turn it on. Owners only. Written to the organization's audit log.
+
+| About      |                                  |
+| ---------- | -------------------------------- |
+| Safety     | `write`, safe to repeat          |
+| Needs      | a token                          |
+| Scopes     | none                             |
+| Rate limit | `write` pool, 1 unit             |
+| Dry run    | `?dry_run=true`                  |
+| Success    | `200`, a `organization_security` |
+
+**Path parameters**
+
+| Name     | Type   | Notes |
+| -------- | ------ | ----- |
+| `handle` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member               | Type    | Notes     |
+| -------------------- | ------- | --------- |
+| `require_two_factor` | boolean | Required. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PATCH "https://api.cobaltforge.dev/v1/accounts/northwind/security?dry_run=true" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"require_two_factor":false}'
+```
+
+```http
+HTTP/1.1 200
+cb-dry-run: true
+ratelimit: "write";r=71;t=60
+```
+
+```json
+{
+  "object": "organization_security",
+  "account": "northwind",
+  "require_two_factor": false,
+  "without_two_factor": [
+    {
+      "handle": "dana",
+      "role": "owner"
+    },
+    {
+      "handle": "hollis",
+      "role": "member"
+    }
+  ]
+}
+```
+
 ### `teams.list`
 
 `GET /accounts/{handle}/teams`
@@ -3697,6 +3826,145 @@ ratelimit: "write";r=72;t=60
   "searchable": true,
   "download_target": null
 }
+```
+
+### `repository_invitations.list`
+
+`GET /user/repository-invitations`
+
+**Repositories you are invited to**
+
+Invitations to write to a repository, waiting for your answer.
+
+| About      |                                          |
+| ---------- | ---------------------------------------- |
+| Safety     | `read`, safe to repeat                   |
+| Needs      | a token                                  |
+| Scopes     | none                                     |
+| Rate limit | `read` pool, 1 unit                      |
+| Success    | `200`, a list of `repository_invitation` |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/user/repository-invitations"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"DKfkPYXDJCtr-eoO"
+ratelimit: "read";r=1199;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "repository_invitation",
+      "id": "rin_01m6tq6r80sxb4wz7b",
+      "repo": "dana/gitfs",
+      "invited_by": "dana",
+      "created_at": "2026-11-07T10:00:00.000Z",
+      "expires_at": "2026-11-14T10:00:00.000Z",
+      "html_url": "https://cobaltforge.dev/dana/gitfs"
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `repository_invitations.decline`
+
+`DELETE /user/repository-invitations/{id}`
+
+**Decline an invitation to a repository**
+
+It goes; nothing changes for you.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `204`, no body          |
+
+**Path parameters**
+
+| Name | Type   | Notes |
+| ---- | ------ | ----- |
+| `id` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/user/repository-invitations/rin_01m6tq6r80h47tmq8f"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=115;t=60
+```
+
+### `repository_invitations.accept`
+
+`POST /user/repository-invitations/{id}/accept`
+
+**Accept an invitation to a repository**
+
+You can write to it from now on.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `204`, no body          |
+
+**Path parameters**
+
+| Name | Type   | Notes |
+| ---- | ------ | ----- |
+| `id` | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/user/repository-invitations/rin_01m6tq6r80sxb4wz7b/accept"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=116;t=60
 ```
 
 ### `security_log.list`

@@ -1363,6 +1363,42 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       },
     })
     await call('apps.delete', 'DELETE', `/user/apps/${app.id as string}`)
+    await call('org_security.get', 'GET', '/accounts/northwind/security')
+    await call(
+      'org_security.update',
+      'PATCH',
+      '/accounts/northwind/security?dry_run=true',
+      { body: { require_two_factor: false } },
+    )
+    await call('collaborators.invite', 'PUT', `${R}/collaborators/stranger`)
+    await call('collaborators.list', 'GET', `${R}/collaborators`)
+    const invites = (
+      await call(
+        'repository_invitations.list',
+        'GET',
+        '/user/repository-invitations',
+        { session: 'stranger' },
+      )
+    ).json as { data: Array<Json> }
+    await call(
+      'repository_invitations.accept',
+      'POST',
+      `/user/repository-invitations/${invites.data[0].id as string}/accept`,
+      { session: 'stranger' },
+    )
+    await call('collaborators.remove', 'DELETE', `${R}/collaborators/stranger`)
+    await call(null, 'PUT', `${R}/collaborators/stranger`)
+    const again = (
+      await call(null, 'GET', '/user/repository-invitations', {
+        session: 'stranger',
+      })
+    ).json as { data: Array<Json> }
+    await call(
+      'repository_invitations.decline',
+      'DELETE',
+      `/user/repository-invitations/${again.data[0].id as string}`,
+      { session: 'stranger' },
+    )
     // Deploying: a workflow started by hand, a protected environment, the
     // approval it waits for, the values its runner reads, an artifact.
     await call(null, 'POST', `${R}/files`, {
@@ -1707,7 +1743,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements|views|apps)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements|views|apps|org_security|repository_invitations)\./.test(
         id,
       ),
   },
@@ -1718,7 +1754,7 @@ const pages: Array<{
       'The repositories you can see, creating, changing, transferring and importing one, accounts on git providers and what is linked to them, stars, releases and the one-call context for starting work.',
     icon: 'FolderIcon',
     match: (id) =>
-      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners|secret_alerts|secret_bypasses|dependencies)\./.test(
+      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners|secret_alerts|secret_bypasses|dependencies|collaborators)\./.test(
         id,
       ),
   },

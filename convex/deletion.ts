@@ -54,6 +54,7 @@ export const TABLES: Record<TableNames, string> = {
   sshKeys: 'wipe: by accountId',
   savedViews: 'wipe: by accountId',
   oauthApps: 'wipe: by accountId',
+  repoInvites: 'wipe: by login, and with its repository',
   landers: 'wipe: with its repository',
   codeFiles: 'wipe: with its repository',
   codeIndexes: 'wipe: with its repository',
@@ -458,6 +459,16 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
   await add(
     drop(
       ctx,
+      'repoInvites',
+      await ctx.db
+        .query('repoInvites')
+        .withIndex('by_login', (q) => q.eq('login', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
       'oauthApps',
       await ctx.db
         .query('oauthApps')
@@ -738,6 +749,16 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
   }
   await dropRepoHooks(ctx, id)
   if (await dropRemoteItems(ctx, id)) more = true
+  await add(
+    drop(
+      ctx,
+      'repoInvites',
+      await ctx.db
+        .query('repoInvites')
+        .withIndex('by_repoId', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
   await add(
     drop(
       ctx,

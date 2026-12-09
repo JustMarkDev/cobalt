@@ -1,3 +1,4 @@
+import type { RepoInviteRec, presentCollaborator } from '../repo-invites'
 import type { AppRec } from '../oauth-apps'
 import type {
   ArtifactRec,
@@ -1127,6 +1128,42 @@ export interface DomainPort {
     dry: Dry,
   ) => Promise<ViewRec>
   deleteView: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** Whether an organization requires a second factor, and who has none. */
+  orgSecurity: (handle: string, p: Viewer) => Promise<Out<typeof S.OrgSecurity>>
+  setOrgSecurity: (
+    handle: string,
+    p: Viewer,
+    requireTwoFactor: boolean,
+    dry: Dry,
+  ) => Promise<Out<typeof S.OrgSecurity>>
+  /** Who may write here from outside the account, and who is invited to. */
+  listCollaborators: (
+    owner: string,
+    name: string,
+    p: Viewer,
+  ) => Promise<Array<ReturnType<typeof presentCollaborator>>>
+  inviteCollaborator: (
+    owner: string,
+    name: string,
+    login: string,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<ReturnType<typeof presentCollaborator>>
+  removeCollaborator: (
+    owner: string,
+    name: string,
+    login: string,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<void>
+  /** Invitations to repositories waiting for the signed-in person. */
+  myRepoInvites: (p: Viewer) => Promise<Array<RepoInviteRec>>
+  answerRepoInvite: (
+    p: Viewer,
+    id: string,
+    accept: boolean,
+    dry: Dry,
+  ) => Promise<void>
   /** OAuth applications the signed-in account registered. */
   listApps: (p: Viewer) => Promise<Array<AppRec>>
   createApp: (

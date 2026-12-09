@@ -9,7 +9,12 @@ import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { bodyOf } from '../lib/input'
 import { actorOf, signedIn, system } from '../lib/actor'
-import { accountByHandle, assertMatch, roleIn } from '../lib/access'
+import {
+  accountByHandle,
+  assertMatch,
+  listedRoleIn,
+  roleIn,
+} from '../lib/access'
 import { fail, finish, out } from '../lib/errors'
 import { iso, presentAccount, urls } from '../lib/present'
 import { queueMail } from '../mail'
@@ -109,7 +114,12 @@ export async function editable(ctx: QueryCtx, handle: string, p: Actor) {
 
 async function memberOf(ctx: QueryCtx, handle: string, p: Actor) {
   const a = await accountByHandle(ctx, handle)
-  if (!a || a.kind !== 'organization' || !(await roleIn(ctx, a, p.handle)))
+  // Someone the second-factor rule keeps out can still leave.
+  if (
+    !a ||
+    a.kind !== 'organization' ||
+    !(await listedRoleIn(ctx, a._id, p.handle))
+  )
     fail('not_found', `No organization ${handle}.`)
   if (p.repos)
     fail(

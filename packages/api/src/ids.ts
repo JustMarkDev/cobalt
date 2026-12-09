@@ -38,6 +38,7 @@ export const idPrefixes = {
   secretAlert: 'sal',
   secretBypass: 'sby',
   savedView: 'svw',
+  repoInvite: 'rin',
 } as const
 
 export type IdKind = keyof typeof idPrefixes

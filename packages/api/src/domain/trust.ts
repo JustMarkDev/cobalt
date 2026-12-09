@@ -10,13 +10,19 @@ import {
 import { DomainCode } from './code'
 import { MAX_VIEWS } from '../saved-views'
 import { MAX_APPS, newClientId } from '../oauth-apps'
+import {
+  MAX_PENDING_INVITES,
+  inviteExpired,
+  presentCollaborator,
+} from '../repo-invites'
+import type { RepoInviteRec } from '../repo-invites'
 import type { AppRec } from '../oauth-apps'
 import type { ViewRec, ViewScope } from '../saved-views'
 import type { Resolution, SecretAlertRec } from '../secret-alerts'
 import type { SecretHit } from '../secret-scan'
 import type { DependencyScan } from '../dependency-scan'
 import type { Principal } from '../auth'
-import type { RepoRec, Viewer } from './records'
+import type { AccountRec, RepoRec, Viewer } from './records'
 
 /** Secret alerts and bypasses, kept in memory. */
 export abstract class DomainTrust extends DomainCode {
@@ -91,6 +97,174 @@ export abstract class DomainTrust extends DomainCode {
     const i = list.findIndex((x) => x.id === id)
     if (i < 0) throw apiError('not_found', `No saved view ${id}.`)
     if (!dry) list.splice(i, 1)
+  }
+
+  private securityView(org: AccountRec, role: string) {
+    const manage = role === 'owner' || role === 'admin'
+    return {
+      object: 'organization_security' as const,
+      account: org.handle,
+      require_two_factor: !!org.requireTwoFactor,
+      without_two_factor: manage
+        ? [...org.members]
+            .filter(([h]) => !this.accounts.get(h)?.twoFactor)
+            .map(([handle, r]) => ({ handle, role: r }))
+            .sort((a, b) => (a.handle < b.handle ? -1 : 1))
+        : null,
+    }
+  }
+
+  async orgSecurity(handle: string, p: Viewer) {
+    const org = this.accounts.get(handle)
+    const role = p ? org?.members.get(p.handle) : undefined
+    if (!org || org.kind !== 'organization' || !role)
+      throw apiError('not_found', `No organization ${handle}.`)
+    return this.securityView(org, role)
+  }
+
+  async setOrgSecurity(
+    handle: string,
+    p: Viewer,
+    requireTwoFactor: boolean,
+    dry: boolean,
+  ) {
+    const org = this.accounts.get(handle)
+    const role = p ? org?.members.get(p.handle) : undefined
+    if (!org || org.kind !== 'organization' || !role)
+      throw apiError('not_found', `No organization ${handle}.`)
+    if (role !== 'owner')
+      throw apiError('forbidden', `Only an owner of ${handle} can change this.`)
+    if (requireTwoFactor && !this.accounts.get(p!.handle)?.twoFactor)
+      throw apiError(
+        'invalid_state',
+        'Turn on a second factor for your own sign-in first, in Settings → Security.',
+      )
+    if (dry) return this.securityView({ ...org, requireTwoFactor }, role)
+    if (!!org.requireTwoFactor !== requireTwoFactor) {
+      org.requireTwoFactor = requireTwoFactor
+      org.updated = this.now()
+      org.version++
+      this.accessRevision++
+    }
+    return this.securityView(org, role)
+  }
+
+  async listCollaborators(owner: string, name: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const now = this.now()
+    return [
+      ...[...repo.collaborators]
+        .filter((h) => h !== repo.owner)
+        .sort()
+        .map((h) =>
+          presentCollaborator(h, 'active', {
+            maintainer: repo.maintainers.has(h),
+          }),
+        ),
+      ...(repo.invites ?? [])
+        .filter((i) => !inviteExpired(i, now))
+        .map((i) => presentCollaborator(i.login, 'invited', { invite: i })),
+    ]
+  }
+
+  async inviteCollaborator(
+    owner: string,
+    name: string,
+    login: string,
+    p: Viewer,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p!)
+    const h = login.toLowerCase()
+    const who = this.accounts.get(h)
+    if (!who || who.kind !== 'person')
+      throw apiError('not_found', `There is no person ${login}.`)
+    if (this.isMember(repo.owner, h))
+      throw apiError(
+        'invalid_state',
+        `${h} is already in ${repo.owner}: give them access with a team instead.`,
+      )
+    if (repo.collaborators.has(h))
+      return presentCollaborator(h, 'active', {
+        maintainer: repo.maintainers.has(h),
+      })
+    const now = this.now()
+    const live = (repo.invites ?? []).filter((i) => !inviteExpired(i, now))
+    const had = live.find((i) => i.login === h)
+    if (had) return presentCollaborator(h, 'invited', { invite: had })
+    if (live.length >= MAX_PENDING_INVITES)
+      throw apiError(
+        'limit_reached',
+        `A repository has at most ${MAX_PENDING_INVITES} invitations waiting.`,
+      )
+    const full = `${repo.owner}/${repo.name}`
+    const i: RepoInviteRec = {
+      id: newId('repoInvite', now),
+      repo: full,
+      login: h,
+      by: p!.handle,
+      created: now,
+    }
+    if (!dry) {
+      repo.invites = [...live, i]
+      this.notify(h, {
+        kind: 'mention',
+        title: `${p!.handle} invited you to write to ${full}`,
+        repo: full,
+        path: '/work',
+      })
+    }
+    return presentCollaborator(h, 'invited', { invite: i })
+  }
+
+  async removeCollaborator(
+    owner: string,
+    name: string,
+    login: string,
+    p: Viewer,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p!)
+    const h = login.toLowerCase()
+    if (repo.maintainers.has(h))
+      throw apiError(
+        'invalid_state',
+        `${h} is a maintainer: take them off the maintainers first.`,
+      )
+    const invited = (repo.invites ?? []).some((i) => i.login === h)
+    if (!repo.collaborators.has(h) && !invited)
+      throw apiError('not_found', `${h} is not a collaborator here.`)
+    if (dry) return
+    repo.invites = (repo.invites ?? []).filter((i) => i.login !== h)
+    if (repo.collaborators.delete(h)) this.accessRevision++
+  }
+
+  async myRepoInvites(p: Viewer) {
+    const me = this.ownerOf(p)
+    const now = this.now()
+    return [...this.repos.values()].flatMap((r) =>
+      (r.invites ?? []).filter((i) => i.login === me && !inviteExpired(i, now)),
+    )
+  }
+
+  async answerRepoInvite(p: Viewer, id: string, accept: boolean, dry: boolean) {
+    const me = this.ownerOf(p)
+    for (const r of this.repos.values()) {
+      const i = (r.invites ?? []).find(
+        (x) => x.id === id && x.login === me && !inviteExpired(x, this.now()),
+      )
+      if (!i) continue
+      if (dry) return
+      r.invites = (r.invites ?? []).filter((x) => x !== i)
+      if (accept) {
+        r.collaborators.add(me)
+        this.accessRevision++
+      }
+      return
+    }
+    throw apiError('not_found', `No invitation ${id} for you.`)
   }
 
   private apps = new Map<string, AppRec>()

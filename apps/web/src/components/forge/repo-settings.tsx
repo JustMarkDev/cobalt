@@ -1,3 +1,4 @@
+import { CollaboratorsPanel } from './collaborators-panel'
 import { WebhooksPanel } from './webhooks-panel'
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -1080,6 +1081,7 @@ export function RepoSettings({
               <PoliciesPage repo={repo} />
               <CodeownersPanel repo={repo} />
               <AccessPage repo={repo} />
+              <CollaboratorsPanel repo={repo} />
             </Stack>
           )}
           {current === 'moderation' && <ModerationPage repo={repo} />}

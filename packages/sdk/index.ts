@@ -508,6 +508,20 @@ export type Codeowners = {
   }>
 }
 
+export type Collaborator = {
+  object: 'collaborator'
+  login: string
+  /** `invited` until they accept */
+  state: 'active' | 'invited'
+  permission: 'write'
+  /** Also a maintainer of the repository */
+  maintainer: boolean
+  invited_by: string | null
+  invited_at: string | null
+  /** When an invitation lapses */
+  expires_at: string | null
+}
+
 export type Confirmation = {
   object: 'confirmation'
   /** Starts with cnf_ */
@@ -1619,6 +1633,18 @@ export type Operation = {
   }>
 }
 
+export type OrgSecurity = {
+  object: 'organization_security'
+  account: string
+  /** Admins and members without a second factor are left out of the organization until they turn one on; owners keep access */
+  require_two_factor: boolean
+  /** Members who sign in without a second factor; for owners and admins only */
+  without_two_factor: Array<{
+    handle: string
+    role: 'owner' | 'admin' | 'member'
+  }> | null
+}
+
 export type PatchSet = {
   object: 'patch_set'
   number: number
@@ -2573,6 +2599,18 @@ export type Report = {
   resolved_by: string | null
   /** RFC 3339 time, UTC */
   created_at: string
+}
+
+export type RepositoryInvitation = {
+  object: 'repository_invitation'
+  id: string
+  repo: string
+  invited_by: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  expires_at: string
+  html_url: string
 }
 
 export type Requirement = {
@@ -3853,6 +3891,37 @@ export interface Operations {
       repo: string
     }
     output: Codeowners
+  }
+  /** Invite someone to write to one repository (`PUT /repos/{owner}/{repo}/collaborators/{login}`) */
+  'collaborators.invite': {
+    input: {
+      owner: string
+      repo: string
+      login: string
+    }
+    output: Collaborator
+  }
+  /** Outside collaborators of a repository (`GET /repos/{owner}/{repo}/collaborators`) */
+  'collaborators.list': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Collaborator>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Take away an outside collaborator, or an invitation (`DELETE /repos/{owner}/{repo}/collaborators/{login}`) */
+  'collaborators.remove': {
+    input: {
+      owner: string
+      repo: string
+      login: string
+    }
+    output: void
   }
   /** Comment on an issue (`POST /repos/{owner}/{repo}/issues/{number}/comments`) */
   'comments.create': {
@@ -5157,6 +5226,23 @@ export interface Operations {
     }
     output: Operation
   }
+  /** An organization's sign-in rule (`GET /accounts/{handle}/security`) */
+  'org_security.get': {
+    input: {
+      handle: string
+    }
+    output: OrgSecurity
+  }
+  /** Require a second factor in an organization (`PATCH /accounts/{handle}/security`) */
+  'org_security.update': {
+    input: {
+      handle: string
+      body: {
+        require_two_factor: boolean
+      }
+    }
+    output: OrgSecurity
+  }
   /** What changed between two patch sets (`GET /repos/{owner}/{repo}/changes/{number}/compare`) */
   'patch_sets.compare': {
     input: {
@@ -6399,6 +6485,30 @@ export interface Operations {
       }
     }
     output: Repo
+  }
+  /** Accept an invitation to a repository (`POST /user/repository-invitations/{id}/accept`) */
+  'repository_invitations.accept': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Decline an invitation to a repository (`DELETE /user/repository-invitations/{id}`) */
+  'repository_invitations.decline': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Repositories you are invited to (`GET /user/repository-invitations`) */
+  'repository_invitations.list': {
+    input: Record<string, never>
+    output: {
+      object: 'list'
+      data: Array<RepositoryInvitation>
+      has_more: boolean
+      next_cursor: string | null
+    }
   }
   /** Approve, comment or ask for changes (`POST /repos/{owner}/{repo}/changes/{number}/reviews`) */
   'reviews.create': {
@@ -7839,6 +7949,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'collaborators.invite': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/collaborators/{login}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'collaborators.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/collaborators',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'collaborators.remove': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/collaborators/{login}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'comments.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/issues/{number}/comments',
@@ -8929,6 +9072,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'org_security.get': {
+    method: 'GET',
+    path: '/accounts/{handle}/security',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'org_security.update': {
+    method: 'PATCH',
+    path: '/accounts/{handle}/security',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'patch_sets.compare': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/changes/{number}/compare',
@@ -9863,6 +10028,39 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'write',
+  },
+  'repository_invitations.accept': {
+    method: 'POST',
+    path: '/user/repository-invitations/{id}/accept',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repository_invitations.decline': {
+    method: 'DELETE',
+    path: '/user/repository-invitations/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repository_invitations.list': {
+    method: 'GET',
+    path: '/user/repository-invitations',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
   },
   'reviews.create': {
     method: 'POST',
@@ -10859,6 +11057,20 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['codeowners.get']['output']>
   }
+  collaborators: {
+    invite: (
+      input: Operations['collaborators.invite']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['collaborators.invite']['output']>
+    list: (
+      input: Operations['collaborators.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['collaborators.list']['output']>
+    remove: (
+      input: Operations['collaborators.remove']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['collaborators.remove']['output']>
+  }
   comments: {
     create: (
       input: Operations['comments.create']['input'],
@@ -11315,6 +11527,16 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['operations.get']['output']>
   }
+  org_security: {
+    get: (
+      input: Operations['org_security.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['org_security.get']['output']>
+    update: (
+      input: Operations['org_security.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['org_security.update']['output']>
+  }
   patch_sets: {
     compare: (
       input: Operations['patch_sets.compare']['input'],
@@ -11700,6 +11922,20 @@ export interface Client extends Core {
         ) => Promise<Operations['repos.provider.releases.list']['output']>
       }
     }
+  }
+  repository_invitations: {
+    accept: (
+      input: Operations['repository_invitations.accept']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repository_invitations.accept']['output']>
+    decline: (
+      input: Operations['repository_invitations.decline']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repository_invitations.decline']['output']>
+    list: (
+      input?: Operations['repository_invitations.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repository_invitations.list']['output']>
   }
   reviews: {
     create: (

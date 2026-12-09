@@ -3021,6 +3021,33 @@ export class ConvexDomain implements DomainPort {
       this.m('people:updatePrefs', { body: JSON.stringify(body) }, p),
       false,
     )
+  orgSecurity: Port['orgSecurity'] = (handle, p) =>
+    this.q('orgSecurity:get', { handle }, p)
+  setOrgSecurity: Port['setOrgSecurity'] = (handle, p, requireTwoFactor, dry) =>
+    this.m('orgSecurity:set', { handle, requireTwoFactor, dry }, p)
+  listCollaborators: Port['listCollaborators'] = (owner, name, p) =>
+    this.q('collaborators:list', { owner, name }, p)
+  inviteCollaborator: Port['inviteCollaborator'] = (
+    owner,
+    name,
+    login,
+    p,
+    dry,
+  ) => this.m('collaborators:invite', { owner, name, login, dry }, p)
+  removeCollaborator: Port['removeCollaborator'] = async (
+    owner,
+    name,
+    login,
+    p,
+    dry,
+  ) => {
+    await this.m('collaborators:remove', { owner, name, login, dry }, p)
+  }
+  myRepoInvites: Port['myRepoInvites'] = (p) =>
+    this.q('collaborators:mine', {}, p)
+  answerRepoInvite: Port['answerRepoInvite'] = async (p, id, accept, dry) => {
+    await this.m('collaborators:answer', { id, accept, dry }, p)
+  }
   listApps: Port['listApps'] = (p) => this.q('apps:list', {}, p)
   createApp: Port['createApp'] = (p, body, dry) =>
     this.m(

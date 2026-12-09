@@ -1068,6 +1068,56 @@ const stepStatus = z.enum([
   'skipped',
 ])
 
+export const OrgSecurity = named(
+  'OrgSecurity',
+  obj({
+    object: z.literal('organization_security'),
+    account: z.string(),
+    require_two_factor: z
+      .boolean()
+      .describe(
+        'Admins and members without a second factor are left out of the organization until they turn one on; owners keep access',
+      ),
+    without_two_factor: z
+      .array(
+        obj({ handle: z.string(), role: z.enum(['owner', 'admin', 'member']) }),
+      )
+      .nullable()
+      .describe(
+        'Members who sign in without a second factor; for owners and admins only',
+      ),
+  }),
+)
+
+export const Collaborator = named(
+  'Collaborator',
+  obj({
+    object: z.literal('collaborator'),
+    login: z.string(),
+    state: z
+      .enum(['active', 'invited'])
+      .describe('`invited` until they accept'),
+    permission: z.literal('write'),
+    maintainer: z.boolean().describe('Also a maintainer of the repository'),
+    invited_by: z.string().nullable(),
+    invited_at: ts.nullable(),
+    expires_at: ts.nullable().describe('When an invitation lapses'),
+  }),
+)
+
+export const RepositoryInvitation = named(
+  'RepositoryInvitation',
+  obj({
+    object: z.literal('repository_invitation'),
+    id: z.string(),
+    repo: z.string(),
+    invited_by: z.string(),
+    created_at: ts,
+    expires_at: ts,
+    html_url: z.string(),
+  }),
+)
+
 export const OAuthApp = named(
   'OAuthApp',
   obj({
