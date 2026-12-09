@@ -235,6 +235,7 @@ export default defineSchema({
     deployEnvs: v.optional(v.string()),
     /** Releases published from now on can only be withdrawn. */
     immutableReleases: v.optional(v.boolean()),
+    queueSpeculation: v.optional(v.boolean()),
     ownerSince: v.optional(v.number()),
     vouched: v.optional(v.array(v.string())),
     denounced: v.optional(
@@ -306,6 +307,13 @@ export default defineSchema({
     .index('by_repoId', ['repoId'])
     .index('by_login', ['login'])
     .index('by_publicId', ['publicId']),
+
+  queueSpecs: defineTable({
+    repoId: v.id('repos'),
+    base: v.string(),
+    version: v.number(),
+    entries: v.string(),
+  }).index('by_repoId_and_base', ['repoId', 'base']),
 
   baseLandings: defineTable({
     repoId: v.id('repos'),

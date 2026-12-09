@@ -720,6 +720,7 @@ function Contributions({ repo }: { repo: Repo }) {
     github_bot_writes?: boolean
     dependency_lookups?: boolean
     delete_branch_on_land?: boolean
+    queue_speculation?: boolean
     immutable_releases?: boolean
     declined_models?: Array<string>
     vouched?: Array<string>
@@ -735,6 +736,13 @@ function Contributions({ repo }: { repo: Repo }) {
         onChange={(on) => save({ auto_land: on })}
         label="Land changes when everything is green"
         hint="Checks pass, no open high finding, the policy is met: it lands under your account, with no button to press. Never a draft, a stacked change, or one that touches CI, policies or the env schema."
+      />
+
+      <SwitchRow
+        checked={shown.queue_speculation}
+        onChange={(on) => save({ queue_speculation: on })}
+        label="Test queued changes together"
+        hint="The first four changes in a queue are each merged with the branch and every change ahead of them, on a branch cobalt/queue/<number>. Your CI runs there and reports its checks on that commit. The first lands once they pass; one that fails with everything ahead passing leaves the queue at once; those behind a change that leaves are merged again without it."
       />
 
       <SwitchRow

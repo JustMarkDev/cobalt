@@ -29204,7 +29204,7 @@
       "get": {
         "operationId": "queues.get",
         "summary": "A base branch's queue",
-        "description": "The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn.",
+        "description": "The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn. With `queue_speculation` on, the first four are also each merged with the base and every change ahead of it, on a branch `cobalt/queue/<number>`, and `together` says how their checks do there: the first lands once they pass, a later one whose checks fail there while everything ahead passed is taken out at once, and when one leaves, those behind it are merged again without it.",
         "tags": [
           "changes"
         ],
@@ -34340,6 +34340,10 @@
                   },
                   "dependency_lookups": {
                     "description": "Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories",
+                    "type": "boolean"
+                  },
+                  "queue_speculation": {
+                    "description": "Test each queued change merged with base and every change ahead of it, before landing it. CI must run on pushes to cobalt/queue/** and report on the change with that commit as `tree`",
                     "type": "boolean"
                   },
                   "immutable_releases": {
@@ -41957,6 +41961,10 @@
             "type": "boolean",
             "description": "Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent"
           },
+          "queue_speculation": {
+            "type": "boolean",
+            "description": "Whether the merge queue tests each change merged with base and every change ahead of it, on a branch cobalt/queue/<number>, before landing it"
+          },
           "immutable_releases": {
             "type": "boolean",
             "description": "Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn"
@@ -42053,6 +42061,7 @@
           "declined_models",
           "auto_land",
           "dependency_lookups",
+          "queue_speculation",
           "immutable_releases",
           "delete_branch_on_land",
           "github_bot_writes",
@@ -49818,6 +49827,76 @@
                   ],
                   "description": "Where its policy stands now"
                 },
+                "together": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "pass",
+                            "fail",
+                            "pending",
+                            "conflict",
+                            "untestable"
+                          ],
+                          "description": "How it does merged with the base and every change ahead of it: its checks passed, failed or are still running there; it conflicts with them; or it holds a binary file and is tested on its own"
+                        },
+                        "sha": {
+                          "description": "The commit tested, on the branch below; report checks with it as `tree`",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "branch": {
+                          "type": "string"
+                        },
+                        "ahead": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "description": "The changes it was merged after"
+                        },
+                        "failed": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reason": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "sha",
+                        "branch",
+                        "ahead",
+                        "failed",
+                        "waiting",
+                        "reason"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "With queue_speculation on: what it was tested together with. Null when it is not tested yet, or the setting is off"
+                },
                 "url": {
                   "type": "string"
                 }
@@ -49831,16 +49910,22 @@
                 "queued_by",
                 "queued_at",
                 "policy",
+                "together",
                 "url"
               ]
             }
+          },
+          "speculation": {
+            "type": "boolean",
+            "description": "Whether this repository tests queued changes together before landing them"
           }
         },
         "required": [
           "object",
           "repo",
           "base",
-          "data"
+          "data",
+          "speculation"
         ]
       },
       "Reactions": {

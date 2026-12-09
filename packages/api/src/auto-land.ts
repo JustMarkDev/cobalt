@@ -3,6 +3,7 @@ import { secretsRequirement } from './push-protection'
 import { mergeableRequirement } from './change-conflicts'
 import { vulnerabilitiesRequirement } from './dependency-scan'
 import { isSensitivePath } from './sensitive'
+import { markLanded, specVerdict, speculate } from './speculation'
 import type { DomainPort } from './domain/port'
 
 /**
@@ -86,6 +87,9 @@ async function landOne(
   try {
     const ready = await d.autoLandCandidate(owner, name, ref)
     if (!ready) return false
+    const inputs = await d.speculationInputs?.(ready.full, ready.base)
+    if (inputs?.enabled && inputs.queue.some((c) => c.number === Number(ref)))
+      return false
     // Nobody looked at this change: never what runs CI or holds the policy.
     if (
       !ready.explicit &&
@@ -139,6 +143,9 @@ export async function advanceQueue(
         await d.leaveQueue(owner, name, head.number, head.failed)
         continue
       }
+      const judged = await judgeTogether(d, owner, name, head)
+      if (judged === 'left') continue
+      if (judged === 'wait') return
       const ready = await d.autoLandCandidate(owner, name, String(head.number))
       if (!ready) return
       const seq = d.landingOf
@@ -160,6 +167,7 @@ export async function advanceQueue(
       if (stop) return
       if (!(await d.autoLand(owner, name, String(head.number), ready.sha, seq)))
         return
+      await markLanded(d, ready.full, ready.base, head.number)
       await noteSignedLanding(d, ready.full, {
         number: head.number,
         base: ready.base,
@@ -218,4 +226,67 @@ export async function retryWaiting(
   await advanceQueue(d, owner, name, String(number))
   for (const n of (await d.waitingToLand?.(full, base).catch(() => [])) ?? [])
     await landOne(d, owner, name, String(n))
+}
+
+const named = (ns: ReadonlyArray<number>) => ns.map((n) => `#${n}`).join(', ')
+
+async function judgeTogether(
+  d: DomainPort,
+  owner: string,
+  name: string,
+  head: { number: number; base: string },
+): Promise<'left' | 'wait' | 'go'> {
+  const full = `${owner}/${name}`
+  const spec = (await speculate(d, full, head.base).catch(() => null))?.filter(
+    (e) => !e.landed,
+  )
+  if (!spec?.length || !d.speculationInputs) return 'go'
+  const inputs = await d.speculationInputs(full, head.base)
+  if (!inputs) return 'go'
+  const byNumber = new Map(inputs.queue.map((c) => [c.number, c]))
+  const verdicts = spec.map((e) => {
+    const c = byNumber.get(e.number)
+    return c ? specVerdict(e, c, inputs.waitChecks) : null
+  })
+  const front = spec[0]
+  if (front.number === head.number) {
+    if (front.state === 'conflict') {
+      await d.leaveQueue(
+        owner,
+        name,
+        front.number,
+        front.reason ?? 'It conflicts.',
+      )
+      return 'left'
+    }
+    const v = verdicts[0]
+    if (front.state === 'built' && v?.state === 'fail') {
+      await d.leaveQueue(
+        owner,
+        name,
+        front.number,
+        `${v.failed.join(', ')} failed with it merged into ${head.base}.`,
+      )
+      return 'left'
+    }
+    for (let k = 1; k < spec.length; k++) {
+      const e = spec[k]
+      if (!verdicts.slice(0, k).every((x) => x?.state === 'pass')) break
+      const vk = verdicts[k]
+      if (
+        e.state === 'conflict' ||
+        (e.state === 'built' && vk?.state === 'fail')
+      )
+        await d.leaveQueue(
+          owner,
+          name,
+          e.number,
+          e.state === 'conflict'
+            ? (e.reason ?? 'It conflicts with what is ahead of it.')
+            : `${vk!.failed.join(', ')} failed with it merged into ${head.base} after ${named(e.ahead)}, which passed.`,
+        )
+    }
+    if (front.state === 'built' && v?.state === 'pending') return 'wait'
+  }
+  return 'go'
 }

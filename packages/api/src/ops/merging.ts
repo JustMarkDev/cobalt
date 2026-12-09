@@ -7,6 +7,7 @@ import { changeConflicts, resolveConflicts } from '../change-conflicts'
 import { changeHead } from '../push-protection'
 import { merge3 } from '../merge3'
 import { tryAutoLand } from '../auto-land'
+import { specBranch, specVerdict } from '../speculation'
 import { changeParams, repoParams } from './common'
 import type { DomainPort } from '../domain/port'
 import type { Viewer } from '../domain/records'
@@ -377,7 +378,7 @@ export const listQueue = defineOp({
   id: 'queues.get',
   summary: "A base branch's queue",
   description:
-    'The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn.',
+    'The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn. With `queue_speculation` on, the first four are also each merged with the base and every change ahead of it, on a branch `cobalt/queue/<number>`, and `together` says how their checks do there: the first lands once they pass, a later one whose checks fail there while everything ahead passed is taken out at once, and when one leaves, those behind it are merged again without it.',
   tags,
   method: 'GET',
   path: '/repos/{owner}/{repo}/queue',
@@ -404,10 +405,31 @@ export const listQueue = defineOp({
           ctx.query.base,
           ctx.principal,
         )
+        const inputs = await d.speculationInputs?.(full, ctx.query.base)
+        const spec =
+          inputs?.enabled && d.queueSpec
+            ? (await d.queueSpec(full, ctx.query.base)).entries
+            : []
+        const together = (n: number) => {
+          const e = spec.find((x) => x.number === n && !x.landed)
+          const c = inputs?.queue.find((x) => x.number === n)
+          if (!e || !c || !inputs || e.head !== c.sha) return null
+          const v = specVerdict(e, c, inputs.waitChecks)
+          return {
+            state: e.state === 'built' ? v.state : e.state,
+            sha: e.commit,
+            branch: specBranch(e.number),
+            ahead: e.ahead,
+            failed: e.state === 'built' ? v.failed : [],
+            waiting: e.state === 'built' ? v.waiting : [],
+            reason: e.reason,
+          }
+        }
         return {
           object: 'merge_queue' as const,
           repo: full,
           base: ctx.query.base,
+          speculation: !!inputs?.enabled,
           data: entries.map((e, i) => ({
             position: i + 1,
             change: e.number,
@@ -417,6 +439,7 @@ export const listQueue = defineOp({
             queued_by: e.by,
             queued_at: new Date(e.since).toISOString(),
             policy: e.policy,
+            together: together(e.number),
             url: `${d.urls.api}/repos/${full}/changes/${e.number}`,
           })),
         }

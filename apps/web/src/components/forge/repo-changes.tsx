@@ -297,6 +297,22 @@ function ChangeList({ repo }: { repo: Repo }) {
   )
 }
 
+const togetherTone = {
+  pass: 'success',
+  fail: 'danger',
+  conflict: 'danger',
+  pending: 'muted',
+  untestable: 'warning',
+} as const
+
+const togetherLabel = {
+  pass: 'passed together',
+  fail: 'failed together',
+  conflict: 'conflicts ahead',
+  pending: 'testing together',
+  untestable: 'not testable together',
+} as const
+
 /** What waits in the default branch's queue, in order, when anything does. */
 function QueueStrip({ repo }: { repo: Repo }) {
   const branch = useOp('repos.get', {
@@ -329,6 +345,11 @@ function QueueStrip({ repo }: { repo: Repo }) {
           {e.policy !== 'met' && (
             <Chip tone={e.policy === 'blocked' ? 'danger' : 'muted'}>
               {e.policy === 'blocked' ? 'blocked' : 'waiting'}
+            </Chip>
+          )}
+          {e.together && (
+            <Chip tone={togetherTone[e.together.state]}>
+              {togetherLabel[e.together.state]}
             </Chip>
           )}
         </React.Fragment>

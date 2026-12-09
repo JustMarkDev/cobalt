@@ -73,6 +73,19 @@ export function presentTriggers(
 export const runBranch = (type: string, c: { base: string; branch: string }) =>
   type === 'change.landed' ? c.base : c.branch
 
+export const runAt = (
+  e: { type: string; data?: unknown },
+  c: { base: string; branch: string },
+  sha: string,
+) => {
+  const d = e.data as { branch?: unknown; sha?: unknown } | null | undefined
+  return e.type === 'change.speculated' &&
+    typeof d?.branch === 'string' &&
+    typeof d.sha === 'string'
+    ? { branch: d.branch, sha: d.sha }
+    : { branch: runBranch(e.type, c), sha }
+}
+
 export function startsRuns(type: string, changes: ReadonlyArray<string>) {
   return (
     type === 'change.opened' ||

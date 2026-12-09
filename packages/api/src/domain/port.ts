@@ -1,3 +1,4 @@
+import type { SpecEntry, SpecInputs } from '../speculation'
 import type { RepoInviteRec, presentCollaborator } from '../repo-invites'
 import type { AppRec } from '../oauth-apps'
 import type {
@@ -364,6 +365,7 @@ export interface DomainPort {
       dependency_lookups?: boolean
       delete_branch_on_land?: boolean
       immutable_releases?: boolean
+      queue_speculation?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -1754,6 +1756,18 @@ export interface DomainPort {
     full: string,
     base: string,
   ) => Promise<{ seq: number; inFlight: Array<number> }>
+  speculationInputs?: (full: string, base: string) => Promise<SpecInputs | null>
+  queueSpec?: (
+    full: string,
+    base: string,
+  ) => Promise<{ version: number; entries: Array<SpecEntry> }>
+  saveQueueSpec?: (
+    full: string,
+    base: string,
+    entries: Array<SpecEntry>,
+    version: number,
+    fresh: Array<SpecEntry>,
+  ) => Promise<boolean>
   land: (
     owner: string,
     name: string,

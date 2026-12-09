@@ -7,7 +7,7 @@
 export const FORK_BRANCH_PREFIX = 'fork/rep_'
 
 export const isForkBranch = (name: string) =>
-  name.startsWith(FORK_BRANCH_PREFIX)
+  name.startsWith(FORK_BRANCH_PREFIX) || name.startsWith('cobalt/queue/')
 
 type Fail = (code: string, detail: string, more?: object) => never
 

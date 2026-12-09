@@ -65,6 +65,12 @@ export const bodies = {
       .describe(
         'Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories',
       ),
+    queue_speculation: z
+      .boolean()
+      .optional()
+      .describe(
+        'Test each queued change merged with base and every change ahead of it, before landing it. CI must run on pushes to cobalt/queue/** and report on the change with that commit as `tree`',
+      ),
     immutable_releases: z
       .boolean()
       .optional()

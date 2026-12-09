@@ -24,6 +24,7 @@ import type { Planned } from '@cobaltforge/api/actions'
 import { runOf as planRun } from '@cobaltforge/api/actions'
 import { v } from 'convex/values'
 import { applyRunsOn } from '@cobaltforge/api/runs-on'
+import { specNumber } from '@cobaltforge/api/speculation-names'
 import {
   plannedLater,
   presentClaimedJob,
@@ -174,12 +175,21 @@ async function runAsCheck(
   r: PipelineRun,
 ) {
   if (r.file.startsWith('cobalt:') || r.branch === repo.defaultBranch) return
-  const owner = await branchOwner(ctx, repo, r.branch)
+  const queued = specNumber(r.branch)
+  const owner = queued
+    ? await ctx.db
+        .query('changes')
+        .withIndex('by_repoId_and_number', (q) =>
+          q.eq('repoId', repo._id).eq('number', queued),
+        )
+        .unique()
+    : await branchOwner(ctx, repo, r.branch)
   if (!owner) return
   const l = await hydrate(ctx, owner)
   const c = l.rec
-  const head = c.patchSets[c.patchSets.length - 1]
-  if (head.sha !== r.sha) return
+  const latest = c.patchSets[c.patchSets.length - 1]
+  if (!queued && latest.sha !== r.sha) return
+  const head = queued ? { ...latest, tree: r.sha } : latest
   const state =
     r.status === 'success'
       ? ('pass' as const)

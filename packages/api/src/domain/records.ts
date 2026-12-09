@@ -376,6 +376,7 @@ export type RepoRec = {
   deleteBranchOnLand?: boolean
   /** Releases published from now on cannot be edited or deleted, only withdrawn. */
   immutableReleases?: boolean
+  queueSpeculation?: boolean
   /** Who approves jobs for each environment, and from which branches. */
   deployEnvs?: EnvSettings
   vouched?: Array<string>

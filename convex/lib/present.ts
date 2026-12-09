@@ -130,6 +130,7 @@ export async function presentRepo(
     dependency_lookups: x.dependencyLookups !== false,
     delete_branch_on_land: !!x.deleteBranchOnLand,
     immutable_releases: !!x.immutableReleases,
+    queue_speculation: !!x.queueSpeculation,
     vouched: [...(x.vouched ?? [])].sort(),
     denounced: (x.denounced ?? []).map((d) => ({
       handle: d.handle,

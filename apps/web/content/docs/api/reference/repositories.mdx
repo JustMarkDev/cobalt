@@ -431,6 +431,7 @@ ratelimit: "write";r=31;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -963,7 +964,7 @@ curl "https://api.cobaltforge.dev/v1/repos?limit=2" \
 
 ```http
 HTTP/1.1 200
-etag: W/"xVLj49IntdkuL9zP"
+etag: W/"Fi82i80K64ecHZ4Z"
 ratelimit: "read";r=1197;t=60
 ```
 
@@ -1002,6 +1003,7 @@ ratelimit: "read";r=1197;t=60
       "dependency_lookups": true,
       "delete_branch_on_land": false,
       "immutable_releases": false,
+      "queue_speculation": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 3,
@@ -1043,6 +1045,7 @@ ratelimit: "read";r=1197;t=60
       "dependency_lookups": true,
       "delete_branch_on_land": false,
       "immutable_releases": false,
+      "queue_speculation": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 0,
@@ -1144,6 +1147,7 @@ ratelimit: "write";r=79;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -1292,6 +1296,7 @@ ratelimit: "read";r=1196;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -1351,6 +1356,7 @@ Owners of the account and admins of the organization only. Send `If-Match` with 
 | `declined_models`       | array of string (up to 80 characters, at least 1)                      | Declared models to take no changes from, compared without case. Replaces the list                                                                                                                                          |
 | `auto_land`             | boolean                                                                | Land a change by itself once it can. You answer for what lands this way                                                                                                                                                    |
 | `dependency_lookups`    | boolean                                                                | Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories                                                                                                            |
+| `queue_speculation`     | boolean                                                                | Test each queued change merged with base and every change ahead of it, before landing it. CI must run on pushes to cobalt/queue/\*\* and report on the change with that commit as `tree`                                   |
 | `immutable_releases`    | boolean                                                                | Make releases published from now on immutable. Ones already published stay as they are                                                                                                                                     |
 | `delete_branch_on_land` | boolean                                                                | Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on                                                                                                                 |
 | `github_bot_writes`     | boolean                                                                | On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them                                                                                           |
@@ -1407,6 +1413,7 @@ ratelimit: "write";r=13;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2028,6 +2035,7 @@ ratelimit: "read";r=1195;t=60
     "dependency_lookups": true,
     "delete_branch_on_land": false,
     "immutable_releases": false,
+    "queue_speculation": false,
     "vouched": ["hollis", "ines"],
     "denounced": [],
     "open_changes": 5,
@@ -2369,6 +2377,7 @@ ratelimit: "write";r=99;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2489,7 +2498,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/forks" \
 
 ```http
 HTTP/1.1 200
-etag: W/"2e-sbzUtrqdTZ4QP"
+etag: W/"MczAqM9CflLfuj23"
 ratelimit: "read";r=1196;t=60
 ```
 
@@ -2538,6 +2547,7 @@ ratelimit: "read";r=1196;t=60
       "dependency_lookups": true,
       "delete_branch_on_land": false,
       "immutable_releases": false,
+      "queue_speculation": false,
       "vouched": [],
       "denounced": [],
       "open_changes": 0,
@@ -2654,6 +2664,7 @@ ratelimit: "write";r=116;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,
@@ -2828,6 +2839,7 @@ ratelimit: "write";r=107;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -2941,6 +2953,7 @@ ratelimit: "write";r=108;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": ["hollis", "ines"],
   "denounced": [],
   "open_changes": 5,
@@ -4980,6 +4993,7 @@ ratelimit: "write";r=12;t=60
   "dependency_lookups": true,
   "delete_branch_on_land": false,
   "immutable_releases": false,
+  "queue_speculation": false,
   "vouched": [],
   "denounced": [],
   "open_changes": 0,

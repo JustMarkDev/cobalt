@@ -50,6 +50,8 @@ import type {
 } from './records'
 import { DomainIssues } from './issues'
 import { changeBlame } from '../provenance'
+import { specBranch } from '../speculation'
+import type { SpecEntry, SpecInputs } from '../speculation'
 import { lineCounts } from '../lines'
 import { changeEntries, timelineEntry } from '../timeline'
 import {
@@ -93,6 +95,91 @@ export abstract class DomainChanges extends DomainIssues {
           (x.state === 'open' || x.state === 'draft'),
       )
       .sort((a, b) => a.autoMerge!.at - b.autoMerge!.at || a.number - b.number)
+  }
+
+  private specs = new Map<
+    string,
+    { version: number; entries: Array<SpecEntry> }
+  >()
+
+  async speculationInputs(
+    full: string,
+    base: string,
+  ): Promise<SpecInputs | null> {
+    const repo = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    if (!repo) return null
+    const landing = repo.landing ?? DEFAULT_LANDING
+    return {
+      enabled: !!repo.queueSpeculation,
+      queue: this.queued(repo, base)
+        .filter((c) => c.state === 'open')
+        .map((c) => ({
+          number: c.number,
+          branch: c.branch,
+          sha: this.head(c).sha,
+          tree: this.head(c).tree,
+          checks: c.checks.map((k) => ({
+            key: k.key,
+            name: k.name,
+            tree: k.tree,
+            state: k.state,
+            updated: k.updated,
+          })),
+        })),
+      waitChecks:
+        landing.verify === 'after'
+          ? []
+          : landing.steps.flatMap((s) =>
+              'wait_checks' in s ? s.wait_checks : [],
+            ),
+    }
+  }
+
+  async queueSpec(full: string, base: string) {
+    return structuredClone(
+      this.specs.get(`${full.toLowerCase()}\u0000${base}`) ?? {
+        version: 0,
+        entries: [],
+      },
+    )
+  }
+
+  async saveQueueSpec(
+    full: string,
+    base: string,
+    entries: Array<SpecEntry>,
+    version: number,
+    fresh: Array<SpecEntry>,
+  ) {
+    const key = `${full.toLowerCase()}\u0000${base}`
+    const had = this.specs.get(key) ?? { version: 0, entries: [] }
+    if (had.version !== version) return false
+    this.specs.set(key, {
+      version: version + 1,
+      entries: structuredClone(entries),
+    })
+    const repo = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    if (repo)
+      for (const e of fresh) {
+        const c = repo.changes.get(e.number)
+        if (c && e.state === 'built') {
+          const event = this.emit(
+            repo,
+            'change.speculated',
+            { id: 'acc_cobaltqueue000000', handle: 'cobalt' },
+            { object: 'change', id: c.id, number: c.number },
+            ['queue'],
+            {
+              base,
+              branch: specBranch(e.number),
+              sha: e.commit,
+              ahead: e.ahead,
+            },
+          )
+          this.changeTriggers(repo, c, event, repo.rev)
+        }
+      }
+    return true
   }
 
   async autoLandCandidate(owner: string, name: string, ref: string) {

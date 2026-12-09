@@ -189,6 +189,11 @@ export const Repo = named(
       .describe(
         'Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent',
       ),
+    queue_speculation: z
+      .boolean()
+      .describe(
+        'Whether the merge queue tests each change merged with base and every change ahead of it, on a branch cobalt/queue/<number>, before landing it',
+      ),
     immutable_releases: z
       .boolean()
       .describe(
@@ -620,9 +625,38 @@ export const MergeQueue = named(
         policy: z
           .enum(['met', 'pending', 'blocked'])
           .describe('Where its policy stands now'),
+        together: obj({
+          state: z
+            .enum(['pass', 'fail', 'pending', 'conflict', 'untestable'])
+            .describe(
+              'How it does merged with the base and every change ahead of it: its checks passed, failed or are still running there; it conflicts with them; or it holds a binary file and is tested on its own',
+            ),
+          sha: z
+            .string()
+            .nullable()
+            .describe(
+              'The commit tested, on the branch below; report checks with it as `tree`',
+            ),
+          branch: z.string(),
+          ahead: z
+            .array(z.number().int())
+            .describe('The changes it was merged after'),
+          failed: z.array(z.string()),
+          waiting: z.array(z.string()),
+          reason: z.string().nullable(),
+        })
+          .nullable()
+          .describe(
+            'With queue_speculation on: what it was tested together with. Null when it is not tested yet, or the setting is off',
+          ),
         url: z.string(),
       }),
     ),
+    speculation: z
+      .boolean()
+      .describe(
+        'Whether this repository tests queued changes together before landing them',
+      ),
   }),
 )
 

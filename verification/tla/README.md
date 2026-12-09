@@ -79,3 +79,36 @@ java -XX:+UseParallelGC -cp /path/to/tla2tools.jar tlc2.TLC -workers 4 \
 
 Set `Fixed = FALSE` and `MaxPushes = 0` in `Landing.cfg` to see the old
 counterexample.
+
+# Queue TLA+ model
+
+`Queue.tla` models the merge queue with **Test queued changes together**. A
+branch's content is the set of changes in it, and CI fails when the content
+holds all of one of the `Bad` sets: changes that pass alone and break
+together. Its invariants:
+
+| Invariant        | What it rules out                                                        |
+| ---------------- | ------------------------------------------------------------------------ |
+| `NoBrokenBase`   | the base holding a combination that fails                                |
+| `LandedAsTested` | a merge putting into the base anything other than what its checks ran on |
+| `TypeInvariant`  | malformed state records                                                  |
+
+`Together = TRUE` is the queue now: each of the first `Depth` changes is
+merged with the base and everything ahead of it, a change lands only when
+that merged commit passed, a later one that fails while everything ahead
+passed leaves at once, and while a landed change waits for its merge the
+queue builds on its merged commit. `Together = FALSE` is each change tested
+on its own: TLC finds two changes that pass alone and break the base once
+both land.
+
+The model assumes the base changes only through the queue. A push straight
+to the base between a test and a land is not tested with the change; protect
+the branch if that matters.
+
+```sh
+java -XX:+UseParallelGC -cp /path/to/tla2tools.jar tlc2.TLC -workers 4 \
+  -config Queue.cfg Queue.tla
+```
+
+Changing `Start` to always use the base (building on the base while a
+landed change's merge is still pending) breaks `LandedAsTested`.

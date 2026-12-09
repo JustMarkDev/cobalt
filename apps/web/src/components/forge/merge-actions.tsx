@@ -10,7 +10,7 @@ import {
 } from '@phosphor-icons/react'
 import { File, UnresolvedFile } from '@pierre/diffs/react'
 import { cn } from 'cn'
-import type { Change, ChangeConflicts } from '@cobaltforge/sdk'
+import type { Change, ChangeConflicts, MergeQueue } from '@cobaltforge/sdk'
 import { Chip } from './bits'
 import { EditingProvider, useEditorFactory } from './diff-editing'
 import { Button } from '~/components/ui/button'
@@ -310,21 +310,51 @@ function AutoMergeState({ at, api }: { at: At; api: Change }) {
   )
   const entries = queue?.data ?? []
   const place = entries.findIndex((e) => e.change === api.number)
+  const t = place >= 0 ? entries[place].together : null
   return (
-    <p className="flex flex-wrap items-center gap-2 text-sm">
-      <Chip tone="info">
-        {am.mode === 'queue' ? 'In the queue' : 'Lands when ready'}
-      </Chip>
-      <span className="text-muted-foreground">
-        {am.mode === 'queue'
-          ? place >= 0
-            ? place === 0
-              ? `First on ${api.base}: it lands as soon as everything holds.`
-              : `${place + 1} of ${entries.length} on ${api.base}: it lands after #${entries[place - 1].change}.`
-            : `Waiting on ${api.base}.`
-          : 'It lands by itself as soon as everything above holds.'}{' '}
-        Set by {am.by} {timeAgo(am.since)}; it lands under their account.
-      </span>
+    <>
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <Chip tone="info">
+          {am.mode === 'queue' ? 'In the queue' : 'Lands when ready'}
+        </Chip>
+        <span className="text-muted-foreground">
+          {am.mode === 'queue'
+            ? place >= 0
+              ? place === 0
+                ? `First on ${api.base}: it lands as soon as everything holds.`
+                : `${place + 1} of ${entries.length} on ${api.base}: it lands after #${entries[place - 1].change}.`
+              : `Waiting on ${api.base}.`
+            : 'It lands by itself as soon as everything above holds.'}{' '}
+          Set by {am.by} {timeAgo(am.since)}; it lands under their account.
+        </span>
+      </p>
+      {t && <TogetherLine t={t} base={api.base} />}
+    </>
+  )
+}
+
+type Together = NonNullable<MergeQueue['data'][number]['together']>
+
+function TogetherLine({ t, base }: { t: Together; base: string }) {
+  const onto = t.ahead.length
+    ? `${base} with ${t.ahead.map((n) => `#${n}`).join(', ')}`
+    : base
+  const text =
+    t.state === 'conflict' || t.state === 'untestable'
+      ? (t.reason ?? `It cannot be merged onto ${onto}.`)
+      : t.state === 'pass'
+        ? `Its checks passed merged onto ${onto}.`
+        : t.state === 'fail'
+          ? `${t.failed.join(', ')} failed merged onto ${onto}.`
+          : `Testing merged onto ${onto}${t.waiting.length ? `: waiting for ${t.waiting.join(', ')}` : ''}.`
+  return (
+    <p className="text-sm text-muted-foreground">
+      {text}{' '}
+      {t.sha && (
+        <span className="font-mono text-xs">
+          {t.branch} @ {t.sha.slice(0, 7)}
+        </span>
+      )}
     </p>
   )
 }

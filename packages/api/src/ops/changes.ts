@@ -286,6 +286,13 @@ export const createChange = defineOp({
         mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
       )
       const { head_repo, ...body } = ctx.body
+      if (body.branch.startsWith('cobalt/queue/'))
+        return yield* Effect.fail(
+          apiError(
+            'invalid_request',
+            `${body.branch} is where the merge queue tests changes together; open a change from your own branch.`,
+          ),
+        )
       const r = yield* run(async (d) => {
         // Its owners are asked from CODEOWNERS as the default branch has it.
         await refreshCodeowners(

@@ -291,6 +291,7 @@ export const update = mutation({
       dependency_lookups: v.optional(v.boolean()),
       delete_branch_on_land: v.optional(v.boolean()),
       immutable_releases: v.optional(v.boolean()),
+      queue_speculation: v.optional(v.boolean()),
       vouched: v.optional(v.array(v.string())),
       denounced: v.optional(
         v.array(v.object({ handle: v.string(), reason: v.string() })),
@@ -408,6 +409,13 @@ export const update = mutation({
     ) {
       patch.immutableReleases = body.immutable_releases
       changed.push('immutable_releases')
+    }
+    if (
+      body.queue_speculation !== undefined &&
+      body.queue_speculation !== !!repo.queueSpeculation
+    ) {
+      patch.queueSpeculation = body.queue_speculation
+      changed.push('queue_speculation')
     }
     if (body.vouched !== undefined) {
       patch.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]

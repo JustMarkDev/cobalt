@@ -325,6 +325,7 @@ export abstract class DomainRepos extends DomainAccounts {
       dependency_lookups?: boolean
       delete_branch_on_land?: boolean
       immutable_releases?: boolean
+      queue_speculation?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -423,6 +424,7 @@ export abstract class DomainRepos extends DomainAccounts {
         deleteBranchOnLand:
           body.delete_branch_on_land ?? repo.deleteBranchOnLand,
         immutableReleases: body.immutable_releases ?? repo.immutableReleases,
+        queueSpeculation: body.queue_speculation ?? repo.queueSpeculation,
         vouched: body.vouched ?? repo.vouched,
         denounced: body.denounced ?? repo.denounced,
         maintainers: nextMaintainers
@@ -514,6 +516,13 @@ export abstract class DomainRepos extends DomainAccounts {
     ) {
       repo.immutableReleases = body.immutable_releases
       changed.push('immutable_releases')
+    }
+    if (
+      body.queue_speculation !== undefined &&
+      body.queue_speculation !== !!repo.queueSpeculation
+    ) {
+      repo.queueSpeculation = body.queue_speculation
+      changed.push('queue_speculation')
     }
     if (body.vouched !== undefined) {
       repo.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]

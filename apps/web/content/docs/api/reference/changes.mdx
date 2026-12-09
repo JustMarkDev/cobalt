@@ -4740,7 +4740,7 @@ ratelimit: "read";r=1155;t=60
 
 **A base branch's queue**
 
-The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn.
+The open changes waiting to land on this branch, first in first, with who queued each and where its policy stands. The first lands when it can; the rest wait their turn. With `queue_speculation` on, the first four are also each merged with the base and every change ahead of it, on a branch `cobalt/queue/<number>`, and `together` says how their checks do there: the first lands once they pass, a later one whose checks fail there while everything ahead passed is taken out at once, and when one leaves, those behind it are merged again without it.
 
 | About      |                                            |
 | ---------- | ------------------------------------------ |
@@ -4776,7 +4776,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/queue?base=main" \
 
 ```http
 HTTP/1.1 200
-etag: W/"Eybu3D4RmJEBbTbl"
+etag: W/"5PoUzyzwYCBhb0ub"
 ratelimit: "read";r=1178;t=60
 ```
 
@@ -4785,6 +4785,7 @@ ratelimit: "read";r=1178;t=60
   "object": "merge_queue",
   "repo": "dana/gitfs",
   "base": "main",
+  "speculation": false,
   "data": []
 }
 ```

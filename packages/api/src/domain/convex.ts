@@ -1161,6 +1161,35 @@ export class ConvexDomain implements DomainPort {
       { owner, name, ref, sha, ...(baseSeq !== undefined ? { baseSeq } : {}) },
       'system',
     )
+  speculationInputs: NonNullable<Port['speculationInputs']> = (full, base) => {
+    const [owner, name] = full.split('/')
+    return this.q('speculation:inputs', { owner, name, base }, 'system')
+  }
+  queueSpec: NonNullable<Port['queueSpec']> = (full, base) => {
+    const [owner, name] = full.split('/')
+    return this.q('speculation:get', { owner, name, base }, 'system')
+  }
+  saveQueueSpec: NonNullable<Port['saveQueueSpec']> = (
+    full,
+    base,
+    entries,
+    version,
+    fresh,
+  ) => {
+    const [owner, name] = full.split('/')
+    return this.m(
+      'speculation:save',
+      {
+        owner,
+        name,
+        base,
+        entries: JSON.stringify(entries),
+        version,
+        fresh: JSON.stringify(fresh),
+      },
+      'system',
+    )
+  }
   waitingToLand(full: string, base: string) {
     const [owner, name] = full.split('/')
     return this.q<Array<number>>(

@@ -1512,8 +1512,23 @@ export type MergeQueue = {
     queued_at: string
     /** Where its policy stands now */
     policy: 'met' | 'pending' | 'blocked'
+    /** With queue_speculation on: what it was tested together with. Null when it is not tested yet, or the setting is off */
+    together: {
+      /** How it does merged with the base and every change ahead of it: its checks passed, failed or are still running there; it conflicts with them; or it holds a binary file and is tested on its own */
+      state: 'pass' | 'fail' | 'pending' | 'conflict' | 'untestable'
+      /** The commit tested, on the branch below; report checks with it as `tree` */
+      sha: string | null
+      branch: string
+      /** The changes it was merged after */
+      ahead: Array<number>
+      failed: Array<string>
+      waiting: Array<string>
+      reason: string | null
+    } | null
     url: string
   }>
+  /** Whether this repository tests queued changes together before landing them */
+  speculation: boolean
 }
 
 export type Milestone = {
@@ -2516,6 +2531,8 @@ export type Repo = {
   auto_land: boolean
   /** Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent */
   dependency_lookups: boolean
+  /** Whether the merge queue tests each change merged with base and every change ahead of it, on a branch cobalt/queue/<number>, before landing it */
+  queue_speculation: boolean
   /** Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn */
   immutable_releases: boolean
   /** Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on */
@@ -6485,6 +6502,8 @@ export interface Operations {
         auto_land?: boolean
         /** Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories */
         dependency_lookups?: boolean
+        /** Test each queued change merged with base and every change ahead of it, before landing it. CI must run on pushes to cobalt/queue/** and report on the change with that commit as `tree` */
+        queue_speculation?: boolean
         /** Make releases published from now on immutable. Ones already published stay as they are */
         immutable_releases?: boolean
         /** Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on */

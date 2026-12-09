@@ -97,6 +97,7 @@ export abstract class DomainPresent extends DomainAccess {
       dependency_lookups: r.dependencyLookups !== false,
       delete_branch_on_land: !!r.deleteBranchOnLand,
       immutable_releases: !!r.immutableReleases,
+      queue_speculation: !!r.queueSpeculation,
       vouched: [...(r.vouched ?? [])].sort(),
       denounced: (r.denounced ?? []).map((d) => ({
         handle: d.handle,
