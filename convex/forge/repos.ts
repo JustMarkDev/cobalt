@@ -1,3 +1,7 @@
+import { assertForkVisibility } from '@cobaltforge/api/forks'
+import { normalizeTopics } from '@cobaltforge/api/topics'
+import { forgetForkLinks, unlinkFork } from '../lib/forks'
+import { codeownersOf } from '../lib/codeowners'
 import { v } from 'convex/values'
 import { audit } from '../lib/audit'
 import { normalizeModels } from '@cobaltforge/api/via'
@@ -39,6 +43,7 @@ import {
   pushLimitsOf,
 } from '../lib/plan'
 import { dropRepoHooks } from './webhooks'
+import { wantCodeIndex } from './code'
 import type { Actor } from '../lib/actor'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -83,6 +88,7 @@ export const create = mutation({
     description: v.optional(v.string()),
     visibility: v.union(v.literal('public'), v.literal('private')),
     maintainers: v.optional(v.array(v.string())),
+    forkOf: v.optional(v.string()),
     at: v.optional(v.number()),
     dry: v.optional(v.boolean()),
   },
@@ -91,6 +97,9 @@ export const create = mutation({
     const p = await signedIn(ctx)
     const at = Date.now()
     const owner = args.owner ?? p.actingAs
+    const [srcOwner = '', srcName = ''] = (args.forkOf ?? '').split('/')
+    const src = args.forkOf ? await resolve(ctx, srcOwner, srcName, p) : null
+    if (src) assertForkVisibility(src.visibility, args.visibility, fail)
     const acct = await accountByHandle(ctx, owner)
     if (!acct) fail('not_found', `No account ${owner}.`)
     const role =
@@ -138,6 +147,12 @@ export const create = mutation({
         ),
       )
     const existing = await repoByKey(ctx, `${owner}/${args.name}`)
+    if (existing && src && existing.forkedFrom !== src._id)
+      fail(
+        'invalid_state',
+        `${owner}/${args.name} already exists and is not a fork of ${src.owner}/${src.name}.`,
+        { hint: 'Fork it under another name.' },
+      )
     if (existing)
       return out({ repo: await presentRepo(ctx, existing, at), created: false })
     if (args.visibility === 'private') await assertMayHavePrivate(ctx, acct)
@@ -155,17 +170,20 @@ export const create = mutation({
       owner,
       name: args.name,
       key: `${owner}/${args.name}`.toLowerCase(),
-      description: args.description ?? '',
+      description: args.description ?? src?.description ?? '',
       visibility: args.visibility,
-      defaultBranch: 'main',
+      defaultBranch: src?.defaultBranch ?? 'main',
       stars: 0,
       starsTodayBase: 0,
       forks: 0,
+      ...(src
+        ? { forkedFrom: src._id, networkRoot: src.networkRoot ?? src._id }
+        : {}),
       upstream: null,
       install: null,
       category: null,
-      languages: [],
-      license: null,
+      languages: src?.languages ?? [],
+      license: src?.license ?? null,
       website: null,
       docsUrl: null,
       collaborators: list,
@@ -198,9 +216,15 @@ export const create = mutation({
       .take(10))
       await ctx.db.delete('repoAliases', a._id)
     await bumpAcl(ctx, acct)
+    if (src)
+      await ctx.db.patch('repos', src._id, {
+        forks: src.forks + 1,
+        version: src.version + 1,
+      })
     const repo = (await ctx.db.get('repos', id))!
     await audit(ctx, acct, p, 'repo.created', `${repo.owner}/${repo.name}`, {
       visibility: repo.visibility,
+      ...(src ? { fork_of: `${src.owner}/${src.name}` } : {}),
     })
     return finish(args.dry, {
       repo: await presentRepo(ctx, repo, at),
@@ -257,12 +281,17 @@ export const update = mutation({
       default_branch: v.optional(v.string()),
       maintainers: v.optional(v.array(v.string())),
       category: nullable(v.string()),
+      topics: v.optional(v.array(v.string())),
       website: nullable(v.string()),
       docs_url: nullable(v.string()),
       install: nullable(v.string()),
       declined_models: v.optional(v.array(v.string())),
       auto_land: v.optional(v.boolean()),
       github_bot_writes: v.optional(v.boolean()),
+      dependency_lookups: v.optional(v.boolean()),
+      delete_branch_on_land: v.optional(v.boolean()),
+      immutable_releases: v.optional(v.boolean()),
+      queue_speculation: v.optional(v.boolean()),
       vouched: v.optional(v.array(v.string())),
       denounced: v.optional(
         v.array(v.object({ handle: v.string(), reason: v.string() })),
@@ -281,6 +310,10 @@ export const update = mutation({
     if (body.visibility === 'private' && repo.visibility !== 'private') {
       const owning = await ctx.db.get('accounts', repo.ownerId)
       if (owning) await assertMayHavePrivate(ctx, owning)
+    }
+    if (body.visibility === 'public' && repo.forkedFrom) {
+      const parent = await ctx.db.get('repos', repo.forkedFrom)
+      if (parent) assertForkVisibility(parent.visibility, 'public', fail)
     }
     const current = await presentRepo(ctx, repo, at)
     assertMatch(ifMatch, `${repo.publicId}.${repo.version}`, () => current)
@@ -330,6 +363,14 @@ export const update = mutation({
     set('visibility', body.visibility, 'visibility')
     set('defaultBranch', body.default_branch, 'default_branch')
     set('category', body.category, 'category')
+    if (
+      body.topics !== undefined &&
+      JSON.stringify(normalizeTopics(body.topics)) !==
+        JSON.stringify(repo.topics ?? [])
+    ) {
+      patch.topics = normalizeTopics(body.topics)
+      changed.push('topics')
+    }
     set('website', body.website, 'website')
     set('docsUrl', body.docs_url, 'docs_url')
     set('install', body.install, 'install')
@@ -347,6 +388,34 @@ export const update = mutation({
     ) {
       patch.githubBotWrites = body.github_bot_writes
       changed.push('github_bot_writes')
+    }
+    if (
+      body.dependency_lookups !== undefined &&
+      body.dependency_lookups !== (repo.dependencyLookups !== false)
+    ) {
+      patch.dependencyLookups = body.dependency_lookups
+      changed.push('dependency_lookups')
+    }
+    if (
+      body.delete_branch_on_land !== undefined &&
+      body.delete_branch_on_land !== !!repo.deleteBranchOnLand
+    ) {
+      patch.deleteBranchOnLand = body.delete_branch_on_land
+      changed.push('delete_branch_on_land')
+    }
+    if (
+      body.immutable_releases !== undefined &&
+      body.immutable_releases !== !!repo.immutableReleases
+    ) {
+      patch.immutableReleases = body.immutable_releases
+      changed.push('immutable_releases')
+    }
+    if (
+      body.queue_speculation !== undefined &&
+      body.queue_speculation !== !!repo.queueSpeculation
+    ) {
+      patch.queueSpeculation = body.queue_speculation
+      changed.push('queue_speculation')
     }
     if (body.vouched !== undefined) {
       patch.vouched = [...new Set(body.vouched.map((h) => h.toLowerCase()))]
@@ -396,6 +465,8 @@ export const update = mutation({
         aclRev: fresh.aclRev + (aclChanged ? 1 : 0),
       })
       if (aclChanged) await bumpAccess(ctx)
+      // The code index files each entry under its visibility.
+      if (changed.includes('visibility')) await wantCodeIndex(ctx, repo._id)
       if (maintainersChanged) {
         const c = await counters(ctx, repo)
         await ctx.db.patch('repoCounters', c._id, {
@@ -514,6 +585,7 @@ export const transfer = mutation({
       })
       await syncGrants(ctx, repo._id)
       await dropRepoHooks(ctx, repo._id)
+      await wantCodeIndex(ctx, repo._id)
       for (const i of await ctx.db
         .query('repoIntegrations')
         .withIndex('by_repoId_and_integration', (q) => q.eq('repoId', repo._id))
@@ -581,6 +653,7 @@ export const remove = mutation({
         },
       )
     if (args.dry) return out({ deleted: false, full })
+    await forgetForkLinks(ctx, repo)
     await emit(
       ctx,
       repo,
@@ -1194,3 +1267,152 @@ async function clearExtrasValues(
     version: doc.version + 1,
   })
 }
+
+export const listForks = query({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    after: v.union(
+      v.null(),
+      v.object({ key: v.union(v.string(), v.number()), id: v.string() }),
+    ),
+    limit: v.number(),
+    at: v.number(),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p)
+    const before = a.after ? Number(a.after.key) : null
+    const rows = await ctx.db
+      .query('repos')
+      .withIndex('by_forkedFrom_and_created', (q) =>
+        before === null
+          ? q.eq('forkedFrom', repo._id)
+          : q.eq('forkedFrom', repo._id).lte('created', before),
+      )
+      .order('desc')
+      .take(a.limit * 4 + 50)
+    const seen = a.after
+      ? rows.findIndex((r) => r.publicId === a.after!.id) + 1
+      : 0
+    const items = []
+    let last: (typeof rows)[number] | null = null
+    let more = false
+    for (const r of rows.slice(seen)) {
+      if (!(await canRead(ctx, r, p))) continue
+      if (items.length === a.limit) {
+        more = true
+        break
+      }
+      items.push(await presentRepo(ctx, r, a.at))
+      last = r
+    }
+    return out({
+      items,
+      next: more && last ? { key: last.created, id: last.publicId } : null,
+    })
+  },
+})
+
+export const forkParent = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    const parent = repo.forkedFrom
+      ? await ctx.db.get('repos', repo.forkedFrom)
+      : null
+    if (!parent || !(await canRead(ctx, parent, p))) return out(null)
+    return out({
+      full: `${parent.owner}/${parent.name}`,
+      defaultBranch: parent.defaultBranch,
+    })
+  },
+})
+
+export const detachFork = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    at: v.number(),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    await assertAdmin(ctx, repo, p)
+    if (!repo.forkedFrom)
+      fail('invalid_state', `${repo.owner}/${repo.name} is not a fork.`)
+    const parent = await ctx.db.get('repos', repo.forkedFrom)
+    if (parent)
+      await ctx.db.patch('repos', parent._id, {
+        forks: Math.max(0, parent.forks - 1),
+        version: parent.version + 1,
+      })
+    await unlinkFork(ctx, repo)
+    return finish(
+      a.dry,
+      await presentRepo(ctx, (await ctx.db.get('repos', repo._id))!, a.at),
+    )
+  },
+})
+
+export const networkOf = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p)
+    return out(repo.networkRoot ?? repo._id)
+  },
+})
+
+export const getCodeowners = query({
+  args: { owner: v.string(), name: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
+    return out(await codeownersOf(ctx, repo))
+  },
+})
+
+/** Keep CODEOWNERS as the API read it from git. Only the API writes it. */
+export const putCodeowners = mutation({
+  args: { owner: v.string(), name: v.string(), value: v.string() },
+  returns: v.null(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, null, 'read').catch(
+      async () => {
+        const r = await repoByKey(ctx, `${a.owner}/${a.name}`)
+        if (!r) fail('not_found', `No repository ${a.owner}/${a.name}.`)
+        return r
+      },
+    )
+    const value = a.value === 'null' ? undefined : a.value
+    const doc = await ctx.db
+      .query('repoPolicy')
+      .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
+      .unique()
+    if ((doc?.codeowners ?? undefined) === value) return null
+    if (doc) await ctx.db.patch('repoPolicy', doc._id, { codeowners: value })
+    else
+      await ctx.db.insert('repoPolicy', {
+        repoId: repo._id,
+        ruleModes: [],
+        customRules: '[]',
+        exceptions: '[]',
+        ...(value ? { codeowners: value } : {}),
+      })
+    // Requirements are read again.
+    const c = await counters(ctx, repo)
+    await ctx.db.patch('repoCounters', c._id, {
+      policyRev: c.policyRev + 1,
+      changeRev: c.changeRev + 1,
+    })
+    return null
+  },
+})

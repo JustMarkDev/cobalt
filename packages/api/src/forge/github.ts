@@ -14,6 +14,7 @@ import type {
   RemoteComment,
   RemoteIssue,
   RemoteLabel,
+  RemoteMilestone,
   RemotePull,
   RemoteRelease,
   RemoteRepo,
@@ -233,6 +234,40 @@ export function createGithubForge(
       headers: await headers(auth),
       etag,
     })
+
+  /** GitHub's number for the milestone with this title, made if it has none. */
+  async function milestoneNumber(
+    auth: ProviderAuth,
+    slug: string,
+    m: RemoteMilestone,
+  ): Promise<number> {
+    let url: string | null = `/repos/${slug}/milestones?state=all&per_page=100`
+    while (url) {
+      const r: Awaited<ReturnType<typeof get<Array<GhMilestone>>>> = await get(
+        auth,
+        url,
+      )
+      const hit = r.body.find((x) => x.title === m.title)
+      if (hit) return hit.number
+      url = r.next
+    }
+    const made = await call<GhMilestone>(
+      'github',
+      f,
+      `${API}/repos/${slug}/milestones`,
+      {
+        method: 'POST',
+        headers: await headers(auth),
+        body: {
+          title: m.title,
+          description: m.description,
+          state: m.state,
+          ...(m.due ? { due_on: `${m.due}T12:00:00Z` } : {}),
+        },
+      },
+    )
+    return made.body.number
+  }
 
   async function userInstallations(token: string) {
     const out: Array<number> = []
@@ -554,11 +589,21 @@ export function createGithubForge(
     },
 
     async updateIssue(auth, slug, number, patch) {
+      const { closedAs, milestone, ...rest } = patch
+      const body: Record<string, unknown> = { ...rest }
+      if (closedAs) {
+        body.state = 'closed'
+        body.state_reason = closedAs
+      }
+      if (milestone !== undefined)
+        body.milestone = milestone
+          ? await milestoneNumber(auth, slug, milestone)
+          : null
       const r = await call<GhIssue>(
         'github',
         f,
         `${API}/repos/${slug}/issues/${number}`,
-        { method: 'PATCH', headers: await headers(auth), body: patch },
+        { method: 'PATCH', headers: await headers(auth), body },
       )
       return issueOf(r.body)
     },
@@ -836,7 +881,23 @@ type GhIssue = {
   pull_request?: unknown
   state_reason?: string | null
   assignees?: Array<GhUser> | null
+  milestone?: GhMilestone | null
 }
+
+type GhMilestone = {
+  number: number
+  title: string
+  description: string | null
+  state: 'open' | 'closed'
+  due_on: string | null
+}
+
+const milestoneOf = (m: GhMilestone): RemoteMilestone => ({
+  title: m.title,
+  description: m.description ?? '',
+  state: m.state,
+  due: m.due_on ? m.due_on.slice(0, 10) : null,
+})
 
 const issueOf = (i: GhIssue): RemoteIssue => ({
   number: i.number,
@@ -853,6 +914,7 @@ const issueOf = (i: GhIssue): RemoteIssue => ({
         : i.state_reason === 'duplicate'
           ? 'duplicate'
           : 'completed',
+  milestone: i.milestone ? milestoneOf(i.milestone) : null,
   assignees: (i.assignees ?? [])
     .map((u) => actor(u))
     .filter((a): a is ExternalActor => a !== null),

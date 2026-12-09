@@ -19,6 +19,7 @@ type Search = {
   q?: string
   category?: Category
   lang?: string
+  topic?: string
   sort?: Sort
   view?: View
 }
@@ -29,6 +30,7 @@ export const Route = createFileRoute('/discover')({
     q: typeof s.q === 'string' && s.q ? s.q : undefined,
     category: categories.find((c) => c === s.category),
     lang: typeof s.lang === 'string' && s.lang ? s.lang : undefined,
+    topic: typeof s.topic === 'string' && s.topic ? s.topic : undefined,
     sort: (['trending', 'stars', 'updated'] as const).find((x) => x === s.sort),
     view: s.view === 'people' ? 'people' : undefined,
   }),
@@ -78,6 +80,7 @@ function Discover() {
     q = '',
     category,
     lang,
+    topic,
     sort = 'trending',
     view = 'projects',
   } = search
@@ -90,16 +93,26 @@ function Discover() {
   const languages = Array.from(
     new Set(repos.map((r) => r.language).filter(Boolean)),
   ).sort()
+  const topicCounts = new Map<string, number>()
+  for (const r of repos)
+    for (const t of r.topics ?? [])
+      topicCounts.set(t, (topicCounts.get(t) ?? 0) + 1)
+  const topics = [...topicCounts]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 12)
+    .map(([t]) => t)
+  if (topic && !topics.includes(topic)) topics.unshift(topic)
   const query = q.trim().toLowerCase()
   const projects = repos
     .filter(
       (r) =>
         (!query ||
-          `${r.owner}/${r.name} ${r.description}`
+          `${r.owner}/${r.name} ${r.description} ${(r.topics ?? []).join(' ')}`
             .toLowerCase()
             .includes(query)) &&
         (!category || r.category === category) &&
-        (!lang || r.language === lang),
+        (!lang || r.language === lang) &&
+        (!topic || (r.topics ?? []).includes(topic)),
     )
     .sort((a, b) =>
       sort === 'stars'
@@ -111,7 +124,7 @@ function Discover() {
   const people =
     useOpMaybe('people.list', { limit: 200, ...(query ? { q: query } : {}) })
       ?.data ?? []
-  const filtered = !!(q || category || lang)
+  const filtered = !!(q || category || lang || topic)
 
   return (
     <div className="space-y-6">
@@ -155,6 +168,14 @@ function Discover() {
               onChange={(v) => set({ lang: v })}
               render={(l) => <LangDot language={l} />}
             />
+            {topics.length > 0 && (
+              <FilterList
+                title="Topic"
+                value={topic}
+                options={topics}
+                onChange={(v) => set({ topic: v })}
+              />
+            )}
           </aside>
         )}
 
@@ -197,12 +218,23 @@ function Discover() {
           {view === 'projects' && (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
-                {filtered ? `${projects.length} results` : 'Popular this week'}
-                {(category || lang) && (
+                {filtered
+                  ? `${projects.length} result${projects.length === 1 ? '' : 's'}`
+                  : 'Popular this week'}
+                {topic && (
+                  <span className="ml-3 inline-flex h-6 items-center rounded-full bg-brand/10 px-2.5 text-xs font-medium text-brand">
+                    {topic}
+                  </span>
+                )}
+                {(category || lang || topic) && (
                   <button
                     type="button"
                     onClick={() =>
-                      set({ category: undefined, lang: undefined })
+                      set({
+                        category: undefined,
+                        lang: undefined,
+                        topic: undefined,
+                      })
                     }
                     className="ml-3 inline-flex items-center gap-1 text-foreground hover:underline"
                   >

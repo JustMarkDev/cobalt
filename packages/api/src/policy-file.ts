@@ -1,3 +1,5 @@
+import { readTrust } from './quality'
+import type { TrustRequire } from './quality'
 import { LineCounter, isMap, isSeq, parseDocument } from 'yaml'
 import type { Document, YAMLMap, YAMLSeq } from 'yaml'
 
@@ -53,6 +55,11 @@ export type Landing = {
    */
   verify: 'before' | 'after'
   steps: Array<LandingStep>
+  /**
+   * What a change must show on the tree that lands (`trust.require` in the
+   * file), kept with landing so it travels wherever landing does.
+   */
+  trust?: TrustRequire
 }
 
 export const DEFAULT_LANDING: Landing = {
@@ -90,7 +97,10 @@ export function policyYaml(
   const doc = {
     rules,
     ...(live.length ? { exceptions: live.map(exceptionNode) } : {}),
-    landing: content.landing,
+    landing: withoutTrust(content.landing),
+    ...(content.landing.trust
+      ? { trust: { require: content.landing.trust } }
+      : {}),
   }
   const d = parseDocument('{}')
   d.contents = d.createNode(doc) as never
@@ -101,6 +111,13 @@ export function policyYaml(
     '# policy owners review it. https://cobaltforge.dev/docs/reference/policy-file',
     d.toString({ lineWidth: 0 }),
   ].join('\n')
+}
+
+/** Landing as the file writes it: trust has a key of its own. */
+function withoutTrust(l: Landing): Omit<Landing, 'trust'> {
+  const out: Partial<Landing> = { ...l }
+  delete out.trust
+  return out as Omit<Landing, 'trust'>
 }
 
 function ruleNode(r: CustomRule, mode: RuleMode): Record<string, unknown> {
@@ -175,14 +192,22 @@ export function parsePolicy(
   const root = d.contents
   if (root === null) return { content: emptyContent(), errors }
   if (!isMap(root)) {
-    err('', root, 'The file is a map with rules, exceptions and landing.')
+    err(
+      '',
+      root,
+      'The file is a map with rules, exceptions, landing and trust.',
+    )
     return { content: null, errors }
   }
   for (const pair of root.items) {
     const key = (pair.key as { value?: unknown } | null)?.value
     const k = typeof key === 'string' ? key : JSON.stringify(key)
-    if (!['rules', 'exceptions', 'landing'].includes(k))
-      err(k, pair.key, `Unknown key ${k}. Use rules, exceptions or landing.`)
+    if (!['rules', 'exceptions', 'landing', 'trust'].includes(k))
+      err(
+        k,
+        pair.key,
+        `Unknown key ${k}. Use rules, exceptions, landing or trust.`,
+      )
   }
   const js = d.toJS({ maxAliasCount: 0 }) as Record<string, unknown>
   const content = emptyContent()
@@ -271,6 +296,11 @@ export function parsePolicy(
         (p, m) => err(`landing.${p}`, landNode, m),
       )
   }
+  const trustNode = root.get('trust', true)
+  const trust = readTrust(js.trust, (p, m) =>
+    err(p ? `trust.${p}` : 'trust', trustNode, m),
+  )
+  if (trust) content.landing.trust = trust
   return errors.length ? { content: null, errors } : { content, errors }
 }
 
@@ -547,10 +577,17 @@ export function editPolicy(
         l = d.createNode({})
         root.set('landing', l)
       }
-      for (const [key, value] of Object.entries(e.landing) as Array<
+      const { trust, ...rest } = e.landing
+      for (const [key, value] of Object.entries(rest) as Array<
         [string, unknown]
       >)
         if (value !== undefined) l.set(key, d.createNode(value))
+      // trust has a top-level key of its own in the file.
+      if (trust !== undefined) {
+        if (Object.keys(trust).length)
+          root.set('trust', d.createNode({ require: trust }))
+        else root.delete('trust')
+      }
     }
   })
   const next = d.toString({ lineWidth: 0 })

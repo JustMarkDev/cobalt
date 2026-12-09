@@ -1,3 +1,5 @@
+import { CollaboratorsPanel } from './collaborators-panel'
+import { WebhooksPanel } from './webhooks-panel'
 import * as React from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
@@ -12,6 +14,7 @@ import { PoliciesPage } from './repo-policies'
 import { AccessPage } from './repo-access'
 import { AutomationsPage, RepoRunnersPage } from './repo-automations'
 import { SecretsPage } from './repo-secrets'
+import { ModerationPage } from './repo-moderation'
 import { slugOf } from './repo-shell'
 import type { Host, Mirror } from '~/lib/model/hub'
 import type { Repo } from '~/lib/model/data'
@@ -28,17 +31,31 @@ import { timeAgo } from '~/lib/repo'
 
 const sections = [
   ['general', 'General'],
-  ['mirrors', 'Mirrors and sync'],
-  ['secrets', 'Secrets'],
-  ['access', 'Access'],
-  ['policies', 'Policies'],
-  ['automations', 'Automations'],
+  ['rules', 'Rules'],
+  ['moderation', 'Moderation'],
+  ['workflow', 'Workflow'],
+  ['connections', 'Connections'],
+  ['secrets', 'Secrets and environments'],
   ['runners', 'Runners'],
-  ['contributions', 'Contributions'],
-  ['integrations', 'Integrations'],
 ] as const
 
 type Section = (typeof sections)[number][0]
+
+/** Sections that were merged into others; old links still land. */
+const merged: Partial<Record<string, Section>> = {
+  access: 'rules',
+  policies: 'rules',
+  automations: 'workflow',
+  contributions: 'workflow',
+  mirrors: 'connections',
+  integrations: 'connections',
+}
+
+function Stack({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="space-y-10 [&>*+*]:border-t [&>*+*]:pt-10">{children}</div>
+  )
+}
 
 function Title({
   title,
@@ -63,6 +80,7 @@ function General({ repo }: { repo: Repo }) {
   const navigate = useNavigate()
   const [description, setDescription] = React.useState(repo.description)
   const [install, setInstall] = React.useState(repo.install ?? '')
+  const [topics, setTopics] = React.useState((repo.topics ?? []).join(', '))
   const [visibility, setVisibility] = React.useState<'public' | 'private'>(
     repo.visibility ?? 'public',
   )
@@ -100,6 +118,19 @@ function General({ repo }: { repo: Repo }) {
             }}
           />
         </Field>
+        <Field
+          label="Topics"
+          hint="What the project is about, separated by commas. Lowercase letters, digits and dashes; up to 20. People find them on Discover."
+        >
+          <Input
+            value={topics}
+            placeholder="fuse, object-storage, rust"
+            onChange={(e) => {
+              setTopics(e.target.value)
+              setSaved(false)
+            }}
+          />
+        </Field>
         <Field label="Visibility">
           <Select
             value={visibility}
@@ -126,6 +157,10 @@ function General({ repo }: { repo: Repo }) {
                   description,
                   visibility,
                   install: install.trim() === '' ? null : install.trim(),
+                  topics: topics
+                    .split(/[,\s]+/)
+                    .map((t) => t.trim())
+                    .filter(Boolean),
                 },
               }).then((r) => {
                 setError(r.error?.message ?? '')
@@ -197,7 +232,7 @@ function General({ repo }: { repo: Repo }) {
                   void write('repos.delete', { ...at, confirm: full }).then(
                     (r) => {
                       if (r.error) return setError(r.error.message)
-                      void navigate({ to: '/dashboard' })
+                      void navigate({ to: '/work' })
                     },
                   )
                 }
@@ -331,7 +366,6 @@ function MirrorRow({
       ['issues', 'Issues'],
       ['changes', 'Pull requests'],
       ['releases', 'Releases'],
-      ['wiki', 'Wiki'],
     ] as const
   ).filter(([k]) => m.carries[k])
   return (
@@ -470,7 +504,6 @@ function AddMirror({
                   issues: direction === 'two-way',
                   changes: direction === 'two-way',
                   releases: true,
-                  wiki: false,
                 },
               })
               onClose()
@@ -584,10 +617,9 @@ function Mirrors({ repo }: { repo: Repo }) {
     state: m.state,
     last: timeAgo(m.last_sync_at),
     detail: m.detail ?? undefined,
-    carries: { issues: false, changes: false, releases: false, wiki: false },
+    carries: { issues: false, changes: false, releases: false },
   }))
   const [adding, setAdding] = React.useState(false)
-  const [primary, setPrimary] = React.useState(false)
   return (
     <div className="max-w-3xl space-y-8">
       <ProviderLinkCard at={at} />
@@ -655,21 +687,10 @@ function Mirrors({ repo }: { repo: Repo }) {
       </section>
 
       <section className="space-y-3 border-t pt-6">
-        <h3 className="text-sm font-medium">Leaving a host</h3>
-        <p className="max-w-[60ch] text-sm text-muted-foreground">
-          When you are ready to stop using another host for this project, make
-          cobalt the only place people push. Mirrors keep receiving a copy until
-          you remove them.
-        </p>
-        <SwitchRow
-          checked={primary}
-          onChange={setPrimary}
-          label="Only accept pushes here"
-          hint="Pushes to mirrors are rejected on their side with a link back to this repository."
-        />
+        <h3 className="text-sm font-medium">Accounts on other hosts</h3>
         <Link
           to="/settings/$section"
-          params={{ section: 'accounts' }}
+          params={{ section: 'connections' }}
           className="inline-block py-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
           Manage connected accounts and imported history
@@ -697,6 +718,10 @@ function Contributions({ repo }: { repo: Repo }) {
   const save = (body: {
     auto_land?: boolean
     github_bot_writes?: boolean
+    dependency_lookups?: boolean
+    delete_branch_on_land?: boolean
+    queue_speculation?: boolean
+    immutable_releases?: boolean
     declined_models?: Array<string>
     vouched?: Array<string>
     denounced?: Array<{ handle: string; reason: string }>
@@ -711,6 +736,34 @@ function Contributions({ repo }: { repo: Repo }) {
         onChange={(on) => save({ auto_land: on })}
         label="Land changes when everything is green"
         hint="Checks pass, no open high finding, the policy is met: it lands under your account, with no button to press. Never a draft, a stacked change, or one that touches CI, policies or the env schema."
+      />
+
+      <SwitchRow
+        checked={shown.queue_speculation}
+        onChange={(on) => save({ queue_speculation: on })}
+        label="Test queued changes together"
+        hint="The first four changes in a queue are each merged with the branch and every change ahead of them, on a branch cobalt/queue/<number>. Your CI runs there and reports its checks on that commit. The first lands once they pass; one that fails with everything ahead passing leaves the queue at once; those behind a change that leaves are merged again without it."
+      />
+
+      <SwitchRow
+        checked={shown.delete_branch_on_land}
+        onChange={(on) => save({ delete_branch_on_land: on })}
+        label="Delete a branch once its change lands"
+        hint="The change keeps its patch sets and diff. A branch from a fork is never touched, and a branch stays while another open change is on it or builds on it."
+      />
+
+      <SwitchRow
+        checked={shown.immutable_releases}
+        onChange={(on) => save({ immutable_releases: on })}
+        label="Make releases immutable"
+        hint="A release published from now on keeps its notes, files and tag for good: it can be withdrawn, with a reason, but not edited or deleted. Drafts can still change until they are published. Releases already out stay as they are."
+      />
+
+      <SwitchRow
+        checked={shown.dependency_lookups}
+        onChange={(on) => save({ dependency_lookups: on })}
+        label="Look up dependency advisories"
+        hint="The names and versions of public packages in the lockfiles are sent to osv.dev, the open advisory database, to find known vulnerabilities. Packages from another registry, git or a path are never sent. Off: dependencies are still listed, with nothing known about them, and a policy that asks about advisories holds changes back."
       />
 
       {shown.upstream?.host === 'github' ? (
@@ -742,6 +795,55 @@ function Contributions({ repo }: { repo: Repo }) {
         items={shown.denounced}
         onChange={(denounced) => save({ denounced })}
       />
+      {error && <p className="text-sm text-danger">{error}</p>}
+    </div>
+  )
+}
+
+function EnvironmentsPanel({ repo }: { repo: Repo }) {
+  const at = { owner: repo.owner, repo: repo.name }
+  const envs = useOp('environments.list', at).data
+  const write = useWrite()
+  const [error, setError] = React.useState('')
+  const save = (
+    name: 'development' | 'preview' | 'production',
+    body: { reviewers: Array<string>; branches: Array<string> },
+  ) =>
+    void write('environments.update', { ...at, environment: name, body }).then(
+      (r) => setError(r.error?.message ?? ''),
+    )
+  return (
+    <div className="max-w-2xl space-y-8">
+      {envs.map((e) => (
+        <section key={e.name} className="space-y-4 rounded-2xl border p-4">
+          <h3 className="flex items-center gap-2 font-medium capitalize">
+            {e.name}
+            {!e.values && (
+              <span className="text-xs font-normal text-muted-foreground normal-case">
+                No job gets its values until it has a reviewer.
+              </span>
+            )}
+          </h3>
+          <ListEditor
+            label="Reviewers"
+            hint="Any one of them approves a job before it runs. None: jobs run at once."
+            placeholder="handle"
+            items={e.reviewers}
+            onChange={(reviewers) =>
+              save(e.name, { reviewers, branches: e.branches })
+            }
+          />
+          <ListEditor
+            label="Branches"
+            hint="Patterns such as main or release/*. None: any branch."
+            placeholder="main"
+            items={e.branches}
+            onChange={(branches) =>
+              save(e.name, { reviewers: e.reviewers, branches })
+            }
+          />
+        </section>
+      ))}
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>
   )
@@ -893,6 +995,54 @@ function Denounced({
   )
 }
 
+function CodeownersPanel({ repo }: { repo: Repo }) {
+  const c = useOp('codeowners.get', { owner: repo.owner, repo: repo.name })
+  return (
+    <div>
+      <Title title="Code owners">
+        Read from <code>.github/CODEOWNERS</code>, <code>CODEOWNERS</code> or{' '}
+        <code>docs/CODEOWNERS</code> on the default branch. A change touching
+        owned files asks their owners to review it; the <code>codeowners</code>{' '}
+        rule above decides whether it waits for them.
+      </Title>
+      {!c.path ? (
+        <p className="text-sm text-muted-foreground">
+          No CODEOWNERS file on {repo.defaultBranch}.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted-foreground">
+            <code>{c.path}</code> at <code>{c.sha?.slice(0, 7)}</code>,{' '}
+            {c.rules.length} {c.rules.length === 1 ? 'rule' : 'rules'}.
+          </p>
+          {c.errors.length > 0 && (
+            <ul className="space-y-1 rounded-xl border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
+              {c.errors.map((e) => (
+                <li key={`${e.line}:${e.message}`}>
+                  Line {e.line}: {e.message}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="divide-y rounded-xl border text-sm">
+            {c.rules.map((r) => (
+              <li key={r.line} className="flex gap-4 px-4 py-2">
+                <span className="w-8 shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {r.line}
+                </span>
+                <code className="w-48 shrink-0 truncate">{r.pattern}</code>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {r.owners.length ? r.owners.join(' ') : 'no owner'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function RepoSettings({
   repo,
   section,
@@ -901,7 +1051,9 @@ export function RepoSettings({
   section?: string
 }) {
   const current: Section =
-    sections.find(([id]) => id === section)?.[0] ?? 'general'
+    sections.find(([id]) => id === section)?.[0] ??
+    (section ? merged[section] : undefined) ??
+    'general'
   const slug = slugOf(repo)
   return (
     <>
@@ -932,46 +1084,84 @@ export function RepoSettings({
               <General repo={repo} />
             </>
           )}
-          {current === 'mirrors' && (
-            <>
-              <Title title="Mirrors and sync">
-                Keep copies of this repository on other hosts, without making
-                them depend on each other.
-              </Title>
-              <Mirrors repo={repo} />
-            </>
+          {current === 'rules' && (
+            <Stack>
+              <PoliciesPage repo={repo} />
+              <CodeownersPanel repo={repo} />
+              <AccessPage repo={repo} />
+              <CollaboratorsPanel repo={repo} />
+            </Stack>
           )}
-          {current === 'secrets' && <SecretsPage repo={repo} />}
-          {current === 'access' && <AccessPage repo={repo} />}
-          {current === 'policies' && <PoliciesPage repo={repo} />}
-          {current === 'automations' && <AutomationsPage repo={repo} />}
+          {current === 'moderation' && <ModerationPage repo={repo} />}
+          {current === 'workflow' && (
+            <Stack>
+              <div>
+                <Title title="Contributions">
+                  What this repository takes, whose changes come first, and
+                  whether a change can land by itself. The same checks hold for
+                  every account.
+                </Title>
+                <Contributions repo={repo} />
+              </div>
+              <AutomationsPage repo={repo} />
+            </Stack>
+          )}
+          {current === 'connections' && (
+            <Stack>
+              <div>
+                <Title title="Mirrors and sync">
+                  Keep copies of this repository on other hosts, without making
+                  them depend on each other.
+                </Title>
+                <Mirrors repo={repo} />
+              </div>
+              <div>
+                <Title title="Integrations">
+                  Services this repository uses. Connect a service once in your
+                  account settings; turn it on here.{' '}
+                  <Link
+                    to="/settings/$section"
+                    params={{ section: 'connections' }}
+                    className="underline underline-offset-4"
+                  >
+                    Account connections
+                  </Link>
+                </Title>
+                <IntegrationsPanel repo={slug} />
+              </div>
+              <div>
+                <Title title="Webhooks">
+                  Events posted to your servers as they happen, signed so you
+                  can tell they came from here.{' '}
+                  <Link
+                    to="/docs/$"
+                    params={{ _splat: 'api/webhooks' }}
+                    className="underline underline-offset-4"
+                  >
+                    How deliveries work
+                  </Link>
+                </Title>
+                <WebhooksPanel repo={repo} />
+              </div>
+            </Stack>
+          )}
+          {current === 'secrets' && (
+            <Stack>
+              <SecretsPage repo={repo} />
+              <div>
+                <Title title="Deployment environments">
+                  A pipeline job with{' '}
+                  <code className="font-mono">environment:</code> gets that
+                  environment&apos;s values. Name reviewers and a job waits for
+                  one of them to approve it before a runner takes it; name
+                  branches and it runs only from those. Production values reach
+                  a job only once production has reviewers.
+                </Title>
+                <EnvironmentsPanel repo={repo} />
+              </div>
+            </Stack>
+          )}
           {current === 'runners' && <RepoRunnersPage repo={repo} />}
-          {current === 'contributions' && (
-            <>
-              <Title title="Contributions">
-                What this repository takes, whose changes come first, and
-                whether a change can land by itself. The same checks hold for
-                every account.
-              </Title>
-              <Contributions repo={repo} />
-            </>
-          )}
-          {current === 'integrations' && (
-            <>
-              <Title title="Integrations">
-                Services this repository uses. Connect a service once in your
-                account settings; turn it on here.{' '}
-                <Link
-                  to="/settings/$section"
-                  params={{ section: 'integrations' }}
-                  className="underline underline-offset-4"
-                >
-                  Account integrations
-                </Link>
-              </Title>
-              <IntegrationsPanel repo={slug} />
-            </>
-          )}
         </div>
       </div>
     </>

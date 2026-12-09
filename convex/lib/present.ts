@@ -15,6 +15,8 @@ export function urls() {
 }
 
 import { iso } from './time'
+import { presentLimit } from '@cobaltforge/api/moderation'
+import type { LimitRec } from '@cobaltforge/api/moderation'
 
 export { iso }
 
@@ -72,6 +74,17 @@ export async function starsToday(ctx: QueryCtx, r: Doc<'repos'>, at: number) {
   return r.starsTodayBase + recent.length
 }
 
+async function forkFields(ctx: QueryCtx, r: Doc<'repos'>) {
+  const parent = r.forkedFrom ? await ctx.db.get('repos', r.forkedFrom) : null
+  return {
+    fork: r.forkedFrom !== undefined,
+    parent:
+      parent && parent.visibility === 'public'
+        ? `${parent.owner}/${parent.name}`
+        : null,
+  }
+}
+
 export async function presentRepo(
   ctx: QueryCtx,
   r: Doc<'repos'>,
@@ -93,9 +106,15 @@ export async function presentRepo(
     stars: x.stars,
     stars_today: await starsToday(ctx, r, at),
     forks: x.forks,
+    ...(await forkFields(ctx, r)),
     upstream: x.upstream,
     install: x.install,
     category: x.category,
+    topics: [...(x.topics ?? [])],
+    interaction_limit: presentLimit(
+      x.interactionLimit as LimitRec | undefined,
+      Date.now(),
+    ),
     language: (x.languages[0]?.[0] as string | undefined) ?? null,
     languages: x.languages.map(([name, percent]) => ({
       name: name as string,
@@ -108,6 +127,10 @@ export async function presentRepo(
     declined_models: [...(x.declinedModels ?? [])],
     auto_land: !!x.autoLand,
     github_bot_writes: x.githubBotWrites !== false,
+    dependency_lookups: x.dependencyLookups !== false,
+    delete_branch_on_land: !!x.deleteBranchOnLand,
+    immutable_releases: !!x.immutableReleases,
+    queue_speculation: !!x.queueSpeculation,
     vouched: [...(x.vouched ?? [])].sort(),
     denounced: (x.denounced ?? []).map((d) => ({
       handle: d.handle,

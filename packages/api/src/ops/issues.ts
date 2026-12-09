@@ -1,10 +1,25 @@
 import { Effect } from 'effect'
+import { pathHidden } from '../access-rules'
+import {
+  TEMPLATES_MAX,
+  TEMPLATE_MAX,
+  isTemplatePath,
+  parseTemplate,
+} from '../issue-templates'
 import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { issueMarkdown } from '../markdown'
-import { afterOf, fp, listOf, pageShape, repoParams, repoTopic } from './common'
+import {
+  afterOf,
+  fp,
+  listOf,
+  mayInteract,
+  pageShape,
+  repoParams,
+  repoTopic,
+} from './common'
 
 const issueParams = repoParams.extend({
   number: z.coerce.number().int().min(1).describe('The issue number'),
@@ -28,6 +43,25 @@ export const listIssues = defineOp({
     state: z.enum(['open', 'closed', 'all']).default('open'),
     label: z.string().optional().describe('A label name'),
     author: z.string().optional().describe('Handle of the author'),
+    assignee: z
+      .string()
+      .max(39)
+      .optional()
+      .describe('Handle of someone assigned'),
+    milestone: z
+      .union([z.literal('none'), z.coerce.number().int().min(1)])
+      .optional()
+      .describe('A milestone number, or `none` for issues in no milestone'),
+    parent: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Only the sub-issues of this issue'),
+    sort: z
+      .enum(['newest', 'oldest'])
+      .default('newest')
+      .describe('By number: newest or oldest first'),
   }),
   response: S.listOf(S.Issue),
   errors: ['not_found', 'moved', 'cursor_mismatch'],
@@ -46,12 +80,20 @@ export const listIssues = defineOp({
         q.state,
         q.label,
         q.author,
+        q.assignee,
+        q.milestone === undefined ? undefined : String(q.milestone),
+        q.sort === 'newest' ? undefined : q.sort,
+        q.parent === undefined ? undefined : `p${q.parent}`,
       )
       const page = yield* run((d) =>
         d.listIssues(ctx.params.owner, ctx.params.repo, ctx.principal, {
           state: q.state,
           label: q.label,
           author: q.author,
+          ...(q.assignee ? { assignee: q.assignee } : {}),
+          ...(q.milestone === undefined ? {} : { milestone: q.milestone }),
+          ...(q.parent === undefined ? {} : { parent: q.parent }),
+          ...(q.sort === 'oldest' ? { sort: 'oldest' as const } : {}),
           after: afterOf(q.cursor, f),
           limit: q.limit,
         }),
@@ -106,7 +148,7 @@ export const createIssue = defineOp({
   id: 'issues.create',
   summary: 'Open an issue',
   description:
-    'Naturally idempotent: an open issue with the same title is returned instead of a second one. `Cb-Outcome` is created or unchanged.',
+    'Anyone who can read the repository opens issues; `labels`, `assignees`, `milestone` and `parent` need write access. Naturally idempotent: an open issue with the same title is returned instead of a second one. `Cb-Outcome` is created or unchanged.',
   tags: ['issues'],
   method: 'POST',
   path: '/repos/{owner}/{repo}/issues',
@@ -124,6 +166,9 @@ export const createIssue = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const r = yield* run((d) =>
         d.createIssue(
           ctx.params.owner,
@@ -146,7 +191,8 @@ export const createIssue = defineOp({
 export const updateIssue = defineOp({
   id: 'issues.update',
   summary: 'Edit an issue, or close or reopen it',
-  description: 'Send If-Match with the ETag you read. `state: closed` closes.',
+  description:
+    'Send If-Match with the ETag you read. `state: closed` closes, as `completed` unless `closed_as` says `not_planned`; reopening clears the reason. `milestone` moves it into an open milestone, or out with null. In a repository linked to GitHub the edit, the close reason and the milestone (matched by title, made on GitHub when it has none) are made on GitHub first and read back; assignees stay here.',
   tags: ['issues'],
   method: 'PATCH',
   path: '/repos/{owner}/{repo}/issues/{number}',
@@ -407,10 +453,13 @@ export const createComment = defineOp({
   body: bodies['comments.create'],
   response: S.IssueComment,
   status: 201,
-  errors: ['not_found', 'moved'],
+  errors: ['forbidden', 'not_found', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const c = yield* run((d) =>
         d.createComment(
           ctx.params.owner,
@@ -493,7 +542,233 @@ export const deleteComment = defineOp({
     }),
 })
 
+const milestoneParams = repoParams.extend({
+  milestone: z.coerce.number().int().min(1).describe('The milestone number'),
+})
+const milestoneBase = {
+  tags: ['issues'],
+  auth: 'optional' as const,
+  scopes: ['issues:read' as const],
+  pool: 'read' as const,
+  safety: 'read' as const,
+  idempotent: true,
+}
+const milestoneWrite = {
+  tags: ['issues'],
+  auth: 'required' as const,
+  scopes: ['issues:write' as const],
+  pool: 'write' as const,
+  dryRun: true,
+}
+
+export const listMilestones = defineOp({
+  ...milestoneBase,
+  id: 'milestones.list',
+  summary: 'Milestones in a repository',
+  description:
+    'Soonest due first, then those with no due day, each with how many of its issues are open and closed.',
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/milestones',
+  params: repoParams,
+  query: z.strictObject({
+    state: z.enum(['open', 'closed', 'all']).default('open'),
+  }),
+  response: z.strictObject({
+    object: z.literal('list'),
+    data: z.array(S.Milestone),
+    has_more: z.literal(false),
+    next_cursor: z.null(),
+  }),
+  errors: ['not_found', 'moved'],
+  waitOn: (p, _q, d) => repoTopic(p, d),
+  probe: (ctx, d) =>
+    d.milestonesVersion(ctx.params.owner, ctx.params.repo, ctx.principal),
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const data = yield* run((d) =>
+        d.listMilestones(ctx.params.owner, ctx.params.repo, ctx.principal, {
+          state: ctx.query.state,
+        }),
+      )
+      return {
+        object: 'list' as const,
+        data,
+        has_more: false as const,
+        next_cursor: null,
+      }
+    }),
+})
+
+export const getMilestone = defineOp({
+  ...milestoneBase,
+  id: 'milestones.get',
+  summary: 'One milestone, with its progress',
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/milestones/{milestone}',
+  params: milestoneParams,
+  response: S.Milestone,
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run((d) =>
+        d.getMilestone(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.milestone,
+          ctx.principal,
+        ),
+      )
+    }),
+})
+
+export const createMilestone = defineOp({
+  ...milestoneWrite,
+  id: 'milestones.create',
+  summary: 'Create a milestone',
+  description: 'Numbered from 1 in each repository. It starts open.',
+  method: 'POST',
+  path: '/repos/{owner}/{repo}/milestones',
+  params: repoParams,
+  safety: 'write',
+  idempotent: false,
+  body: bodies['milestones.create'],
+  response: S.Milestone,
+  status: 201,
+  errors: ['not_found', 'forbidden', 'moved', 'invalid_request'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const m = yield* run((d) =>
+        d.createMilestone(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.principal,
+          ctx.body,
+          ctx.dryRun,
+        ),
+      )
+      return reply(m, { status: ctx.dryRun ? 200 : 201 })
+    }),
+})
+
+export const updateMilestone = defineOp({
+  ...milestoneWrite,
+  id: 'milestones.update',
+  summary: 'Rename, describe, date, close or reopen a milestone',
+  description:
+    'A closed milestone keeps its issues; no issue can be moved into it until it is reopened.',
+  method: 'PATCH',
+  path: '/repos/{owner}/{repo}/milestones/{milestone}',
+  params: milestoneParams,
+  safety: 'write',
+  idempotent: true,
+  body: bodies['milestones.update'],
+  response: S.Milestone,
+  errors: ['not_found', 'forbidden', 'moved', 'invalid_request'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run((d) =>
+        d.updateMilestone(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.milestone,
+          ctx.principal,
+          ctx.body,
+          ctx.dryRun,
+        ),
+      )
+    }),
+})
+
+export const deleteMilestone = defineOp({
+  ...milestoneWrite,
+  id: 'milestones.delete',
+  summary: 'Delete an empty milestone',
+  description:
+    'Only a milestone with no issues, open or closed, can be deleted; otherwise the answer is `invalid_state`. Close it instead to keep its record.',
+  method: 'DELETE',
+  path: '/repos/{owner}/{repo}/milestones/{milestone}',
+  params: milestoneParams,
+  safety: 'destructive',
+  idempotent: true,
+  response: z.null(),
+  status: 204,
+  errors: ['not_found', 'forbidden', 'moved', 'invalid_state'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      yield* run((d) =>
+        d.deleteMilestone(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.milestone,
+          ctx.principal,
+          ctx.dryRun,
+        ),
+      )
+      return reply(null, { status: 204 })
+    }),
+})
+
+export const listIssueTemplates = defineOp({
+  ...milestoneBase,
+  id: 'issues.templates',
+  summary: 'Issue templates on the default branch',
+  description: `Markdown files in \`.cobalt/ISSUE_TEMPLATE/\` and \`.github/ISSUE_TEMPLATE/\`, by name: front matter (name, about, title, labels, assignees) and the body a new issue starts with. Issue forms in YAML are not read. Files over ${TEMPLATE_MAX / 1024} KB, and paths an access rule hides from you, are left out.`,
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/issue-templates',
+  params: repoParams,
+  response: z.strictObject({
+    object: z.literal('list'),
+    data: z.array(S.IssueTemplate),
+    has_more: z.literal(false),
+    next_cursor: z.null(),
+  }),
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const data = yield* run(async (d) => {
+        const { owner, repo } = ctx.params
+        const full = await d.repoAccess(owner, repo, ctx.principal, 'read')
+        const { hidden } = await d.accessView(owner, repo, ctx.principal)
+        const listing = await d.svc.git.files(full).catch(() => null)
+        if (!listing) return []
+        const paths = listing.paths
+          .filter((p) => isTemplatePath(p) && !pathHidden(hidden, p))
+          .slice(0, TEMPLATES_MAX)
+        const out: Array<z.infer<typeof S.IssueTemplate>> = []
+        for (const p of paths) {
+          const bytes = await d.svc.git
+            .blob(full, p, listing.ref)
+            .catch(() => null)
+          if (!bytes || bytes.length > TEMPLATE_MAX) continue
+          out.push({
+            object: 'issue_template',
+            ...parseTemplate(p, new TextDecoder().decode(bytes)),
+          })
+        }
+        return out.sort((a, b) => a.name.localeCompare(b.name))
+      })
+      return {
+        object: 'list' as const,
+        data,
+        has_more: false as const,
+        next_cursor: null,
+      }
+    }),
+})
+
 export const issueOps = [
+  listIssueTemplates,
+  listMilestones,
+  getMilestone,
+  createMilestone,
+  updateMilestone,
+  deleteMilestone,
   listIssues,
   getIssue,
   createIssue,

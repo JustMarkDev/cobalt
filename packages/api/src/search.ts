@@ -13,6 +13,8 @@ export type SearchDoc = {
   state: string
   author: string
   labels: Array<string>
+  /** Handles of the people working on it (issues); not in the public result */
+  assignees?: Array<string>
   updated: number
   url: string
 }
@@ -24,6 +26,7 @@ type Item = {
   state: string
   author: { handle: string }
   labels: Array<string>
+  assignees?: Array<{ handle: string }>
   updated: number
 }
 
@@ -69,6 +72,7 @@ const itemDoc = (
   state: x.state,
   author: x.author.handle,
   labels: x.labels,
+  assignees: (x.assignees ?? []).map((a) => a.handle),
   updated: x.updated,
   url,
 })
@@ -264,6 +268,12 @@ export class SearchIndex {
 
   get size() {
     return this.live
+  }
+
+  /** Every document as it stands now, events included. */
+  *all(): Iterable<SearchDoc> {
+    this.ensure()
+    for (const d of this.slots) if (d) yield d
   }
 
   upsert(doc: SearchDoc) {
@@ -533,6 +543,9 @@ export function docFromEvent(e: EventRecord): SearchDoc | null {
     state: d.state,
     author: d.author?.handle ?? '',
     labels: d.labels ?? [],
+    assignees: Array.isArray(d.assignees)
+      ? d.assignees.map((a: { handle: string }) => a.handle)
+      : [],
     updated: Date.parse(d.updated_at),
     url: d.url,
   }

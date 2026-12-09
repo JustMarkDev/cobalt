@@ -6,6 +6,13 @@ import { has, str } from '../args'
 import { resolve } from '../config'
 import type { Ctx } from '../output'
 import type { Command } from './types'
+import type { ConflictsRead } from './handoff'
+import {
+  forgetConflicts,
+  gitRoot,
+  readResolution,
+  writeConflicts,
+} from '../conflicts'
 
 type Change = any
 
@@ -216,6 +223,52 @@ export const change: Command = async (
       ctx,
       { id: String(c.number), number: c.number, landed: !dry, dryRun: dry },
       () => `${dry ? 'would land' : 'landed'} #${c.number}`,
+    )
+    return
+  }
+
+  if (sub === 'conflicts') {
+    const found = (await api.get(`${repo.path}/changes/${c.number}/conflicts`))
+      .json as ConflictsRead
+    let wrote: Array<string> = []
+    if (has(flags, 'write')) {
+      if (!found.resolvable)
+        throw new CbError(
+          'invalid_state',
+          `#${c.number} comes from a fork: resolve it there and push.`,
+          undefined,
+          exit.error,
+        )
+      wrote = writeConflicts(gitRoot(), c.number, found)
+    }
+    print(ctx, { ...found, id: String(c.number), written: wrote }, () =>
+      found.files.length === 0
+        ? `#${c.number} merges into ${found.base} without conflicts.`
+        : [
+            `#${c.number} conflicts with ${found.base} in ${found.files.length} file${found.files.length === 1 ? '' : 's'}:`,
+            ...found.files.map((f) => `  ${f.kind.padEnd(7)} ${f.path}`),
+            wrote.length
+              ? `\nWrote them here with conflict markers. Edit them, then run cb change resolve ${c.number}.`
+              : `\ncb change conflicts ${c.number} --write puts them in this clone to edit.`,
+          ].join('\n'),
+    )
+    return
+  }
+
+  if (sub === 'resolve') {
+    const { head, files } = readResolution(gitRoot(), c.number)
+    const r = (
+      await api.post(`${repo.path}/changes/${c.number}/conflicts`, {
+        body: { expected_head: head, files },
+        dryRun: dry,
+      })
+    ).json
+    if (!dry) forgetConflicts(gitRoot(), c.number)
+    print(
+      ctx,
+      { ...r, id: String(c.number), dryRun: dry },
+      () =>
+        `${dry ? 'would resolve' : 'resolved'} #${c.number}: ${Object.keys(files).join(', ')}${dry ? '' : ` (patch set ${r.number})`}`,
     )
     return
   }

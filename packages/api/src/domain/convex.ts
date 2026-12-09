@@ -1,3 +1,7 @@
+import { changeConflicts } from '../change-conflicts'
+import { MAX_APPS, newClientId } from '../oauth-apps'
+import { depSubject } from '../dependency-scan'
+import { patchSetFilesFromGit } from '../patch-set-files'
 import { handoffPlan, reviewPlan } from '../agent-runs'
 import { isTriggerFile } from '../trigger-file'
 import { POLICY_FILE } from '../policy-file'
@@ -153,7 +157,7 @@ export class ConvexDomain implements DomainPort {
     readonly call: ConvexCall,
     readonly events: EventLog,
     readonly svc: Attached,
-    protected readonly now: () => number = Date.now,
+    readonly now: () => number = Date.now,
   ) {}
 
   protected q<T>(
@@ -336,7 +340,30 @@ export class ConvexDomain implements DomainPort {
       p,
     )
     if (dry) return r
-    if (!link || r.created)
+    if (input.forkOf) {
+      if (r.created)
+        try {
+          if (!this.svc.git.fork)
+            throw apiError(
+              'backend_unavailable',
+              'Forking needs git storage, which is not set up here.',
+            )
+          await this.svc.git.fork(
+            input.forkOf,
+            r.repo.id,
+            r.repo.default_branch,
+          )
+        } catch (e) {
+          await this.deleteRepo(
+            r.repo.owner,
+            r.repo.name,
+            p,
+            r.repo.full_name,
+            false,
+          ).catch(() => undefined)
+          throw e
+        }
+    } else if (!link || r.created)
       try {
         await this.svc.git.provision?.(r.repo.id, link)
       } catch (e) {
@@ -356,6 +383,179 @@ export class ConvexDomain implements DomainPort {
     }
     return r
   }
+
+  listForks: Port['listForks'] = (owner, name, p, q) =>
+    this.q('repos:listForks', { owner, name, ...q, at: this.now() }, p)
+  approveRuns: Port['approveRuns'] = (owner, name, ref, p, dry) =>
+    this.m('changes:approveRuns', { owner, name, ref, dry }, p)
+  getCodeowners: Port['getCodeowners'] = (owner, name, p) =>
+    this.q('repos:getCodeowners', { owner, name }, p)
+  putCodeowners: Port['putCodeowners'] = async (owner, name, _p, value) => {
+    await this.m(
+      'repos:putCodeowners',
+      { owner, name, value: JSON.stringify(value) },
+      'system',
+    )
+  }
+  listReactions: Port['listReactions'] = (owner, name, subject, p) =>
+    this.q('reactions:list', { owner, name, subject }, p)
+  react: Port['react'] = (owner, name, subject, reaction, on, p, dry) =>
+    this.m('reactions:set', { owner, name, subject, reaction, on, dry }, p)
+  setLock: Port['setLock'] = async (
+    owner,
+    name,
+    kind,
+    number,
+    p,
+    reason,
+    dry,
+  ) => {
+    await this.m(
+      'reactions:setLock',
+      { owner, name, kind, number, reason, dry },
+      p,
+    )
+  }
+  readonly codeIndexOnSearch = false
+  private splitFull(full: string) {
+    const [owner = '', name = ''] = full.split('/')
+    return { owner, name }
+  }
+  codeIndexState: Port['codeIndexState'] = (full) =>
+    this.q('code:state', this.splitFull(full), 'system')
+  repoSettings: Port['repoSettings'] = (full) =>
+    this.q('code:settings', this.splitFull(full), 'system')
+  codeIndexPaths: Port['codeIndexPaths'] = (full, after) =>
+    this.q('code:paths', { ...this.splitFull(full), after }, 'system')
+  putCodeIndex: Port['putCodeIndex'] = async (full, o) => {
+    await run(
+      this.call,
+      'mutation',
+      'forge/code:put',
+      {
+        ...this.splitFull(full),
+        docs: JSON.stringify(o.docs),
+        removed: o.removed,
+        done: o.done,
+      },
+      'system',
+    )
+  }
+  codeIndexPending: Port['codeIndexPending'] = (limit) =>
+    this.q('code:pending', { limit }, 'system')
+  getCodeIndex: Port['getCodeIndex'] = (owner, name, p) =>
+    this.q('code:get', { owner, name }, p)
+  wantCodeIndex: Port['wantCodeIndex'] = (owner, name, p, dry) =>
+    this.m('code:want', { owner, name, dry }, p)
+  searchCode: Port['searchCode'] = (q, p, limit) =>
+    this.q('code:search', { q: JSON.stringify(q), limit }, p)
+  sshKeyOwner: Port['sshKeyOwner'] = (fingerprint) =>
+    this.q('security:keyOwner', { fingerprint }, 'system')
+  markSignedLanding: Port['markSignedLanding'] = async (full, number) => {
+    await this.m(
+      'changes:markSigned',
+      { ...this.splitFull(full), number },
+      'system',
+    )
+  }
+  getDependencyScan: Port['getDependencyScan'] = (full) =>
+    this.q('secretAlerts:dependencyScan', this.splitFull(full), 'system')
+  putDependencyScan: Port['putDependencyScan'] = async (full, scan) => {
+    await this.m(
+      'secretAlerts:putDependencyScan',
+      { ...this.splitFull(full), sha: scan.sha, json: JSON.stringify(scan) },
+      'system',
+    )
+  }
+  recordSecretAlerts: Port['recordSecretAlerts'] = (full, hits, at) =>
+    this.m(
+      'secretAlerts:record',
+      { ...this.splitFull(full), hits: JSON.stringify(hits), ...at },
+      'system',
+    )
+  listSecretAlerts: Port['listSecretAlerts'] = (owner, name, p, state) =>
+    this.q('secretAlerts:list', { owner, name, state }, p)
+  getSecretAlert: Port['getSecretAlert'] = (owner, name, id, p) =>
+    this.q('secretAlerts:get', { owner, name, id }, p)
+  resolveSecretAlert: Port['resolveSecretAlert'] = (
+    owner,
+    name,
+    id,
+    p,
+    body,
+    dry,
+  ) => this.m('secretAlerts:resolveAlert', { owner, name, id, ...body, dry }, p)
+  createSecretBypass: Port['createSecretBypass'] = (
+    owner,
+    name,
+    p,
+    body,
+    dry,
+  ) => this.m('secretAlerts:bypass', { owner, name, ...body, dry }, p)
+  secretAllowances: Port['secretAllowances'] = async (full, fingerprints) => {
+    if (!fingerprints.length) return new Map()
+    const found = await this.q<Record<string, { by: string; reason: string }>>(
+      'secretAlerts:allowances',
+      { ...this.splitFull(full), fingerprints },
+      'system',
+    )
+    return new Map(Object.entries(found))
+  }
+  getAchievements: Port['getAchievements'] = (handle, p) =>
+    this.q('achievements:list', { handle }, p)
+  getProfileDocument: Port['getProfileDocument'] = (handle, p) =>
+    this.q('profiles:get', { handle }, p)
+  putProfileDocument: Port['putProfileDocument'] = (
+    handle,
+    p,
+    source,
+    base,
+    dry,
+  ) =>
+    this.m(
+      'profiles:put',
+      { handle, source, ...(base === undefined ? {} : { base }), dry },
+      p,
+    )
+  listProfileVersions: Port['listProfileVersions'] = (handle, p) =>
+    this.q('profiles:versions', { handle }, p)
+  interactionRefusal: Port['interactionRefusal'] = (owner, name, p) =>
+    this.q('moderation:refusal', { owner, name }, p)
+  setInteractionLimit: Port['setInteractionLimit'] = (
+    owner,
+    name,
+    p,
+    limit,
+    dry,
+  ) =>
+    this.m(
+      'moderation:setLimit',
+      {
+        owner,
+        name,
+        level: limit?.level ?? null,
+        duration: limit?.duration ?? null,
+        dry,
+      },
+      p,
+    )
+  listBlocks: Port['listBlocks'] = (account, p) =>
+    this.q('moderation:listBlocks', { account }, p)
+  setBlock: Port['setBlock'] = async (account, handle, p, on, dry) => {
+    await this.m('moderation:setBlock', { account, handle, on, dry }, p)
+  }
+  createReport: Port['createReport'] = (owner, name, p, body, dry) =>
+    this.m('moderation:createReport', { owner, name, ...body, dry }, p)
+  listReports: Port['listReports'] = (owner, name, p, state) =>
+    this.q('moderation:listReports', { owner, name, state }, p)
+  resolveReport: Port['resolveReport'] = (owner, name, id, p, state, dry) =>
+    this.m('moderation:resolveReport', { owner, name, id, state, dry }, p)
+  networkOf: Port['networkOf'] = (owner, name, p) =>
+    this.q('repos:networkOf', { owner, name }, p)
+  forkParent: Port['forkParent'] = (owner, name, p) =>
+    this.q('repos:forkParent', { owner, name }, p)
+  detachFork: Port['detachFork'] = (owner, name, p, dry) =>
+    this.m('repos:detachFork', { owner, name, at: this.now(), dry }, p)
 
   updateRepo: Port['updateRepo'] = async (
     owner,
@@ -481,6 +681,8 @@ export class ConvexDomain implements DomainPort {
       const full = await this.repoAccess(owner, name, p, 'read')
       const link = await this.svc.providers.store.remoteOfRepo(full)
       if (link?.provider === 'github') {
+        // Who may open it, and set what, is decided here before GitHub hears of it.
+        await this.m('issues:create', { owner, name, ...body, dry: true }, p)
         const same = (
           await this.q<{ items: Array<{ number: number; title: string }> }>(
             'issues:list',
@@ -555,16 +757,65 @@ export class ConvexDomain implements DomainPort {
       if (String(now.version) !== String(ifMatch).replace(/"/g, ''))
         return local(body, ifMatch)
     }
-    const { assignees, ...there } = body
+    // Assignees are kept here: they are cobalt people; so are sub-issues. The close reason and
+    // the milestone (matched by title) go to GitHub and come back.
+    const { assignees, milestone, closed_as, parent, ...rest } = body
+    const there = {
+      ...rest,
+      ...(closed_as ? { closedAs: closed_as } : {}),
+      ...(milestone === undefined
+        ? {}
+        : {
+            milestone:
+              milestone === null
+                ? null
+                : await this.getMilestone(owner, name, milestone, p).then(
+                    (m) => ({
+                      title: m.title,
+                      description: m.description,
+                      state: m.state,
+                      due: m.due_on,
+                    }),
+                  ),
+          }),
+    }
     if (Object.keys(there).length)
       await synced.items
         .updateIssue(synced.full, n, there, p!.handle)
         .catch((e: unknown) => {
           throw synced.problem(e)
         })
-    if (assignees) return local({ assignees }, null)
+    // Sub-issues are cobalt's: GitHub's are not the same thing.
+    const here = {
+      ...(assignees ? { assignees } : {}),
+      ...(parent === undefined ? {} : { parent }),
+    }
+    if (Object.keys(here).length) return local(here, null)
     return this.getIssue(owner, name, n, p)
   }
+
+  getWatch: Port['getWatch'] = (owner, name, p, subject) =>
+    this.q('watches:get', { owner, name, subject }, p)
+  setWatch: Port['setWatch'] = (owner, name, p, subject, level, dry) =>
+    this.m('watches:set', { owner, name, subject, level, dry }, p)
+  listWatches: Port['listWatches'] = (p) => this.q('watches:mine', {}, p)
+
+  listMilestones: Port['listMilestones'] = (owner, name, p, q) =>
+    this.q('issues:listMilestones', { owner, name, state: q.state }, p)
+  milestonesVersion: Port['milestonesVersion'] = (owner, name, p) =>
+    this.q('issues:milestonesVersion', { owner, name }, p)
+  getMilestone: Port['getMilestone'] = (owner, name, n, p) =>
+    this.q('issues:getMilestone', { owner, name, number: n }, p)
+  createMilestone: Port['createMilestone'] = (owner, name, p, body, dry) =>
+    this.m('issues:createMilestone', { owner, name, ...body, dry }, p)
+  updateMilestone: Port['updateMilestone'] = (owner, name, n, p, body, dry) =>
+    this.m(
+      'issues:updateMilestone',
+      { owner, name, number: n, ...body, dry },
+      p,
+    )
+  deleteMilestone: Port['deleteMilestone'] = (owner, name, n, p, dry) =>
+    this.m('issues:deleteMilestone', { owner, name, number: n, dry }, p)
 
   /** The sync for an issue that came from (or went to) GitHub, if any. */
   private async issueOnGithub(
@@ -804,9 +1055,14 @@ export class ConvexDomain implements DomainPort {
         }
       }
     }
-    // The branch's real head and files, read from git; the sample has none.
-    const real =
-      !body.sha && p ? await this.branchDiff(owner, name, p, body) : null
+    // The branch's real head (or the given commit) and files, from git.
+    const real = p ? await this.branchDiff(owner, name, p, body) : null
+    if (real === 'missing')
+      throw apiError(
+        'not_found',
+        `No branch ${body.branch} in ${owner}/${name}.`,
+        { hint: 'Push it first, or commit to it with files.put.' },
+      )
     return this.m(
       'changes:create',
       {
@@ -814,6 +1070,7 @@ export class ConvexDomain implements DomainPort {
         name,
         ...rest,
         ...(real ? { sha: real.sha, stats: real.stats } : {}),
+        ...(!rest.message && real?.message ? { message: real.message } : {}),
         dry: dry_run,
       },
       p,
@@ -825,10 +1082,15 @@ export class ConvexDomain implements DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    body: { branch: string; base?: string },
+    body: { branch: string; base?: string; sha?: string; fromFork?: unknown },
   ) {
     try {
-      const full = await this.repoAccess(owner, name, p, 'write')
+      const full = await this.repoAccess(
+        owner,
+        name,
+        p,
+        body.fromFork ? 'read' : 'write',
+      )
       const base =
         body.base ??
         (
@@ -838,10 +1100,26 @@ export class ConvexDomain implements DomainPort {
             p,
           )
         ).default_branch
-      const sha = await this.svc.git.head?.(full, body.branch)
+      let sha = body.sha
+      if (!sha && this.svc.git.head) {
+        const head = await this.svc.git
+          .head(full, body.branch)
+          .catch((e: unknown) =>
+            (e as { code?: string } | null)?.code === 'not_found'
+              ? null
+              : undefined,
+          )
+        // The store answered, and the branch is not there.
+        if (head === null && this.svc.git.authoritative)
+          return 'missing' as const
+        sha = head ?? undefined
+      }
       if (!sha) return null
-      const d = await this.svc.git.diff(full, sha, base)
-      return { sha, stats: statsOf(d.files) }
+      const [d, commit] = await Promise.all([
+        this.svc.git.diff(full, sha, base),
+        this.svc.git.commit(full, sha).catch(() => null),
+      ])
+      return { sha, stats: statsOf(d.files), message: commit?.message }
     } catch {
       return null
     }
@@ -864,12 +1142,82 @@ export class ConvexDomain implements DomainPort {
     this.m('changes:transition', { owner, name, ref, action, dry }, p)
   autoLandCandidate: Port['autoLandCandidate'] = (owner, name, ref) =>
     this.q('changes:autoLandCandidate', { owner, name, ref }, 'system')
-  autoLand: Port['autoLand'] = (owner, name, ref, sha) =>
-    this.m('changes:autoLand', { owner, name, ref, sha }, 'system')
-  land: Port['land'] = (owner, name, ref, p, body, dry) =>
+  setAutoMerge: Port['setAutoMerge'] = (owner, name, ref, p, mode, dry) =>
+    this.m('changes:setAutoMerge', { owner, name, ref, mode, dry }, p)
+  listQueue: Port['listQueue'] = (owner, name, base, p) =>
+    this.q('changes:listQueue', { owner, name, base }, p)
+  queueHead: Port['queueHead'] = (owner, name, ref) =>
+    this.q('changes:queueHead', { owner, name, ref }, 'system')
+  leaveQueue: Port['leaveQueue'] = async (owner, name, number, reason) => {
+    await this.m(
+      'changes:leaveQueue',
+      { owner, name, number, reason },
+      'system',
+    )
+  }
+  autoLand: Port['autoLand'] = (owner, name, ref, sha, baseSeq) =>
+    this.m(
+      'changes:autoLand',
+      { owner, name, ref, sha, ...(baseSeq !== undefined ? { baseSeq } : {}) },
+      'system',
+    )
+  speculationInputs: NonNullable<Port['speculationInputs']> = (full, base) => {
+    const [owner, name] = full.split('/')
+    return this.q('speculation:inputs', { owner, name, base }, 'system')
+  }
+  queueSpec: NonNullable<Port['queueSpec']> = (full, base) => {
+    const [owner, name] = full.split('/')
+    return this.q('speculation:get', { owner, name, base }, 'system')
+  }
+  saveQueueSpec: NonNullable<Port['saveQueueSpec']> = (
+    full,
+    base,
+    entries,
+    version,
+    fresh,
+  ) => {
+    const [owner, name] = full.split('/')
+    return this.m(
+      'speculation:save',
+      {
+        owner,
+        name,
+        base,
+        entries: JSON.stringify(entries),
+        version,
+        fresh: JSON.stringify(fresh),
+      },
+      'system',
+    )
+  }
+  waitingToLand(full: string, base: string) {
+    const [owner, name] = full.split('/')
+    return this.q<Array<number>>(
+      'changes:waitingToLand',
+      { owner, name, base },
+      'system',
+    )
+  }
+  landingOf: NonNullable<Port['landingOf']> = async (full, base) => {
+    const [owner, name] = full.split('/')
+    const r = await this.q<{ seq: number; inFlight: Array<number> }>(
+      'changes:landingOf',
+      { owner, name, base },
+      'system',
+    )
+    return this.svc.git.authoritative ? r : { ...r, inFlight: [] }
+  }
+  land: Port['land'] = (owner, name, ref, p, body, dry, baseSeq) =>
     this.m(
       'changes:land',
-      { owner, name, ref, expectedTree: body.expected_tree, dry },
+      {
+        owner,
+        name,
+        ref,
+        expectedTree: body.expected_tree,
+        ...(baseSeq !== undefined ? { baseSeq } : {}),
+        dry,
+      },
       p,
     )
   landStack: Port['landStack'] = (owner, name, stackId, p, body, dry) =>
@@ -940,8 +1288,6 @@ export class ConvexDomain implements DomainPort {
     n: number,
     p: Viewer,
   ): Promise<z.infer<typeof S.PatchSetFiles> | null> {
-    const MAX_FILES = 300
-    const MAX_BYTES = 1_000_000
     const full = await this.repoAccess(owner, name, p, 'read')
     const [change, ps] = await Promise.all([
       this.q<{ number: number; base: string }>(
@@ -951,34 +1297,19 @@ export class ConvexDomain implements DomainPort {
       ),
       this.getPatchSet(owner, name, ref, n, p),
     ])
-    const diff = await this.svc.git
-      .diff(full, ps.sha, change.base)
-      .catch(() => null)
-    if (!diff || diff.files.length > MAX_FILES) return null
-    const text = (bytes: Uint8Array | null) =>
-      bytes && bytes.length <= MAX_BYTES && !bytes.includes(0)
-        ? new TextDecoder().decode(bytes)
-        : null
-    const read = (path: string, at: string | null) =>
-      at
-        ? this.svc.git
-            .blob(full, path, at)
-            .then(text)
-            .catch(() => null)
-        : Promise.resolve(null)
-    const files = await Promise.all(
-      diff.files.map(async (f) => ({
-        path: f.path,
-        base: f.state === 'added' ? null : await read(f.path, diff.base),
-        content: f.state === 'deleted' ? null : await read(f.path, diff.sha),
-      })),
+    const files = await patchSetFilesFromGit(
+      this.svc.git,
+      full,
+      ps.sha,
+      change.base,
     )
+    if (!files) return null
     return {
       object: 'patch_set_files',
       change: change.number,
       patch_set: ps.number,
       available: true,
-      files: files.sort((x, y) => (x.path < y.path ? -1 : 1)),
+      files,
     }
   }
   comparePatchSets: Port['comparePatchSets'] = (
@@ -1370,7 +1701,13 @@ export class ConvexDomain implements DomainPort {
     const full = await this.repoAccess(owner, name, p, 'write')
     let sha: string | undefined
     try {
-      sha = (await this.svc.git.commits(full, 1))[0]?.sha
+      sha = (
+        await this.svc.git.commits(
+          full,
+          1,
+          body.branch ? { ref: body.branch } : undefined,
+        )
+      )[0]?.sha
     } catch {}
     let runsOn:
       | { jobs: Record<string, Array<string>>; warnings: Array<string> }
@@ -1395,12 +1732,73 @@ export class ConvexDomain implements DomainPort {
         }
       }
     }
+    const { plan, ...rest } = body
     return this.m(
       'pipelines:start',
-      { owner, name, ...body, sha, runsOn, dry },
+      {
+        owner,
+        name,
+        ...rest,
+        ...(plan ? { plan: JSON.stringify(plan) } : {}),
+        sha: plan?.sha ?? sha,
+        runsOn,
+        dry,
+      },
       p,
     )
   }
+  environments: Port['environments'] = (owner, name, p) =>
+    this.q('deploy:environments', { owner, name }, p)
+  setEnvironment: Port['setEnvironment'] = (
+    owner,
+    name,
+    p,
+    environment,
+    body,
+    dry,
+  ) =>
+    this.m(
+      'deploy:setEnvironment',
+      { owner, name, environment, ...body, dry },
+      p,
+    )
+  decidePipelineJob: Port['decidePipelineJob'] = (
+    owner,
+    name,
+    n,
+    job,
+    p,
+    state,
+    comment,
+    dry,
+  ) =>
+    this.m(
+      'deploy:decide',
+      { owner, name, n, job, state, ...(comment ? { comment } : {}), dry },
+      p,
+    )
+  pipelineJobEnvironment: Port['pipelineJobEnvironment'] = (
+    owner,
+    name,
+    n,
+    job,
+    p,
+  ) => this.q('deploy:jobEnvironment', { owner, name, n, job }, p)
+  addPipelineArtifact: Port['addPipelineArtifact'] = async (
+    owner,
+    name,
+    n,
+    p,
+    rec,
+  ) => {
+    await this.m(
+      'deploy:addArtifact',
+      { owner, name, n, artifact: JSON.stringify(rec) },
+      p,
+    )
+  }
+  pipelineArtifact: Port['pipelineArtifact'] = (owner, name, n, artifact, p) =>
+    this.q('deploy:artifact', { owner, name, n, artifact }, p)
   claimPipelineJob: Port['claimPipelineJob'] = (owner, name, p, body) =>
     this.m('pipelines:claim', { owner, name, runner: body.runner }, p)
   reportPipelineStep: Port['reportPipelineStep'] = (
@@ -1463,8 +1861,20 @@ export class ConvexDomain implements DomainPort {
 
   pendingRunsOn: Port['pendingRunsOn'] = () =>
     this.q('pipelines:pendingRunsOn', {}, 'system')
-  setRunsOn: Port['setRunsOn'] = async (owner, name, n, read) => {
-    await this.m('pipelines:setRunsOn', { owner, name, n, read }, 'system')
+  setRunsOn: Port['setRunsOn'] = async (owner, name, n, read, plan) => {
+    await this.m(
+      'pipelines:setRunsOn',
+      {
+        owner,
+        name,
+        n,
+        read,
+        ...(plan !== undefined
+          ? { plan: plan ? JSON.stringify(plan) : null }
+          : {}),
+      },
+      'system',
+    )
   }
 
   createRunner: Port['createRunner'] = (p, body, dry) =>
@@ -1583,6 +1993,9 @@ export class ConvexDomain implements DomainPort {
       { owner, name, tag, ...body, fields: Object.keys(body), dry },
       p,
     )
+  deleteRelease: Port['deleteRelease'] = async (owner, name, tag, p, dry) => {
+    await this.m('releases:remove', { owner, name, tag, dry }, p)
+  }
   downloadAsset: Port['downloadAsset'] = (owner, name, tag, asset, p) =>
     this.m('releases:download', { owner, name, tag, asset }, p)
 
@@ -1771,8 +2184,23 @@ export class ConvexDomain implements DomainPort {
   ) {
     const full = await this.repoAccess(owner, name, p, 'write')
     const run_ = /^run:(\d+)$/.exec(subject)
+    const dep = depSubject(subject)
+    const conflicts = /^conflicts:(\d+)$/.exec(subject)
+    if (conflicts) {
+      const runs = await this.queueConflictHandoff(
+        full,
+        Number(conflicts[1]),
+        p.handle,
+        p,
+      )
+      return {
+        run: runs[0] ?? null,
+        agent: await this.agentOnline(owner, 't3'),
+      }
+    }
     let title = subject
-    if (run_)
+    if (dep) title = `Update ${dep.name} (${dep.ecosystem})`
+    else if (run_)
       title = (
         await this.q<{ title: string }>(
           'pipelines:get',
@@ -1822,6 +2250,52 @@ export class ConvexDomain implements DomainPort {
       run: runs[0] ?? null,
       agent: await this.agentOnline(owner, 't3'),
     }
+  }
+
+  async handConflictsToAgent(full: string, number: number, by: string) {
+    if (!(await this.agentOnline(full.split('/')[0], 't3'))) return false
+    const runs = await this.queueConflictHandoff(full, number, by).catch(
+      () => [],
+    )
+    return runs.length > 0
+  }
+
+  /**
+   * A change that does not merge into its base, handed to the agent of
+   * `by`: on its branch at its head, so a new head is a new job. The agent
+   * reads the conflicts with cb change conflicts and sends the files back.
+   */
+  async queueConflictHandoff(
+    full: string,
+    number: number,
+    by: string,
+    p: Principal | 'system' = 'system',
+  ) {
+    const [owner, name] = full.split('/')
+    const c = await this.q<{
+      title: string
+      branch: string
+      state: string
+      head: { sha: string }
+    }>(
+      'changes:get',
+      { owner, name, ref: String(number), expand: [], at: this.now() },
+      p,
+    ).catch(() => null)
+    if (!c)
+      throw apiError('not_found', `#${number} is not a change in ${full}.`)
+    if (c.state !== 'open' && c.state !== 'draft')
+      throw apiError('invalid_state', `Change #${number} is ${c.state}.`)
+    return this.queueAgent(
+      full,
+      handoffPlan({
+        subject: `conflicts:${number}`,
+        title: `Resolve the conflicts of #${number}: ${c.title}`,
+        branch: c.branch,
+        sha: c.head.sha,
+      }),
+      by,
+    )
   }
 
   /**
@@ -1923,11 +2397,20 @@ export class ConvexDomain implements DomainPort {
    */
   async landInGit(e: { repo: string; number: number; by: string }) {
     const [owner, name] = e.repo.split('/')
-    if (!this.svc.git.merge) return null
+    const gitMerge = this.svc.git.merge?.bind(this.svc.git)
     const link = await this.svc.providers?.store
       .remoteOfRepo(e.repo)
       .catch(() => null)
-    if (link) return null
+    if (!gitMerge || link) {
+      await run(
+        this.call,
+        'mutation',
+        'forge/changes:gitMerge',
+        { owner, name, number: e.number, action: 'done' },
+        'system',
+      ).catch(() => null)
+      return null
+    }
     const c = await this.q<{
       number: number
       title: string
@@ -1935,6 +2418,7 @@ export class ConvexDomain implements DomainPort {
       base: string
       state: string
       head: { sha: string }
+      head_repo?: string | null
       policy?: { landing?: { strategy?: 'squash' | 'merge' | 'rebase' } }
     }>(
       'changes:get',
@@ -1942,14 +2426,92 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
     if (c.state !== 'landed') return null
-    const r = await this.svc.git.merge(e.repo, {
-      source: c.branch,
-      sha: c.head.sha,
-      target: c.base,
-      strategy: c.policy?.landing?.strategy ?? 'squash',
-      author: { name: e.by, email: `${e.by}@users.cobaltforge.dev` },
-      message: `${c.title} (#${c.number})\n\nLanded-by: ${e.by}`,
+    // Once, however many servers read the event and however often it replays.
+    const mine = await run<boolean>(
+      this.call,
+      'mutation',
+      'forge/changes:gitMerge',
+      { owner, name, number: c.number, action: 'claim' },
+      'system',
+    )
+    if (!mine) return null
+    const settle = (
+      action: 'done' | 'release' | 'reopen',
+      sha?: string,
+      reason?: string,
+    ) =>
+      run(
+        this.call,
+        'mutation',
+        'forge/changes:gitMerge',
+        {
+          owner,
+          name,
+          number: c.number,
+          action,
+          ...(sha ? { sha } : {}),
+          ...(reason ? { reason } : {}),
+        },
+        'system',
+      )
+    const merge = async () => {
+      // A change from a fork shows the fork's branch; its commits are here,
+      // on the branch they were copied to.
+      let source = c.branch
+      if (c.head_repo) {
+        const [fo = '', fn = ''] = c.head_repo.split('/')
+        const fork = await this.q<{ id: string }>(
+          'repos:get',
+          { owner: fo, name: fn, at: this.now() },
+          'system',
+        )
+        source = `fork/${fork.id}/${c.branch}`
+      }
+      const merged = await gitMerge(e.repo, {
+        source,
+        sha: c.head.sha,
+        target: c.base,
+        strategy: c.policy?.landing?.strategy ?? 'squash',
+        author: { name: e.by, email: `${e.by}@users.cobaltforge.dev` },
+        message: `${c.title} (#${c.number})\n\nLanded-by: ${e.by}`,
+      })
+      return { ...merged, source }
+    }
+    let conflicted: Array<string> = []
+    const r = await merge().catch(async (err: unknown) => {
+      const found = await changeConflicts(this, e.repo, {
+        base: c.base,
+        branch: c.branch,
+        sha: c.head.sha,
+      }).catch(() => null)
+      conflicted = found?.conflicts.map((f) => f.path) ?? []
+      if (conflicted.length) return null
+      await settle('release')
+      throw err
     })
+    if (!r) {
+      await settle(
+        'reopen',
+        undefined,
+        `${c.base} changed after it was checked: ${conflicted.slice(0, 5).join(', ')}${conflicted.length > 5 ? ', …' : ''} conflict${conflicted.length === 1 ? 's' : ''} now. It is open again; resolve the conflicts, then land it.`,
+      )
+      return null
+    }
+    const drop = await settle('done', r.sha)
+    // The repository deletes branches once they land, and nothing needs this one.
+    if (typeof drop === 'string')
+      await this.svc.git
+        .deleteBranch?.(e.repo, drop)
+        .catch((err: unknown) =>
+          console.error('[land] could not delete', drop, err),
+        )
+    // The copy of a fork's branch was only there to land; the fork keeps its own.
+    if (r.source !== c.branch)
+      await this.svc.git
+        .deleteBranch?.(e.repo, r.source)
+        .catch((err: unknown) =>
+          console.error('[land] could not delete', r.source, err),
+        )
     const storeId = await this.storeIdOf(e.repo)
     if (storeId && r.before !== r.sha)
       await this.recordPushes({ full: e.repo, storeId, by: e.by }, [
@@ -2010,6 +2572,43 @@ export class ConvexDomain implements DomainPort {
           ...(stats ? { stats } : {}),
         },
         'system',
+      )
+      if (branch && !deleted) await this.pushToForkChanges(at, branch, u.after)
+    }
+  }
+
+  /**
+   * A push to a fork's branch that changes elsewhere come from: copy it to
+   * each repository they are proposed to, where it is their next patch set.
+   */
+  private async pushToForkChanges(
+    at: { full: string; storeId: string; by?: string },
+    branch: string,
+    sha: string,
+  ) {
+    if (!this.svc.git.syncBranch || !this.svc.git.head) return
+    const into = await run<
+      Array<{ repo: string; storeId: string; branch: string }>
+    >(
+      this.call,
+      'query',
+      'forge/changes:fromFork',
+      { storeId: at.storeId, branch },
+      'system',
+    ).catch(() => [])
+    for (const c of into) {
+      const old = await this.svc.git.head(c.repo, c.branch).catch(() => null)
+      if (old === sha) continue
+      await this.svc.git.syncBranch(at.full, c.repo, c.branch, old, sha)
+      await this.recordPushes(
+        { full: c.repo, storeId: c.storeId, ...(at.by ? { by: at.by } : {}) },
+        [
+          {
+            ref: `refs/heads/${c.branch}`,
+            before: old ?? '0'.repeat(40),
+            after: sha,
+          },
+        ],
       )
     }
   }
@@ -2523,6 +3122,85 @@ export class ConvexDomain implements DomainPort {
       this.m('people:updatePrefs', { body: JSON.stringify(body) }, p),
       false,
     )
+  orgSecurity: Port['orgSecurity'] = (handle, p) =>
+    this.q('orgSecurity:get', { handle }, p)
+  setOrgSecurity: Port['setOrgSecurity'] = (handle, p, requireTwoFactor, dry) =>
+    this.m('orgSecurity:set', { handle, requireTwoFactor, dry }, p)
+  listCollaborators: Port['listCollaborators'] = (owner, name, p) =>
+    this.q('collaborators:list', { owner, name }, p)
+  inviteCollaborator: Port['inviteCollaborator'] = (
+    owner,
+    name,
+    login,
+    p,
+    dry,
+  ) => this.m('collaborators:invite', { owner, name, login, dry }, p)
+  removeCollaborator: Port['removeCollaborator'] = async (
+    owner,
+    name,
+    login,
+    p,
+    dry,
+  ) => {
+    await this.m('collaborators:remove', { owner, name, login, dry }, p)
+  }
+  myRepoInvites: Port['myRepoInvites'] = (p) =>
+    this.q('collaborators:mine', {}, p)
+  answerRepoInvite: Port['answerRepoInvite'] = async (p, id, accept, dry) => {
+    await this.m('collaborators:answer', { id, accept, dry }, p)
+  }
+  listApps: Port['listApps'] = (p) => this.q('apps:list', {}, p)
+  createApp: Port['createApp'] = (p, body, dry) =>
+    this.m(
+      'apps:create',
+      { ...body, clientId: newClientId(), max: MAX_APPS, dry },
+      p,
+    )
+  updateApp: Port['updateApp'] = (p, id, body, dry) =>
+    this.m('apps:update', { id, ...body, dry }, p)
+  deleteApp: Port['deleteApp'] = async (p, id, dry) => {
+    await this.m('apps:remove', { id, dry }, p)
+  }
+  appClient: Port['appClient'] = (clientId) =>
+    this.q('apps:client', { clientId }, 'system')
+  listViews: Port['listViews'] = (p, scope, repo) =>
+    this.q(
+      'views:list',
+      { ...(scope ? { scope } : {}), ...(repo ? { repo } : {}) },
+      p,
+    )
+  createView: Port['createView'] = (p, body, dry) =>
+    this.m(
+      'views:create',
+      { ...body, query: JSON.stringify(body.query), dry },
+      p,
+    )
+  updateView: Port['updateView'] = (p, id, body, dry) =>
+    this.m(
+      'views:update',
+      {
+        id,
+        ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(body.query !== undefined
+          ? { query: JSON.stringify(body.query) }
+          : {}),
+        dry,
+      },
+      p,
+    )
+  deleteView: Port['deleteView'] = async (p, id, dry) => {
+    await this.m('views:remove', { id, dry }, p)
+  }
+  listSshKeys: Port['listSshKeys'] = (p) => this.q('security:listKeys', {}, p)
+  addSshKey: Port['addSshKey'] = (p, body, dry) =>
+    this.m('security:addKey', { ...body, dry }, p)
+  removeSshKey: Port['removeSshKey'] = async (p, id, dry) => {
+    await this.m('security:removeKey', { id, dry }, p)
+  }
+  publicSshKeys: Port['publicSshKeys'] = (handle) =>
+    this.q('security:publicKeys', { handle }, null)
+  listSecurityEvents: Port['listSecurityEvents'] = (p, q) =>
+    this.q('security:log', { ...q }, p)
   follow: Port['follow'] = (p, handle, on) =>
     this.m('people:follow', { handle, on }, p)
   listFollows: Port['listFollows'] = (handle, which, q) =>

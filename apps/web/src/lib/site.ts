@@ -1,10 +1,19 @@
 export const SUPPORT_EMAIL = 'support@cobaltforge.dev'
 
-export const socials = [
-  { id: 'x', label: 'X', href: 'https://x.com' },
-  { id: 'discord', label: 'Discord', href: 'https://discord.com' },
-  { id: 'youtube', label: 'YouTube', href: 'https://youtube.com' },
-  { id: 'github', label: 'GitHub', href: 'https://github.com' },
-] as const
+/**
+ * cobalt's accounts elsewhere. Planned: none exists yet, so each is null
+ * and the footer shows only the ones with an address. Fill in `href` when
+ * the account is made (docs/product/later.md tracks it).
+ */
+export const socials: ReadonlyArray<{
+  id: 'x' | 'discord' | 'youtube' | 'github'
+  label: string
+  href: string | null
+}> = [
+  { id: 'x', label: 'X', href: null },
+  { id: 'discord', label: 'Discord', href: null },
+  { id: 'youtube', label: 'YouTube', href: null },
+  { id: 'github', label: 'GitHub', href: null },
+]
 
 export type SocialId = (typeof socials)[number]['id']

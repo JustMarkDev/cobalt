@@ -51,6 +51,10 @@ export default defineSchema({
     aclRev: v.number(),
     deletionRequested: v.optional(v.number()),
     purgeAt: v.optional(v.number()),
+    /** A person signs in with a second factor (mirrored from the login). */
+    twoFactor: v.optional(v.boolean()),
+    /** An organization lets only members with a second factor in (owners always). */
+    requireTwoFactor: v.optional(v.boolean()),
   })
     .index('by_handle', ['handle'])
     .index('by_authId', ['authId'])
@@ -179,6 +183,10 @@ export default defineSchema({
     stars: v.number(),
     starsTodayBase: v.number(),
     forks: v.number(),
+    /** The repository this one was forked from; absent for a root. */
+    forkedFrom: v.optional(v.id('repos')),
+    /** The root of its fork network; absent for a root. */
+    networkRoot: v.optional(v.id('repos')),
     upstream: v.union(
       v.null(),
       v.object({
@@ -193,6 +201,10 @@ export default defineSchema({
     ),
     install: v.union(v.null(), v.string()),
     category: v.union(v.null(), v.string()),
+    topics: v.optional(v.array(v.string())),
+    interactionLimit: v.optional(
+      v.object({ level: v.string(), expires: v.number(), by: v.string() }),
+    ),
     languages: v.array(v.array(v.union(v.string(), v.number()))),
     license: v.union(v.null(), v.string()),
     website: v.union(v.null(), v.string()),
@@ -217,6 +229,13 @@ export default defineSchema({
     autoLand: v.optional(v.union(v.null(), v.object({ by: v.string() }))),
     /** On a repository mirrored to GitHub: people without a linked GitHub account write through the app. On unless set to false. */
     githubBotWrites: v.optional(v.boolean()),
+    dependencyLookups: v.optional(v.boolean()),
+    deleteBranchOnLand: v.optional(v.boolean()),
+    /** JSON: who approves jobs for each environment, and from which branches. */
+    deployEnvs: v.optional(v.string()),
+    /** Releases published from now on can only be withdrawn. */
+    immutableReleases: v.optional(v.boolean()),
+    queueSpeculation: v.optional(v.boolean()),
     ownerSince: v.optional(v.number()),
     vouched: v.optional(v.array(v.string())),
     denounced: v.optional(
@@ -237,7 +256,9 @@ export default defineSchema({
       'publicId',
     ])
     .index('by_created_and_publicId', ['created', 'publicId'])
-    .index('by_updated', ['updated']),
+    .index('by_updated', ['updated'])
+    .index('by_forkedFrom_and_created', ['forkedFrom', 'created'])
+    .index('by_networkRoot', ['networkRoot']),
 
   repoCounters: defineTable({
     repoId: v.id('repos'),
@@ -274,6 +295,261 @@ export default defineSchema({
     .index('by_publicId', ['publicId'])
     .index('by_full', ['full'])
     .index('by_key', ['key']),
+
+  /** Someone outside the account invited to write to one repository. */
+  repoInvites: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    login: v.string(),
+    by: v.string(),
+    created: v.number(),
+  })
+    .index('by_repoId', ['repoId'])
+    .index('by_login', ['login'])
+    .index('by_publicId', ['publicId']),
+
+  queueSpecs: defineTable({
+    repoId: v.id('repos'),
+    base: v.string(),
+    version: v.number(),
+    entries: v.string(),
+  }).index('by_repoId_and_base', ['repoId', 'base']),
+
+  baseLandings: defineTable({
+    repoId: v.id('repos'),
+    base: v.string(),
+    seq: v.number(),
+    pending: v.array(v.object({ number: v.number(), at: v.number() })),
+  }).index('by_repoId_and_base', ['repoId', 'base']),
+
+  /** OAuth applications an account registered. */
+  oauthApps: defineTable({
+    accountId: v.id('accounts'),
+    clientId: v.string(),
+    owner: v.string(),
+    name: v.string(),
+    redirectUris: v.array(v.string()),
+    homepage: v.union(v.null(), v.string()),
+    description: v.string(),
+    created: v.number(),
+    updated: v.number(),
+  })
+    .index('by_accountId', ['accountId'])
+    .index('by_clientId', ['clientId']),
+
+  /** A level someone set for a repository (`subject: ''`) or one issue or change. */
+  savedViews: defineTable({
+    accountId: v.id('accounts'),
+    publicId: v.string(),
+    scope: v.union(v.literal('issues'), v.literal('work')),
+    repo: v.union(v.null(), v.string()),
+    name: v.string(),
+    /** The filters, as JSON. */
+    query: v.string(),
+    created: v.number(),
+    updated: v.number(),
+  }).index('by_accountId', ['accountId']),
+
+  sshKeys: defineTable({
+    accountId: v.id('accounts'),
+    publicId: v.string(),
+    title: v.string(),
+    type: v.string(),
+    key: v.string(),
+    fingerprint: v.string(),
+    created: v.number(),
+  })
+    .index('by_accountId', ['accountId'])
+    .index('by_fingerprint', ['fingerprint'])
+    .index('by_publicId', ['publicId']),
+
+  securityEvents: defineTable({
+    accountId: v.id('accounts'),
+    publicId: v.string(),
+    action: v.string(),
+    at: v.number(),
+    ip: v.union(v.null(), v.string()),
+    userAgent: v.union(v.null(), v.string()),
+    detail: v.union(v.null(), v.string()),
+  }).index('by_accountId_and_at', ['accountId', 'at']),
+
+  /** People blocked from an account's repositories. */
+  achievementFacts: defineTable({
+    handle: v.string(),
+    kind: v.union(
+      v.literal('land'),
+      v.literal('review'),
+      v.literal('owned_land'),
+      v.literal('secret_removed'),
+    ),
+    key: v.string(),
+    at: v.number(),
+    agent: v.optional(v.boolean()),
+    fromFork: v.optional(v.boolean()),
+    stack: v.optional(v.union(v.null(), v.string())),
+    verified: v.optional(v.boolean()),
+    repo: v.optional(v.string()),
+  }).index('by_handle_and_kind_and_key', ['handle', 'kind', 'key']),
+
+  achievements: defineTable({
+    handle: v.string(),
+    badge: v.string(),
+    at: v.number(),
+  }).index('by_handle_and_badge', ['handle', 'badge']),
+
+  profileVersions: defineTable({
+    accountId: v.id('accounts'),
+    version: v.number(),
+    source: v.string(),
+    by: v.string(),
+    at: v.number(),
+  }).index('by_accountId_and_version', ['accountId', 'version']),
+
+  blocks: defineTable({
+    accountId: v.id('accounts'),
+    handle: v.string(),
+    by: v.string(),
+    at: v.number(),
+  }).index('by_accountId_and_handle', ['accountId', 'handle']),
+
+  reports: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    subject: v.string(),
+    reason: v.string(),
+    note: v.string(),
+    by: v.string(),
+    state: v.union(
+      v.literal('open'),
+      v.literal('resolved'),
+      v.literal('dismissed'),
+    ),
+    resolvedBy: v.union(v.null(), v.string()),
+    at: v.number(),
+  })
+    .index('by_repoId_and_at', ['repoId', 'at'])
+    .index('by_publicId', ['publicId']),
+
+  reactions: defineTable({
+    repoId: v.id('repos'),
+    subject: v.string(),
+    reaction: v.string(),
+    handle: v.string(),
+  }).index('by_repoId_and_subject_and_reaction_and_handle', [
+    'repoId',
+    'subject',
+    'reaction',
+    'handle',
+  ]),
+
+  /** Who has had a change land in a repository: not new there any more. */
+  landers: defineTable({
+    repoId: v.id('repos'),
+    handle: v.string(),
+  }).index('by_repoId_and_handle', ['repoId', 'handle']),
+
+  watches: defineTable({
+    repoId: v.id('repos'),
+    handle: v.string(),
+    subject: v.string(),
+    level: v.union(
+      v.literal('all'),
+      v.literal('participating'),
+      v.literal('none'),
+    ),
+  })
+    .index('by_repoId_and_subject_and_level', ['repoId', 'subject', 'level'])
+    .index('by_handle_and_repoId_and_subject', ['handle', 'repoId', 'subject']),
+
+  /** One file of a repository's default branch, for code search. */
+  codeFiles: defineTable({
+    repoId: v.id('repos'),
+    /** Lowercased, so `org:` filters in the index. */
+    owner: v.string(),
+    visibility: v.union(v.literal('public'), v.literal('private')),
+    path: v.string(),
+    lang: v.union(v.null(), v.string()),
+    size: v.number(),
+    tokens: v.string(),
+    /** Trigrams of the file, for quoted substrings; absent on entries from before them. */
+    grams: v.optional(v.string()),
+    symbols: v.array(v.string()),
+  })
+    .index('by_repoId_and_path', ['repoId', 'path'])
+    .searchIndex('search_grams', {
+      searchField: 'grams',
+      filterFields: ['repoId', 'owner', 'visibility'],
+    })
+    .searchIndex('search_tokens', {
+      searchField: 'tokens',
+      filterFields: ['repoId', 'owner', 'visibility'],
+    }),
+
+  /** How far a repository's code is indexed. */
+  codeIndexes: defineTable({
+    repoId: v.id('repos'),
+    branch: v.string(),
+    /** The commit indexed, or null while the first index runs. */
+    sha: v.union(v.null(), v.string()),
+    files: v.number(),
+    updated: v.number(),
+    /** Asked for again: the next pass reads every file. */
+    wanted: v.boolean(),
+    /** What the entries hold (CODE_INDEX_VERSION); older ones are read again. */
+    version: v.optional(v.number()),
+  })
+    .index('by_repoId', ['repoId'])
+    .index('by_wanted', ['wanted']),
+
+  secretAlerts: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    rule: v.string(),
+    path: v.string(),
+    line: v.number(),
+    fingerprint: v.string(),
+    hint: v.string(),
+    sha: v.string(),
+    ref: v.string(),
+    by: v.string(),
+    state: v.union(
+      v.literal('open'),
+      v.literal('resolved'),
+      v.literal('blocked'),
+    ),
+    bypass: v.union(v.null(), v.object({ by: v.string(), reason: v.string() })),
+    resolution: v.union(
+      v.null(),
+      v.literal('removed'),
+      v.literal('revoked'),
+      v.literal('false_positive'),
+      v.literal('used_in_tests'),
+    ),
+    resolvedBy: v.union(v.null(), v.string()),
+    note: v.union(v.null(), v.string()),
+    created: v.number(),
+    updated: v.number(),
+  })
+    .index('by_repoId_and_created', ['repoId', 'created'])
+    .index('by_repoId_and_fingerprint', ['repoId', 'fingerprint'])
+    .index('by_publicId', ['publicId']),
+
+  /** The last dependency scan of a repository's default branch: DependencyScan JSON. */
+  dependencyScans: defineTable({
+    repoId: v.id('repos'),
+    sha: v.string(),
+    json: v.string(),
+  }).index('by_repoId', ['repoId']),
+
+  secretBypasses: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    fingerprint: v.string(),
+    by: v.string(),
+    reason: v.string(),
+    at: v.number(),
+    expires: v.number(),
+  }).index('by_repoId_and_fingerprint', ['repoId', 'fingerprint']),
 
   stars: defineTable({
     repoId: v.id('repos'),
@@ -361,6 +637,23 @@ export default defineSchema({
     openIssues: v.number(),
   }).index('by_repoId_and_key', ['repoId', 'key']),
 
+  /** Issues grouped toward a goal. Counts are kept on the row as issues move. */
+  milestones: defineTable({
+    repoId: v.id('repos'),
+    publicId: v.string(),
+    number: v.number(),
+    title: v.string(),
+    description: v.string(),
+    due: v.union(v.null(), v.string()),
+    state: v.union(v.literal('open'), v.literal('closed')),
+    openIssues: v.number(),
+    closedIssues: v.number(),
+    created: v.number(),
+    updated: v.number(),
+    closed: v.union(v.null(), v.number()),
+    version: v.number(),
+  }).index('by_repoId_and_number', ['repoId', 'number']),
+
   issues: defineTable({
     repoId: v.id('repos'),
     publicId: v.string(),
@@ -380,6 +673,16 @@ export default defineSchema({
         v.literal('duplicate'),
       ),
     ),
+    /** The number of its milestone; absent on issues from before milestones */
+    /** The issue it is a sub-issue of. */
+    parent: v.optional(v.number()),
+    /** On a parent: how many sub-issues it has, and how many are closed. */
+    subTotal: v.optional(v.number()),
+    subClosed: v.optional(v.number()),
+    locked: v.optional(
+      v.object({ reason: v.string(), by: v.string(), at: v.number() }),
+    ),
+    milestone: v.optional(v.union(v.null(), v.number())),
     commentCount: v.number(),
     created: v.number(),
     updated: v.number(),
@@ -440,6 +743,18 @@ export default defineSchema({
     author: actorRef,
     base: v.string(),
     branch: v.string(),
+    /** A change from a fork: the fork, its `owner/name`, and its branch there. */
+    headRepoId: v.optional(v.id('repos')),
+    headRepoName: v.optional(v.string()),
+    headBranch: v.optional(v.string()),
+    firstTime: v.optional(v.boolean()),
+    runsApprovedBy: v.optional(v.string()),
+    locked: v.optional(
+      v.object({ reason: v.string(), by: v.string(), at: v.number() }),
+    ),
+    requested: v.optional(
+      v.array(v.object({ id: v.string(), handle: v.string() })),
+    ),
     stackId: v.union(v.null(), v.string()),
     labels: v.array(v.string()),
     mirrors: v.array(
@@ -455,6 +770,38 @@ export default defineSchema({
     created: v.number(),
     updated: v.number(),
     landed: v.union(v.null(), v.number()),
+    /** Landed with every commit signed by a key an account here added. */
+    signed: v.optional(v.boolean()),
+    /** Lands by itself once it can, or in turn in its base's queue. */
+    autoMerge: v.optional(
+      v.union(
+        v.null(),
+        v.object({
+          by: v.string(),
+          at: v.number(),
+          mode: v.union(v.literal('auto'), v.literal('queue')),
+        }),
+      ),
+    ),
+    /** Set while it waits in a queue: its base, and since when. */
+    queueBase: v.optional(v.string()),
+    queueAt: v.optional(v.number()),
+    autoBase: v.optional(v.string()),
+    /** Why it was last taken out of the queue. */
+    queueLeft: v.optional(
+      v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
+    ),
+    landFailed: v.optional(
+      v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
+    ),
+    /** Merging a landed change in git: claimed by one API server, then done. */
+    gitMerge: v.optional(
+      v.object({
+        state: v.union(v.literal('claimed'), v.literal('done')),
+        at: v.number(),
+        sha: v.optional(v.string()),
+      }),
+    ),
     version: v.number(),
   })
     .index('by_repoId_and_number', ['repoId', 'number'])
@@ -466,6 +813,13 @@ export default defineSchema({
     ])
     .index('by_repoId_and_branch', ['repoId', 'branch'])
     .index('by_repoId_and_stackId', ['repoId', 'stackId'])
+    .index('by_repoId_and_queueBase_and_queueAt', [
+      'repoId',
+      'queueBase',
+      'queueAt',
+    ])
+    .index('by_repoId_and_autoBase', ['repoId', 'autoBase'])
+    .index('by_headRepoId_and_headBranch', ['headRepoId', 'headBranch'])
     .index('by_publicId', ['publicId'])
     .searchIndex('search_text', {
       searchField: 'text',
@@ -532,6 +886,8 @@ export default defineSchema({
     sourceSha: v.optional(v.string()),
     sourceText: v.optional(v.string()),
     errors: v.optional(v.string()),
+    /** CODEOWNERS as last read from the default branch: StoredCodeowners JSON. */
+    codeowners: v.optional(v.string()),
   }).index('by_repoId', ['repoId']),
 
   repoAccessRules: defineTable({
@@ -563,9 +919,12 @@ export default defineSchema({
       v.literal('started'),
       v.literal('failed'),
       v.literal('capped'),
+      v.literal('waiting'),
     ),
     error: v.union(v.null(), v.string()),
     at: v.number(),
+    /** A run that waits for approval: the change it is for. */
+    change: v.optional(v.number()),
   })
     .index('by_repoId_and_triggerId_and_eventSequence', [
       'repoId',
@@ -654,6 +1013,8 @@ export default defineSchema({
     published: v.number(),
     json: v.string(),
     version: v.number(),
+    /** Not published yet: only people who can write see it. */
+    draft: v.optional(v.boolean()),
   })
     .index('by_repoId_and_published', ['repoId', 'published'])
     .index('by_repoId_and_tag', ['repoId', 'tag']),

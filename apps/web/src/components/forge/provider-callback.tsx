@@ -65,7 +65,7 @@ export function ProviderCallback({
               void startProviderLink(
                 write,
                 provider,
-                '/settings/accounts',
+                '/settings/connections',
               ).then((e) => e && setError(e))
             }
           >

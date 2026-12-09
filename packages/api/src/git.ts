@@ -1,11 +1,14 @@
 import { getGitRepo } from '@cobaltforge/git'
 import type { GitStores, ProvisionOptions } from '@cobaltforge/git/stores'
+import type { GitRemotes } from '@cobaltforge/git/remote'
+import { copyHistory, pushRef } from '@cobaltforge/git/transfer'
 import { apiError } from './problem'
 import type { EventLog } from './events'
 import type {
   CommitFilesOptions,
   GitRepo,
   MergeOptions,
+  Refs,
 } from '@cobaltforge/git'
 
 export type GitCommit = {
@@ -15,6 +18,8 @@ export type GitCommit = {
   author: { name: string; email: string }
   committer: { name: string; email: string }
   date: string
+  signature?: string
+  payload?: string
 }
 
 export type GitDiffFile = {
@@ -54,10 +59,26 @@ export interface GitData {
     from?: { ref?: string; path?: string },
   ) => Promise<Array<GitCommit>>
   commit: (repo: string, sha: string) => Promise<GitCommit>
+  /** Every branch and tag with the commit it points at. */
+  refs?: (repo: string) => Promise<Refs>
   /** The commit a branch points at, or null when it has none. */
   head?: (repo: string, branch: string) => Promise<string | null>
+  /**
+   * The branches here are the truth: one that is not here does not exist.
+   * False for the sample store, whose changes stand for pushes never made.
+   */
+  readonly authoritative?: boolean
   /** Commit files on a branch in the store; the new commit's sha. */
   commitFiles?: (repo: string, o: CommitFilesOptions) => Promise<string>
+  /** Remove a branch that is not the default. */
+  deleteBranch?: (repo: string, branch: string) => Promise<void>
+  /** Point a branch back at `sha`, only while it points at `expected`. */
+  resetBranch?: (
+    repo: string,
+    branch: string,
+    sha: string,
+    expected: string,
+  ) => Promise<void>
   /** Land a branch on another in the store. */
   merge?: (
     repo: string,
@@ -80,6 +101,19 @@ export interface GitData {
     path?: string,
   ) => Promise<GitCompared>
   setRepo?: (repo: string, storeId: string) => void
+  /** Make `storeId` a copy of repository `from`: every branch and tag. */
+  fork?: (from: string, storeId: string, defaultBranch: string) => Promise<void>
+  /**
+   * Point `branch` in repository `to` at `sha`, a commit of repository
+   * `from`, bringing what it needs. The caller checks it is a fast-forward.
+   */
+  syncBranch?: (
+    from: string,
+    to: string,
+    branch: string,
+    old: string | null,
+    sha: string,
+  ) => Promise<void>
   provision?: (storeId: string, opts?: ProvisionOptions) => Promise<void>
   pull?: (storeId: string) => Promise<void>
   detach?: (storeId: string) => Promise<void>
@@ -102,6 +136,8 @@ const commitOf = (c: {
   committerName: string
   committerEmail: string
   date: Date
+  signature?: string
+  payload?: string
 }): GitCommit => ({
   sha: c.sha,
   parents: c.parentShas,
@@ -109,6 +145,8 @@ const commitOf = (c: {
   author: { name: c.authorName, email: c.authorEmail },
   committer: { name: c.committerName, email: c.committerEmail },
   date: c.date.toISOString(),
+  ...(c.signature ? { signature: c.signature } : {}),
+  ...(c.payload !== undefined ? { payload: c.payload } : {}),
 })
 
 async function guarded<T>(what: string, call: () => Promise<T>): Promise<T> {
@@ -122,11 +160,60 @@ async function guarded<T>(what: string, call: () => Promise<T>): Promise<T> {
 }
 
 export class StoreGit implements GitData {
+  readonly authoritative: boolean
   private readonly stores = new Map<string, string>()
   constructor(
-    private readonly open: (storeId: string) => GitRepo = getGitRepo,
+    private readonly open: ((storeId: string) => GitRepo) & {
+      copy?: (from: string, to: string) => void
+      setBranch?: (
+        from: string,
+        to: string,
+        branch: string,
+        sha: string,
+      ) => void
+    } = getGitRepo,
     provisioner?: GitStores,
+    remotes?: GitRemotes,
   ) {
+    this.authoritative = remotes !== undefined
+    const copy = open.copy
+    const setBranch = open.setBranch
+    if (remotes)
+      this.syncBranch = async (from, to, branch, old, sha) => {
+        const [a, b] = await Promise.all([
+          this.storeIdOf(from),
+          this.storeIdOf(to),
+        ])
+        const [src, dst] = await Promise.all([
+          remotes.open(a, { write: false, subject: 'cobalt-fork-sync' }),
+          remotes.open(b, { write: true, subject: 'cobalt-fork-sync' }),
+        ])
+        await pushRef(src, dst, `refs/heads/${branch}`, old, sha)
+        this.listings.clear()
+      }
+    else if (setBranch)
+      this.syncBranch = async (from, to, branch, _old, sha) => {
+        setBranch(
+          await this.storeIdOf(from),
+          await this.storeIdOf(to),
+          branch,
+          sha,
+        )
+      }
+    if (provisioner && remotes)
+      this.fork = async (from, storeId, defaultBranch) => {
+        const source = await this.storeIdOf(from)
+        await provisioner.provision(storeId, { defaultBranch })
+        const [src, dst] = await Promise.all([
+          remotes.open(source, { write: false, subject: 'cobalt-fork' }),
+          remotes.open(storeId, { write: true, subject: 'cobalt-fork' }),
+        ])
+        await copyHistory(src, dst, { first: `refs/heads/${defaultBranch}` })
+      }
+    else if (copy)
+      this.fork = async (from, storeId) => {
+        copy(await this.storeIdOf(from), storeId)
+      }
     if (provisioner) {
       this.provision = (storeId, opts) => provisioner.provision(storeId, opts)
       this.pull = (storeId) => provisioner.pull(storeId)
@@ -135,6 +222,8 @@ export class StoreGit implements GitData {
     }
   }
 
+  fork?: GitData['fork']
+  syncBranch?: GitData['syncBranch']
   provision?: GitData['provision']
   pull?: GitData['pull']
   detach?: GitData['detach']
@@ -154,7 +243,7 @@ export class StoreGit implements GitData {
 
   resolveStore?: (full: string) => Promise<string | null>
 
-  private async repo(full: string) {
+  private async storeIdOf(full: string) {
     const key = full.toLowerCase()
     let id = this.stores.get(key)
     if (!id && this.resolveStore) {
@@ -162,7 +251,11 @@ export class StoreGit implements GitData {
       if (!id) throw apiError('not_found', `No repository ${full}.`)
       this.stores.set(key, id)
     }
-    return this.open(id ?? full.split('/')[1])
+    return id ?? full.split('/')[1]
+  }
+
+  private async repo(full: string) {
+    return this.open(await this.storeIdOf(full))
   }
 
   // Whole file listings of repositories that take several pages to list, by
@@ -251,11 +344,40 @@ export class StoreGit implements GitData {
     })
   }
 
+  resetBranch(repo: string, branch: string, sha: string, expected: string) {
+    return guarded(`Moving ${branch} back`, async () => {
+      const store = await this.repo(repo)
+      if (!store.resetBranch)
+        throw new Error('This git store cannot move branches.')
+      await store.resetBranch({ branch, sha, expected })
+    })
+  }
+
+  deleteBranch(repo: string, branch: string) {
+    return guarded(`Deleting ${branch}`, async () => {
+      const store = await this.repo(repo)
+      if (!store.deleteBranch)
+        throw new Error('This git store cannot delete branches.')
+      await store.deleteBranch({ branch })
+    })
+  }
+
   merge(repo: string, o: MergeOptions) {
     return guarded(`Landing ${o.source}`, async () => {
       const store = await this.repo(repo)
       if (!store.merge) throw new Error('This git store cannot merge.')
       return store.merge(o)
+    })
+  }
+
+  refs(repo: string): Promise<Refs> {
+    return guarded(`The repository ${repo}`, async () => {
+      const store = await this.repo(repo)
+      if (!store.listRefs) {
+        const sha = (await store.listCommits({ limit: 1 })).commits[0]?.sha
+        return { branches: sha ? [{ name: 'main', sha }] : [], tags: [] }
+      }
+      return store.listRefs()
     })
   }
 

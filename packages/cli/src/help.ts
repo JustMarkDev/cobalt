@@ -19,6 +19,7 @@ Commands
   context   everything an agent needs, no secret values
   config    list, get, set, path
   account   list, current, switch (one login, any account)
+  profile   view, edit, history (your profile.md)
   commands  every command as JSON (for agents)
   skill     print or install the agent skill that teaches cb
   mcp       serve the MCP server over stdio
@@ -56,6 +57,10 @@ export const groupHelp: Record<string, string> = {
                           --set '{"summary":…,"order":[{"path","why","risk"}]}'
   ready [number]          a draft is ready for review (and can land)
   land [number]           land exactly the tree it just read, if policy allows
+  conflicts [number]      what conflicts with its base
+                          --write puts the files here with conflict markers
+  resolve [number]        send the files conflicts --write put here, fixed;
+                          they become the next patch set
   checkout <number>       print the git command to switch to its branch
 `,
   repo: `cb repo <command>
@@ -165,11 +170,24 @@ export const groupHelp: Record<string, string> = {
               CB_REVIEW_COMMAND) reads the diff and posts findings
   Example: cb runner register my-mac --labels ubuntu-latest,self-hosted,t3,reviewer
 `,
-  handoff: `cb handoff <issue|change|run:N>   (--to t3|boat)
+  handoff: `cb handoff <issue|change|run:N|conflicts:N>   (--to t3|boat)
 
   Builds the prompt from the issue or change and prints the command that hands
   it to the orchestrator. cobalt runs no agent: the orchestrator starts
   one under your login, and its writes come back with a receipt.
+`,
+  profile: `cb profile <command> [handle]
+
+  view [handle]           print a profile.md (default: yours)
+  edit [handle]           open yours in $EDITOR, then save it
+                          --file path  save this file instead (- reads stdin)
+                          -n  check it, save nothing
+  history [handle]        every version written, newest first
+
+  The file is YAML frontmatter (name, bio, status, links, pinned,
+  show_achievements) and markdown. A file with problems is not saved: each
+  problem is printed with its place, such as /frontmatter/links/2/url.
+  An organization's: cb profile edit northwind (owners and admins).
 `,
   account: `cb account <command>
 

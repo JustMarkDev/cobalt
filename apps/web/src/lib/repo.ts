@@ -35,12 +35,15 @@ export function toRepo(r: ApiRepo, releases?: Array<Release>): Repo {
     name: r.name,
     description: r.description,
     visibility: r.visibility,
+    defaultBranch: r.default_branch,
     category: r.category ?? 'Developer tools',
     language: r.language ?? '',
     languages: r.languages.map((l) => [l.name, l.percent]),
     stars: r.stars,
     starsToday: r.stars_today,
     forks: r.forks,
+    fork: r.fork,
+    parent: r.parent,
     license: r.license ?? '',
     updated: timeAgo(r.updated_at),
     source: sourceOf(r),
@@ -58,6 +61,14 @@ export function toRepo(r: ApiRepo, releases?: Array<Release>): Repo {
     install: r.install ?? undefined,
     website: r.website ?? undefined,
     docs: r.docs_url ?? undefined,
+    topics: r.topics,
+    interactionLimit: r.interaction_limit
+      ? {
+          level: r.interaction_limit.level,
+          expiresAt: r.interaction_limit.expires_at,
+          by: r.interaction_limit.by,
+        }
+      : null,
   }
 }
 
@@ -85,6 +96,9 @@ export function toRelease(r: ApiRelease): Release {
     })),
     commit: r.commit ?? undefined,
     withdrawn: r.withdrawn?.reason,
+    draft: r.draft,
+    prerelease: r.prerelease,
+    immutable: r.immutable,
   }
 }
 

@@ -77,6 +77,8 @@ export type RemoteIssue = {
   labels: Array<string>
   /** Why it was closed, where the provider says. */
   closedAs?: IssueClosedAs | null
+  /** Its milestone, matched to ours by title. Undefined where the provider has none. */
+  milestone?: RemoteMilestone | null
   assignees?: Array<ExternalActor>
   created: number
   updated: number
@@ -85,6 +87,14 @@ export type RemoteIssue = {
 }
 
 export type IssueClosedAs = 'completed' | 'not_planned' | 'duplicate'
+
+export type RemoteMilestone = {
+  title: string
+  description: string
+  state: 'open' | 'closed'
+  /** `YYYY-MM-DD`, or null */
+  due: string | null
+}
 
 export type RemoteRelease = {
   id: string
@@ -311,6 +321,10 @@ export interface ForgeProvider {
       body?: string
       labels?: Array<string>
       state?: 'open' | 'closed'
+      /** Only with `state: 'closed'`, or for an issue that is closed. */
+      closedAs?: IssueClosedAs
+      /** Matched by title; made on the provider when it has none by that title. */
+      milestone?: RemoteMilestone | null
     },
   ) => Promise<RemoteIssue>
   createComment?: (

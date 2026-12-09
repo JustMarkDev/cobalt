@@ -1,3 +1,5 @@
+import { PROOF_TOOLS } from './quality'
+import { MAX_TOPICS, TOPIC } from './topics'
 import { z } from 'zod'
 import { repoCategories } from './schemas'
 
@@ -28,6 +30,19 @@ export const bodies = {
         'People who can approve core-path changes. A maintainer also has repository write access: adding one grants it, and removing one revokes the write access that maintainer list granted unless the person has another grant.',
       ),
     category: z.enum(repoCategories).nullable().optional(),
+    topics: z
+      .array(
+        z
+          .string()
+          .trim()
+          .toLowerCase()
+          .regex(TOPIC, 'Lowercase letters, digits and dashes; up to 35'),
+      )
+      .max(MAX_TOPICS)
+      .optional()
+      .describe(
+        `What the project is about, for Discover. At most ${MAX_TOPICS}`,
+      ),
     website: webAddress.nullable().optional(),
     docs_url: webAddress.nullable().optional(),
     install: z.string().min(1).max(1000).nullable().optional(),
@@ -43,6 +58,30 @@ export const bodies = {
       .optional()
       .describe(
         'Land a change by itself once it can. You answer for what lands this way',
+      ),
+    dependency_lookups: z
+      .boolean()
+      .optional()
+      .describe(
+        'Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories',
+      ),
+    queue_speculation: z
+      .boolean()
+      .optional()
+      .describe(
+        'Test each queued change merged with base and every change ahead of it, before landing it. CI must run on pushes to cobalt/queue/** and report on the change with that commit as `tree`',
+      ),
+    immutable_releases: z
+      .boolean()
+      .optional()
+      .describe(
+        'Make releases published from now on immutable. Ones already published stay as they are',
+      ),
+    delete_branch_on_land: z
+      .boolean()
+      .optional()
+      .describe(
+        "Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on",
       ),
     github_bot_writes: z
       .boolean()
@@ -79,6 +118,19 @@ export const bodies = {
       .max(10)
       .optional()
       .describe('Handles of people or agents who can read the repository'),
+    milestone: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe('The number of an open milestone'),
+    parent: z
+      .number()
+      .int()
+      .min(1)
+      .optional()
+      .describe('Open it as a sub-issue of this issue'),
   }),
   'issues.update': z.strictObject({
     title: z.string().min(1).max(300).optional(),
@@ -90,6 +142,50 @@ export const bodies = {
       .max(10)
       .optional()
       .describe('Replaces who is assigned. `[]` unassigns everyone'),
+    closed_as: z
+      .enum(['completed', 'not_planned'])
+      .optional()
+      .describe(
+        'Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue',
+      ),
+    milestone: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'The number of a milestone; null takes it out of its milestone',
+      ),
+    parent: z
+      .number()
+      .int()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one',
+      ),
+  }),
+  'milestones.create': z.strictObject({
+    title: z.string().trim().min(1).max(200),
+    description: z.string().max(65536).optional(),
+    due_on: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional()
+      .describe('`YYYY-MM-DD`'),
+  }),
+  'milestones.update': z.strictObject({
+    title: z.string().trim().min(1).max(200).optional(),
+    description: z.string().max(65536).optional(),
+    due_on: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    state: z.enum(['open', 'closed']).optional(),
   }),
   'comments.create': z.strictObject({
     body: z.string().trim().min(1).max(65536),
@@ -261,6 +357,22 @@ export const bodies = {
               )
               .max(20)
               .optional(),
+            trust: z
+              .strictObject({
+                tests: z.boolean().optional(),
+                lint: z.boolean().optional(),
+                typecheck: z.boolean().optional(),
+                coverage: z.number().min(0).max(100).optional(),
+                proof: z
+                  .union([z.boolean(), z.array(z.enum(PROOF_TOOLS)).min(1)])
+                  .optional(),
+                vulnerabilities: z.enum(['high', 'any']).optional(),
+                signed: z.boolean().optional(),
+              })
+              .optional()
+              .describe(
+                '`trust.require`: what a change must show on the tree that lands. Replaces the whole set; `{}` asks for nothing',
+              ),
           }),
         ]),
       )

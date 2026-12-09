@@ -10,6 +10,55 @@ description: List, open, edit, assign and close issues; their labels and comment
   Examples are real responses from the sample data the preview serves.
 </Callout>
 
+### `issues.templates`
+
+`GET /repos/{owner}/{repo}/issue-templates`
+
+**Issue templates on the default branch**
+
+Markdown files in `.cobalt/ISSUE_TEMPLATE/` and `.github/ISSUE_TEMPLATE/`, by name: front matter (name, about, title, labels, assignees) and the body a new issue starts with. Issue forms in YAML are not read. Files over 64 KB, and paths an access rule hides from you, are left out.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `issues:read`                              |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a list of `issue_template`          |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issue-templates" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"H75PuGw53yMprR50"
+ratelimit: "read";r=1181;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
 ### `issues.list`
 
 `GET /repos/{owner}/{repo}/issues`
@@ -37,15 +86,19 @@ Open by default, newest number first.
 
 **Query parameters**
 
-| Name     | Type                        | Notes                                                                                              |
-| -------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
-| `limit`  | integer (min 1, max 200)    | Default `50`. Items per page, 1 to 200. Larger values are clamped.                                 |
-| `cursor` | string                      | `next_cursor` from the previous page, exactly as returned                                          |
-| `state`  | `open` or `closed` or `all` | Default `"open"`.                                                                                  |
-| `label`  | string                      | A label name                                                                                       |
-| `author` | string                      | Handle of the author                                                                               |
-| `fields` | string                      | Comma list of fields to return, dotted for nested. `object` and `id` always stay.                  |
-| `wait`   | integer (min 0, max 30)     | With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. |
+| Name        | Type                                              | Notes                                                                                              |
+| ----------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `limit`     | integer (min 1, max 200)                          | Default `50`. Items per page, 1 to 200. Larger values are clamped.                                 |
+| `cursor`    | string                                            | `next_cursor` from the previous page, exactly as returned                                          |
+| `state`     | `open` or `closed` or `all`                       | Default `"open"`.                                                                                  |
+| `label`     | string                                            | A label name                                                                                       |
+| `author`    | string                                            | Handle of the author                                                                               |
+| `assignee`  | string (up to 39 characters)                      | Handle of someone assigned                                                                         |
+| `milestone` | `"none"` or integer (min 1, max 9007199254740991) | A milestone number, or `none` for issues in no milestone                                           |
+| `parent`    | integer (min 1, max 9007199254740991)             | Only the sub-issues of this issue                                                                  |
+| `sort`      | `newest` or `oldest`                              | Default `"newest"`. By number: newest or oldest first                                              |
+| `fields`    | string                                            | Comma list of fields to return, dotted for nested. `object` and `id` always stay.                  |
+| `wait`      | integer (min 0, max 30)                           | With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. |
 
 **Errors**
 
@@ -93,6 +146,10 @@ ratelimit: "read";r=1185;t=60
       "comments": 0,
       "closed_at": null,
       "closed_as": null,
+      "milestone": null,
+      "parent": null,
+      "sub_issues": null,
+      "locked": null,
       "created_at": "2026-10-28T09:00:00.000Z",
       "updated_at": "2026-10-29T09:00:00.000Z",
       "version": 1
@@ -122,13 +179,17 @@ ratelimit: "read";r=1185;t=60
       "comments": 0,
       "closed_at": "2026-10-29T09:00:00.000Z",
       "closed_as": null,
+      "milestone": null,
+      "parent": null,
+      "sub_issues": null,
+      "locked": null,
       "created_at": "2026-10-28T09:00:00.000Z",
       "updated_at": "2026-10-29T09:00:00.000Z",
       "version": 1
     }
   ],
   "has_more": true,
-  "next_cursor": "c_WzcsImlzc18wMW02MHZzcG0wdnplZW14ZjAiLCIxYnd4NngzIl0"
+  "next_cursor": "c_WzcsImlzc18wMW02MHZzcG0wdnplZW14ZjAiLCI0amRqdXYiXQ"
 }
 ```
 
@@ -138,7 +199,7 @@ ratelimit: "read";r=1185;t=60
 
 **Open an issue**
 
-Naturally idempotent: an open issue with the same title is returned instead of a second one. `Cb-Outcome` is created or unchanged.
+Anyone who can read the repository opens issues; `labels`, `assignees`, `milestone` and `parent` need write access. Naturally idempotent: an open issue with the same title is returned instead of a second one. `Cb-Outcome` is created or unchanged.
 
 | About      |                         |
 | ---------- | ----------------------- |
@@ -164,12 +225,14 @@ Naturally idempotent: an open issue with the same title is returned instead of a
 
 **Request body**
 
-| Member      | Type                                      | Notes                                                   |
-| ----------- | ----------------------------------------- | ------------------------------------------------------- |
-| `title`     | string (up to 300 characters, at least 1) | Required.                                               |
-| `body`      | string (up to 65536 characters)           |                                                         |
-| `labels`    | array of string (up to 50 characters)     |                                                         |
-| `assignees` | array of string (up to 39 characters)     | Handles of people or agents who can read the repository |
+| Member      | Type                                          | Notes                                                   |
+| ----------- | --------------------------------------------- | ------------------------------------------------------- |
+| `title`     | string (up to 300 characters, at least 1)     | Required.                                               |
+| `body`      | string (up to 65536 characters)               |                                                         |
+| `labels`    | array of string (up to 50 characters)         |                                                         |
+| `assignees` | array of string (up to 39 characters)         | Handles of people or agents who can read the repository |
+| `milestone` | integer (min 1, max 9007199254740991) or null | The number of an open milestone                         |
+| `parent`    | integer (min 1, max 9007199254740991)         | Open it as a sub-issue of this issue                    |
 
 **Errors**
 
@@ -218,6 +281,10 @@ ratelimit: "write";r=108;t=60
   "comments": 0,
   "closed_at": null,
   "closed_as": null,
+  "milestone": null,
+  "parent": null,
+  "sub_issues": null,
+  "locked": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 1
@@ -304,6 +371,10 @@ ratelimit: "read";r=1184;t=60
   "comments": 2,
   "closed_at": null,
   "closed_as": null,
+  "milestone": null,
+  "parent": null,
+  "sub_issues": null,
+  "locked": null,
   "created_at": "2026-10-28T09:00:00.000Z",
   "updated_at": "2026-10-29T09:00:00.000Z",
   "version": 1
@@ -316,7 +387,7 @@ ratelimit: "read";r=1184;t=60
 
 **Edit an issue, or close or reopen it**
 
-Send If-Match with the ETag you read. `state: closed` closes.
+Send If-Match with the ETag you read. `state: closed` closes, as `completed` unless `closed_as` says `not_planned`; reopening clears the reason. `milestone` moves it into an open milestone, or out with null. In a repository linked to GitHub the edit, the close reason and the milestone (matched by title, made on GitHub when it has none) are made on GitHub first and read back; assignees stay here.
 
 | About      |                         |
 | ---------- | ----------------------- |
@@ -343,13 +414,16 @@ Send If-Match with the ETag you read. `state: closed` closes.
 
 **Request body**
 
-| Member      | Type                                      | Notes                                             |
-| ----------- | ----------------------------------------- | ------------------------------------------------- |
-| `title`     | string (up to 300 characters, at least 1) |                                                   |
-| `body`      | string (up to 65536 characters)           |                                                   |
-| `labels`    | array of string (up to 50 characters)     |                                                   |
-| `state`     | `open` or `closed`                        |                                                   |
-| `assignees` | array of string (up to 39 characters)     | Replaces who is assigned. `[]` unassigns everyone |
+| Member      | Type                                          | Notes                                                                                                                                                  |
+| ----------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `title`     | string (up to 300 characters, at least 1)     |                                                                                                                                                        |
+| `body`      | string (up to 65536 characters)               |                                                                                                                                                        |
+| `labels`    | array of string (up to 50 characters)         |                                                                                                                                                        |
+| `state`     | `open` or `closed`                            |                                                                                                                                                        |
+| `assignees` | array of string (up to 39 characters)         | Replaces who is assigned. `[]` unassigns everyone                                                                                                      |
+| `closed_as` | `completed` or `not_planned`                  | Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue                                                            |
+| `milestone` | integer (min 1, max 9007199254740991) or null | The number of a milestone; null takes it out of its milestone                                                                                          |
+| `parent`    | integer (min 1, max 9007199254740991) or null | Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one |
 
 **Errors**
 
@@ -401,7 +475,11 @@ ratelimit: "write";r=107;t=60
   ],
   "comments": 2,
   "closed_at": "2026-11-07T10:00:00.000Z",
-  "closed_as": null,
+  "closed_as": "completed",
+  "milestone": null,
+  "parent": null,
+  "sub_issues": null,
+  "locked": null,
   "created_at": "2026-10-28T09:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 2
@@ -455,7 +533,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/4/comments" \
 ```http
 HTTP/1.1 200
 etag: W/"iss_01m60vspm0e27awv79.2.c.0-Fo5kJPZtZazuIpIR"
-ratelimit: "read";r=1181;t=60
+ratelimit: "read";r=1180;t=60
 ```
 
 ```json
@@ -535,7 +613,7 @@ Anyone who can read the repository may comment. Not idempotent by nature: send a
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -555,7 +633,7 @@ ratelimit: "write";r=103;t=60
 ```json
 {
   "object": "issue_comment",
-  "id": "cmt_01m6tq6r80dvhcf1ay",
+  "id": "cmt_01m6tq6r80jm2pgnhb",
   "issue": 4,
   "author": {
     "object": "actor",
@@ -566,6 +644,182 @@ ratelimit: "write";r=103;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 1
+}
+```
+
+### `issues.unlock`
+
+`DELETE /repos/{owner}/{repo}/issues/{number}/lock`
+
+**Unlock an issue's conversation**
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `issues:write`          |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `issue`        |
+
+**Path parameters**
+
+| Name     | Type                                  | Notes |
+| -------- | ------------------------------------- | ----- |
+| `owner`  | string                                |       |
+| `repo`   | string                                |       |
+| `number` | integer (min 1, max 9007199254740991) |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/219/lock" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=111;t=60
+```
+
+```json
+{
+  "object": "issue",
+  "id": "iss_01m6tq6r808vdcm6vt",
+  "number": 219,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/219",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/issues/219",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Rename the mount flag",
+  "body": "",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0bw4d69nd",
+    "handle": "dana"
+  },
+  "labels": [],
+  "assignees": [],
+  "comments": 0,
+  "closed_at": null,
+  "closed_as": null,
+  "milestone": null,
+  "parent": null,
+  "sub_issues": null,
+  "locked": null,
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 3
+}
+```
+
+### `issues.lock`
+
+`PUT /repos/{owner}/{repo}/issues/{number}/lock`
+
+**Lock an issue's conversation**
+
+Only people with write access comment or react until it is unlocked; the reason is shown on it. Owners and admins only. Written to the audit log.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `issues:write`          |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `issue`        |
+
+**Path parameters**
+
+| Name     | Type                                  | Notes |
+| -------- | ------------------------------------- | ----- |
+| `owner`  | string                                |       |
+| `repo`   | string                                |       |
+| `number` | integer (min 1, max 9007199254740991) |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member   | Type                                                | Notes                               |
+| -------- | --------------------------------------------------- | ----------------------------------- |
+| `reason` | `off-topic` or `too heated` or `resolved` or `spam` | Required. Shown on the conversation |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/219/lock" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"reason":"resolved"}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=112;t=60
+```
+
+```json
+{
+  "object": "issue",
+  "id": "iss_01m6tq6r808vdcm6vt",
+  "number": 219,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/219",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/issues/219",
+  "repo": {
+    "object": "repo",
+    "id": "rep_01m3kkw4m0zvf3zfc9",
+    "full_name": "dana/gitfs",
+    "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs"
+  },
+  "title": "Rename the mount flag",
+  "body": "",
+  "state": "open",
+  "author": {
+    "object": "actor",
+    "id": "acc_01m203xrm0bw4d69nd",
+    "handle": "dana"
+  },
+  "labels": [],
+  "assignees": [],
+  "comments": 0,
+  "closed_at": null,
+  "closed_as": null,
+  "milestone": null,
+  "parent": null,
+  "sub_issues": null,
+  "locked": {
+    "reason": "resolved",
+    "by": "dana",
+    "at": "2026-11-07T10:00:00.000Z"
+  },
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "version": 2
 }
 ```
 
@@ -607,7 +861,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/4/presence" \
 ```http
 HTTP/1.1 200
 etag: W/"M0mHpiyJZ16-mtEm"
-ratelimit: "read";r=1157;t=60
+ratelimit: "read";r=1156;t=60
 ```
 
 ```json
@@ -744,8 +998,8 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/4/timeline" \
 
 ```http
 HTTP/1.1 200
-etag: W/"8RKAUgQzqD4BERGz"
-ratelimit: "read";r=1155;t=60
+etag: W/"6j2K7fd4iBmwJmhI"
+ratelimit: "read";r=1154;t=60
 ```
 
 ```json
@@ -851,7 +1105,7 @@ Its author, or anyone who can change the repository.
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/comments/cmt_01m6tq6r80dvhcf1ay" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/comments/cmt_01m6tq6r80jm2pgnhb" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -904,7 +1158,7 @@ Its author only. Send If-Match with the ETag you read.
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/comments/cmt_01m6tq6r80dvhcf1ay" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/comments/cmt_01m6tq6r80jm2pgnhb" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"body":"Fixed by #217."}'
@@ -918,7 +1172,7 @@ ratelimit: "write";r=102;t=60
 ```json
 {
   "object": "issue_comment",
-  "id": "cmt_01m6tq6r80dvhcf1ay",
+  "id": "cmt_01m6tq6r80jm2pgnhb",
   "issue": 4,
   "author": {
     "object": "actor",
@@ -1068,7 +1322,7 @@ ratelimit: "write";r=106;t=60
 ```json
 {
   "object": "label",
-  "id": "lbl_01m6tq6r802gnwz809",
+  "id": "lbl_01m6tq6r80dn7pb1s0",
   "name": "windows",
   "color": "blue",
   "description": "Windows only",
@@ -1184,11 +1438,727 @@ ratelimit: "write";r=105;t=60
 ```json
 {
   "object": "label",
-  "id": "lbl_01m6tq6r802gnwz809",
+  "id": "lbl_01m6tq6r80dn7pb1s0",
   "name": "windows",
   "color": "purple",
   "description": "Windows only",
   "issues": 0,
+  "created_at": "2026-11-07T10:00:00.000Z"
+}
+```
+
+### `milestones.list`
+
+`GET /repos/{owner}/{repo}/milestones`
+
+**Milestones in a repository**
+
+Soonest due first, then those with no due day, each with how many of its issues are open and closed.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `issues:read`                              |
+| Rate limit | `read` pool, 1 unit                        |
+| Wait       | `?wait=20` with `If-None-Match`            |
+| Success    | `200`, a list of `milestone`               |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name    | Type                        | Notes                                                                                              |
+| ------- | --------------------------- | -------------------------------------------------------------------------------------------------- |
+| `state` | `open` or `closed` or `all` | Default `"open"`.                                                                                  |
+| `wait`  | integer (min 0, max 30)     | With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"rep_01m3kkw4m0zvf3zfc9.1.6.4-cdDRVa-SJA3uQa9Y"
+ratelimit: "read";r=1186;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "milestone",
+      "id": "mst_01m6tq6r80m5r1r36v",
+      "number": 1,
+      "title": "v1.0",
+      "description": "",
+      "state": "open",
+      "due_on": "2027-01-15",
+      "open_issues": 0,
+      "closed_issues": 0,
+      "created_at": "2026-11-07T10:00:00.000Z",
+      "updated_at": "2026-11-07T10:00:00.000Z",
+      "closed_at": null,
+      "version": 1
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `milestones.create`
+
+`POST /repos/{owner}/{repo}/milestones`
+
+**Create a milestone**
+
+Numbered from 1 in each repository. It starts open.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `issues:write`                      |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `201`, a `milestone`                |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member        | Type                                      | Notes        |
+| ------------- | ----------------------------------------- | ------------ |
+| `title`       | string (up to 200 characters, at least 1) | Required.    |
+| `description` | string (up to 65536 characters)           |              |
+| `due_on`      | string (pattern) or null                  | `YYYY-MM-DD` |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"v1.0","due_on":"2027-01-15"}'
+```
+
+```http
+HTTP/1.1 201
+ratelimit: "write";r=97;t=60
+```
+
+```json
+{
+  "object": "milestone",
+  "id": "mst_01m6tq6r80m5r1r36v",
+  "number": 1,
+  "title": "v1.0",
+  "description": "",
+  "state": "open",
+  "due_on": "2027-01-15",
+  "open_issues": 0,
+  "closed_issues": 0,
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "closed_at": null,
+  "version": 1
+}
+```
+
+### `milestones.delete`
+
+`DELETE /repos/{owner}/{repo}/milestones/{milestone}`
+
+**Delete an empty milestone**
+
+Only a milestone with no issues, open or closed, can be deleted; otherwise the answer is `invalid_state`. Close it instead to keep its record.
+
+| About      |                               |
+| ---------- | ----------------------------- |
+| Safety     | `destructive`, safe to repeat |
+| Needs      | a token                       |
+| Scopes     | `issues:write`                |
+| Rate limit | `write` pool, 1 unit          |
+| Dry run    | `?dry_run=true`               |
+| Success    | `204`, no body                |
+
+**Path parameters**
+
+| Name        | Type                                  | Notes |
+| ----------- | ------------------------------------- | ----- |
+| `owner`     | string                                |       |
+| `repo`      | string                                |       |
+| `milestone` | integer (min 1, max 9007199254740991) |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 204
+ratelimit: "write";r=95;t=60
+```
+
+### `milestones.get`
+
+`GET /repos/{owner}/{repo}/milestones/{milestone}`
+
+**One milestone, with its progress**
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `issues:read`                              |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `milestone`                       |
+
+**Path parameters**
+
+| Name        | Type                                  | Notes |
+| ----------- | ------------------------------------- | ----- |
+| `owner`     | string                                |       |
+| `repo`      | string                                |       |
+| `milestone` | integer (min 1, max 9007199254740991) |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"T09NQwGoJR1pU_AB"
+ratelimit: "read";r=1185;t=60
+```
+
+```json
+{
+  "object": "milestone",
+  "id": "mst_01m6tq6r80m5r1r36v",
+  "number": 1,
+  "title": "v1.0",
+  "description": "The first stable release.",
+  "state": "open",
+  "due_on": "2027-01-15",
+  "open_issues": 0,
+  "closed_issues": 0,
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "closed_at": null,
+  "version": 2
+}
+```
+
+### `milestones.update`
+
+`PATCH /repos/{owner}/{repo}/milestones/{milestone}`
+
+**Rename, describe, date, close or reopen a milestone**
+
+A closed milestone keeps its issues; no issue can be moved into it until it is reopened.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `issues:write`          |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `milestone`    |
+
+**Path parameters**
+
+| Name        | Type                                  | Notes |
+| ----------- | ------------------------------------- | ----- |
+| `owner`     | string                                |       |
+| `repo`      | string                                |       |
+| `milestone` | integer (min 1, max 9007199254740991) |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member        | Type                                      | Notes |
+| ------------- | ----------------------------------------- | ----- |
+| `title`       | string (up to 200 characters, at least 1) |       |
+| `description` | string (up to 65536 characters)           |       |
+| `due_on`      | string (pattern) or null                  |       |
+| `state`       | `open` or `closed`                        |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones/1" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"description":"The first stable release."}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=96;t=60
+```
+
+```json
+{
+  "object": "milestone",
+  "id": "mst_01m6tq6r80m5r1r36v",
+  "number": 1,
+  "title": "v1.0",
+  "description": "The first stable release.",
+  "state": "open",
+  "due_on": "2027-01-15",
+  "open_issues": 0,
+  "closed_issues": 0,
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "updated_at": "2026-11-07T10:00:00.000Z",
+  "closed_at": null,
+  "version": 2
+}
+```
+
+### `reactions.remove`
+
+`DELETE /repos/{owner}/{repo}/reactions`
+
+**Take a reaction back**
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `reactions`    |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name       | Type                                                                               | Notes                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `subject`  | string (pattern)                                                                   | Required. `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID`                              |
+| `reaction` | `+1` or `-1` or `laugh` or `hooray` or `confused` or `heart` or `rocket` or `eyes` | Required.                                                                                               |
+| `dry_run`  | boolean                                                                            | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reactions?subject=change:216&reaction=rocket" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=114;t=60
+```
+
+```json
+{
+  "object": "reactions",
+  "subject": "change:216",
+  "counts": []
+}
+```
+
+### `reactions.list`
+
+`GET /repos/{owner}/{repo}/reactions`
+
+**Reactions to an issue, a change or a comment**
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | none                                       |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a `reactions`                       |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type             | Notes                                                                      |
+| --------- | ---------------- | -------------------------------------------------------------------------- |
+| `subject` | string (pattern) | Required. `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reactions?subject=change:216" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"z0VuYG9R57NjGA7K"
+ratelimit: "read";r=1194;t=60
+```
+
+```json
+{
+  "object": "reactions",
+  "subject": "change:216",
+  "counts": [
+    {
+      "reaction": "rocket",
+      "count": 1,
+      "mine": true
+    }
+  ]
+}
+```
+
+### `reactions.add`
+
+`PUT /repos/{owner}/{repo}/reactions`
+
+**React**
+
+One of a fixed set: `+1`, `-1`, `laugh`, `hooray`, `confused`, `heart`, `rocket`, `eyes`. Reacting the same way twice changes nothing. A locked conversation takes reactions only from people with write access.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `reactions`    |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member     | Type                                                                               | Notes                                                                      |
+| ---------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `subject`  | string (pattern)                                                                   | Required. `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` |
+| `reaction` | `+1` or `-1` or `laugh` or `hooray` or `confused` or `heart` or `rocket` or `eyes` | Required.                                                                  |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reactions" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"subject":"change:216","reaction":"rocket"}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=115;t=60
+```
+
+```json
+{
+  "object": "reactions",
+  "subject": "change:216",
+  "counts": [
+    {
+      "reaction": "rocket",
+      "count": 1,
+      "mine": true
+    }
+  ]
+}
+```
+
+### `reports.list`
+
+`GET /repos/{owner}/{repo}/reports`
+
+**Reports filed in a repository**
+
+Newest first, at most 500. Owners and admins only.
+
+| About      |                           |
+| ---------- | ------------------------- |
+| Safety     | `read`, safe to repeat    |
+| Needs      | a token                   |
+| Scopes     | none                      |
+| Rate limit | `read` pool, 1 unit       |
+| Success    | `200`, a list of `report` |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name    | Type                                         | Notes             |
+| ------- | -------------------------------------------- | ----------------- |
+| `state` | `open` or `resolved` or `dismissed` or `all` | Default `"open"`. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"VX3zljIwnAwrK8cc"
+ratelimit: "read";r=1187;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "report",
+      "id": "rpt_01m6tq6r80by4kenc9",
+      "repo": "dana/gitfs",
+      "subject": "issue:219",
+      "reason": "off-topic",
+      "note": "Belongs in discussions.",
+      "by": "stranger",
+      "state": "open",
+      "resolved_by": null,
+      "created_at": "2026-11-07T10:00:00.000Z"
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `reports.create`
+
+`POST /repos/{owner}/{repo}/reports`
+
+**Report an issue, a change or a comment**
+
+Goes to the repository's owners and admins, who are notified. Anyone who can read the repository can report.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | none                                |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `201`, a `report`                   |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member    | Type                                        | Notes                                                |
+| --------- | ------------------------------------------- | ---------------------------------------------------- |
+| `subject` | string (pattern)                            | Required. `issue:N`, `change:N`, or a comment on one |
+| `reason`  | `spam` or `abuse` or `off-topic` or `other` | Required.                                            |
+| `note`    | string (up to 2000 characters)              | Default `""`. What is wrong, for the maintainers     |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports" \
+  -H "Content-Type: application/json" \
+  -d '{"subject":"issue:219","reason":"off-topic","note":"Belongs in discussions."}'
+```
+
+```http
+HTTP/1.1 201
+ratelimit: "write";r=119;t=60
+```
+
+```json
+{
+  "object": "report",
+  "id": "rpt_01m6tq6r80by4kenc9",
+  "repo": "dana/gitfs",
+  "subject": "issue:219",
+  "reason": "off-topic",
+  "note": "Belongs in discussions.",
+  "by": "stranger",
+  "state": "open",
+  "resolved_by": null,
+  "created_at": "2026-11-07T10:00:00.000Z"
+}
+```
+
+### `reports.resolve`
+
+`PATCH /repos/{owner}/{repo}/reports/{id}`
+
+**Close a report**
+
+`resolved` when you acted on it, `dismissed` when there was nothing to do. Owners and admins only. Written to the audit log.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | none                    |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `report`       |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+| `id`    | string |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member  | Type                      | Notes     |
+| ------- | ------------------------- | --------- |
+| `state` | `resolved` or `dismissed` | Required. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/reports/rpt_01m6tq6r80by4kenc9" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"state":"resolved"}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=101;t=60
+```
+
+```json
+{
+  "object": "report",
+  "id": "rpt_01m6tq6r80by4kenc9",
+  "repo": "dana/gitfs",
+  "subject": "issue:219",
+  "reason": "off-topic",
+  "note": "Belongs in discussions.",
+  "by": "stranger",
+  "state": "resolved",
+  "resolved_by": "dana",
   "created_at": "2026-11-07T10:00:00.000Z"
 }
 ```

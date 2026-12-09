@@ -15,7 +15,7 @@ export function presentTriggers(
     triggerId: string
     eventSequence: number
     run: number | null
-    state: 'started' | 'failed' | 'capped'
+    state: 'started' | 'failed' | 'capped' | 'waiting'
     error: string | null
     at: number
   }>,
@@ -60,4 +60,36 @@ export function presentTriggers(
         at: new Date(r.at).toISOString(),
       })),
   }
+}
+
+/**
+ * Change events that start a repository's triggers: a change opening, a new
+ * patch set, and a land.
+ */
+/**
+ * Where a run a change starts goes: on landing, the branch it landed on; before
+ * that, the change's own branch, so that the run is a check on the change.
+ */
+export const runBranch = (type: string, c: { base: string; branch: string }) =>
+  type === 'change.landed' ? c.base : c.branch
+
+export const runAt = (
+  e: { type: string; data?: unknown },
+  c: { base: string; branch: string },
+  sha: string,
+) => {
+  const d = e.data as { branch?: unknown; sha?: unknown } | null | undefined
+  return e.type === 'change.speculated' &&
+    typeof d?.branch === 'string' &&
+    typeof d.sha === 'string'
+    ? { branch: d.branch, sha: d.sha }
+    : { branch: runBranch(e.type, c), sha }
+}
+
+export function startsRuns(type: string, changes: ReadonlyArray<string>) {
+  return (
+    type === 'change.opened' ||
+    type === 'change.landed' ||
+    (type === 'change.updated' && changes.includes('head.patch_set'))
+  )
 }

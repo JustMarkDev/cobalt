@@ -27,7 +27,7 @@ export const errorCatalog = {
     title: 'Sign in required',
     retryable: false,
     exit: 4,
-    hint: 'Send Authorization: Bearer <token>. Create a token in Settings, Agents and tokens.',
+    hint: 'Send Authorization: Bearer <token>. Create a token in Settings, Agents.',
   },
   token_invalid: {
     status: 401,
@@ -176,6 +176,13 @@ export const errorCatalog = {
     exit: 2,
     hint: 'Read the change again, check the new head, and send expected_tree for it.',
   },
+  stale_base: {
+    status: 409,
+    title: 'The branch moved since you read the file',
+    retryable: false,
+    exit: 2,
+    hint: 'Read the file again at the branch head, apply your edit to it, and send that head as base_sha.',
+  },
   parent_not_landed: {
     status: 409,
     title: 'A change below this one in the stack has not landed',
@@ -189,6 +196,13 @@ export const errorCatalog = {
     retryable: false,
     exit: 5,
     hint: 'Stop and report the requirements. Do not work around the policy.',
+  },
+  secret_detected: {
+    status: 422,
+    title: 'This would commit a secret',
+    retryable: false,
+    exit: 5,
+    hint: 'Remove the secret, and revoke it if it was ever pushed anywhere. If it is not a real secret, someone with write access records a bypass: POST /v1/repos/{owner}/{repo}/secret-bypasses with its fingerprint and a reason.',
   },
   request_in_progress: {
     status: 409,

@@ -30,7 +30,7 @@ export function MirrorCard({
         <Link
           to="/$handle/$repo/$tab"
           params={{ handle: repo.owner, repo: repo.name, tab: 'settings' }}
-          search={{ section: 'mirrors' }}
+          search={{ section: 'connections' }}
           className="inline-block py-0.5 text-xs underline underline-offset-4"
         >
           Mirrors and sync

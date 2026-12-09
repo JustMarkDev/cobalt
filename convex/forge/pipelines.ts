@@ -13,11 +13,20 @@ import {
 } from '@cobaltforge/api/lifecycles'
 import type { PipelineWait } from '@cobaltforge/api/lifecycles'
 import { LEASE_MS } from '@cobaltforge/api/runners'
+import {
+  approvedToRun,
+  gateJobs,
+  readEnvSettings,
+} from '@cobaltforge/api/deployments'
 import type { RunnerLike } from '@cobaltforge/api/runners'
 import type { PipelineRunRec } from '@cobaltforge/api/domain/records'
+import type { Planned } from '@cobaltforge/api/actions'
+import { runOf as planRun } from '@cobaltforge/api/actions'
 import { v } from 'convex/values'
 import { applyRunsOn } from '@cobaltforge/api/runs-on'
+import { specNumber } from '@cobaltforge/api/speculation-names'
 import {
+  plannedLater,
   presentClaimedJob,
   presentPipelineRun,
   queuedCopy,
@@ -84,6 +93,8 @@ export async function insertRun(
   repo: Doc<'repos'>,
   r: PipelineRun,
 ) {
+  // A job for a protected environment waits for its reviewer from the start.
+  gateJobs(r, readEnvSettings(repo.deployEnvs))
   const id = await ctx.db.insert('pipelineRuns', {
     repoId: repo._id,
     publicId: r.id,
@@ -164,12 +175,21 @@ async function runAsCheck(
   r: PipelineRun,
 ) {
   if (r.file.startsWith('cobalt:') || r.branch === repo.defaultBranch) return
-  const owner = await branchOwner(ctx, repo, r.branch)
+  const queued = specNumber(r.branch)
+  const owner = queued
+    ? await ctx.db
+        .query('changes')
+        .withIndex('by_repoId_and_number', (q) =>
+          q.eq('repoId', repo._id).eq('number', queued),
+        )
+        .unique()
+    : await branchOwner(ctx, repo, r.branch)
   if (!owner) return
   const l = await hydrate(ctx, owner)
   const c = l.rec
-  const head = c.patchSets[c.patchSets.length - 1]
-  if (head.sha !== r.sha) return
+  const latest = c.patchSets[c.patchSets.length - 1]
+  if (!queued && latest.sha !== r.sha) return
+  const head = queued ? { ...latest, tree: r.sha } : latest
   const state =
     r.status === 'success'
       ? ('pass' as const)
@@ -468,12 +488,29 @@ export const start = mutation({
     branch: v.optional(v.string()),
     sha: v.optional(v.string()),
     runsOn: runsOnArg,
+    /** JSON of the run planned from the workflow file at `sha`. */
+    plan: v.optional(v.string()),
+    inputs: v.optional(v.record(v.string(), v.string())),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    if (a.plan) {
+      const c = await counters(ctx, repo)
+      const r = planRun(JSON.parse(a.plan) as Planned, {
+        number: (c.pipelineNumber ?? 0) + 1,
+        actor: p.handle,
+        at: Date.now(),
+      })
+      if (a.inputs) r.inputs = a.inputs
+      if (!a.dry) await insertRun(ctx, repo, r)
+      return finish(
+        a.dry,
+        present(repo, r, true, undefined, await runnersOf(ctx, repo.owner)),
+      )
+    }
     const r = await startWorkflow(ctx, repo, a.workflow, p.handle, a)
     return finish(
       a.dry,
@@ -503,12 +540,23 @@ export async function startWorkflow(
       last = await load(ctx, d)
       break
     }
+  if (!last && at.trigger === 'event' && at.sha) {
+    // Never ran: its jobs are read from its file at this commit first.
+    const c = await counters(ctx, repo)
+    const r = plannedLater(workflow, {
+      number: (c.pipelineNumber ?? 0) + 1,
+      actor,
+      at: Date.now(),
+      branch: at.branch ?? repo.defaultBranch,
+      sha: at.sha,
+    })
+    await insertRun(ctx, repo, r)
+    return r
+  }
   if (!last)
     fail(
       'not_found',
-      at.trigger === 'event'
-        ? `No workflow ${workflow} in ${repo.owner}/${repo.name}: it has never run, so there are no jobs to start.`
-        : `No workflow ${workflow} in ${repo.owner}/${repo.name}.`,
+      `No workflow ${workflow} in ${repo.owner}/${repo.name}.`,
       {
         hint: 'GET the pipelines list to see which workflows have run.',
       },
@@ -553,8 +601,12 @@ export const claim = mutation({
     for (const doc of candidates) {
       const r = await load(ctx, doc)
       if (r.runsOnPending) continue
+      if (gateJobs(r, readEnvSettings(repo.deployEnvs))) {
+        r.version++
+        await save(ctx, repo, doc, r)
+      }
       const ji = r.jobs.findIndex(
-        (j) => j.status === 'queued' && !j.runsOn?.length,
+        (j) => j.status === 'queued' && !j.runsOn?.length && approvedToRun(j),
       )
       if (ji < 0) continue
       const j = r.jobs[ji]
@@ -970,6 +1022,9 @@ export const pendingRunsOn = query({
           number: r.number,
           file: r.file,
           sha: r.sha,
+          workflow: r.workflow,
+          branch: r.branch,
+          plan: !!r.planPending,
         })
     }
     return out(found)
@@ -988,6 +1043,8 @@ export const setRunsOn = mutation({
         warnings: v.array(v.string()),
       }),
     ),
+    /** For a run still to be planned: the plan as JSON, or null. */
+    plan: v.optional(v.union(v.null(), v.string())),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
@@ -996,7 +1053,12 @@ export const setRunsOn = mutation({
     const doc = await runOf(ctx, repo, a.n)
     const r = await load(ctx, doc)
     if (!r.runsOnPending) return out(null)
-    applyRunsOn(r, a.read)
+    applyRunsOn(
+      r,
+      a.read,
+      a.plan ? (JSON.parse(a.plan) as Planned) : null,
+      Date.now(),
+    )
     r.version++
     await save(ctx, repo, doc, r)
     return out(null)

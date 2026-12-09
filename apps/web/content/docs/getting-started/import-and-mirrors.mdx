@@ -20,7 +20,7 @@ The app tells cobalt when something is pushed on GitHub, and when a repository i
 
 ### GitLab and Codeberg
 
-Connect your account once, in **Settings, Linked accounts**. cobalt keeps the token sealed and renews it when it is about to expire; you are asked again only if the host refuses it. GitLab asks for the `api` scope, which lets cobalt add a webhook to each repository you import: the token can do a great deal, so it is revoked when you disconnect.
+Connect your account once, in **Settings, Connections**. cobalt keeps the token sealed and renews it when it is about to expire; you are asked again only if the host refuses it. GitLab asks for the `api` scope, which lets cobalt add a webhook to each repository you import: the token can do a great deal, so it is revoked when you disconnect.
 
 Adding the webhook needs the Maintainer role on GitLab, or admin rights on Codeberg. Without it the repository still syncs, but changes made there arrive late: when someone here fetches, or within a few hours. Git LFS objects do not travel between cobalt and GitLab or Codeberg.
 

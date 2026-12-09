@@ -3,6 +3,11 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { apiError } from '../problem'
+import { planNamed } from '../actions'
+import type { Planned } from '../actions'
+import { checkInputs, dispatchInputs } from '../deployments'
+import { workflowFiles } from './deploy'
 import { afterOf, fp, listOf, pageShape, repoParams } from './common'
 
 const runParams = repoParams.extend({
@@ -130,7 +135,7 @@ export const startPipeline = defineOp({
   id: 'pipelines.start',
   summary: 'Start a workflow',
   description:
-    'Queues a run of a workflow that has run before, on the newest commit of `branch` (the default branch if left out), for a runner to claim. Not idempotent by nature: send an `Idempotency-Key` to retry safely.',
+    'Queues a run of a workflow (by its `name:` or file name) on the newest commit of `branch` (the default branch if left out), planned from its file there, for a runner to claim. `inputs` are its `workflow_dispatch` inputs, checked against the file: unknown, missing or ill-typed ones are `invalid_request`, and defaults fill the rest. A workflow that has run before but whose file is not readable is started as it last ran. Not idempotent by nature: send an `Idempotency-Key` to retry safely.',
   method: 'POST',
   path: '/repos/{owner}/{repo}/pipelines',
   idempotent: false,
@@ -138,22 +143,67 @@ export const startPipeline = defineOp({
   body: z.strictObject({
     workflow: z.string().min(1).max(100),
     branch: z.string().min(1).max(200).optional(),
+    inputs: z
+      .record(
+        z.string(),
+        z.union([z.string().max(10000), z.number(), z.boolean()]),
+      )
+      .optional()
+      .describe('`workflow_dispatch` inputs, by name'),
   }),
   response: S.PipelineRun,
   status: 201,
-  errors: ['not_found', 'forbidden', 'moved'],
+  errors: ['not_found', 'forbidden', 'invalid_request', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      const r = yield* run((d) =>
-        d.startPipeline(
-          ctx.params.owner,
-          ctx.params.repo,
+      const r = yield* run(async (d) => {
+        const { owner, repo } = ctx.params
+        const full = await d.repoAccess(owner, repo, ctx.principal, 'write')
+        const wf = await workflowFiles(d, full, ctx.body.branch)
+        let plan: Planned | null = null
+        let inputs: Record<string, string> | undefined
+        if (wf) {
+          const branch =
+            ctx.body.branch ??
+            (await d.getRepo(owner, repo, ctx.principal)).default_branch
+          plan = planNamed(wf.files, ctx.body.workflow, {
+            branch,
+            sha: wf.sha,
+            trigger: 'manual',
+          })
+          if (plan) {
+            const defs = dispatchInputs(wf.files[plan.file] ?? '') ?? []
+            if (ctx.body.inputs || defs.length) {
+              const checked = checkInputs(defs, ctx.body.inputs ?? {})
+              if ('errors' in checked)
+                throw apiError(
+                  'invalid_request',
+                  checked.errors.map((e) => e.message).join(' '),
+                  { errors: checked.errors },
+                )
+              inputs = checked.values
+            }
+          }
+        }
+        if (!plan && ctx.body.inputs && Object.keys(ctx.body.inputs).length)
+          throw apiError(
+            'invalid_request',
+            `Inputs need the workflow file: ${ctx.body.workflow} could not be read on ${ctx.body.branch ?? 'the default branch'}.`,
+          )
+        return d.startPipeline(
+          owner,
+          repo,
           ctx.principal,
-          ctx.body,
+          {
+            workflow: ctx.body.workflow,
+            ...(ctx.body.branch ? { branch: ctx.body.branch } : {}),
+            plan,
+            ...(inputs ? { inputs } : {}),
+          },
           ctx.dryRun,
-        ),
-      )
+        )
+      })
       return reply(r, { status: ctx.dryRun ? 200 : 201 })
     }),
 })
@@ -416,8 +466,12 @@ export const startHandoff = defineOp({
   body: z.strictObject({
     subject: z
       .string()
-      .regex(/^(#?\d+|run:\d+)$/)
-      .describe('An issue or change number, or run:N for a pipeline run'),
+      .regex(
+        /^(#?\d+|run:\d+|conflicts:\d+|dep:(npm|crates\.io|PyPI|Go|RubyGems):\S{1,214})$/,
+      )
+      .describe(
+        'An issue or change number, `run:N` for a pipeline run, `conflicts:N` to resolve the conflicts of change N, or `dep:<ecosystem>:<name>` to update a dependency',
+      ),
     to: z.enum(['t3']).default('t3'),
   }),
   response: z.strictObject({

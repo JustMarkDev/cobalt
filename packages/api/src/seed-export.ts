@@ -83,6 +83,7 @@ export function exportWorld(d: MemoryDomain, auth: AuthStore): World {
               exceptions: JSON.stringify(r.policyExceptions ?? []),
             }
           : null,
+      ...(r.triggers ? { triggers: JSON.stringify(r.triggers) } : {}),
       issues: [...r.issues.values()].map((i) => ({
         publicId: i.id,
         number: i.number,

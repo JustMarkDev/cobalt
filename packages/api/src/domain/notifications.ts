@@ -13,6 +13,8 @@ import type {
   Viewer,
 } from './records'
 import { DomainSync } from './sync'
+import { effectiveLevel, reaches, subjectOf, watchNotice } from '../watching'
+import type { WatchLevel } from '../watching'
 
 export const defaultPrefs: NotificationPrefs = {
   handoff: true,
@@ -39,8 +41,116 @@ export abstract class DomainNotifications extends DomainSync {
     data: Record<string, unknown> | null,
   ): EventRecord {
     const e = super.emit(repo, type, by, subject, changes, data)
-    this.fanOut(repo, type, by, subject, changes, data)
+    const told = new Set<string>()
+    this.fanOut(repo, type, by, subject, changes, data, told)
+    this.toWatchers(repo, type, by, subject, data, told)
     return e
+  }
+
+  /** repo id → handle → subject (`''` for the repository) → level */
+  readonly watches = new Map<string, Map<string, Map<string, WatchLevel>>>()
+
+  watchLevel(repo: RepoRec, handle: string, subject: string) {
+    return this.watches.get(repo.id)?.get(handle)?.get(subject) ?? null
+  }
+
+  private levelFor(repo: RepoRec, handle: string, subject: string | null) {
+    return effectiveLevel(
+      this.watchLevel(repo, handle, ''),
+      subject ? this.watchLevel(repo, handle, subject) : null,
+    )
+  }
+
+  async getWatch(owner: string, name: string, p: Viewer, subject: string) {
+    const repo = this.resolve(owner, name, p)
+    const me = this.me(p)
+    return {
+      repo: this.watchLevel(repo, me, ''),
+      subject: subject ? this.watchLevel(repo, me, subject) : null,
+    }
+  }
+
+  async setWatch(
+    owner: string,
+    name: string,
+    p: Viewer,
+    subject: string,
+    level: WatchLevel | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    const me = this.me(p)
+    if (!dry) {
+      let people = this.watches.get(repo.id)
+      if (!people) this.watches.set(repo.id, (people = new Map()))
+      let mine = people.get(me)
+      if (!mine) people.set(me, (mine = new Map()))
+      if (level === null) mine.delete(subject)
+      else mine.set(subject, level)
+      if (!mine.size) people.delete(me)
+      this.watchRev.set(me, (this.watchRev.get(me) ?? 0) + 1)
+    }
+    return this.getWatch(owner, name, p, subject).then((w) =>
+      dry
+        ? {
+            repo: subject ? w.repo : level,
+            subject: subject ? level : null,
+          }
+        : w,
+    )
+  }
+
+  async listWatches(p: Viewer) {
+    const me = this.me(p)
+    const out: Array<{ repo: string; subject: string; level: WatchLevel }> = []
+    for (const r of this.reposById.values()) {
+      const mine = this.watches.get(r.id)?.get(me)
+      if (!mine || !this.canRead(r, p)) continue
+      for (const [subject, level] of mine)
+        out.push({ repo: `${r.owner}/${r.name}`, subject, level })
+    }
+    return out
+  }
+
+  readonly watchRev = new Map<string, number>()
+
+  /** Everyone who watches the repository or this subject at `all`. */
+  private toWatchers(
+    repo: RepoRec,
+    type: string,
+    by: ActorRec,
+    subject: { number: number | null },
+    data: Record<string, unknown> | null,
+    told: Set<string>,
+  ) {
+    const people = this.watches.get(repo.id)
+    if (!people) return
+    const d = (data ?? {}) as { title?: string; issue?: number }
+    const subj = subjectOf(type, subject.number, d)
+    const notice = watchNotice({
+      type,
+      by: by.handle,
+      full: `${repo.owner}/${repo.name}`,
+      number: subject.number,
+      title: d.title,
+      issue: d.issue,
+      issueTitle: d.issue ? repo.issues.get(d.issue)?.title : undefined,
+    })
+    if (!notice) return
+    const about =
+      subject.number !== null && !type.startsWith('issue.')
+        ? repo.changes.get(subject.number)
+        : undefined
+    for (const handle of people.keys()) {
+      if (handle === by.handle || told.has(handle)) continue
+      if (this.levelFor(repo, handle, subj) !== 'all') continue
+      const p = personPrincipal(handle, this.now())
+      if (!this.canRead(repo, p)) continue
+      if (about && repo.accessRules?.length && !this.seesChange(repo, about, p))
+        continue
+      told.add(handle)
+      this.notify(handle, { ...notice, repo: `${repo.owner}/${repo.name}` })
+    }
   }
 
   private fanOut(
@@ -50,6 +160,7 @@ export abstract class DomainNotifications extends DomainSync {
     subject: { object: string; id: string; number: number | null },
     changes: Array<string>,
     data: Record<string, unknown> | null,
+    told: Set<string>,
   ) {
     const full = `${repo.owner}/${repo.name}`
     const n = subject.number
@@ -62,6 +173,7 @@ export abstract class DomainNotifications extends DomainSync {
     }
     const about =
       n !== null && !type.startsWith('issue.') ? repo.changes.get(n) : undefined
+    const subj = subjectOf(type, n, d)
     const tell = (
       who: string | undefined,
       kind: NotificationKind,
@@ -75,6 +187,8 @@ export abstract class DomainNotifications extends DomainSync {
         !this.seesChange(repo, about, personPrincipal(who, this.now()))
       )
         return
+      told.add(who)
+      if (!reaches(this.levelFor(repo, who, subj), kind)) return
       this.notify(who, { kind, title, repo: full, path })
     }
     if (type === 'issue.created' || type === 'issue.updated') {
@@ -117,10 +231,10 @@ export abstract class DomainNotifications extends DomainSync {
     }
     if (type === 'change.commented') {
       const t = data as { body?: string; thread?: Array<string> } | null
-      const told = new Set<string>()
+      const heard = new Set<string>()
       const where = `/${full}/changes?n=${n}`
       for (const h of mentions(t?.body ?? '')) {
-        told.add(h)
+        heard.add(h)
         tell(
           h,
           'mention',
@@ -129,8 +243,8 @@ export abstract class DomainNotifications extends DomainSync {
         )
       }
       for (const h of [author, ...(t?.thread ?? [])])
-        if (h && !told.has(h)) {
-          told.add(h)
+        if (h && !heard.has(h)) {
+          heard.add(h)
           tell(
             h,
             'review',

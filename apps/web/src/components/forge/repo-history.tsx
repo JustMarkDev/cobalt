@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { PatchDiff } from '@pierre/diffs/react'
 import {
@@ -74,25 +74,41 @@ function Checks({ checks }: { checks: 'pass' | 'fail' | null }) {
   return null
 }
 
-export function HistoryView({ repo }: { repo: Repo }) {
+export function HistoryView({
+  repo,
+  gitRef,
+  path,
+}: {
+  repo: Repo
+  gitRef?: string
+  path?: string
+}) {
   const at = { owner: repo.owner, repo: repo.name }
+  const scope = {
+    ...at,
+    ...(gitRef ? { ref: gitRef } : {}),
+    ...(path ? { path } : {}),
+  }
   const [author, setAuthor] = React.useState('')
   const [q, setQ] = React.useState('')
-  const first = useOp('git.commits', { ...at, limit: PAGE })
+  const first = useOp('git.commits', { ...scope, limit: PAGE })
   const pages = useInfiniteQuery({
-    queryKey: ['cb', 'git.commits', at, 'pages'],
+    queryKey: ['cb', 'git.commits', scope, 'pages'],
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) =>
       pageParam === undefined
         ? Promise.resolve(first)
-        : op('git.commits', { ...at, limit: PAGE, cursor: pageParam }),
+        : op('git.commits', { ...scope, limit: PAGE, cursor: pageParam }),
     getNextPageParam: (p) => p.next_cursor ?? undefined,
     initialData: { pages: [first], pageParams: [undefined] },
   })
   const people = useQuery(opQuery('repos.contributors', at)).data?.data ?? []
-  const total = people.reduce((n, c) => n + c.commits, 0)
-
   const all = pages.data.pages.flatMap((p) => p.data)
+  // The contributors' total counts the default branch, whole: only right
+  // without a path or another ref. Otherwise count what is listed.
+  const whole = !path && !gitRef
+  const total = whole ? people.reduce((n, c) => n + c.commits, 0) : all.length
+  const more = !whole && pages.hasNextPage
   const filtered = all.filter(
     (c) =>
       (!author || c.author.email.toLowerCase() === author) &&
@@ -103,9 +119,25 @@ export function HistoryView({ repo }: { repo: Repo }) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-          <GitBranchIcon className="size-4" />
-          {first.data[0] ? 'main' : 'No commits yet'}
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+          <GitBranchIcon className="size-4 shrink-0" />
+          <span className="truncate">{gitRef ?? repo.defaultBranch}</span>
+          {path && (
+            <>
+              <span aria-hidden>·</span>
+              <span className="truncate font-mono text-xs text-foreground">
+                {path}
+              </span>
+              <Link
+                to="/$handle/$repo/$tab"
+                params={{ handle: repo.owner, repo: repo.name, tab: 'code' }}
+                search={{ view: 'history', ref: gitRef }}
+                className="text-xs underline underline-offset-4 hover:text-foreground"
+              >
+                All files
+              </Link>
+            </>
+          )}
         </span>
         <div className="relative min-w-48 flex-1 sm:max-w-xs">
           <MagnifyingGlassIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -133,7 +165,8 @@ export function HistoryView({ repo }: { repo: Repo }) {
         {total > 0 && (
           <span className="ml-auto text-sm text-muted-foreground">
             {total.toLocaleString('en')}
-            {total >= 1000 ? '+' : ''} commit{total === 1 ? '' : 's'}
+            {total >= 1000 || more ? '+' : ''} commit
+            {total === 1 && !more ? '' : 's'}
           </span>
         )}
       </div>
@@ -171,6 +204,7 @@ export function HistoryView({ repo }: { repo: Repo }) {
                               repo: repo.name,
                               tab: 'changes',
                             }}
+                            search={{ n: c.change }}
                             className="font-mono hover:text-foreground"
                           >
                             via #{c.change}
@@ -195,7 +229,9 @@ export function HistoryView({ repo }: { repo: Repo }) {
       {filtered.length === 0 && (
         <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
           {all.length === 0
-            ? 'Nothing has been pushed yet.'
+            ? path
+              ? 'No commit changed this path.'
+              : 'Nothing has been pushed yet.'
             : 'No commits match.'}
         </p>
       )}
@@ -214,8 +250,6 @@ export function HistoryView({ repo }: { repo: Repo }) {
 }
 
 export function CommitView({ repo, sha }: { repo: Repo; sha: string }) {
-  const dark = useIsDark()
-  const overflow = useCodeOverflow()
   const at = { owner: repo.owner, repo: repo.name, sha }
   const c = useOpMaybe('git.commit', at)
   const diff = useOpMaybe('git.diff', at, !!c)
@@ -268,6 +302,7 @@ export function CommitView({ repo, sha }: { repo: Repo; sha: string }) {
             <Link
               to="/$handle/$repo/$tab"
               params={{ handle: repo.owner, repo: repo.name, tab: 'changes' }}
+              search={{ n: c.change }}
               className="font-mono hover:text-foreground"
             >
               landed via #{c.change}
@@ -312,7 +347,24 @@ export function CommitView({ repo, sha }: { repo: Repo; sha: string }) {
       {diff === undefined && (
         <p className="text-sm text-muted-foreground">Loading the diff…</p>
       )}
-      {diff?.files.map((f) => (
+      {diff && <DiffFiles files={diff.files} />}
+    </div>
+  )
+}
+
+type DiffFile = {
+  path: string
+  state: string
+  patch: string
+  truncated: boolean
+}
+
+function DiffFiles({ files }: { files: Array<DiffFile> }) {
+  const dark = useIsDark()
+  const overflow = useCodeOverflow()
+  return (
+    <>
+      {files.map((f) => (
         <div
           key={f.path}
           className="pierre surface overflow-hidden rounded-2xl border bg-card"
@@ -341,6 +393,99 @@ export function CommitView({ repo, sha }: { repo: Repo; sha: string }) {
           )}
         </div>
       ))}
+    </>
+  )
+}
+
+/** What `head` changed since it split from `base`, from the Refs sheet. */
+export function CompareView({
+  repo,
+  base,
+  head,
+}: {
+  repo: Repo
+  base: string
+  head: string
+}) {
+  const at = { owner: repo.owner, repo: repo.name }
+  const branches = useOp('git.refs', { ...at, kind: 'branch', limit: 200 }).data
+  const c = useOpMaybe('git.compare', { ...at, base, head })
+  const pick = (which: 'base' | 'ref', value: string) => ({
+    to: '/$handle/$repo/$tab' as const,
+    params: { handle: repo.owner, repo: repo.name, tab: 'code' },
+    search: {
+      view: 'compare' as const,
+      ref: which === 'ref' ? value : head,
+      base: which === 'base' ? value : base,
+    },
+  })
+  const navigate = useNavigate()
+  return (
+    <div className="space-y-6">
+      <Link
+        to="/$handle/$repo/$tab"
+        params={{ handle: repo.owner, repo: repo.name, tab: 'code' }}
+        search={{ ref: head === repo.defaultBranch ? undefined : head }}
+        className="text-sm text-muted-foreground hover:text-foreground"
+      >
+        Back to the code
+      </Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-2 text-2xl font-semibold tracking-tight">Compare</h1>
+        <Select
+          aria-label="Base"
+          value={base}
+          onValueChange={(v) => void navigate(pick('base', v))}
+          className="w-48"
+        >
+          {branches.map((b) => (
+            <SelectItem key={b.name} value={b.name}>
+              {b.name}
+            </SelectItem>
+          ))}
+        </Select>
+        <span className="text-muted-foreground" aria-hidden>
+          ←
+        </span>
+        <Select
+          aria-label="Compare"
+          value={head}
+          onValueChange={(v) => void navigate(pick('ref', v))}
+          className="w-48"
+        >
+          {branches.map((b) => (
+            <SelectItem key={b.name} value={b.name}>
+              {b.name}
+            </SelectItem>
+          ))}
+        </Select>
+      </div>
+      {c === undefined && (
+        <p className="text-sm text-muted-foreground">Comparing…</p>
+      )}
+      {c === null && (
+        <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+          These two cannot be compared: one of them was not found.
+        </p>
+      )}
+      {c && c.merge_base === c.head && (
+        <p className="rounded-2xl border border-dashed p-10 text-center text-sm text-muted-foreground">
+          {head} has nothing that {base} does not already have.
+        </p>
+      )}
+      {c && c.merge_base !== c.head && (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {c.stats.files} file{c.stats.files === 1 ? '' : 's'} changed,{' '}
+            <span className="text-success">+{c.stats.additions}</span>{' '}
+            <span className="text-danger">-{c.stats.deletions}</span>, since{' '}
+            <span className="font-mono text-xs">
+              {c.merge_base?.slice(0, 7)}
+            </span>
+          </p>
+          <DiffFiles files={c.files} />
+        </>
+      )}
     </div>
   )
 }

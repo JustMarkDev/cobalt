@@ -33,9 +33,13 @@ Every filter is optional; all the ones given must match. Unknown keys are an err
 
 ## When it runs
 
-In this version the event that starts triggers is `change.landed`, in the same write that lands the change. The run is on the base branch at the landed commit, with `trigger: event` and the person who landed it as its actor.
+Four events start triggers:
 
-A run started by a trigger takes its jobs from the workflow's last run, and so its `runs-on` labels. The run says so in a warning, since the workflow file may have changed since. A workflow that has never run has no jobs to copy: the trigger records the error and tells the change's author. The land itself never fails because of a trigger.
+- `change.landed`, in the same write that lands the change. The run is on the base branch at the landed commit, with `trigger: event` and the person who landed it as its actor.
+- `change.opened` and `change.updated` with a new patch set. The run is on the change's branch at its head, so it reports as a check on the change.
+- `change.speculated`, when the merge queue merges a change with everything ahead of it (see [the merge queue](/docs/concepts/changes#the-merge-queue)). The run is on `cobalt/queue/<number>` at that merged commit, and its result counts as the change's check there.
+
+A run started by a trigger takes its jobs from the workflow's last run, and so its `runs-on` labels. The run says so in a warning, since the workflow file may have changed since. A workflow that has never run is read from its file in `.github/workflows` at the run's commit, found by its `name:` or its file name, before a runner can take it. If no such file is there, the run fails and says so. The land itself never fails because of a trigger.
 
 What each trigger did, for each event, is recorded before the run starts. The same event never starts the same trigger twice, even if the write is retried.
 

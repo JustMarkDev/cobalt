@@ -1,3 +1,6 @@
+import { presentSubIssues } from '../sub-issues'
+import { presentLock } from '../reactions'
+import { presentLimit } from '../moderation'
 import {
   changeActions,
   checksSummary,
@@ -76,9 +79,12 @@ export abstract class DomainPresent extends DomainAccess {
         r.starsTodayBase +
         r.starTimes.filter((t) => t > this.now() - 86_400_000).length,
       forks: r.forks,
+      ...this.forkFields(r),
       upstream: r.upstream,
       install: r.install,
       category: r.category,
+      topics: [...(r.topics ?? [])],
+      interaction_limit: presentLimit(r.interactionLimit, this.now()),
       language: r.languages[0]?.[0] ?? null,
       languages: r.languages.map(([name, percent]) => ({ name, percent })),
       license: r.license,
@@ -88,6 +94,10 @@ export abstract class DomainPresent extends DomainAccess {
       declined_models: [...(r.declinedModels ?? [])],
       auto_land: !!r.autoLand,
       github_bot_writes: r.githubBotWrites !== false,
+      dependency_lookups: r.dependencyLookups !== false,
+      delete_branch_on_land: !!r.deleteBranchOnLand,
+      immutable_releases: !!r.immutableReleases,
+      queue_speculation: !!r.queueSpeculation,
       vouched: [...(r.vouched ?? [])].sort(),
       denounced: (r.denounced ?? []).map((d) => ({
         handle: d.handle,
@@ -100,6 +110,17 @@ export abstract class DomainPresent extends DomainAccess {
       created_at: iso(r.created),
       updated_at: iso(r.updated),
       version: r.version,
+    }
+  }
+
+  protected forkFields(r: RepoRec) {
+    const parent = r.forkedFrom ? this.reposById.get(r.forkedFrom) : undefined
+    return {
+      fork: r.forkedFrom !== undefined,
+      parent:
+        parent && parent.visibility === 'public'
+          ? `${parent.owner}/${parent.name}`
+          : null,
     }
   }
 
@@ -143,6 +164,7 @@ export abstract class DomainPresent extends DomainAccess {
       customRules: repo.customRules,
       landing: repo.landing,
       isMaintainer: (h) => repo.maintainers.has(h),
+      codeowners: repo.codeowners ?? null,
       now: this.now(),
     }
   }
@@ -314,10 +336,38 @@ export abstract class DomainPresent extends DomainAccess {
       comments: i.comments?.length ?? 0,
       closed_at: i.closed ? iso(i.closed) : null,
       closed_as: i.state === 'closed' ? (i.closedAs ?? null) : null,
+      milestone: i.milestone ?? null,
+      parent: i.parent ?? null,
+      sub_issues: this.subIssuesOf(repo, i.number),
+      locked: presentLock(i.locked),
       created_at: iso(i.created),
       updated_at: iso(i.updated),
       version: i.version,
     }
+  }
+
+  private readonly subCounts = new WeakMap<
+    RepoRec,
+    { rev: number; counts: Map<number, { total: number; closed: number }> }
+  >()
+
+  /** Progress of an issue's sub-issues, counted once per issue revision. */
+  protected subIssuesOf(repo: RepoRec, n: number) {
+    let memo = this.subCounts.get(repo)
+    if (memo?.rev !== repo.issueRev) {
+      const counts = new Map<number, { total: number; closed: number }>()
+      for (const x of repo.issues.values()) {
+        if (!x.parent) continue
+        const c = counts.get(x.parent) ?? { total: 0, closed: 0 }
+        c.total++
+        if (x.state === 'closed') c.closed++
+        counts.set(x.parent, c)
+      }
+      memo = { rev: repo.issueRev, counts }
+      this.subCounts.set(repo, memo)
+    }
+    const c = memo.counts.get(n)
+    return c ? presentSubIssues(c.total, c.closed) : null
   }
 
   protected presentOp(o: OperationRec): z.infer<typeof S.Operation> {

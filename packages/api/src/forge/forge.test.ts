@@ -805,3 +805,120 @@ describe('GitHub checks', () => {
     ).toMatchObject({ kind: 'checks', repo: '5' })
   })
 })
+
+describe('GitHub issues: close reason and milestone, both ways', () => {
+  const u = { id: 9, login: 'rev' }
+  const ghIssue = (o: Record<string, unknown> = {}) => ({
+    number: 3,
+    title: 'Crash',
+    body: null,
+    state: 'open',
+    user: u,
+    labels: [],
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    closed_at: null,
+    html_url: 'i',
+    ...o,
+  })
+
+  test('reading: state_reason and milestone come in', async () => {
+    const { f } = scripted({
+      'GET /repos/o/r/issues/3': () =>
+        Response.json(
+          ghIssue({
+            state: 'closed',
+            state_reason: 'duplicate',
+            closed_at: '2026-01-02T00:00:00Z',
+            milestone: {
+              number: 4,
+              title: 'v1.0',
+              description: null,
+              state: 'open',
+              due_on: '2027-01-15T08:00:00Z',
+            },
+          }),
+        ),
+    })
+    const i = await createGithubForge({ fetch: f }).getIssue!(user, 'o/r', 3)
+    expect(i.closedAs).toBe('duplicate')
+    expect(i.milestone).toEqual({
+      title: 'v1.0',
+      description: '',
+      state: 'open',
+      due: '2027-01-15',
+    })
+  })
+
+  test('writing: the close reason is state_reason; a milestone is found by title', async () => {
+    const patches: Array<unknown> = []
+    const { f, calls } = scripted({
+      'GET /repos/o/r/milestones?state=all&per_page=100': () =>
+        Response.json([
+          {
+            number: 7,
+            title: 'v1.0',
+            description: '',
+            state: 'open',
+            due_on: null,
+          },
+        ]),
+      'PATCH /repos/o/r/issues/3': ({ init }) => {
+        patches.push(JSON.parse(init?.body as string))
+        return Response.json(ghIssue())
+      },
+    })
+    const gh = createGithubForge({ fetch: f })
+    await gh.updateIssue!(user, 'o/r', 3, { closedAs: 'not_planned' })
+    await gh.updateIssue!(user, 'o/r', 3, {
+      milestone: { title: 'v1.0', description: '', state: 'open', due: null },
+    })
+    await gh.updateIssue!(user, 'o/r', 3, { milestone: null })
+    expect(patches).toEqual([
+      { state: 'closed', state_reason: 'not_planned' },
+      { milestone: 7 },
+      { milestone: null },
+    ])
+    expect(calls.some((c) => c.init?.method === 'POST')).toBe(false)
+  })
+
+  test('writing: a milestone GitHub does not have is made there first', async () => {
+    const made: Array<unknown> = []
+    let patched: unknown = null
+    const { f } = scripted({
+      'GET /repos/o/r/milestones?state=all&per_page=100': () =>
+        Response.json([]),
+      'POST /repos/o/r/milestones': ({ init }) => {
+        made.push(JSON.parse(init?.body as string))
+        return Response.json({
+          number: 12,
+          title: 'v2.0',
+          description: 'Next',
+          state: 'open',
+          due_on: '2027-03-01T12:00:00Z',
+        })
+      },
+      'PATCH /repos/o/r/issues/3': ({ init }) => {
+        patched = JSON.parse(init?.body as string)
+        return Response.json(ghIssue())
+      },
+    })
+    await createGithubForge({ fetch: f }).updateIssue!(user, 'o/r', 3, {
+      milestone: {
+        title: 'v2.0',
+        description: 'Next',
+        state: 'open',
+        due: '2027-03-01',
+      },
+    })
+    expect(made).toEqual([
+      {
+        title: 'v2.0',
+        description: 'Next',
+        state: 'open',
+        due_on: '2027-03-01T12:00:00Z',
+      },
+    ])
+    expect(patched).toEqual({ milestone: 12 })
+  })
+})

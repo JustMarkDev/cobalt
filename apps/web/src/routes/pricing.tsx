@@ -3,8 +3,8 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { CheckIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
 import { CheckoutButton, useEurope } from '~/components/forge/checkout-button'
-import { ContactSales } from '~/components/forge/contact-sales'
-import { Button } from '~/components/ui/button'
+import { Button, buttonVariants } from '~/components/ui/button'
+import { SUPPORT_EMAIL } from '~/lib/site'
 import { Segmented } from '~/components/ui/tabs'
 import {
   PRIVATE_ON_FREE,
@@ -176,16 +176,28 @@ function Pricing() {
           blurb="Custom terms and invoicing."
           items={enterpriseBullets()}
           action={
-            <ContactSales size="lg" variant="outline" className="w-full">
-              Contact sales
-            </ContactSales>
+            <a
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('cobalt Enterprise')}`}
+              className={buttonVariants({
+                variant: 'outline',
+                size: 'lg',
+                className: 'w-full',
+              })}
+            >
+              Email us
+            </a>
           }
         />
       </section>
 
       <section className="-mt-8 space-y-5">
         <h2 className="text-2xl font-semibold tracking-tight">Plan limits</h2>
-        <div className="surface overflow-x-auto rounded-2xl border bg-card">
+        <div
+          role="region"
+          aria-label="Plan limits"
+          tabIndex={0}
+          className="surface overflow-x-auto rounded-2xl border bg-card focus-ring"
+        >
           <table className="w-full min-w-[40rem] table-fixed border-collapse text-left text-sm">
             <caption className="sr-only">What each plan allows</caption>
             <thead>

@@ -1,3 +1,10 @@
+import type { Osv } from '../osv'
+import type { CheckQuality } from '../quality'
+import type { FindingCategory } from '../sarif'
+import type { SecretAlertRec, SecretBypassRec } from '../secret-alerts'
+import type { StoredCodeowners } from '../codeowners'
+import type { LockRec } from '../reactions'
+import type { LimitRec, ReportReason } from '../moderation'
 import type { PlanId } from '../plans'
 import type { SecretBox } from '../secret-box'
 import type { Receipt } from '../via'
@@ -45,6 +52,14 @@ export type AccountRec = {
   members: Map<string, Role>
   invites: Map<string, InviteRec>
   plan?: PlanId
+  /** People blocked from this account's repositories. */
+  blocked?: Map<string, { by: string; at: number }>
+  /** Every profile.md written, oldest first. */
+  profile?: Array<{ version: number; source: string; by: string; at: number }>
+  /** A person signs in with a second factor. */
+  twoFactor?: boolean
+  /** An organization lets only members with a second factor in (owners always). */
+  requireTwoFactor?: boolean
 }
 
 export type InviteRec = {
@@ -124,6 +139,12 @@ export type FindingRec = {
   suggestion?: SuggestionRec
   prompt?: string
   via?: ViaRec
+  /** What kind of problem, by whoever raised it. */
+  category?: FindingCategory
+  /** The scanner's rule or a CWE, such as CWE-89. */
+  rule?: string
+  /** The tool that raised it, such as semgrep or an AI reviewer. */
+  tool?: string
 }
 export type CheckRec = {
   id: string
@@ -135,10 +156,21 @@ export type CheckRec = {
   created: number
   updated: number
   cases?: Array<TestCaseRec>
+  /** What it measures, when the reporter said: coverage, proof details. */
+  quality?: CheckQuality
 }
+/** Landing by itself: once it can (`auto`), or in turn in its base's queue. */
+export type AutoMergeRec = { by: string; at: number; mode: 'auto' | 'queue' }
+
 export type ChangeRec = {
   id: string
   number: number
+  autoMerge?: AutoMergeRec | null
+  /** Why it was taken out of the queue, last time. */
+  queueLeft?: { reason: string; at: number } | null
+  landFailed?: { reason: string; at: number } | null
+  /** Landed with every commit signed by a key an account here added. */
+  signed?: boolean
   title: string
   description: string
   state: 'draft' | 'open' | 'landed' | 'abandoned'
@@ -146,6 +178,14 @@ export type ChangeRec = {
   author: ActorRec
   base: string
   branch: string
+  /** A change from a fork: the fork's id, `owner/name` and its branch there. */
+  headRepo?: string
+  headRepoName?: string
+  headBranch?: string
+  firstTime?: boolean
+  runsApprovedBy?: string
+  requested?: Array<ActorRec>
+  locked?: LockRec
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -212,8 +252,25 @@ export type IssueRec = {
   labels: Array<string>
   assignees?: Array<ActorRec>
   closedAs?: 'completed' | 'not_planned' | 'duplicate' | null
+  /** The issue it is a sub-issue of. */
+  parent?: number
+  locked?: LockRec
+  /** The number of its milestone, if it has one */
+  milestone?: number | null
   comments?: Array<CommentRec>
   evidence?: Array<EvidenceRec>
+  created: number
+  updated: number
+  closed: number | null
+  version: number
+}
+export type MilestoneRec = {
+  id: string
+  number: number
+  title: string
+  description: string
+  due: string | null
+  state: 'open' | 'closed'
   created: number
   updated: number
   closed: number | null
@@ -271,6 +328,29 @@ export type RepoRec = {
   starTimes: Array<number>
   starsTodayBase: number
   forks: number
+  /** The CODEOWNERS file, as last read from the default branch. */
+  codeowners?: StoredCodeowners | null
+  interactionLimit?: LimitRec
+  secretAlerts?: Array<SecretAlertRec>
+  secretBypasses?: Array<SecretBypassRec>
+  reports?: Array<{
+    id: string
+    subject: string
+    reason: ReportReason
+    note: string
+    by: string
+    state: 'open' | 'resolved' | 'dismissed'
+    resolvedBy: string | null
+    at: number
+  }>
+  /** Reactions by subject (`issue:N`, `change:N/comment:ID`…). */
+  reactions?: Map<string, Array<{ reaction: string; handle: string }>>
+  /** Bumped when a trigger run already listed changes state. */
+  triggerRunsRev?: number
+  /** The repository this one was forked from; undefined for a root. */
+  forkedFrom?: string
+  /** The root of its fork network; undefined for a root. */
+  networkRoot?: string
   upstream: {
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea'
     slug: string
@@ -281,6 +361,7 @@ export type RepoRec = {
     checks: 'pass' | 'fail' | null
   }
   category: RepoCategory | null
+  topics?: Array<string>
   languages: Array<[name: string, percent: number]>
   license: string | null
   website: string | null
@@ -289,6 +370,15 @@ export type RepoRec = {
   autoLand?: { by: string } | null
   /** On unless false. */
   githubBotWrites?: boolean
+  /** osv.dev lookups for its lockfiles; undefined is on. */
+  dependencyLookups?: boolean
+  /** Delete a change's own branch once it lands. */
+  deleteBranchOnLand?: boolean
+  /** Releases published from now on cannot be edited or deleted, only withdrawn. */
+  immutableReleases?: boolean
+  queueSpeculation?: boolean
+  /** Who approves jobs for each environment, and from which branches. */
+  deployEnvs?: EnvSettings
   vouched?: Array<string>
   denounced?: Array<{ handle: string; reason: string }>
   created: number
@@ -301,6 +391,8 @@ export type RepoRec = {
   collaborators: Set<string>
   maintainers: Set<string>
   maintainerGrants: Set<string>
+  /** People invited to write here, until they accept. */
+  invites?: Array<RepoInviteRec>
   changes: Map<number, ChangeRec>
   issues: Map<number, IssueRec>
   releases?: Array<ReleaseRec>
@@ -327,6 +419,7 @@ export type RepoRec = {
   accessRules?: Array<AccessRule>
   labels: Map<string, LabelRec>
   labelRev: number
+  milestones?: Map<number, MilestoneRec>
   stacks: Map<string, Array<number>>
   byUpdated: Sorted<ChangeRec>
   byNumber: Sorted<ChangeRec>
@@ -413,6 +506,8 @@ export type Attached = {
   github?: Github | null
   providers?: ProviderSync | null
   health?: Health
+  /** Advisories for dependencies (osv.dev); none when it is turned off. */
+  osv?: Osv | null
 }
 
 export type NotificationKind =
@@ -463,19 +558,29 @@ export type ReleaseRec = {
   author: ActorRec
   published: number
   version: number
-}
+} & ReleaseFlags
 
 export type { PipelineStatus } from '../lifecycles'
+import type { ReleaseFlags } from '../release-rules'
+import type { RepoInviteRec } from '../repo-invites'
 import type { PipelineStatus, PipelineWait } from '../lifecycles'
+import type {
+  ArtifactRec,
+  DeployEnvironment,
+  EnvSettings,
+  JobApproval,
+} from '../deployments'
 export type LogLevel = 'cmd' | 'info' | 'dim' | 'ok' | 'warn' | 'error'
 export type TriggerRunRec = {
   triggerId: string
   eventSequence: number
   runId: string | null
   run: number | null
-  state: 'started' | 'failed' | 'capped'
+  state: 'started' | 'failed' | 'capped' | 'waiting'
   error: string | null
   at: number
+  /** A run that waits for approval: the change it is for. */
+  change?: number
 }
 
 export type RunnerRec = {
@@ -505,10 +610,16 @@ export type PipelineRunRec = {
   trigger: 'push' | 'change' | 'tag' | 'schedule' | 'manual' | 'event'
   runsOnPending?: boolean
   runsOnFrom?: number
+  /** Started by a trigger before the workflow ever ran: its jobs are read from its file at `sha`. */
+  planPending?: boolean
   actor: string
   started: number
   finished: number | null
   file: string
+  /** What it was started with by hand (`workflow_dispatch` inputs). */
+  inputs?: Record<string, string>
+  /** Files its jobs kept, for a short time. */
+  artifacts?: Array<ArtifactRec>
   annotations: Array<{
     level: 'error' | 'warn'
     text: string
@@ -525,6 +636,9 @@ export type PipelineRunRec = {
     needs?: Array<string>
     runnerId?: string | null
     lease?: number | null
+    /** Where it deploys: its values are given to it, once approved when protected. */
+    environment?: DeployEnvironment | null
+    approval?: JobApproval | null
     steps: Array<{
       name: string
       status: PipelineStatus | 'skipped'

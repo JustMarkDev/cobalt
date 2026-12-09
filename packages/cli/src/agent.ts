@@ -22,7 +22,11 @@ export async function handOffHere(
     { slug: repo, path: `/repos/${repo}` },
     subject,
   )
-  const ref = subject.startsWith('run:') ? subject : `#${subject}`
+  const ref = subject.startsWith('run:')
+    ? subject
+    : subject.startsWith('conflicts:')
+      ? `conflicts of #${subject.slice('conflicts:'.length)}`
+      : `#${subject}`
   const t = await startT3Thread(
     prompt,
     branch,
@@ -40,12 +44,24 @@ export async function handOffHere(
   ]
 }
 
+const CATEGORIES = [
+  'security',
+  'correctness',
+  'reliability',
+  'performance',
+  'quality',
+  'tests',
+] as const
+
 export type Finding = {
   severity: 'high' | 'medium' | 'low'
   file: string
   line: number
   title: string
   body?: string
+  category?: (typeof CATEGORIES)[number]
+  /** A CWE for a security problem, such as CWE-89. */
+  cwe?: string
 }
 
 /** The findings an agent wrote between <findings> and </findings>. */
@@ -70,6 +86,14 @@ export function findingsOf(text: string): Array<Finding> {
         (f as Finding).line > 0 &&
         typeof (f as Finding).title === 'string',
     )
+    .map((f) => ({
+      ...f,
+      category: CATEGORIES.includes(f.category!) ? f.category : undefined,
+      cwe:
+        typeof f.cwe === 'string' && /^CWE-\d{1,5}$/.test(f.cwe)
+          ? f.cwe
+          : undefined,
+    }))
     .slice(0, 30)
 }
 
@@ -86,9 +110,9 @@ The working directory is the repository at the change's newest patch set. Its di
 
 ${a.diff}
 
-Review it like a careful senior engineer: correctness bugs, security problems, data loss, broken edge cases, missing tests for risky code. Skip style nits. Read files in the repository when you need context. Do not change any file.
+Review it like a careful senior engineer and a security reviewer: correctness bugs, data loss, broken edge cases, missing tests for risky code, and security problems (injection, broken authentication or authorization, secrets in code, unsafe deserialization, path traversal, SSRF, missing input validation, weak cryptography). Skip style nits. Read files in the repository when you need context. Do not change any file.
 
-Answer with a short summary, then the findings as JSON between <findings> and </findings>: an array of {"severity": "high" | "medium" | "low", "file": "path in the repository", "line": line number in the new version, "title": "one line", "body": "what is wrong and how to fix it"}. An empty array when there is nothing worth raising.`
+Answer with a short summary, then the findings as JSON between <findings> and </findings>: an array of {"severity": "high" | "medium" | "low", "category": "security" | "correctness" | "reliability" | "performance" | "quality" | "tests", "cwe": "CWE-89" (security findings only, when one fits), "file": "path in the repository", "line": line number in the new version, "title": "one line", "body": "what is wrong and how to fix it"}. High means it must not land as is. An empty array when there is nothing worth raising.`
 
 /**
  * An AI review of a change: the diff of its newest patch set to a local
@@ -201,10 +225,13 @@ export async function reviewHere(
           line: f.line,
           title: f.title.slice(0, 200),
           ...(f.body ? { body: f.body.slice(0, 65536) } : {}),
+          ...(f.category ? { category: f.category } : {}),
+          ...(f.cwe ? { rule: f.cwe } : {}),
+          tool: `ai-review/${argv[0].split('/').pop()}`.slice(0, 100),
         },
       })
       lines.push({
-        text: `[${f.severity}] ${f.file}:${f.line} ${f.title}`,
+        text: `[${f.severity}${f.category ? ` ${f.category}` : ''}] ${f.file}:${f.line} ${f.title}`,
         level: f.severity === 'high' ? 'warn' : null,
       })
     } catch (e) {

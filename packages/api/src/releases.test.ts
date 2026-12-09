@@ -196,3 +196,88 @@ describe('release files', () => {
     ).toBe(400)
   })
 })
+
+describe('drafts, immutability and generated notes', () => {
+  test('a draft is seen only by writers, then published and announced', async () => {
+    const h = harness()
+    const made = await h.call('POST', `${G}/releases`, {
+      body: { tag: 'v0.10.0', title: 'Quieter caches', draft: true },
+    })
+    expect(made.status).toBe(201)
+    expect(made.json).toMatchObject({
+      draft: true,
+      prerelease: false,
+      immutable: false,
+    })
+    // Someone who only reads does not see it.
+    const outside = await h.call('GET', `${G}/releases/v0.10.0`, {
+      token: null,
+    })
+    expect(outside.status).toBe(404)
+    const list = (await h.call('GET', `${G}/releases`, { token: null })).json
+      .data
+    expect(list.some((r: { tag: string }) => r.tag === 'v0.10.0')).toBe(false)
+    const published = await h.call('PATCH', `${G}/releases/v0.10.0`, {
+      body: { draft: false },
+    })
+    expect(published.status).toBe(200)
+    expect(published.json.draft).toBe(false)
+    expect(
+      (await h.call('GET', `${G}/releases/v0.10.0`, { token: null })).status,
+    ).toBe(200)
+    // Published, it cannot become a draft again.
+    const back = await h.call('PATCH', `${G}/releases/v0.10.0`, {
+      body: { draft: true },
+    })
+    expect(back.status).toBe(400)
+  })
+
+  test('an immutable release can only be withdrawn', async () => {
+    const h = harness()
+    await h.call('PATCH', G, { body: { immutable_releases: true } })
+    const r = await h.call('POST', `${G}/releases`, {
+      body: { tag: 'v0.10.1', title: 'Fixed', channel: 'beta' },
+    })
+    expect(r.json).toMatchObject({ immutable: true, prerelease: true })
+    const edit = await h.call('PATCH', `${G}/releases/v0.10.1`, {
+      body: { title: 'Changed' },
+    })
+    expect(edit.status).toBe(409)
+    expect(edit.json.detail).toContain('immutable')
+    expect((await h.call('DELETE', `${G}/releases/v0.10.1`)).status).toBe(409)
+    const pulled = await h.call('PATCH', `${G}/releases/v0.10.1`, {
+      body: { withdrawn: 'Corrupt build' },
+    })
+    expect(pulled.status).toBe(200)
+    // One published before the switch is not immutable, and goes.
+    expect((await h.call('DELETE', `${G}/releases/v0.9.0`)).status).toBe(204)
+    expect((await h.call('GET', `${G}/releases/v0.9.0`)).status).toBe(404)
+  })
+
+  test('notes are written from what landed since the last release', async () => {
+    const h = harness()
+    const n = await h.call('GET', `${G}/release-notes`)
+    expect(n.status).toBe(200)
+    expect(n.json.object).toBe('release_notes')
+    const all = [
+      ...n.json.notes.added,
+      ...n.json.notes.changed,
+      ...n.json.notes.fixed,
+    ]
+    expect(all.length).toBe(n.json.changes.length)
+    for (const line of all) expect(line).toMatch(/\(#\d+\)$/)
+    // #210 landed on 24 October, after v0.9.0.
+    const since = await h.call('GET', `${G}/release-notes?since=v0.9.0`)
+    expect(since.json.changes).toContain(210)
+    expect(
+      [
+        ...since.json.notes.added,
+        ...since.json.notes.changed,
+        ...since.json.notes.fixed,
+      ].some((l: string) => l.endsWith('(#210)')),
+    ).toBe(true)
+    expect(
+      (await h.call('GET', `${G}/release-notes?since=v9.9.9`)).status,
+    ).toBe(404)
+  })
+})

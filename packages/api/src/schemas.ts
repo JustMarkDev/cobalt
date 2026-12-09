@@ -1,4 +1,10 @@
+import { CHECK_KINDS, PROOF_TOOLS } from './quality'
+import { CATEGORIES } from './sarif'
 import { z } from 'zod'
+import { securityActions, sshKeyTypes } from './ssh-keys'
+import { LOCK_REASONS, REACTIONS } from './reactions'
+import { LIMIT_LEVELS, REPORT_REASONS } from './moderation'
+import { BADGE_IDS } from './achievements'
 
 const obj = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape)
 const named = <T extends z.ZodType>(id: string, schema: T): T =>
@@ -85,6 +91,16 @@ export const repoCategories = [
   'Databases',
 ] as const
 
+const Lock = obj({
+  reason: z.enum(LOCK_REASONS),
+  by: z.string().describe('Who locked it'),
+  at: ts,
+})
+  .nullable()
+  .describe(
+    'When locked: only people with write access comment, and why. Null when open to everyone who can read',
+  )
+
 export const Repo = named(
   'Repo',
   obj({
@@ -99,6 +115,13 @@ export const Repo = named(
     stars: z.number().int(),
     stars_today: z.number().int().describe('Stars in the last 24 hours'),
     forks: z.number().int(),
+    fork: z.boolean().describe('Whether it was forked from another repository'),
+    parent: z
+      .string()
+      .nullable()
+      .describe(
+        'The `owner/name` it was forked from. Null when it is not a fork or the parent is private. A fork whose parent is deleted, or that is detached, stands alone',
+      ),
     upstream: obj({
       host: z.enum(['github', 'gitlab', 'codeberg', 'gitea']),
       slug: z.string().describe('`owner/name` there'),
@@ -117,6 +140,20 @@ export const Repo = named(
       .enum(repoCategories)
       .nullable()
       .describe('Where Discover lists it. Set by its owners'),
+    topics: z
+      .array(z.string())
+      .describe(
+        'What the project is about, set by its owners. Discover filters by them',
+      ),
+    interaction_limit: obj({
+      level: z.enum(LIMIT_LEVELS),
+      expires_at: ts,
+      by: z.string(),
+    })
+      .nullable()
+      .describe(
+        'A temporary limit on who may open, comment or react: accounts older than a day, people who contributed, or collaborators. Null when there is none',
+      ),
     language: z
       .string()
       .nullable()
@@ -146,6 +183,26 @@ export const Repo = named(
       .boolean()
       .describe(
         'Whether a change lands by itself once it can, under the account that turned this on',
+      ),
+    dependency_lookups: z
+      .boolean()
+      .describe(
+        'Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent',
+      ),
+    queue_speculation: z
+      .boolean()
+      .describe(
+        'Whether the merge queue tests each change merged with base and every change ahead of it, on a branch cobalt/queue/<number>, before landing it',
+      ),
+    immutable_releases: z
+      .boolean()
+      .describe(
+        'Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn',
+      ),
+    delete_branch_on_land: z
+      .boolean()
+      .describe(
+        "Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on",
       ),
     github_bot_writes: z
       .boolean()
@@ -282,7 +339,38 @@ export const Finding = named(
       .nullable()
       .describe('The same fix as instructions for an agent'),
     via: Via.nullable().describe('How it got here; null for old records'),
+    category: z
+      .enum(CATEGORIES)
+      .nullable()
+      .describe(
+        'What kind of problem; null when whoever raised it did not say',
+      ),
+    rule: z
+      .string()
+      .nullable()
+      .describe("The scanner's rule, or a CWE such as CWE-89"),
+    tool: z
+      .string()
+      .nullable()
+      .describe('The scanner or reviewer that raised it'),
     created_at: ts,
+  }),
+)
+
+export const SarifImport = named(
+  'SarifImport',
+  obj({
+    object: z.literal('sarif_import'),
+    raised: z.array(Finding),
+    skipped: z
+      .array(
+        obj({
+          file: z.string().nullable(),
+          line: z.number().int().nullable(),
+          reason: z.string(),
+        }),
+      )
+      .describe('Results that did not become findings, and why'),
   }),
 )
 
@@ -300,6 +388,29 @@ export const CheckRun = named(
       .array(TestCase)
       .nullable()
       .describe('Test results case by case, when the check sent them'),
+    kind: z
+      .enum(CHECK_KINDS)
+      .nullable()
+      .describe(
+        'What it checks: as reported, or read from its key and name (eslint is lint, tsc is typecheck); null when neither says',
+      ),
+    coverage: z
+      .number()
+      .nullable()
+      .describe('Percent of lines covered, for a coverage check'),
+    proof: obj({
+      tool: z.enum(PROOF_TOOLS),
+      properties: z.number().int().nullable(),
+      proved: z.number().int().nullable(),
+      evidence: z
+        .string()
+        .nullable()
+        .describe(
+          'The `upl_` evidence upload with the proof log or certificate',
+        ),
+    })
+      .nullable()
+      .describe('For a proof: the prover and what it proved'),
     created_at: ts,
     updated_at: ts,
   }),
@@ -334,7 +445,16 @@ export const Change = named(
     state: z.enum(['draft', 'open', 'landed', 'abandoned']),
     author: Actor,
     base: z.string(),
-    branch: z.string(),
+    branch: z
+      .string()
+      .describe('Where its commits are: in `head_repo` when set'),
+    head_repo: z
+      .string()
+      .nullable()
+      .describe(
+        'The fork `owner/name` the change comes from; null when it comes from a branch of this repository',
+      ),
+    locked: Lock,
     patch_set_count: z.number().int(),
     head: obj({
       patch_set: z.number().int(),
@@ -397,6 +517,27 @@ export const Change = named(
       .describe(
         'What the caller may do now. Null in events and sync, which are not tied to a viewer.',
       ),
+    auto_merge: obj({
+      mode: z
+        .enum(['auto', 'queue'])
+        .describe(
+          '`auto`: lands by itself once it can. `queue`: lands in turn, after the changes queued before it on the same base',
+        ),
+      by: z.string().describe('Who asked; it lands under their account'),
+      since: ts,
+    })
+      .nullable()
+      .describe('Set to land by itself; null otherwise'),
+    left_queue: obj({ reason: z.string(), at: ts })
+      .nullable()
+      .describe(
+        'Why it was last taken out of the queue: a rule failed, or it went back to draft. Null once queued again',
+      ),
+    land_failed: obj({ reason: z.string(), at: ts })
+      .nullable()
+      .describe(
+        'It was marked landed but could not be merged into its base, and is open again: why',
+      ),
     landed_at: ts.nullable(),
     created_at: ts,
     updated_at: ts,
@@ -443,6 +584,119 @@ export const PatchSetFiles = named(
           .string()
           .nullable()
           .describe('At this patch set. Null when it is deleted'),
+      }),
+    ),
+  }),
+)
+
+export const SavedView = named(
+  'SavedView',
+  obj({
+    object: z.literal('saved_view'),
+    id: id('svw'),
+    scope: z
+      .enum(['issues', 'work'])
+      .describe("`issues`: one repository's issues. `work`: the Work queue"),
+    repo: z.string().nullable().describe('The repository of an issues view'),
+    name: z.string(),
+    query: z
+      .record(z.string(), z.string())
+      .describe('The filters, as the list it opens takes them'),
+    created_at: ts,
+    updated_at: ts,
+  }),
+)
+
+export const MergeQueue = named(
+  'MergeQueue',
+  obj({
+    object: z.literal('merge_queue'),
+    repo: z.string(),
+    base: z.string(),
+    data: z.array(
+      obj({
+        position: z.number().int().describe('1 lands next'),
+        change: z.number().int(),
+        title: z.string(),
+        branch: z.string(),
+        author: z.string(),
+        queued_by: z.string().describe('It lands under their account'),
+        queued_at: ts,
+        policy: z
+          .enum(['met', 'pending', 'blocked'])
+          .describe('Where its policy stands now'),
+        together: obj({
+          state: z
+            .enum(['pass', 'fail', 'pending', 'conflict', 'untestable'])
+            .describe(
+              'How it does merged with the base and every change ahead of it: its checks passed, failed or are still running there; it conflicts with them; or it holds a binary file and is tested on its own',
+            ),
+          sha: z
+            .string()
+            .nullable()
+            .describe(
+              'The commit tested, on the branch below; report checks with it as `tree`',
+            ),
+          branch: z.string(),
+          ahead: z
+            .array(z.number().int())
+            .describe('The changes it was merged after'),
+          failed: z.array(z.string()),
+          waiting: z.array(z.string()),
+          reason: z.string().nullable(),
+        })
+          .nullable()
+          .describe(
+            'With queue_speculation on: what it was tested together with. Null when it is not tested yet, or the setting is off',
+          ),
+        url: z.string(),
+      }),
+    ),
+    speculation: z
+      .boolean()
+      .describe(
+        'Whether this repository tests queued changes together before landing them',
+      ),
+  }),
+)
+
+export const ChangeConflicts = named(
+  'ChangeConflicts',
+  obj({
+    object: z.literal('change_conflicts'),
+    change: z.number().int(),
+    base: z.string().describe('The base branch'),
+    base_sha: z.string().describe('Its commit, compared with'),
+    head_sha: z.string().describe("The change's head; send it to resolve"),
+    merge_base: z.string().nullable().describe('Where the two histories split'),
+    mergeable: z.boolean().describe('Nothing conflicts'),
+    merged_cleanly: z
+      .number()
+      .int()
+      .describe('Files changed on both sides that merge by themselves'),
+    resolvable: z
+      .boolean()
+      .describe('False for a change from a fork: its branch is in the fork'),
+    files: z.array(
+      obj({
+        path: z.string(),
+        kind: z.enum(['content', 'delete', 'binary']),
+        ancestor: z
+          .string()
+          .nullable()
+          .describe('Where they split; null when the file was not there'),
+        base: z
+          .string()
+          .nullable()
+          .describe('On the base now; null when deleted'),
+        change: z
+          .string()
+          .nullable()
+          .describe('In the change; null when it deletes the file'),
+        merged: z
+          .string()
+          .nullable()
+          .describe("A text conflict merged with git's conflict markers"),
       }),
     ),
   }),
@@ -504,9 +758,62 @@ export const Issue = named(
       .describe(
         'Why it was closed, when that was said: done, not going to be done, or the same as another',
       ),
+    milestone: z
+      .number()
+      .int()
+      .nullable()
+      .describe('The number of its milestone, or null'),
+    parent: z
+      .number()
+      .int()
+      .nullable()
+      .describe('The issue it is a sub-issue of, or null'),
+    sub_issues: obj({
+      total: z.number().int(),
+      closed: z.number().int(),
+    })
+      .nullable()
+      .describe('Progress of its sub-issues; null when it has none'),
+    locked: Lock,
     created_at: ts,
     updated_at: ts,
     version: z.number().int(),
+  }),
+)
+
+export const Milestone = named(
+  'Milestone',
+  obj({
+    object: z.literal('milestone'),
+    id: id('mst'),
+    number: z.number().int(),
+    title: z.string(),
+    description: z.string(),
+    state: z.enum(['open', 'closed']),
+    due_on: z
+      .string()
+      .nullable()
+      .describe('The day it is due, `YYYY-MM-DD`, or null'),
+    open_issues: z.number().int(),
+    closed_issues: z.number().int(),
+    created_at: ts,
+    updated_at: ts,
+    closed_at: ts.nullable(),
+    version: z.number().int(),
+  }),
+)
+
+export const IssueTemplate = named(
+  'IssueTemplate',
+  obj({
+    object: z.literal('issue_template'),
+    path: z.string().describe('Where it is in the repository'),
+    name: z.string(),
+    about: z.string(),
+    title: z.string().describe('What the title starts as'),
+    labels: z.array(z.string()),
+    assignees: z.array(z.string()),
+    body: z.string().describe('Markdown the description starts as'),
   }),
 )
 
@@ -670,7 +977,39 @@ export const Release = named(
     downloads: z.number().int().describe('Every asset, added up'),
     author: Actor,
     published_at: ts,
+    draft: z
+      .boolean()
+      .describe(
+        'Not published: only people who can write see it, and nobody was told',
+      ),
+    prerelease: z
+      .boolean()
+      .describe('Not for everyone yet; by default, any channel but stable'),
+    immutable: z
+      .boolean()
+      .describe(
+        'Published while the repository kept releases immutable: it can only be withdrawn',
+      ),
     version: z.number().int(),
+  }),
+)
+
+export const ReleaseNotesDraft = named(
+  'ReleaseNotesDraft',
+  obj({
+    object: z.literal('release_notes'),
+    since: z
+      .string()
+      .nullable()
+      .describe('The release they start after; null when there is none'),
+    notes: obj({
+      added: z.array(z.string()),
+      changed: z.array(z.string()),
+      fixed: z.array(z.string()),
+    }),
+    changes: z
+      .array(z.number().int())
+      .describe('The landed changes they come from'),
   }),
 )
 
@@ -716,6 +1055,15 @@ export const PipelineJob = named(
       .describe(
         'When the job goes back to the queue unless the runner reports or sends a heartbeat',
       ),
+    inputs: z
+      .record(z.string(), z.string())
+      .describe('What the run was started with by hand, as `inputs.<name>`'),
+    environment: z
+      .enum(['development', 'preview', 'production'])
+      .nullable()
+      .describe(
+        'Where the job deploys: read its values with GET …/jobs/{job}/env while it runs',
+      ),
   }),
 )
 
@@ -758,6 +1106,136 @@ const stepStatus = z.enum([
   'canceled',
   'skipped',
 ])
+
+export const OrgSecurity = named(
+  'OrgSecurity',
+  obj({
+    object: z.literal('organization_security'),
+    account: z.string(),
+    require_two_factor: z
+      .boolean()
+      .describe(
+        'Admins and members without a second factor are left out of the organization until they turn one on; owners keep access',
+      ),
+    without_two_factor: z
+      .array(
+        obj({ handle: z.string(), role: z.enum(['owner', 'admin', 'member']) }),
+      )
+      .nullable()
+      .describe(
+        'Members who sign in without a second factor; for owners and admins only',
+      ),
+  }),
+)
+
+export const Collaborator = named(
+  'Collaborator',
+  obj({
+    object: z.literal('collaborator'),
+    login: z.string(),
+    state: z
+      .enum(['active', 'invited'])
+      .describe('`invited` until they accept'),
+    permission: z.literal('write'),
+    maintainer: z.boolean().describe('Also a maintainer of the repository'),
+    invited_by: z.string().nullable(),
+    invited_at: ts.nullable(),
+    expires_at: ts.nullable().describe('When an invitation lapses'),
+  }),
+)
+
+export const RepositoryInvitation = named(
+  'RepositoryInvitation',
+  obj({
+    object: z.literal('repository_invitation'),
+    id: z.string(),
+    repo: z.string(),
+    invited_by: z.string(),
+    created_at: ts,
+    expires_at: ts,
+    html_url: z.string(),
+  }),
+)
+
+export const OAuthApp = named(
+  'OAuthApp',
+  obj({
+    object: z.literal('oauth_app'),
+    id: z.string(),
+    client_id: z
+      .string()
+      .describe('Send it as `client_id`; it is not a secret'),
+    owner: z.string(),
+    name: z.string(),
+    description: z.string(),
+    homepage: z.string().nullable(),
+    redirect_uris: z.array(z.string()),
+    authorize_url: z.string().describe('Where to send people to approve it'),
+    created_at: ts,
+    updated_at: ts,
+  }),
+)
+
+export const DispatchInput = named(
+  'DispatchInput',
+  obj({
+    name: z.string(),
+    description: z.string(),
+    type: z.enum(['string', 'boolean', 'number', 'choice', 'environment']),
+    required: z.boolean(),
+    default: z.string().nullable(),
+    options: z.array(z.string()).describe('For a choice or an environment'),
+  }),
+)
+
+export const Workflow = named(
+  'Workflow',
+  obj({
+    object: z.literal('workflow'),
+    name: z.string(),
+    file: z.string(),
+    dispatch: obj({ inputs: z.array(DispatchInput) })
+      .nullable()
+      .describe(
+        'Present when it can be started by hand (`on: workflow_dispatch`), with its inputs',
+      ),
+  }),
+)
+
+export const EnvironmentProtection = named(
+  'EnvironmentProtection',
+  obj({
+    object: z.literal('environment'),
+    name: z.enum(['development', 'preview', 'production']),
+    reviewers: z
+      .array(z.string())
+      .describe('Who can approve a job for it; empty lets jobs run at once'),
+    branches: z
+      .array(z.string())
+      .describe('Branch patterns a job may run from; empty allows any'),
+    values: z
+      .boolean()
+      .describe(
+        'Whether a job gets its values: production only once it has reviewers',
+      ),
+  }),
+)
+
+export const Artifact = named(
+  'Artifact',
+  obj({
+    object: z.literal('artifact'),
+    name: z.string(),
+    job: z.number().int().describe('The job that kept it, counted from 1'),
+    filename: z.string(),
+    content_type: z.string(),
+    size: z.number().int(),
+    created_at: ts,
+    expires_at: ts.describe('When it is deleted'),
+    expired: z.boolean(),
+    download_url: z.string(),
+  }),
+)
 
 export const PipelineRun = named(
   'PipelineRun',
@@ -802,6 +1280,21 @@ export const PipelineRun = named(
           wait: PipelineWait.nullable().describe(
             'What its waiting step waits for',
           ),
+          environment: obj({
+            name: z.enum(['development', 'preview', 'production']),
+            approval: obj({
+              state: z.enum(['pending', 'approved', 'rejected']),
+              by: z.string().nullable(),
+              at: ts.nullable(),
+              comment: z.string().nullable(),
+            })
+              .nullable()
+              .describe(
+                'Null when the environment has no reviewers; `pending` holds the job until one answers',
+              ),
+          })
+            .nullable()
+            .describe("The job's `environment:`, when it has one"),
           steps: z.array(
             obj({
               name: z.string(),
@@ -821,6 +1314,13 @@ export const PipelineRun = named(
       .describe(
         "A trigger started it and its jobs' `runs-on` is still being read from the workflow file at `sha`; no runner takes it until then",
       ),
+    inputs: z
+      .record(z.string(), z.string())
+      .nullable()
+      .describe('The `workflow_dispatch` inputs it was started with by hand'),
+    artifacts: z
+      .array(Artifact)
+      .describe('Files its jobs kept; each is deleted when it expires'),
     annotations: z
       .array(
         obj({
@@ -962,7 +1462,7 @@ export const TriggerSet = named(
         obj({
           trigger: z.string(),
           event_sequence: z.number().int(),
-          state: z.enum(['started', 'failed', 'capped']),
+          state: z.enum(['started', 'failed', 'capped', 'waiting']),
           run: z.number().int().nullable(),
           error: z.string().nullable(),
           at: ts,
@@ -1029,6 +1529,19 @@ export const Landing = named(
       .array(z.record(z.string(), z.unknown()))
       .describe(
         '`{wait_checks: [...]}`, `{run_pipeline: name}` or `{webhook: url}`, in order',
+      ),
+    trust: obj({
+      tests: z.boolean().optional(),
+      lint: z.boolean().optional(),
+      typecheck: z.boolean().optional(),
+      coverage: z.number().optional(),
+      proof: z.union([z.boolean(), z.array(z.enum(PROOF_TOOLS))]).optional(),
+      vulnerabilities: z.enum(['high', 'any']).optional(),
+      signed: z.boolean().optional(),
+    })
+      .optional()
+      .describe(
+        '`trust.require` in the policy file: what a change must show on the tree that lands. Absent when it asks for nothing',
       ),
   }),
 )
@@ -1737,6 +2250,7 @@ export const InboxItem = named(
     kind: z
       .enum([
         'mirror_stopped',
+        'secret_found',
         'main_failing',
         'change_blocked',
         'checks_failing',
@@ -1790,6 +2304,243 @@ export const Inbox = named(
       mention: z.number().int(),
       total: z.number().int(),
     }).describe('Everything in the queue, before `limit`'),
+  }),
+)
+
+export const workSections = ['needs', 'everything', 'notifications'] as const
+export const workTypes = [
+  'change',
+  'issue',
+  'run',
+  'mirror',
+  'notification',
+  'secret',
+] as const
+
+export const WorkItem = named(
+  'WorkItem',
+  obj({
+    object: z.literal('work_item'),
+    id: z
+      .string()
+      .describe(
+        'Stable while the item stands. A need keeps its inbox id, a change or issue its `chg_` or `iss_` id, a notification its `ntf_` id',
+      ),
+    section: z
+      .enum(workSections)
+      .describe(
+        '`needs`: waits on you. `everything`: open work that involves you. `notifications`: what happened',
+      ),
+    type: z.enum(workTypes).describe('What the item is about'),
+    kind: z
+      .string()
+      .describe(
+        'For a need, the inbox `kind`; for a notification, its `kind`; otherwise `change` or `issue`',
+      ),
+    title: z.string(),
+    repo: z.string().nullable().describe('`owner/name`, when there is one'),
+    number: z
+      .number()
+      .int()
+      .nullable()
+      .describe('The change, issue or run number'),
+    state: z
+      .string()
+      .describe(
+        'A change or issue state; `open` for a need; `unread` or `read` for a notification',
+      ),
+    severity: z
+      .enum([
+        'stopped',
+        'failing',
+        'blocked',
+        'review',
+        'handoff',
+        'assigned',
+        'mention',
+      ])
+      .nullable()
+      .describe('For a need: how costly it is to leave'),
+    action: z
+      .enum(['open', 'review', 'fix', 'retry', 'resume', 'answer'])
+      .nullable()
+      .describe('For a need: what to do about it'),
+    author: z.string().nullable().describe('Who opened it, when known'),
+    labels: z.array(z.string()),
+    note: z.string().nullable(),
+    unread: z
+      .boolean()
+      .describe('A need is always unread; a notification until it is read'),
+    path: z.string().describe('Where it is in the web app'),
+    updated_at: ts,
+  }),
+)
+
+export const Watch = named(
+  'Watch',
+  obj({
+    object: z.literal('watch'),
+    subject: z
+      .string()
+      .nullable()
+      .describe('`issue:N` or `change:N`, or null for the repository'),
+    level: z
+      .enum(['all', 'participating', 'none'])
+      .nullable()
+      .describe('What you set here; null when you set nothing'),
+    repository_level: z
+      .enum(['all', 'participating', 'none'])
+      .nullable()
+      .describe('What you set for the whole repository, if anything'),
+    effective: z
+      .enum(['all', 'participating', 'none'])
+      .describe(
+        'What reaches you: this level, else the repository’s, else participating',
+      ),
+  }),
+)
+
+export const Codeowners = named(
+  'Codeowners',
+  obj({
+    object: z.literal('codeowners'),
+    path: z
+      .string()
+      .nullable()
+      .describe(
+        'Where the file was found: `.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`. Null when there is none',
+      ),
+    sha: z
+      .string()
+      .nullable()
+      .describe('The default branch commit it was read at'),
+    rules: z.array(
+      obj({
+        line: z.number().int(),
+        pattern: z.string(),
+        owners: z
+          .array(z.string())
+          .describe('`@handle` or `@org/team`. Empty: the path has no owner'),
+      }),
+    ),
+    errors: z.array(obj({ line: z.number().int(), message: z.string() })),
+  }),
+)
+
+export const Reactions = named(
+  'Reactions',
+  obj({
+    object: z.literal('reactions'),
+    subject: z.string(),
+    counts: z
+      .array(
+        obj({
+          reaction: z.enum(REACTIONS),
+          count: z.number().int(),
+          mine: z.boolean().describe('Whether you reacted this way'),
+        }),
+      )
+      .describe('Reactions given, in the fixed order; none listed at zero'),
+  }),
+)
+
+export const Block = named(
+  'Block',
+  obj({
+    object: z.literal('block'),
+    account: z.string().describe('Who blocks: a person or an organization'),
+    handle: z.string().describe('Who is blocked'),
+    by: z.string(),
+    created_at: ts,
+  }),
+)
+
+export const Report = named(
+  'Report',
+  obj({
+    object: z.literal('report'),
+    id: id('rpt'),
+    repo: z.string(),
+    subject: z.string().describe('`issue:N`, `change:N`, or a comment on one'),
+    reason: z.enum(REPORT_REASONS),
+    note: z.string(),
+    by: z.string(),
+    state: z.enum(['open', 'resolved', 'dismissed']),
+    resolved_by: z.string().nullable(),
+    created_at: ts,
+  }),
+)
+
+export const ForkSync = named(
+  'ForkSync',
+  obj({
+    object: z.literal('fork_sync'),
+    branch: z.string(),
+    parent: z.string().describe('The `owner/name` it was synced from'),
+    before: z
+      .string()
+      .nullable()
+      .describe("Where the fork's branch was; null when it had none"),
+    after: z.string().nullable(),
+    outcome: z.enum(['updated', 'unchanged']),
+  }),
+)
+
+export const SshKey = named(
+  'SshKey',
+  obj({
+    object: z.literal('ssh_key'),
+    id: id('ssh'),
+    title: z.string().describe('What you called it, such as the machine'),
+    key: z.string().describe('The public key: type and base64, no comment'),
+    type: z.enum(sshKeyTypes),
+    fingerprint: z
+      .string()
+      .describe('`SHA256:…`, as `ssh-keygen -lf` prints it'),
+    created_at: ts,
+  }),
+)
+
+export const PublicSshKey = named(
+  'PublicSshKey',
+  obj({
+    object: z.literal('public_key'),
+    id: id('ssh'),
+    key: z.string(),
+    type: z.enum(sshKeyTypes),
+    fingerprint: z.string(),
+  }),
+)
+
+export const SecurityEvent = named(
+  'SecurityEvent',
+  obj({
+    object: z.literal('security_event'),
+    id: id('sec'),
+    action: z.enum(securityActions),
+    at: ts,
+    ip: z
+      .string()
+      .nullable()
+      .describe('Where it came from, when the request said'),
+    user_agent: z.string().nullable().describe('The browser or tool, if sent'),
+    detail: z
+      .string()
+      .nullable()
+      .describe('More about it: a key fingerprint, a session’s device'),
+  }),
+)
+
+export const WorkCounts = named(
+  'WorkCounts',
+  obj({
+    object: z.literal('work_counts'),
+    needs: z.number().int().describe('Items that wait on you'),
+    everything: z
+      .number()
+      .int()
+      .describe('Open changes and issues that involve you'),
+    unread: z.number().int().describe('Unread notifications'),
   }),
 )
 
@@ -1968,6 +2719,67 @@ export const Profile = named(
       }),
     ),
     activity_hidden: z.boolean(),
+  }),
+)
+
+export const ProfileDocument = named(
+  'ProfileDocument',
+  obj({
+    object: z.literal('profile_document'),
+    handle: z.string(),
+    version: z
+      .number()
+      .int()
+      .describe('0 until the account first writes its profile.md'),
+    source: z
+      .string()
+      .describe(
+        'The file. Until it is first written, one made from the name and bio',
+      ),
+    name: z.string().describe('From the file, else the account name'),
+    bio: z.string(),
+    status: z.string().nullable(),
+    links: z.array(obj({ label: z.string(), url: z.string() })),
+    pinned: z
+      .array(z.string())
+      .describe('`owner/name`, in order; only those you can see'),
+    show_achievements: z.boolean(),
+    markdown: z.string().describe('The body, after the frontmatter'),
+    updated_at: ts.nullable(),
+    updated_by: z.string().nullable(),
+  }),
+)
+
+export const Achievements = named(
+  'Achievements',
+  obj({
+    object: z.literal('achievements'),
+    handle: z.string(),
+    hidden: z
+      .boolean()
+      .describe(
+        'They hide them (show_achievements: false in profile.md). Others then get an empty list',
+      ),
+    data: z.array(
+      obj({
+        object: z.literal('achievement'),
+        id: z.enum(BADGE_IDS),
+        title: z.string(),
+        how: z.string().describe('What earned it'),
+        earned_at: ts,
+      }),
+    ),
+  }),
+)
+
+export const ProfileVersion = named(
+  'ProfileVersion',
+  obj({
+    object: z.literal('profile_version'),
+    version: z.number().int(),
+    source: z.string(),
+    by: z.string(),
+    created_at: ts,
   }),
 )
 
@@ -2184,6 +2996,48 @@ export const Team = named(
 
 const Person = obj({ name: z.string(), email: z.string() })
 
+export const GitRef = named(
+  'GitRef',
+  obj({
+    object: z.literal('ref'),
+    kind: z.enum(['branch', 'tag']),
+    name: z.string().describe('Short name: `main`, `v1.2.0`'),
+    sha: z.string().describe('The commit it points at'),
+    is_default: z
+      .boolean()
+      .describe('The default branch of the repository; false for a tag'),
+  }),
+)
+
+export const RepoPermission = named(
+  'RepoPermission',
+  obj({
+    object: z.literal('repo_permission'),
+    read: z.boolean(),
+    write: z
+      .boolean()
+      .describe('Push, commit files, and work on changes and issues'),
+    admin: z.boolean().describe('Change the repository settings'),
+  }),
+)
+
+export const FileCommit = named(
+  'FileCommit',
+  obj({
+    object: z.literal('file_commit'),
+    path: z.string(),
+    branch: z.string().describe('The branch the commit went on'),
+    sha: z
+      .string()
+      .nullable()
+      .describe('The new commit; null on a dry run, which writes nothing'),
+    parent: z.string().describe('The commit it was made on top of'),
+    change: Change.nullable().describe(
+      'The change opened with `open_change`, or null',
+    ),
+  }),
+)
+
 export const GitCommit = named(
   'GitCommit',
   obj({
@@ -2207,6 +3061,30 @@ export const GitCommit = named(
       .enum(['pass', 'fail'])
       .nullable()
       .describe('Whether the checks on it passed, when any ran'),
+    verification: obj({
+      state: z.enum(['verified', 'unverified', 'unsigned']),
+      reason: z
+        .enum([
+          'gpg_not_checked',
+          'malformed',
+          'bad_signature',
+          'unknown_key',
+          'unsupported_key',
+        ])
+        .nullable(),
+      signer: z
+        .string()
+        .nullable()
+        .describe('The account whose SSH key signed it'),
+      fingerprint: z
+        .string()
+        .nullable()
+        .describe("The signing key's SHA256 fingerprint"),
+    })
+      .optional()
+      .describe(
+        'On one commit read by itself: its SSH signature checked against the keys accounts here added. Not in lists',
+      ),
   }),
 )
 
@@ -2580,6 +3458,172 @@ export const SearchResult = named(
       .describe('3 title has every word, 2 some, 1 body only'),
     url: z.string(),
     updated_at: ts,
+  }),
+)
+
+export const SecretAlert = named(
+  'SecretAlert',
+  obj({
+    object: z.literal('secret_alert'),
+    id: id('sal'),
+    repo: z.string(),
+    rule: z
+      .string()
+      .describe('Which kind of credential, such as aws_access_key'),
+    rule_name: z.string(),
+    path: z.string(),
+    line: z.number().int(),
+    fingerprint: z
+      .string()
+      .describe(
+        'sha256 of the value: the same secret anywhere has the same one. The value is never kept',
+      ),
+    hint: z.string().describe('Its first four characters, to recognise it'),
+    sha: z.string().describe('The commit it was found in'),
+    ref: z.string(),
+    pushed_by: z.string(),
+    state: z
+      .enum(['open', 'resolved', 'blocked'])
+      .describe('`blocked`: push protection stopped it, so it never got in'),
+    bypass: obj({ by: z.string(), reason: z.string() })
+      .nullable()
+      .describe('Who let it through, and why'),
+    resolution: z
+      .enum(['removed', 'revoked', 'false_positive', 'used_in_tests'])
+      .nullable(),
+    resolved_by: z.string().nullable(),
+    note: z.string().nullable(),
+    created_at: ts,
+    updated_at: ts,
+  }),
+)
+
+export const SecretBypass = named(
+  'SecretBypass',
+  obj({
+    object: z.literal('secret_bypass'),
+    id: id('sby'),
+    repo: z.string(),
+    fingerprint: z.string(),
+    by: z.string(),
+    reason: z.string(),
+    created_at: ts,
+    expires_at: ts,
+  }),
+)
+
+const Advisory = obj({
+  id: z.string().describe('The OSV id, such as GHSA-… or RUSTSEC-…'),
+  aliases: z.array(z.string()).describe('Other ids for it, such as a CVE'),
+  summary: z.string(),
+  severity: z.enum(['critical', 'high', 'medium', 'low', 'unknown']),
+  fixed: z
+    .string()
+    .nullable()
+    .describe('The first version that fixes it, when OSV knows'),
+  url: z.string(),
+})
+
+export const DependencyReport = named(
+  'DependencyReport',
+  obj({
+    object: z.literal('dependency_report'),
+    repo: z.string(),
+    branch: z.string().nullable(),
+    sha: z.string().nullable().describe('The commit whose lockfiles were read'),
+    scanned_at: ts.nullable(),
+    lockfiles: z.array(z.string()),
+    dependencies: z.number().int().describe('Distinct packages and versions'),
+    osv: z
+      .enum(['ok', 'unavailable'])
+      .describe('`unavailable`: nothing is known, which is not nothing found'),
+    lookups: z
+      .boolean()
+      .describe(
+        'False when the repository turned dependency lookups off: nothing was sent, and `osv` is `unavailable`',
+      ),
+    not_looked_up: z
+      .number()
+      .int()
+      .describe(
+        'Packages from another registry, git or a path: their names are never sent, so they are not looked up',
+      ),
+    vulnerable: z.array(
+      obj({
+        ecosystem: z.string(),
+        name: z.string(),
+        version: z.string(),
+        file: z.string(),
+        transitive: z
+          .boolean()
+          .nullable()
+          .describe('A dependency of a dependency, when the lockfile says'),
+        severity: z.enum(['critical', 'high', 'medium', 'low', 'unknown']),
+        advisories: z.array(Advisory),
+      }),
+    ),
+  }),
+)
+
+export const DependencyUpdate = named(
+  'DependencyUpdate',
+  obj({
+    object: z.literal('dependency_update'),
+    ecosystem: z.string(),
+    name: z.string(),
+    run: z
+      .number()
+      .int()
+      .nullable()
+      .describe(
+        'The pipeline run that carries it, or null when already queued',
+      ),
+    agent: z
+      .boolean()
+      .describe('Whether a runner labelled t3 exists to take it'),
+  }),
+)
+
+export const CodeMatch = named(
+  'CodeMatch',
+  obj({
+    object: z.literal('code_match'),
+    repo: z.string().describe('owner/name'),
+    path: z.string(),
+    language: z.string().nullable(),
+    size: z.number().int().describe('Bytes'),
+    branch: z.string(),
+    sha: z.string().nullable().describe('The commit the file was read at'),
+    matches: z
+      .array(obj({ line: z.number().int(), text: z.string() }))
+      .describe('Up to three lines that match, each cut to 200 characters'),
+    url: z.string().describe('The file in the browser, at that commit'),
+  }),
+)
+
+export const CodeResults = named(
+  'CodeResults',
+  obj({
+    object: z.literal('list'),
+    data: z.array(CodeMatch),
+    has_more: z.boolean(),
+    next_cursor: z.null(),
+    partial: z
+      .boolean()
+      .describe('A branch read directly had more files than were read'),
+  }),
+)
+
+export const CodeIndex = named(
+  'CodeIndex',
+  obj({
+    object: z.literal('code_index'),
+    repo: z.string(),
+    branch: z.string(),
+    sha: z.string().nullable().describe('The commit search reads'),
+    files: z.number().int(),
+    updated_at: ts.nullable(),
+    pending: z.boolean().describe('A pass is due or running'),
   }),
 )
 

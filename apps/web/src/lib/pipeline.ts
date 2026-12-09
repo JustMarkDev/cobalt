@@ -42,6 +42,10 @@ export function toRunDetail(
       time: duration(j.duration_ms),
       runsOn: j.runs_on,
       waitingFor: j.waiting_for_labels,
+      approval:
+        j.environment?.approval?.state === 'pending'
+          ? j.environment.name
+          : null,
       steps: j.steps.map((s) => ({
         name: s.name,
         status: s.status,

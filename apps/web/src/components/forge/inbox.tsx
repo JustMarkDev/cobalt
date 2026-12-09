@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import {
   ArrowClockwiseIcon,
   ChatCircleIcon,
@@ -7,6 +7,7 @@ import {
   GitMergeIcon,
   HandIcon,
   HardDrivesIcon,
+  KeyIcon,
   LinkIcon,
   PauseCircleIcon,
   ProhibitIcon,
@@ -14,95 +15,14 @@ import {
   WarningCircleIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
-import { cn } from 'cn'
-import { EmptyState } from './bits'
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { BadgeTone } from '~/components/ui/badge'
 import type { InboxItem, Notification } from '@cobaltforge/sdk'
 import { BrandLogo } from '~/components/brand'
-import { Stagger } from '~/components/motion'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
-import { op, useOp, useWrite } from '~/lib/forge'
+import { op, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
-
-export const boxes = ['all', 'unread'] as const
-export type Box = (typeof boxes)[number]
-
-type Entry =
-  | { type: 'need'; id: string; at: string; item: InboxItem }
-  | {
-      type: 'note'
-      id: string
-      at: string
-      item: Notification
-      /** Every notification this row stands for: the same thing said again. */
-      ids: Array<string>
-      unread: Array<string>
-    }
-
-export type Inbox = {
-  entries: Array<Entry>
-  more: number
-  counts: Record<Box, number>
-}
-
-const isUnread = (e: Entry) => e.type === 'need' || e.unread.length > 0
-
-const pathOf = (url: string) => {
-  const u = new URL(url, 'http://x')
-  return `${u.pathname}${u.search}`
-}
-
-/** Newest first, one row per thing: repeats of the same title and place fold. */
-function groupNotes(notes: Array<Notification>): Array<Entry> {
-  const rows = new Map<string, Extract<Entry, { type: 'note' }>>()
-  const sorted = [...notes].sort(
-    (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at),
-  )
-  for (const n of sorted) {
-    const key = `${n.kind}\u0000${n.repo}\u0000${n.title}\u0000${n.html_url}`
-    const row = rows.get(key)
-    if (row) {
-      row.ids.push(n.id)
-      if (n.unread) row.unread.push(n.id)
-    } else
-      rows.set(key, {
-        type: 'note',
-        id: n.id,
-        at: n.created_at,
-        item: n,
-        ids: [n.id],
-        unread: n.unread ? [n.id] : [],
-      })
-  }
-  return [...rows.values()]
-}
-
-/**
- * What waits on you, in the order the server ranks it, then what happened,
- * newest first. A notification about something that waits on you is dropped:
- * the waiting item already says it.
- */
-export function useInbox(): Inbox {
-  const needs = useOp('inbox.list', { limit: 50 })
-  const notes = useOp('notifications.list', { limit: 100 }).data
-  const paths = new Set(needs.items.map((n) => n.path))
-  const entries: Array<Entry> = [
-    ...needs.items.map((item): Entry => ({
-      type: 'need',
-      id: item.id,
-      at: item.created_at,
-      item,
-    })),
-    ...groupNotes(notes.filter((n) => !paths.has(pathOf(n.html_url)))),
-  ]
-  return {
-    entries,
-    more: needs.counts.total - needs.items.length,
-    counts: { all: entries.length, unread: entries.filter(isUnread).length },
-  }
-}
 
 const severities: Record<
   InboxItem['severity'],
@@ -119,6 +39,7 @@ const severities: Record<
 
 const needIcons: Record<InboxItem['kind'], PhosphorIcon> = {
   mirror_stopped: LinkIcon,
+  secret_found: KeyIcon,
   main_failing: XCircleIcon,
   change_blocked: ProhibitIcon,
   checks_failing: XCircleIcon,
@@ -138,7 +59,7 @@ const actions: Record<InboxItem['action'], string> = {
   answer: 'Answer',
 }
 
-const noteIcons: Record<Notification['kind'], PhosphorIcon> = {
+export const noteIcons: Record<Notification['kind'], PhosphorIcon> = {
   handoff: HandIcon,
   review: GitMergeIcon,
   mention: ChatCircleIcon,
@@ -148,18 +69,26 @@ const noteIcons: Record<Notification['kind'], PhosphorIcon> = {
   import: LinkIcon,
 }
 
-const kinds: Record<Notification['kind'], { label: string; tone: BadgeTone }> =
-  {
-    handoff: { label: 'Waiting', tone: 'info' },
-    review: { label: 'Review', tone: 'merged' },
-    ci: { label: 'Failed', tone: 'danger' },
-    issue: { label: 'Assigned', tone: 'info' },
-    mention: { label: 'Mention', tone: 'muted' },
-    release: { label: 'Release', tone: 'muted' },
-    import: { label: 'Import', tone: 'muted' },
-  }
+export const noteKinds: Record<
+  Notification['kind'],
+  { label: string; tone: BadgeTone }
+> = {
+  handoff: { label: 'Waiting', tone: 'info' },
+  review: { label: 'Review', tone: 'merged' },
+  ci: { label: 'Failed', tone: 'danger' },
+  issue: { label: 'Assigned', tone: 'info' },
+  mention: { label: 'Mention', tone: 'muted' },
+  release: { label: 'Release', tone: 'muted' },
+  import: { label: 'Import', tone: 'muted' },
+}
 
-function Glyph({ icon: I, unread }: { icon: PhosphorIcon; unread?: boolean }) {
+export function Glyph({
+  icon: I,
+  unread,
+}: {
+  icon: PhosphorIcon
+  unread?: boolean
+}) {
   return (
     <span className="relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
       <I className="size-4 text-muted-foreground" />
@@ -368,12 +297,15 @@ function HandOffState({
   )
 }
 
-function NeedRow({ x }: { x: InboxItem }) {
+export function NeedRow({ x }: { x: InboxItem }) {
   const s = severities[x.severity]
   const quick = useQuick(x)
   const hand = useHandOff(x)
   return (
-    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+    <li
+      data-work-row
+      className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 focus-within:bg-muted/40"
+    >
       <Glyph icon={needIcons[x.kind]} />
       <span className="min-w-0 flex-1 basis-48">
         <span className="flex flex-wrap items-center gap-2">
@@ -409,105 +341,12 @@ function NeedRow({ x }: { x: InboxItem }) {
         <Button
           size="sm"
           variant="outline"
-          render={<Link to={x.path} />}
+          render={<Link to={x.path} data-work-primary />}
           nativeButton={false}
         >
           {actions[x.action]}
         </Button>
       </span>
     </li>
-  )
-}
-
-function NoteRow({ e }: { e: Extract<Entry, { type: 'note' }> }) {
-  const write = useWrite()
-  const navigate = useNavigate()
-  const n = e.item
-  const unread = e.unread.length > 0
-  const markRead = () =>
-    Promise.all(
-      e.unread.map((id) => write('notifications.read', { notification: id })),
-    )
-  const open = () => {
-    if (unread) void markRead()
-    void navigate({ href: pathOf(n.html_url) })
-  }
-  return (
-    <li className="group/note relative flex items-start gap-3 px-4 py-3 hover:bg-muted/40">
-      <Glyph icon={noteIcons[n.kind]} unread={unread} />
-      <button
-        type="button"
-        onClick={open}
-        className="min-w-0 flex-1 text-left focus-ring-inset after:absolute after:inset-0"
-      >
-        <span className={cn('block text-sm', unread && 'font-medium')}>
-          {n.title}
-          {e.ids.length > 1 && (
-            <span className="ml-1.5 rounded-full bg-muted px-1.5 font-mono text-xs font-normal text-muted-foreground tabular-nums">
-              ×{e.ids.length}
-            </span>
-          )}
-        </span>
-        <span className="mt-0.5 block text-xs text-muted-foreground">
-          {n.repo ? `${n.repo}, ` : ''}
-          {timeAgo(n.created_at)}
-        </span>
-      </button>
-      <span className="relative flex shrink-0 items-center gap-1 self-center">
-        {unread && (
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Mark as read"
-            title="Mark as read"
-            className="md:opacity-0 md:group-focus-within/note:opacity-100 md:group-hover/note:opacity-100"
-            onClick={() => void markRead()}
-          >
-            <CheckIcon />
-          </Button>
-        )}
-        <Badge tone={kinds[n.kind].tone} className="max-sm:hidden">
-          {kinds[n.kind].label}
-        </Badge>
-      </span>
-    </li>
-  )
-}
-
-export function InboxList({ inbox, box }: { inbox: Inbox; box: Box }) {
-  const shown =
-    box === 'unread' ? inbox.entries.filter(isUnread) : inbox.entries
-  if (shown.length === 0)
-    return box === 'unread' ? (
-      <EmptyState title="You are all caught up">
-        Nothing unread, and nothing waits on you.
-      </EmptyState>
-    ) : (
-      <EmptyState title="Your inbox is empty">
-        Reviews, failing builds, steps waiting on you, mentions and releases
-        show up here.
-      </EmptyState>
-    )
-  return (
-    <>
-      <Stagger
-        as="ul"
-        className="surface divide-y overflow-hidden rounded-2xl border bg-card"
-      >
-        {shown.map((e) =>
-          e.type === 'need' ? (
-            <NeedRow key={e.id} x={e.item} />
-          ) : (
-            <NoteRow key={e.id} e={e} />
-          ),
-        )}
-      </Stagger>
-      {inbox.more > 0 && (
-        <p className="mt-3 text-center text-xs text-muted-foreground">
-          And {inbox.more} more that wait on you. Deal with the ones above
-          first.
-        </p>
-      )}
-    </>
   )
 }

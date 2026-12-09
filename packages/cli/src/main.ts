@@ -16,6 +16,7 @@ import { mirror } from './commands/mirror'
 import { pipeline } from './commands/pipeline'
 import { runner } from './commands/runner'
 import { policy } from './commands/policy'
+import { profile } from './commands/profile'
 import { repo } from './commands/repo'
 import { commandsList, skill } from './commands/skill'
 import { upgrade } from './commands/upgrade'
@@ -39,6 +40,7 @@ const commands: Record<string, Command> = {
   context,
   config,
   account,
+  profile,
   auth,
   upgrade,
   skill,

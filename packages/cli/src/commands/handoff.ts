@@ -35,7 +35,7 @@ export const handoff: Command = async ({ rest: [subject], flags }, ctx) => {
     )?.default_branch ??
     'main'
   const threadTitle =
-    `${repo.slug} ${subject.startsWith('run:') ? subject : `#${subject.replace(/^#/, '')}`}: ${title}`.slice(
+    `${repo.slug} ${subject.startsWith('run:') || subject.startsWith('conflicts:') ? subject : `#${subject.replace(/^#/, '')}`}: ${title}`.slice(
       0,
       120,
     )
@@ -173,10 +173,73 @@ export async function handoffPrompt(
   subject: string,
 ): Promise<{ prompt: string; type: string; title: string }> {
   const run = /^run:(\d+)$/.exec(subject)
+  const dep = /^dep:([^:]+):(\S+)$/.exec(subject)
+  const conflicts = /^conflicts:(\d+)$/.exec(subject)
   let prompt: string
   let type: string
   let title = ''
-  if (run) {
+  if (conflicts) {
+    const n = conflicts[1]
+    const c = (await api.get(`${repo.path}/changes/${n}`)).json as {
+      title: string
+      branch: string
+      base: string
+      description?: string
+    }
+    const found = (await api.get(`${repo.path}/changes/${n}/conflicts`))
+      .json as ConflictsRead
+    type = 'conflicts'
+    title = `Resolve the conflicts of #${n}`
+    prompt = conflictsPrompt(repo.slug, Number(n), c, found)
+  } else if (dep) {
+    const [, ecosystem, name] = dep
+    const report = (
+      await api.get(`${repo.path}/dependencies`).catch(() => null)
+    )?.json as
+      | {
+          vulnerable: Array<{
+            ecosystem: string
+            name: string
+            version: string
+            file: string
+            advisories: Array<{
+              id: string
+              summary: string
+              fixed: string | null
+            }>
+          }>
+        }
+      | undefined
+    const found = report?.vulnerable.filter(
+      (v) => v.ecosystem === ecosystem && v.name === name,
+    )
+    const fixed = found
+      ?.flatMap((v) => v.advisories.map((a) => a.fixed))
+      .filter((x): x is string => !!x)
+    type = 'dependency'
+    title = `Update ${name}`
+    prompt = [
+      `In ${repo.slug}, update the ${ecosystem} dependency ${name}${fixed?.length ? ` to ${fixed.at(-1)} or later` : ' to a version with no known advisory'}.`,
+      found?.length
+        ? `It is in ${[...new Set(found.map((v) => `${v.file} (${v.version})`))].join(', ')}, with these advisories:\n${found
+            .flatMap((v) => v.advisories)
+            .map(
+              (a) =>
+                `- ${a.id}: ${a.summary}${a.fixed ? ` (fixed in ${a.fixed})` : ''}`,
+            )
+            .join('\n')}`
+        : '',
+      'Use the package manager so the lockfile and the manifest agree; if it is a dependency of a dependency, update the one that pulls it in, or pin it with the manager\'s override. Run the tests, then open a draft change titled "Update ' +
+        name +
+        '" with cb change create.',
+      `If you have not used cb, run "cb skill" first. Set CB_MODEL to the model you are, so the receipt says so.`,
+      process.env.CB_API
+        ? `Use this cobalt server: CB_API=${process.env.CB_API}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  } else if (run) {
     const p = (
       await api.get(`${repo.path}/pipelines/${run[1]}`).catch(() => null)
     )?.json as
@@ -275,4 +338,55 @@ export async function handoffPrompt(
       .join('\n')
   }
   return { prompt, type, title }
+}
+
+export type ConflictsRead = {
+  head_sha: string
+  base: string
+  mergeable: boolean
+  resolvable: boolean
+  merged_cleanly: number
+  files: Array<{
+    path: string
+    kind: 'content' | 'delete' | 'binary'
+    base: string | null
+    change: string | null
+    merged: string | null
+  }>
+}
+
+/** What an agent needs to resolve a change's conflicts by itself. */
+export function conflictsPrompt(
+  slug: string,
+  n: number,
+  c: { title: string; branch: string; base: string; description?: string },
+  found: ConflictsRead,
+) {
+  const kinds = found.files.map((f) =>
+    f.kind === 'content'
+      ? `- ${f.path}: both sides changed the same lines`
+      : f.kind === 'delete'
+        ? `- ${f.path}: ${f.change === null ? 'the change deletes it' : `${c.base} deleted it`} and the other side edited it`
+        : `- ${f.path}: a binary file changed on both sides`,
+  )
+  return [
+    `In ${slug}, change #${n} "${c.title}" (branch ${c.branch}) does not merge into ${c.base}. ${found.files.length} file${found.files.length === 1 ? '' : 's'} conflict${found.files.length === 1 ? 's' : ''}:`,
+    kinds.join('\n'),
+    (c.description ?? '').trim()
+      ? `\nWhat the change is for:\n${(c.description ?? '').trim().slice(0, 3000)}\n`
+      : '',
+    `Resolve them so both sides keep working:`,
+    `1. Run "cb change conflicts ${n} --write" here. It writes each conflicting file into this clone, merged with git's markers (<<<<<<< ${c.base} … ======= … >>>>>>> ${c.branch}), and remembers the head it read.`,
+    `2. Edit each one: keep what ${c.base} added and what the change meant, remove every marker. Delete a file only if it should go. Read the rest of the repository for context, and run its build and tests.`,
+    `3. Run "cb change resolve ${n}". It sends those files; cobalt makes one commit on top of ${c.base} and it becomes the change's next patch set. If it says the change moved, start again from step 1.`,
+    found.files.some((f) => f.kind === 'binary')
+      ? 'A binary file cannot be merged this way: say so, and stop.'
+      : '',
+    `If you have not used cb, run "cb skill" first. Set CB_MODEL to the model you are, so the receipt says so.`,
+    process.env.CB_API
+      ? `Use this cobalt server: CB_API=${process.env.CB_API}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
 }

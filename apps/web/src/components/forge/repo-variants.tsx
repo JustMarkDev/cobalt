@@ -1,12 +1,14 @@
 import { Popover } from '@base-ui/react/popover'
+import { Link } from '@tanstack/react-router'
 import {
   CaretDownIcon,
-  GitBranchIcon,
   MagnifyingGlassIcon,
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 import { CodeBrowser } from './repo-code-browser'
-import { HistoryView } from './repo-history'
+import { CompareView, HistoryView } from './repo-history'
+import { RefsButton } from './refs-sheet'
+import { FileEditor } from './file-editor'
 import { DownloadButton } from './download-button'
 import { CopyField } from './repo-shell'
 import { useDownload } from './repo-releases'
@@ -18,19 +20,20 @@ import { useOpMaybe } from '~/lib/forge'
 
 export function CodeActions({
   repo,
+  gitRef,
+  path,
   onFind,
 }: {
   repo: Repo
+  gitRef?: string
+  path?: string
   onFind: () => void
 }) {
   const release = latestStable(repo)
   const download = useDownload(repo)
   return (
     <>
-      <span className="mr-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-        <GitBranchIcon className="size-4" />
-        main
-      </span>
+      <RefsButton repo={repo} gitRef={gitRef} path={path} />
       <Tip label="Go to file">
         <Button size="icon" aria-label="Go to file" onClick={onFind}>
           <MagnifyingGlassIcon />
@@ -53,12 +56,16 @@ export function CodePage({
   repo,
   path,
   view,
+  gitRef,
+  base,
   finding,
   onFinding,
 }: {
   repo: Repo
   path?: string
-  view?: 'history'
+  view?: 'history' | 'compare' | 'edit' | 'new'
+  gitRef?: string
+  base?: string
   finding: boolean
   onFinding: (open: boolean) => void
 }) {
@@ -66,19 +73,59 @@ export function CodePage({
     owner: repo.owner,
     repo: repo.name,
     limit: 1,
+    ...(gitRef ? { ref: gitRef } : {}),
   })
   if (head === undefined)
     return <p className="py-10 text-sm text-muted-foreground">Loading…</p>
+  if (head === null && gitRef) return <NoRef repo={repo} gitRef={gitRef} />
   if (!head?.data.length) return <EmptyRepo repo={repo} />
+  if (view === 'edit' || view === 'new')
+    return (
+      <FileEditor repo={repo} path={path ?? ''} gitRef={gitRef} mode={view} />
+    )
+  if (view === 'compare')
+    return (
+      <CompareView
+        repo={repo}
+        base={base ?? repo.defaultBranch}
+        head={gitRef ?? repo.defaultBranch}
+      />
+    )
   return view === 'history' ? (
-    <HistoryView repo={repo} />
+    <HistoryView repo={repo} gitRef={gitRef} path={path} />
   ) : (
     <CodeBrowser
       repo={repo}
       path={path}
+      gitRef={gitRef}
       finding={finding}
       onFinding={onFinding}
     />
+  )
+}
+
+function NoRef({ repo, gitRef }: { repo: Repo; gitRef: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed p-10 text-center">
+      <h2 className="font-semibold">No branch or tag “{gitRef}”</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        It may have been deleted or renamed, or you may not be allowed to read
+        it.
+      </p>
+      <Button
+        className="mt-4"
+        variant="outline"
+        nativeButton={false}
+        render={
+          <Link
+            to="/$handle/$repo/$tab"
+            params={{ handle: repo.owner, repo: repo.name, tab: 'code' }}
+          />
+        }
+      >
+        Go to {repo.defaultBranch}
+      </Button>
+    </div>
   )
 }
 

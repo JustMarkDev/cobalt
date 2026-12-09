@@ -1,15 +1,14 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import {
-  CheckIcon,
-  CopyIcon,
-  GitForkIcon,
-  StarIcon,
-} from '@phosphor-icons/react'
+import { CheckIcon, CopyIcon, StarIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
 import * as m from 'motion/react-m'
 import { useSignInGate } from './auth'
 import { Avatar } from './bits'
+import { WatchButton } from './watch-button'
+import { ActivitySheet } from './activity-sheet'
+import { TrustSheet } from './trust-sheet'
+import { ForkButton, ForkedFrom } from './forks'
 import type { Repo } from '~/lib/model/data'
 import { PageTransition } from '~/components/motion'
 import { LinkTabs } from '~/components/ui/tabs'
@@ -25,7 +24,6 @@ export type RepoPage =
   | 'pulls'
   | 'pipelines'
   | 'release'
-  | 'insights'
   | 'settings'
 
 export const tabSlug: Record<RepoPage, string> = {
@@ -34,7 +32,6 @@ export const tabSlug: Record<RepoPage, string> = {
   pulls: 'changes',
   pipelines: 'pipelines',
   release: 'releases',
-  insights: 'insights',
   settings: 'settings',
 }
 
@@ -44,7 +41,6 @@ const tabs: Array<[RepoPage, string]> = [
   ['pulls', 'Changes'],
   ['pipelines', 'Pipelines'],
   ['release', 'Releases'],
-  ['insights', 'Insights'],
   ['settings', 'Settings'],
 ]
 
@@ -158,13 +154,11 @@ export function RepoHeader({
             </Badge>
           </h1>
         </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => gate()}>
-            <GitForkIcon /> Fork
-            <span className="text-muted-foreground tabular-nums">
-              {compact(repo.forks)}
-            </span>
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <ActivitySheet repo={repo} />
+          <TrustSheet repo={repo} />
+          <WatchButton owner={repo.owner} repo={repo.name} />
+          <ForkButton repo={repo} />
           <Button
             aria-pressed={starred}
             disabled={star === undefined}
@@ -191,6 +185,7 @@ export function RepoHeader({
           </Button>
         </div>
       </div>
+      <ForkedFrom repo={repo} />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 max-sm:flex-col max-sm:items-stretch">
         <LinkTabs
           className="max-sm:order-2"

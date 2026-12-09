@@ -54,6 +54,9 @@ the person's, and keeps a receipt with this machine, your tool and your model.
 5. \`cb change view\` lists every requirement blocking the change.
 6. Never run \`cb change land\` yourself unless told to. Landing is the
    person's act. If it exits 5, stop and report the requirements.
+7. If \`cb change view\` says it conflicts with its base: \`cb change conflicts
+   --write\` puts the conflicting files here with markers; fix them, then
+   \`cb change resolve\` makes the next patch set on top of the base.
 
 ## Secrets
 

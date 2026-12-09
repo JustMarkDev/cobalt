@@ -1,3 +1,4 @@
+import { forgetForkLinks } from './lib/forks'
 import { v } from 'convex/values'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
@@ -49,6 +50,26 @@ export const TABLES: Record<TableNames, string> = {
   providerAudit: 'wipe: by handle',
   deletedRepos: 'none: names only',
   stars: 'wipe: by handle, and with its repository',
+  watches: 'wipe: by handle, and with its repository',
+  sshKeys: 'wipe: by accountId',
+  savedViews: 'wipe: by accountId',
+  oauthApps: 'wipe: by accountId',
+  repoInvites: 'wipe: by login, and with its repository',
+  baseLandings: 'wipe: with its repository',
+  queueSpecs: 'wipe: with its repository',
+  landers: 'wipe: with its repository',
+  codeFiles: 'wipe: with its repository',
+  codeIndexes: 'wipe: with its repository',
+  secretAlerts: 'wipe: with its repository',
+  dependencyScans: 'wipe: with its repository',
+  secretBypasses: 'wipe: with its repository',
+  reactions: 'wipe: with its repository',
+  reports: 'wipe: with its repository',
+  blocks: 'wipe: by accountId',
+  profileVersions: 'wipe: by accountId',
+  achievementFacts: 'wipe: by handle',
+  achievements: 'wipe: by handle',
+  securityEvents: 'wipe: by accountId',
   teams: 'none: belong to organizations',
   teamMembers: 'wipe: by handle',
   teamRepos: 'wipe: with its repository',
@@ -58,6 +79,7 @@ export const TABLES: Record<TableNames, string> = {
   eventHead: 'none',
   accessRevision: 'none',
   labels: 'wipe: with its repository',
+  milestones: 'wipe: with its repository',
   issues: 'scrub: author and assignees, and with its repository',
   issueComments: 'scrub: author, and with its issue',
   issueEvidence: 'scrub: author, and with its issue',
@@ -371,6 +393,26 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
   await add(
     drop(
       ctx,
+      'achievementFacts',
+      await ctx.db
+        .query('achievementFacts')
+        .withIndex('by_handle_and_kind_and_key', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'achievements',
+      await ctx.db
+        .query('achievements')
+        .withIndex('by_handle_and_badge', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
       'accountPrefs',
       await ctx.db
         .query('accountPrefs')
@@ -405,6 +447,90 @@ async function wipe(ctx: MutationCtx, account: Doc<'accounts'>) {
       await ctx.db
         .query('stars')
         .withIndex('by_handle', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'watches',
+      await ctx.db
+        .query('watches')
+        .withIndex('by_handle_and_repoId_and_subject', (q) => q.eq('handle', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'repoInvites',
+      await ctx.db
+        .query('repoInvites')
+        .withIndex('by_login', (q) => q.eq('login', h))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'oauthApps',
+      await ctx.db
+        .query('oauthApps')
+        .withIndex('by_accountId', (q) => q.eq('accountId', account._id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'savedViews',
+      await ctx.db
+        .query('savedViews')
+        .withIndex('by_accountId', (q) => q.eq('accountId', account._id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'sshKeys',
+      await ctx.db
+        .query('sshKeys')
+        .withIndex('by_accountId', (q) => q.eq('accountId', account._id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'profileVersions',
+      await ctx.db
+        .query('profileVersions')
+        .withIndex('by_accountId_and_version', (q) =>
+          q.eq('accountId', account._id),
+        )
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'blocks',
+      await ctx.db
+        .query('blocks')
+        .withIndex('by_accountId_and_handle', (q) =>
+          q.eq('accountId', account._id),
+        )
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'securityEvents',
+      await ctx.db
+        .query('securityEvents')
+        .withIndex('by_accountId_and_at', (q) => q.eq('accountId', account._id))
         .take(BATCH),
     ),
   )
@@ -630,6 +756,36 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
   await add(
     drop(
       ctx,
+      'queueSpecs',
+      await ctx.db
+        .query('queueSpecs')
+        .withIndex('by_repoId_and_base', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'baseLandings',
+      await ctx.db
+        .query('baseLandings')
+        .withIndex('by_repoId_and_base', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'repoInvites',
+      await ctx.db
+        .query('repoInvites')
+        .withIndex('by_repoId', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
       'repoSizes',
       await ctx.db
         .query('repoSizes')
@@ -710,6 +866,88 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
   await add(
     drop(
       ctx,
+      'reports',
+      await ctx.db
+        .query('reports')
+        .withIndex('by_repoId_and_at', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'reactions',
+      await ctx.db
+        .query('reactions')
+        .withIndex('by_repoId_and_subject_and_reaction_and_handle', (q) =>
+          q.eq('repoId', id),
+        )
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'landers',
+      await ctx.db
+        .query('landers')
+        .withIndex('by_repoId_and_handle', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'codeFiles',
+      await ctx.db
+        .query('codeFiles')
+        .withIndex('by_repoId_and_path', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'secretAlerts',
+      await ctx.db
+        .query('secretAlerts')
+        .withIndex('by_repoId_and_created', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'dependencyScans',
+      await ctx.db
+        .query('dependencyScans')
+        .withIndex('by_repoId', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'secretBypasses',
+      await ctx.db
+        .query('secretBypasses')
+        .withIndex('by_repoId_and_fingerprint', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'codeIndexes',
+      await ctx.db
+        .query('codeIndexes')
+        .withIndex('by_repoId', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
       'repoExtras',
       await ctx.db
         .query('repoExtras')
@@ -760,6 +998,16 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
   await add(
     drop(
       ctx,
+      'milestones',
+      await ctx.db
+        .query('milestones')
+        .withIndex('by_repoId_and_number', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
       'repoIntegrations',
       await ctx.db
         .query('repoIntegrations')
@@ -794,6 +1042,16 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
       await ctx.db
         .query('stars')
         .withIndex('by_repoId_and_handle', (q) => q.eq('repoId', id))
+        .take(BATCH),
+    ),
+  )
+  await add(
+    drop(
+      ctx,
+      'watches',
+      await ctx.db
+        .query('watches')
+        .withIndex('by_repoId_and_subject_and_level', (q) => q.eq('repoId', id))
         .take(BATCH),
     ),
   )
@@ -944,6 +1202,7 @@ async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {
     .take(10))
     await ctx.db.delete('repoAliases', a._id)
   await tally(ctx, 'repo.deleted')
+  await forgetForkLinks(ctx, repo)
   for (const l of await ctx.db
     .query('githubLinks')
     .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
@@ -1241,6 +1500,29 @@ export const exportData = query({
           .withIndex('by_handle_and_host', (q) => q.eq('handle', h))
           .take(50)
       ).map((l) => ({ host: l.host })),
+      sshKeys: (
+        await ctx.db
+          .query('sshKeys')
+          .withIndex('by_accountId', (q) => q.eq('accountId', a._id))
+          .take(100)
+      ).map((k) => ({
+        title: k.title,
+        key: k.key,
+        fingerprint: k.fingerprint,
+      })),
+      securityLog: (
+        await ctx.db
+          .query('securityEvents')
+          .withIndex('by_accountId_and_at', (q) => q.eq('accountId', a._id))
+          .order('desc')
+          .take(take)
+      ).map((e) => ({
+        action: e.action,
+        at: new Date(e.at).toISOString(),
+        ip: e.ip,
+        userAgent: e.userAgent,
+        detail: e.detail,
+      })),
       tokens: (
         await ctx.db
           .query('tokens')

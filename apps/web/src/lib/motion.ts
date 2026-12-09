@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { animate } from 'motion/mini'
+import { prefersLessMotion } from './theme'
 
 export const EASE = [0.22, 1, 0.36, 1] as const
 export const DURATION = 0.2
@@ -12,11 +13,7 @@ export function markMotionReady() {
 }
 
 export function canAnimate(): boolean {
-  return (
-    ready &&
-    typeof window !== 'undefined' &&
-    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
+  return ready && typeof window !== 'undefined' && !prefersLessMotion()
 }
 
 export function enter(el: HTMLElement, rise = 6) {

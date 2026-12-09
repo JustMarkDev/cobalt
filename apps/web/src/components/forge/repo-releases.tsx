@@ -1,3 +1,4 @@
+import { ReleaseControls, TagsPanel } from './release-manage'
 import * as React from 'react'
 import {
   CaretDownIcon,
@@ -221,6 +222,9 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
             </div>
           )}
         </Panel>
+        <div className="mt-8">
+          <TagsPanel repo={repo} canPublish={canPublish} />
+        </div>
       </>
     )
   }
@@ -241,6 +245,7 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
             ['changelog', 'Changelog'],
             ['files', 'All files'],
             ['history', 'Version history'],
+            ['tags', 'Tags'],
             ['verify', 'Verify'],
           ].map(([id, label]) => (
             <a
@@ -260,6 +265,11 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
         </nav>
 
         <div className="min-w-0 space-y-12">
+          {canPublish && (
+            <div className="!mb-0">
+              <ReleaseControls repo={repo} release={release} />
+            </div>
+          )}
           <section id="download" className="scroll-mt-header">
             <Panel className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3">
@@ -535,6 +545,11 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                     <span className="flex shrink-0 items-center gap-1.5">
                       <Chip tone={channelChip[r.channel]}>{r.channel}</Chip>
                       {r === latest && <Chip tone="brand">Latest</Chip>}
+                      {r.draft && <Chip tone="warning">Draft</Chip>}
+                      {r.prerelease && r.channel === 'stable' && (
+                        <Chip tone="info">Prerelease</Chip>
+                      )}
+                      {r.immutable && <Chip>Immutable</Chip>}
                       {r.withdrawn && <Chip tone="danger">Withdrawn</Chip>}
                       {!r.signed && <Chip>Unsigned</Chip>}
                     </span>
@@ -554,6 +569,7 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                 ))}
             </Panel>
           </section>
+          <TagsPanel repo={repo} canPublish={canPublish} />
           <details
             id="verify"
             className="surface group scroll-mt-header rounded-2xl border bg-card px-5 py-4"

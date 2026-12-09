@@ -1,6 +1,10 @@
 import * as React from 'react'
 import { shownHandle } from '~/lib/shown-handle'
-import { useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MultiFileDiff } from '@pierre/diffs/react'
 import { FileTree, useFileTree } from '@pierre/trees/react'
@@ -13,6 +17,14 @@ import {
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
 import { Chip, EmptyState, Panel, ReceiptNote, Seg, Tile } from './bits'
+import {
+  EditChange,
+  FirstTimeBanner,
+  LifecycleButtons,
+  NewChangeForm,
+  ReviewForm,
+  canEditChange,
+} from './change-actions'
 import { MirrorCard, StackCard } from './change-mirror'
 import { MarkdownBody } from './markdown'
 import { EditingProvider, useEditorFactory } from './diff-editing'
@@ -21,8 +33,14 @@ import { ChangeDiscussion } from './change-comments'
 import { EvidenceSection, TestReport } from './evidence'
 import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
+import { TrustCard } from './trust-card'
+import { MergeActions } from './merge-actions'
+import { useCanWrite } from './file-editor'
 import { HandOff } from './hand-off'
+import { WatchButton } from './watch-button'
+import { LockButton, LockedBanner, ReactionBar } from './reactions'
 import { idleLanding, landingReducer, landingView } from '~/lib/landing-state'
+import { statusRows } from '~/lib/change-status'
 import {
   LandingCard,
   rememberLanding,
@@ -138,6 +156,7 @@ function Row({
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{c.title}</span>
             {c.state === 'draft' && <Chip>Draft</Chip>}
+            {c.fromRepo && <Chip tone="info">from {c.fromRepo}</Chip>}
             {c.mirror && (
               <Chip>
                 {hostName[c.mirror.host]}
@@ -182,9 +201,11 @@ function Row({
 }
 
 function ChangeList({ repo }: { repo: Repo }) {
-  const [filter, setFilter] = React.useState<'open' | 'draft' | 'landed'>(
-    'open',
-  )
+  const [filter, setFilter] = React.useState<
+    'open' | 'draft' | 'landed' | 'abandoned'
+  >('open')
+  const [creating, setCreating] = React.useState(false)
+  const me = useMe()
   const show = (c: ChangeItem) =>
     filter === 'open' ? c.state === 'open' : c.state === filter
   const all = useOp('changes.list', {
@@ -205,17 +226,32 @@ function ChangeList({ repo }: { repo: Repo }) {
     ...shown.filter((c) => firstGroups.has(groupOf(c))),
     ...shown.filter((c) => !firstGroups.has(groupOf(c))),
   ]
+  const form = creating && (
+    <React.Suspense fallback={null}>
+      <NewChangeForm repo={repo} onCancel={() => setCreating(false)} />
+    </React.Suspense>
+  )
+  const newButton = me && !creating && (
+    <Button size="sm" variant="brand" onClick={() => setCreating(true)}>
+      New change
+    </Button>
+  )
   if (all.length === 0)
     return (
-      <EmptyState title="No changes yet">
-        Push a branch and run{' '}
-        <code className="font-mono text-xs">cb change create</code> to open one.
-        With a two-way mirror, a pull request opened on another host shows up
-        here as a change too.
-      </EmptyState>
+      <div className="space-y-5">
+        {form}
+        <EmptyState title="No changes yet">
+          Push a branch and open a change from it here, or run{' '}
+          <code className="font-mono text-xs">cb change create</code>. With a
+          two-way mirror, a pull request opened on another host shows up here as
+          a change too.
+          {newButton && <div className="mt-4">{newButton}</div>}
+        </EmptyState>
+      </div>
     )
   return (
     <div className="space-y-5">
+      {form}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Seg
           value={filter}
@@ -224,12 +260,17 @@ function ChangeList({ repo }: { repo: Repo }) {
             ['open', 'Open'],
             ['draft', 'Drafts'],
             ['landed', 'Landed'],
+            ['abandoned', 'Closed'],
           ]}
         />
-        <p className="text-sm text-muted-foreground">
-          One page per change tells you if it can land, and why not.
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-muted-foreground max-sm:hidden">
+            One page per change tells you if it can land, and why not.
+          </p>
+          {newButton}
+        </div>
       </div>
+      {filter === 'open' && <QueueStrip repo={repo} />}
       <Panel className="overflow-hidden">
         <ul className="divide-y">
           {rows.map((c, i) => (
@@ -253,6 +294,67 @@ function ChangeList({ repo }: { repo: Repo }) {
         </ul>
       </Panel>
     </div>
+  )
+}
+
+const togetherTone = {
+  pass: 'success',
+  fail: 'danger',
+  conflict: 'danger',
+  pending: 'muted',
+  untestable: 'warning',
+} as const
+
+const togetherLabel = {
+  pass: 'passed together',
+  fail: 'failed together',
+  conflict: 'conflicts ahead',
+  pending: 'testing together',
+  untestable: 'not testable together',
+} as const
+
+/** What waits in the default branch's queue, in order, when anything does. */
+function QueueStrip({ repo }: { repo: Repo }) {
+  const branch = useOp('repos.get', {
+    owner: repo.owner,
+    repo: repo.name,
+  }).default_branch
+  const q = useOpMaybe('queues.get', {
+    owner: repo.owner,
+    repo: repo.name,
+    base: branch,
+  })
+  if (!q?.data.length) return null
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="font-medium">Queue for {branch}:</span>
+      {q.data.map((e, i) => (
+        <React.Fragment key={e.change}>
+          {i > 0 && <span className="text-muted-foreground">then</span>}
+          <Link
+            to="/$handle/$repo/changes/$n"
+            params={{
+              handle: repo.owner,
+              repo: repo.name,
+              n: String(e.change),
+            }}
+            className="underline-offset-4 hover:underline"
+          >
+            #{e.change} {e.title}
+          </Link>
+          {e.policy !== 'met' && (
+            <Chip tone={e.policy === 'blocked' ? 'danger' : 'muted'}>
+              {e.policy === 'blocked' ? 'blocked' : 'waiting'}
+            </Chip>
+          )}
+          {e.together && (
+            <Chip tone={togetherTone[e.together.state]}>
+              {togetherLabel[e.together.state]}
+            </Chip>
+          )}
+        </React.Fragment>
+      ))}
+    </p>
   )
 }
 
@@ -367,6 +469,15 @@ function FindingCard({
         <span className="font-medium">{f.by}</span>
         {f.kind === 'reviewer' && <Chip tone="info">Reviewer</Chip>}
         <Chip tone={sevTone[f.severity]}>{f.severity}</Chip>
+        {f.category && (
+          <Chip tone={f.category === 'security' ? 'danger' : 'muted'}>
+            {f.category}
+          </Chip>
+        )}
+        {f.rule && (
+          <span className="font-mono text-muted-foreground">{f.rule}</span>
+        )}
+        {f.tool && <span className="text-muted-foreground">via {f.tool}</span>}
         <span className="ml-auto font-mono text-muted-foreground">{f.id}</span>
       </div>
       <div className="font-medium">{f.title}</div>
@@ -552,6 +663,8 @@ function ChangeDetail({
   const saved = history.versions
   const working: FileVersions = { ...saved[latest - 1], ...draft }
   const [tab, setTab] = React.useState<Tab>('summary')
+  const [editing, setEditing] = React.useState(false)
+  const canEdit = canEditChange(api)
   const [ps, setPs] = React.useState(latest)
   const [compare, setCompare] = React.useState(false)
   const me = useMe()
@@ -565,7 +678,6 @@ function ChangeDetail({
   const [state, setState] =
     React.useState<Record<string, FindingState>>(initial)
   const [error, setError] = React.useState('')
-  const ci = change.ci
   const [ask, dispatch] = React.useReducer(landingReducer, idleLanding)
   const followed = useLandingOperation(at, ask)
   const [events, setEvents] = React.useState<Array<TimelineEvent>>([])
@@ -591,30 +703,39 @@ function ChangeDetail({
     .map((r) => ({ name: r.actor.handle }))
   const parentWaiting = Boolean(change.stack && change.stack.index > 1)
 
+  const landability = useOpMaybe('changes.landability', at)
+  const canWrite = useCanWrite(repo)
+  // Landability reads git, so it comes from the API, not live. The change
+  // itself is live: when its head, reviews or checks move, read it again.
+  const client = useQueryClient()
+  const moved = JSON.stringify([
+    api.head.sha,
+    api.state,
+    api.reviewers.map((r) => [r.actor.handle, r.state, r.carries_to_head]),
+    (api.check_runs ?? []).map((k) => [k.key, k.state, k.tree]),
+  ])
+  React.useEffect(() => {
+    void client.invalidateQueries({
+      queryKey: ['cb', 'changes.landability', at],
+    })
+    // `at` is rebuilt each render; the number and repository are in `moved`'s change.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [moved, client])
   const items: Array<StatusItem> = [
-    {
-      id: 'checks',
-      label:
-        ci === 'pass'
-          ? 'Checks passed'
-          : ci === 'fail'
-            ? 'Checks failed'
-            : 'Checks are running',
-      detail: `ci/test on tree ${patchSets.at(-1)?.tree ?? ''}, the tree that will land`,
-      state: ci,
-    },
-    {
-      id: 'approval',
-      label:
-        approved.length > 0
-          ? `Approved by ${approved.map((a) => a.name).join(', ')}`
-          : 'Needs one approval',
-      detail:
-        approved.length > 0
-          ? 'Counts for the newest patch set.'
-          : 'From a maintainer of this repository.',
-      state: approved.length > 0 ? 'pass' : 'pending',
-    },
+    ...(landability
+      ? statusRows(
+          landability,
+          approved.map((a) => a.name),
+        )
+      : [
+          {
+            id: 'loading',
+            label: 'Reading what this change needs',
+            detail:
+              'The rules of this repository, checked on the newest patch set.',
+            state: 'pending' as const,
+          },
+        ]),
     {
       id: 'findings',
       label: highOpen.length
@@ -756,7 +877,17 @@ function ChangeDetail({
         >
           All changes
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        {editing && (
+          <Panel className="p-4">
+            <EditChange at={at} api={api} onDone={() => setEditing(false)} />
+          </Panel>
+        )}
+        <div
+          className={cn(
+            'flex flex-wrap items-start justify-between gap-4',
+            editing && 'hidden',
+          )}
+        >
           <div className="min-w-0">
             <h2 className="text-2xl font-semibold tracking-tight">
               {change.title}
@@ -772,7 +903,8 @@ function ChangeDetail({
               <span>{change.when}</span>
               <span className="font-mono text-xs">#{change.id}</span>
               <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">
-                {api.base} ← {api.branch}
+                {api.base} ←{' '}
+                {api.head_repo ? `${api.head_repo}:${api.branch}` : api.branch}
               </span>
               {change.stack && (
                 <span>
@@ -782,6 +914,24 @@ function ChangeDetail({
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
+              <WatchButton
+                owner={repo.owner}
+                repo={repo.name}
+                subject={`change:${api.number}`}
+              />
+              <LockButton
+                at={{ owner: repo.owner, repo: repo.name }}
+                kind="change"
+                number={api.number}
+                locked={api.locked !== null}
+              />
+              <LifecycleButtons
+                at={at}
+                api={api}
+                onEdit={canEdit ? () => setEditing(true) : null}
+              />
+            </div>
             <HandOff
               repo={slugOf(repo)}
               subject={{ kind: 'change', ref: change.id, title: change.title }}
@@ -791,6 +941,13 @@ function ChangeDetail({
           </div>
         </div>
       </div>
+
+      <FirstTimeBanner at={at} />
+      <LockedBanner locked={api.locked} />
+      <ReactionBar
+        at={{ owner: repo.owner, repo: repo.name }}
+        subject={`change:${api.number}`}
+      />
 
       <StateTabs
         label="Change"
@@ -852,6 +1009,16 @@ function ChangeDetail({
             {(landing.message ?? error) && (
               <p className="text-sm text-danger">{landing.message ?? error}</p>
             )}
+            <MergeActions
+              at={at}
+              api={api}
+              canWrite={canWrite}
+              conflicted={
+                landability?.requirements.some(
+                  (r) => r.id === 'mergeable' && r.state === 'fail',
+                ) ?? false
+              }
+            />
             <StackCard repo={repo} change={change} all={stack} />
             <section className="space-y-2">
               <h3 className="text-sm font-medium">Description</h3>
@@ -882,12 +1049,14 @@ function ChangeDetail({
           </div>
 
           <aside className="space-y-3">
+            <ReviewForm at={at} api={api} />
             <LandingCard
               at={at}
               landed={landing.phase === 'landed'}
               sha={api.head.sha}
               {...followed}
             />
+            <TrustCard at={at} api={api} />
             <h3 className="text-sm font-medium">On other hosts</h3>
             <MirrorCard repo={repo} change={change} />
           </aside>

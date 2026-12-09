@@ -1,4 +1,6 @@
+import { TeamsPanel, TwoFactorRule } from './org-people'
 import * as React from 'react'
+import { BlocksPanel } from './blocks-panel'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { PlusIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { CopyAddress, EmptyState, Tile } from './bits'
@@ -174,12 +176,19 @@ export function OrgPage({
   )
 }
 
-export type OrgSection = 'general' | 'members' | 'plan' | 'policies' | 'audit'
+export type OrgSection =
+  | 'general'
+  | 'members'
+  | 'plan'
+  | 'policies'
+  | 'blocked'
+  | 'audit'
 export const orgSections: Array<[OrgSection, string]> = [
   ['general', 'General'],
-  ['members', 'Members'],
+  ['members', 'People & teams'],
   ['plan', 'Plan'],
   ['policies', 'Policies'],
+  ['blocked', 'Blocked'],
   ['audit', 'Audit log'],
 ]
 
@@ -241,11 +250,29 @@ export function OrgSettings({
       {section === 'general' ? (
         <General key={`${org.id}.${org.name}`} {...ctx} />
       ) : section === 'members' ? (
-        <Members key={org.id} {...ctx} />
+        <div className="space-y-10">
+          <Members key={org.id} {...ctx} />
+          <TwoFactorRule handle={org.handle} role={role} />
+          <TeamsPanel
+            handle={org.handle}
+            people={members.map((m) => m.person.handle)}
+            canManage={role === 'owner' || role === 'admin'}
+          />
+        </div>
       ) : section === 'plan' ? (
         <OrgPlan handle={org.handle} choice={choice} />
       ) : section === 'policies' ? (
         <OrgPolicies handle={org.handle} />
+      ) : section === 'blocked' ? (
+        role === 'owner' || role === 'admin' ? (
+          <React.Suspense fallback={null}>
+            <BlocksPanel account={org.handle} who={org.name} />
+          </React.Suspense>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Owners and admins manage who is blocked.
+          </p>
+        )
       ) : (
         <OrgAudit handle={org.handle} role={role} />
       )}
@@ -307,7 +334,7 @@ function General({ me, org, role, owners }: Context) {
       return
     }
     switchAccount(me, me.handle)
-    void navigate({ to: '/dashboard' })
+    void navigate({ to: '/work' })
   }
 
   return (
@@ -726,7 +753,7 @@ export function NewOrganizationForm({
           params: { handle: r.data.handle, section: 'plan' },
           search: choice,
         })
-      else void navigate({ to: '/dashboard' })
+      else void navigate({ to: '/work' })
       return
     }
     setBusy(false)
@@ -772,7 +799,7 @@ export function NewOrganizationForm({
           type="button"
           variant="ghost"
           size="lg"
-          render={<Link to="/dashboard" />}
+          render={<Link to="/work" />}
           nativeButton={false}
         >
           Cancel

@@ -1,4 +1,18 @@
 import { newId } from '../ids'
+import {
+  approvedToRun,
+  decideApproval,
+  gateJobs,
+  jobEnvironmentRefusal,
+  protectionProblem,
+} from '../deployments'
+import type {
+  ArtifactRec,
+  DeployEnvironment,
+  EnvProtection,
+  EnvSettings,
+} from '../deployments'
+import { runOf as planRun } from '../actions'
 import { apiError } from '../problem'
 import {
   WAIT_DEFAULT_MS,
@@ -28,7 +42,9 @@ import {
 } from '../runners'
 import { runsOnOf } from '../workflow'
 import { applyRunsOn } from '../runs-on'
+import type { Planned } from '../actions'
 import {
+  plannedLater,
   presentClaimedJob,
   presentPipelineRun,
   queuedCopy,
@@ -65,6 +81,7 @@ export abstract class DomainPipelines extends DomainReleases {
   readonly runners = new Map<string, RunnerRec>()
 
   seedPipelineRun(repo: RepoRec, r: PipelineRunRec) {
+    gateJobs(r, repo.deployEnvs ?? {})
     repo.pipelines = [...(repo.pipelines ?? []), r].sort(
       (a, b) => b.started - a.started,
     )
@@ -98,6 +115,7 @@ export abstract class DomainPipelines extends DomainReleases {
       htmlUrl: this.urls.html,
       detail,
       runners: detail ? this.runnersOf(repo.owner) : [],
+      now: this.now(),
     })
   }
 
@@ -108,6 +126,9 @@ export abstract class DomainPipelines extends DomainReleases {
       number: number
       file: string
       sha: string
+      workflow: string
+      branch: string
+      plan: boolean
     }> = []
     for (const repo of this.repos.values())
       for (const r of repo.pipelines ?? [])
@@ -118,6 +139,9 @@ export abstract class DomainPipelines extends DomainReleases {
             number: r.number,
             file: r.file,
             sha: r.sha,
+            workflow: r.workflow,
+            branch: r.branch,
+            plan: !!r.planPending,
           })
     return out
   }
@@ -130,13 +154,14 @@ export abstract class DomainPipelines extends DomainReleases {
       jobs: Record<string, Array<string>>
       warnings: Array<string>
     } | null,
+    plan?: Planned | null,
   ) {
     const repo =
       this.repos.get(`${owner}/${name}`) ??
       this.byLower(`${owner}/${name}`.toLowerCase())
     const r = repo?.pipelines?.find((x) => x.number === n)
     if (!r?.runsOnPending) return
-    applyRunsOn(r, read)
+    applyRunsOn(r, read, plan ?? null, this.now())
     r.version++
   }
 
@@ -285,10 +310,27 @@ export abstract class DomainPipelines extends DomainReleases {
     owner: string,
     name: string,
     p: Viewer,
-    body: { workflow: string; branch?: string },
+    body: {
+      workflow: string
+      branch?: string
+      plan?: Planned | null
+      inputs?: Record<string, string>
+    },
     dry: boolean,
   ) {
     const repo = this.resolve(owner, name, p, 'write')
+    if (body.plan) {
+      const number =
+        Math.max(0, ...(repo.pipelines ?? []).map((r) => r.number)) + 1
+      const r = planRun(body.plan, {
+        number,
+        actor: p!.handle,
+        at: this.now(),
+      })
+      if (body.inputs) r.inputs = body.inputs
+      if (!dry) this.seedPipelineRun(repo, r)
+      return this.presentPipelineRun(repo, r, true)
+    }
     const last = (repo.pipelines ?? []).find(
       (r) => r.workflow === body.workflow,
     )
@@ -302,8 +344,11 @@ export abstract class DomainPipelines extends DomainReleases {
     let sha = last.sha
     try {
       sha =
-        (await this.svc.git.commits(`${repo.owner}/${repo.name}`, 1))[0]?.sha ??
-        sha
+        (
+          await this.svc.git.commits(`${repo.owner}/${repo.name}`, 1, {
+            ref: branch,
+          })
+        )[0]?.sha ?? sha
     } catch {}
     const r = this.queuedFrom(repo, last, p!.handle)
     r.branch = branch
@@ -319,17 +364,142 @@ export abstract class DomainPipelines extends DomainReleases {
     return this.presentPipelineRun(repo, r, true)
   }
 
+  async environments(owner: string, name: string, p: Viewer) {
+    return structuredClone(this.resolve(owner, name, p).deployEnvs ?? {})
+  }
+
+  async setEnvironment(
+    owner: string,
+    name: string,
+    p: Viewer,
+    environment: DeployEnvironment,
+    body: EnvProtection,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p!)
+    const reviewers = [...new Set(body.reviewers)]
+    const problem = protectionProblem({ reviewers, branches: body.branches })
+    if (problem) throw apiError('invalid_request', problem)
+    for (const h of reviewers)
+      if (!this.accounts.has(h))
+        throw apiError('invalid_request', `There is no account ${h}.`)
+    const next: EnvSettings = structuredClone(repo.deployEnvs ?? {})
+    if (reviewers.length || body.branches.length)
+      next[environment] = { reviewers, branches: [...body.branches] }
+    else delete next[environment]
+    if (!dry) repo.deployEnvs = next
+    return structuredClone(next)
+  }
+
+  async decidePipelineJob(
+    owner: string,
+    name: string,
+    n: number,
+    job: number,
+    p: Viewer,
+    state: 'approved' | 'rejected',
+    comment: string | null,
+    dry: boolean,
+  ) {
+    if (!p) throw apiError('unauthenticated', 'Sign in to approve a job.')
+    const repo = this.resolve(owner, name, p)
+    const live = this.runOf(repo, n)
+    const r = dry ? structuredClone(live) : live
+    gateJobs(r, repo.deployEnvs ?? {})
+    const refused = decideApproval(
+      r,
+      job,
+      repo.deployEnvs ?? {},
+      p.handle,
+      state,
+      comment,
+      this.now(),
+    )
+    if (refused) throw apiError(refused.code, refused.detail)
+    r.version++
+    return this.presentPipelineRun(repo, r, true)
+  }
+
+  async pipelineJobEnvironment(
+    owner: string,
+    name: string,
+    n: number,
+    job: number,
+    p: Viewer,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    const x = jobEnvironmentRefusal(
+      this.runOf(repo, n),
+      job,
+      p?.runnerId,
+      repo.deployEnvs ?? {},
+    )
+    if ('code' in x) throw apiError(x.code, x.detail)
+    return x
+  }
+
+  async addPipelineArtifact(
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    rec: ArtifactRec,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    const r = this.runOf(repo, n)
+    const j = r.jobs.at(rec.job - 1)
+    if (
+      !j ||
+      !p?.runnerId ||
+      j.runnerId !== p.runnerId ||
+      j.status !== 'running'
+    )
+      throw apiError(
+        'forbidden',
+        `Job ${rec.job} of run ${r.number} is not running on this runner.`,
+      )
+    const list = (r.artifacts ??= [])
+    const at = list.findIndex((x) => x.name === rec.name)
+    if (at >= 0) list.splice(at, 1, rec)
+    else list.push(rec)
+    r.version++
+  }
+
+  async pipelineArtifact(
+    owner: string,
+    name: string,
+    n: number,
+    artifact: string,
+    p: Viewer,
+  ) {
+    const r = this.runOf(this.resolve(owner, name, p), n)
+    const x = (r.artifacts ?? []).find((y) => y.name === artifact)
+    if (!x)
+      throw apiError(
+        'not_found',
+        `Run ${r.number} kept no artifact ${artifact}.`,
+      )
+    return x
+  }
+
   startPipelineForEvent(
     repo: RepoRec,
     workflow: string,
     at: { branch: string; sha: string; actor: string },
   ) {
     const last = (repo.pipelines ?? []).find((r) => r.workflow === workflow)
-    if (!last)
-      throw apiError(
-        'not_found',
-        `No workflow ${workflow} in ${repo.owner}/${repo.name}: it has never run, so there are no jobs to start.`,
-      )
+    if (!last) {
+      const r = plannedLater(workflow, {
+        number: Math.max(0, ...(repo.pipelines ?? []).map((x) => x.number)) + 1,
+        actor: at.actor,
+        at: this.now(),
+        branch: at.branch,
+        sha: at.sha,
+      })
+      this.seedPipelineRun(repo, r)
+      return r
+    }
     const r = this.queuedFrom(repo, last, at.actor)
     r.trigger = 'event'
     r.branch = at.branch
@@ -366,8 +536,9 @@ export abstract class DomainPipelines extends DomainReleases {
       )
       .sort((a, b) => a.started - b.started)
     for (const r of queued) {
+      if (gateJobs(r, repo.deployEnvs ?? {})) r.version++
       const ji = r.jobs.findIndex(
-        (j) => j.status === 'queued' && !j.runsOn?.length,
+        (j) => j.status === 'queued' && !j.runsOn?.length && approvedToRun(j),
       )
       if (ji < 0) continue
       const j = r.jobs[ji]
@@ -661,7 +832,7 @@ export abstract class DomainPipelines extends DomainReleases {
       created_by: r.createdBy,
       secret,
       url: `${this.urls.api}/runners/${r.id}`,
-      html_url: `${this.urls.html}/settings?section=runners&runner=${r.id}`,
+      html_url: `${this.urls.html}/settings/runners?runner=${r.id}`,
     }
   }
 
@@ -907,9 +1078,12 @@ export abstract class DomainPipelines extends DomainReleases {
         if (r.status !== 'queued' && r.status !== 'running') continue
         if (r.runsOnPending) continue
         if (best && best.r.started <= r.started) continue
+        if (gateJobs(r, repo.deployEnvs ?? {})) r.version++
         const ji = r.jobs.findIndex(
           (j) =>
-            j.status === 'queued' && labelsMatch(j.runsOn ?? [], runner.labels),
+            j.status === 'queued' &&
+            approvedToRun(j) &&
+            labelsMatch(j.runsOn ?? [], runner.labels),
         )
         if (ji >= 0) best = { repo, r, ji }
       }

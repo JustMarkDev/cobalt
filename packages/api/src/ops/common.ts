@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { apiError } from '../problem'
+import type { DomainPort } from '../domain/port'
+import type { Principal } from '../auth'
 import { decodeCursor, encodeCursor, fingerprint } from '../cursor'
 import { PAGE } from '../pipeline'
 import type { CursorPosition } from '../cursor'
@@ -78,4 +81,16 @@ export const repoTopic = async (
   return owner.startsWith('rep_')
     ? `repo-id:${owner}`
     : `repo:${owner}/${p.repo.toLowerCase()}`
+}
+
+/** Refuse someone a repository has blocked or limited: forbidden, with why. */
+export async function mayInteract(
+  d: DomainPort,
+  owner: string,
+  repo: string,
+  p: Principal | null,
+) {
+  if (!p) return
+  const why = await d.interactionRefusal(owner, repo, p)
+  if (why) throw apiError('forbidden', why)
 }

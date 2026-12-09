@@ -64,7 +64,7 @@ export abstract class DomainState {
 
   constructor(
     readonly urls: Urls,
-    protected readonly now: () => number = Date.now,
+    readonly now: () => number = Date.now,
     events?: EventLog,
   ) {
     this.events = events ?? new EventLog(now)

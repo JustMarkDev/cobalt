@@ -118,6 +118,29 @@ export async function readAll(
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
+/** The capabilities a receive-pack request asked for (after the NUL of its first command). */
+export function capabilitiesOf(head: Uint8Array): Set<string> {
+  const { lines: ls } = lines(head)
+  const first = ls[0] ?? ''
+  const at = first.indexOf('\0')
+  return new Set(
+    at < 0
+      ? []
+      : first
+          .slice(at + 1)
+          .trim()
+          .split(/\s+/),
+  )
+}
+
+/** One pkt-line holding `data`. */
+function pkt(data: Uint8Array): Uint8Array {
+  const out = new Uint8Array(data.length + 4)
+  out.set(enc.encode((data.length + 4).toString(16).padStart(4, '0')))
+  out.set(data, 4)
+  return out
+}
+
 const enc = new TextEncoder()
 const FLUSH = enc.encode('0000')
 
@@ -138,6 +161,42 @@ function join(parts: ReadonlyArray<Uint8Array>): Uint8Array {
     at += p.length
   }
   return out
+}
+
+/**
+ * A receive-pack answer of our own: every ref `ok`, except those refused
+ * (`ng <ref> <reason>`), with `messages` for the person pushing on the
+ * progress band when the client asked for side-band.
+ */
+export function reportOf(
+  updates: ReadonlyArray<RefUpdate>,
+  refused: ReadonlyMap<string, string>,
+  caps: ReadonlySet<string>,
+  messages: ReadonlyArray<string>,
+): Uint8Array {
+  const report = join([
+    pkt(enc.encode('unpack ok\n')),
+    ...updates.map((u) =>
+      pkt(
+        enc.encode(
+          refused.has(u.ref)
+            ? `ng ${u.ref} ${refused.get(u.ref)}\n`
+            : `ok ${u.ref}\n`,
+        ),
+      ),
+    ),
+    enc.encode('0000'),
+  ])
+  const banded = caps.has('side-band-64k') || caps.has('side-band')
+  if (!banded) return report
+  const max = caps.has('side-band-64k') ? 65515 : 995
+  const parts: Array<Uint8Array> = []
+  for (const m of messages)
+    parts.push(pkt(join([new Uint8Array([2]), enc.encode(`${m}\n`)])))
+  for (let i = 0; i < report.length; i += max)
+    parts.push(pkt(join([new Uint8Array([1]), report.subarray(i, i + max)])))
+  parts.push(enc.encode('0000'))
+  return join(parts)
 }
 
 // A band packet carries up to 65515 bytes of what it wraps.

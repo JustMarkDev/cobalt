@@ -1,4 +1,5 @@
 import { Effect } from 'effect'
+import { gitRequirements } from '../push-protection'
 import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
@@ -316,14 +317,27 @@ export const landability = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      return yield* run((d) =>
-        d.landability(
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.params.number,
+      return yield* run(async (d) => {
+        const { owner, repo, number } = ctx.params
+        const l = await d.landability(owner, repo, number, ctx.principal)
+        const extra = await gitRequirements(
+          d,
+          owner,
+          repo,
+          number,
           ctx.principal,
-        ),
-      )
+          l.landing.trust,
+        )
+        const stops = extra.filter(
+          (x) => x.state === 'fail' || x.state === 'pending',
+        )
+        return {
+          ...l,
+          requirements: [...l.requirements, ...extra],
+          blockers: [...l.blockers, ...stops],
+          landable: l.landable && !stops.length,
+        }
+      })
     }),
 })
 

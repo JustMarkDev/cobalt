@@ -1,6 +1,12 @@
 import * as React from 'react'
 import { preloadHighlighter } from '@pierre/diffs'
 
+export function reachableCode(node: HTMLElement) {
+  const root = node.shadowRoot ?? node
+  for (const el of root.querySelectorAll<HTMLElement>('code[data-code]'))
+    if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0')
+}
+
 export const codeTheme = (dark: boolean) =>
   dark ? ('github-dark' as const) : ('github-light' as const)
 

@@ -1,3 +1,4 @@
+import { fingerprintOf } from './secret-scan'
 import { personPrincipal } from './auth'
 import { createHash } from 'node:crypto'
 import { formatSource } from './format'
@@ -294,6 +295,7 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       headers: { 'if-match': etag },
     })
     await call('labels.list', 'GET', `${R}/labels`)
+    await call('issues.templates', 'GET', `${R}/issue-templates`)
     await call('labels.create', 'POST', `${R}/labels`, {
       body: { name: 'windows', color: 'blue', description: 'Windows only' },
     })
@@ -535,6 +537,50 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       },
       headers: { 'idempotency-key': '2f7a9c1e-4b3d-4e8a-9f6b-1c0d5e7a3b28' },
     })
+    await call(
+      'findings.import_sarif',
+      'POST',
+      `${R}/changes/216/findings/sarif?dry_run=true`,
+      {
+        token: t.hollis,
+        body: {
+          sarif: {
+            version: '2.1.0',
+            runs: [
+              {
+                tool: {
+                  driver: {
+                    name: 'semgrep',
+                    rules: [
+                      {
+                        id: 'rust.unbounded-cache',
+                        shortDescription: { text: 'A cache with no bound' },
+                        properties: { tags: ['security', 'CWE-770'] },
+                      },
+                    ],
+                  },
+                },
+                results: [
+                  {
+                    ruleId: 'rust.unbounded-cache',
+                    level: 'warning',
+                    message: { text: 'NegCache grows with every missing ref.' },
+                    locations: [
+                      {
+                        physicalLocation: {
+                          artifactLocation: { uri: 'src/refs.rs' },
+                          region: { startLine: 3 },
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    )
 
     await call('repos.create', 'POST', '/repos', {
       body: { name: 'notes2', description: 'Scratch', visibility: 'private' },
@@ -680,7 +726,12 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     })
     await call('access_rules.list', 'GET', `${R}/access-rules`)
     await call('access_rules.delete', 'DELETE', `${R}/access-rules/deal`)
+    await call('git.refs', 'GET', `${R}/git/refs?limit=5`)
+    await call('repos.permission', 'GET', `${R}/permission`)
     await call('inbox.list', 'GET', '/inbox?limit=3')
+    await call('work.list', 'GET', '/work?section=everything&limit=2')
+    await call('work.counts', 'GET', '/work/counts')
+    await call('watches.get', 'GET', `${R}/watch?subject=change:216`)
     const runner = (
       await call('runners.create', 'POST', '/runners', {
         body: {
@@ -755,6 +806,11 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('releases.update', 'PATCH', `${R}/releases/v0.9.1`, {
       body: { withdrawn: 'Built from the wrong commit. Use v0.9.2.' },
     })
+    await call('releases.notes', 'GET', `${R}/release-notes`)
+    await call(null, 'POST', `${R}/releases`, {
+      body: { tag: 'v0.9.3', title: 'Not ready', draft: true },
+    })
+    await call('releases.delete', 'DELETE', `${R}/releases/v0.9.3`)
     await call(
       'releases.download',
       'POST',
@@ -1022,6 +1078,409 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call('operations.get', 'GET', `/operations/${op.id}`)
     await api.dispose()
     api = fresh()
+    await call('watches.set', 'PUT', `${R}/watch`, {
+      body: { level: 'all' },
+    })
+    const key = (
+      await call('ssh_keys.create', 'POST', '/user/keys', {
+        body: {
+          title: 'Laptop',
+          key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE4FiXb3tQWhEGrut1QNptActg1J1Oz6Stlz4ycCB2uD dana@laptop',
+        },
+      })
+    ).json as Json
+    await call('ssh_keys.list', 'GET', '/user/keys')
+    await call('ssh_keys.public', 'GET', '/accounts/dana/keys')
+    await call('ssh_keys.delete', 'DELETE', `/user/keys/${key.id}`)
+    await call('security_log.list', 'GET', '/user/security-log?limit=5')
+    await call('repos.fork', 'POST', `${R}/forks`, {
+      body: { owner: 'northwind', name: 'gitfs' },
+    })
+    await call('repos.forks.list', 'GET', `${R}/forks`)
+    await call('codeowners.get', 'GET', `${R}/codeowners`)
+    await call('reactions.add', 'PUT', `${R}/reactions`, {
+      body: { subject: 'change:216', reaction: 'rocket' },
+    })
+    await call('reactions.list', 'GET', `${R}/reactions?subject=change:216`)
+    await call(
+      'reactions.remove',
+      'DELETE',
+      `${R}/reactions?subject=change:216&reaction=rocket`,
+    )
+    const heated = (
+      await call(null, 'POST', `${R}/issues`, {
+        body: { title: 'Rename the mount flag' },
+      })
+    ).json as Json
+    await call('issues.lock', 'PUT', `${R}/issues/${heated.number}/lock`, {
+      body: { reason: 'resolved' },
+    })
+    await call('issues.unlock', 'DELETE', `${R}/issues/${heated.number}/lock`)
+    await call('changes.lock', 'PUT', `${R}/changes/216/lock`, {
+      body: { reason: 'too heated' },
+    })
+    await call('changes.unlock', 'DELETE', `${R}/changes/216/lock`)
+    await call('repos.interaction_limit.set', 'PUT', `${R}/interaction-limit`, {
+      body: { level: 'existing_users', duration: 'one_week' },
+    })
+    await call(
+      'repos.interaction_limit.remove',
+      'DELETE',
+      `${R}/interaction-limit`,
+    )
+    await call('profile_md.put', 'PUT', '/accounts/dana/profile.md', {
+      body: {
+        source:
+          '---\nname: Dana Okafor\nbio: Builds gitfs\nstatus: Reviewing changes until Friday\nlinks:\n  - label: Site\n    url: https://gitfs.dev\npinned: [dana/gitfs]\n---\nI work on **gitfs**: git over object storage.\n',
+        base_version: 0,
+      },
+    })
+    await call('search.code', 'GET', '/search/code?q=negcache%20lang:rust')
+    await call('repos.code_index.get', 'GET', `${R}/code-index`)
+    await call('dependencies.list', 'GET', `${R}/dependencies`)
+    await call('dependencies.update', 'POST', `${R}/dependencies/update`, {
+      body: { ecosystem: 'crates.io', name: 'tokio' },
+    })
+    await call('repos.code_index.reindex', 'POST', `${R}/code-index`)
+    await call('profile_md.get', 'GET', '/accounts/dana/profile.md')
+    await call('achievements.list', 'GET', '/accounts/dana/achievements')
+    await call(
+      'profile_md.versions',
+      'GET',
+      '/accounts/dana/profile.md/versions',
+    )
+    await call('blocks.add', 'PUT', '/accounts/dana/blocks/stranger')
+    await call('blocks.list', 'GET', '/accounts/dana/blocks')
+    await call('blocks.remove', 'DELETE', '/accounts/dana/blocks/stranger')
+    const report = (
+      await call('reports.create', 'POST', `${R}/reports`, {
+        session: 'stranger',
+        body: {
+          subject: `issue:${heated.number}`,
+          reason: 'off-topic',
+          note: 'Belongs in discussions.',
+        },
+      })
+    ).json as Json
+    await call('reports.list', 'GET', `${R}/reports`)
+    await call('reports.resolve', 'PATCH', `${R}/reports/${report.id}`, {
+      body: { state: 'resolved' },
+    })
+    await call('repos.forks.sync', 'POST', '/repos/northwind/gitfs/fork/sync', {
+      body: {},
+    })
+    await call('repos.detach', 'POST', '/repos/northwind/gitfs/fork/detach')
+    await call(null, 'POST', `${R}/forks`, { session: 'stranger', body: {} })
+    const fromFork = (
+      await call(null, 'POST', `${R}/changes`, {
+        session: 'stranger',
+        body: { branch: 'main', head_repo: 'stranger/gitfs' },
+      })
+    ).json as Json
+    await call(
+      'changes.approve_runs',
+      'POST',
+      `${R}/changes/${fromFork.number}/runs/approve`,
+    )
+    await call('milestones.create', 'POST', `${R}/milestones`, {
+      body: { title: 'v1.0', due_on: '2027-01-15' },
+    })
+    await call('milestones.list', 'GET', `${R}/milestones`)
+    await call('milestones.update', 'PATCH', `${R}/milestones/1`, {
+      body: { description: 'The first stable release.' },
+    })
+    await call('milestones.get', 'GET', `${R}/milestones/1`)
+    await call('milestones.delete', 'DELETE', `${R}/milestones/1`)
+    const tip = (
+      (await call(null, 'GET', `${R}/git/commits?limit=1`)).json as Json
+    ).data[0].sha as string
+    await call('files.put', 'POST', `${R}/files?dry_run=true`, {
+      body: {
+        path: 'docs/notes.md',
+        content: '# Notes\n\nWritten without a clone.\n',
+        message: 'Write the notes down',
+        branch: 'notes',
+        from: 'main',
+        base_sha: tip,
+      },
+    })
+    // A key kept in the docs on purpose: let through, then committed, so it
+    // is an open alert to resolve.
+    const awsExample = ['AKIA', 'IOSFODNN7EXAMPLE'].join('')
+    await call('secret_bypasses.create', 'POST', `${R}/secret-bypasses`, {
+      body: {
+        fingerprint: fingerprintOf(awsExample),
+        reason: "AWS's documented example key; it opens nothing",
+      },
+    })
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/aws.md',
+        content: `Set AWS_ACCESS_KEY_ID, for example ${awsExample}.\n`,
+        message: 'Show the AWS settings',
+        branch: 'main',
+        base_sha: tip,
+      },
+    })
+    const alert = (
+      (await call('secret_alerts.list', 'GET', `${R}/secret-alerts`))
+        .json as Json
+    ).data[0] as Json
+    await call(
+      'secret_alerts.resolve',
+      'POST',
+      `${R}/secret-alerts/${alert.id}/resolve`,
+      {
+        body: {
+          resolution: 'false_positive',
+          note: 'The documented example key.',
+        },
+      },
+    )
+    // A change and main that both rename the slack: a conflict to resolve,
+    // then the change lands and is reverted.
+    const mainTip = async () =>
+      (
+        (await call(null, 'GET', `${R}/git/commits?ref=main&limit=1`))
+          .json as Json
+      ).data[0].sha as string
+    const tides = (third: string) => `High water\nLow water\n${third}\n`
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack'),
+        message: 'Describe the tides',
+        branch: 'main',
+        base_sha: await mainTip(),
+      },
+    })
+    const split = await mainTip()
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack water'),
+        message: 'Name the slack water',
+        branch: 'slack-water',
+        from: 'main',
+        base_sha: split,
+      },
+    })
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack tide'),
+        message: 'Call it slack tide',
+        branch: 'main',
+        base_sha: split,
+      },
+    })
+    const slack = (
+      await call(null, 'POST', `${R}/changes`, {
+        body: { branch: 'slack-water', title: 'Name the slack water' },
+      })
+    ).json as Json
+    const slackAt = `${R}/changes/${slack.number}`
+    await call('changes.conflicts.get', 'GET', `${slackAt}/conflicts`)
+    await call('changes.conflicts.resolve', 'POST', `${slackAt}/conflicts`, {
+      body: {
+        expected_head: (slack.head as Json).sha,
+        files: { 'docs/tides.md': tides('Slack water (slack tide)') },
+      },
+    })
+    const resolved = (await call(null, 'GET', slackAt)).json as Json
+    const slackTree = (resolved.head as Json).tree as string
+    await call(null, 'POST', `${slackAt}/reviews`, {
+      token: t.hollis,
+      body: { state: 'approved' },
+    })
+    await call(null, 'POST', `${slackAt}/checks`, {
+      body: { key: 'ci/test', state: 'pass', tree: slackTree },
+    })
+    await call(null, 'POST', `${slackAt}/land`, {
+      body: { expected_tree: slackTree },
+    })
+    // What the store does when it lands.
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: 'docs/tides.md',
+        content: tides('Slack water (slack tide)'),
+        message: `Name the slack water (#${slack.number})`,
+        branch: 'main',
+        base_sha: await mainTip(),
+      },
+    })
+    await call('changes.revert', 'POST', `${slackAt}/revert`, { body: {} })
+    await call(
+      'changes.auto_merge.set',
+      'PUT',
+      `${R}/changes/212/auto-merge?dry_run=true`,
+    )
+    await call(
+      'changes.auto_merge.cancel',
+      'DELETE',
+      `${R}/changes/216/auto-merge`,
+    )
+    await call(
+      'changes.queue.join',
+      'PUT',
+      `${R}/changes/212/queue?dry_run=true`,
+    )
+    await call('changes.queue.leave', 'DELETE', `${R}/changes/216/queue`)
+    await call('queues.get', 'GET', `${R}/queue?base=main`)
+    const view = (
+      await call('views.create', 'POST', '/user/views', {
+        body: {
+          scope: 'issues',
+          repo: 'dana/gitfs',
+          name: 'Windows bugs',
+          query: { label: 'windows', state: 'open' },
+        },
+      })
+    ).json as Json
+    await call('views.list', 'GET', '/user/views?scope=issues')
+    await call('views.update', 'PATCH', `/user/views/${view.id}`, {
+      body: { name: 'Open Windows bugs' },
+    })
+    await call('views.delete', 'DELETE', `/user/views/${view.id}`)
+    const app = (
+      await call('apps.create', 'POST', '/user/apps', {
+        body: {
+          name: 'Tide tables',
+          redirect_uris: ['https://tides.example.com/auth/callback'],
+          homepage: 'https://tides.example.com',
+          description:
+            'Tide tables for your harbour, from your forecasts here.',
+        },
+      })
+    ).json as Json
+    await call('apps.list', 'GET', '/user/apps')
+    await call('apps.update', 'PATCH', `/user/apps/${app.id as string}`, {
+      body: {
+        redirect_uris: [
+          'https://tides.example.com/auth/callback',
+          'http://127.0.0.1:5173/auth/callback',
+        ],
+      },
+    })
+    await call('apps.delete', 'DELETE', `/user/apps/${app.id as string}`)
+    await call('org_security.get', 'GET', '/accounts/northwind/security')
+    await call(
+      'org_security.update',
+      'PATCH',
+      '/accounts/northwind/security?dry_run=true',
+      { body: { require_two_factor: false } },
+    )
+    await call('collaborators.invite', 'PUT', `${R}/collaborators/stranger`)
+    await call('collaborators.list', 'GET', `${R}/collaborators`)
+    const invites = (
+      await call(
+        'repository_invitations.list',
+        'GET',
+        '/user/repository-invitations',
+        { session: 'stranger' },
+      )
+    ).json as { data: Array<Json> }
+    await call(
+      'repository_invitations.accept',
+      'POST',
+      `/user/repository-invitations/${invites.data[0].id as string}/accept`,
+      { session: 'stranger' },
+    )
+    await call('collaborators.remove', 'DELETE', `${R}/collaborators/stranger`)
+    await call(null, 'PUT', `${R}/collaborators/stranger`)
+    const again = (
+      await call(null, 'GET', '/user/repository-invitations', {
+        session: 'stranger',
+      })
+    ).json as { data: Array<Json> }
+    await call(
+      'repository_invitations.decline',
+      'DELETE',
+      `/user/repository-invitations/${again.data[0].id as string}`,
+      { session: 'stranger' },
+    )
+    // Deploying: a workflow started by hand, a protected environment, the
+    // approval it waits for, the values its runner reads, an artifact.
+    await call(null, 'POST', `${R}/files`, {
+      body: {
+        path: '.github/workflows/ship.yml',
+        content: [
+          'name: Ship',
+          'on:',
+          '  workflow_dispatch:',
+          '    inputs:',
+          '      target:',
+          '        description: Which colour goes live',
+          '        type: choice',
+          '        options: [blue, green]',
+          '        required: true',
+          'jobs:',
+          '  ship:',
+          '    runs-on: deploy',
+          '    environment: production',
+          '    steps:',
+          '      - run: ./ship ${{ inputs.target }}',
+          '',
+        ].join('\n'),
+        message: 'Add the ship workflow',
+        branch: 'main',
+        base_sha: await mainTip(),
+      },
+    })
+    await call('workflows.list', 'GET', `${R}/workflows`)
+    await call('environments.update', 'PUT', `${R}/environments/production`, {
+      body: { reviewers: ['hollis'], branches: ['main'] },
+    })
+    await call('environments.list', 'GET', `${R}/environments`)
+    const ship = (
+      await call(null, 'POST', `${R}/pipelines`, {
+        body: { workflow: 'Ship', inputs: { target: 'blue' } },
+      })
+    ).json as Json
+    const shipAt = `${R}/pipelines/${ship.number as number}`
+    await call('pipelines.approve', 'POST', `${shipAt}/jobs/1/approval`, {
+      token: t.hollis,
+      body: { state: 'approved', comment: 'Blue is ready.' },
+    })
+    const deployer = (
+      await call(null, 'POST', '/runners', {
+        body: { name: 'deployer', labels: ['deploy'], repos: ['dana/gitfs'] },
+      })
+    ).json as Json
+    const dt = deployer.secret as string
+    // It takes jobs until it is given the ship job.
+    for (let i = 0; i < 20; i++) {
+      const got = (await call(null, 'POST', '/runners/claim', { token: dt }))
+        .json as Json | null
+      if (!got || got.run === ship.number) break
+      for (const st of got.steps as Array<Json>)
+        await call(null, 'POST', '/runners/report', {
+          token: dt,
+          body: {
+            repo: 'dana/gitfs',
+            run: got.run,
+            job: got.job,
+            step: st.number,
+            status: 'success',
+          },
+        })
+    }
+    await call('pipelines.env', 'GET', `${shipAt}/jobs/1/env`, { token: dt })
+    await call(
+      'pipelines.artifacts.put',
+      'PUT',
+      `${shipAt}/jobs/1/artifacts/release-notes?filename=notes.txt`,
+      {
+        token: dt,
+        bytes: new TextEncoder().encode('Blue is live.\n'),
+        headers: { 'content-type': 'text/plain' },
+      },
+    )
+    await call(
+      'pipelines.artifacts.get',
+      'GET',
+      `${shipAt}/artifacts/release-notes`,
+    )
     await call(null, 'POST', '/imports', {
       body: {
         host: 'github',
@@ -1284,7 +1743,7 @@ const pages: Array<{
       'Who you can act as, profiles, organizations, members, invitations and teams, follows and the directory of people, your preferences, inbox and dashboard, connected services and linked accounts.',
     icon: 'UsersIcon',
     match: (id) =>
-      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|integrations|links|dashboard)\./.test(
+      /^(accounts|members|invitations|teams|people|follows|preferences|notifications|inbox|work|watches|ssh_keys|security_log|integrations|links|dashboard|blocks|profile_md|achievements|views|apps|org_security|repository_invitations)\./.test(
         id,
       ),
   },
@@ -1295,7 +1754,7 @@ const pages: Array<{
       'The repositories you can see, creating, changing, transferring and importing one, accounts on git providers and what is linked to them, stars, releases and the one-call context for starting work.',
     icon: 'FolderIcon',
     match: (id) =>
-      /^(repos|stars|releases|imports|github|providers|access_rules)\./.test(
+      /^(repos|stars|releases|imports|github|providers|access_rules|codeowners|secret_alerts|secret_bypasses|dependencies|collaborators)\./.test(
         id,
       ),
   },
@@ -1305,15 +1764,18 @@ const pages: Array<{
     description:
       'Pipeline runs, their jobs, steps and logs; steps that wait on a person; the runners that take jobs; the triggers that start them.',
     icon: 'PlayIcon',
-    match: (id) => /^(pipelines|runners|triggers|handoffs)\./.test(id),
+    match: (id) =>
+      /^(pipelines|runners|triggers|handoffs|workflows|environments)\./.test(
+        id,
+      ),
   },
   {
     file: 'git-data',
     title: 'Git data',
     description:
-      'Directories, files, history and diffs, read from the repository itself.',
+      'Directories, files, history and diffs, read from the repository itself, and one-file commits without a clone.',
     icon: 'CodeIcon',
-    match: (id) => id.startsWith('git.'),
+    match: (id) => id.startsWith('git.') || id.startsWith('files.'),
   },
   {
     file: 'changes',
@@ -1322,7 +1784,7 @@ const pages: Array<{
       'Changes, patch sets, reviews, line comments, findings, checks, landing and stacks.',
     icon: 'GitMergeIcon',
     match: (id) =>
-      /^(changes|patch_sets|reviews|change_comments|findings|checks|stacks)\./.test(
+      /^(changes|patch_sets|reviews|change_comments|findings|checks|stacks|queues)\./.test(
         id,
       ),
   },
@@ -1340,7 +1802,8 @@ const pages: Array<{
     description:
       'List, open, edit, assign and close issues; their labels and comments.',
     icon: 'ListBulletsIcon',
-    match: (id) => /^(issues|labels|comments)\./.test(id),
+    match: (id) =>
+      /^(issues|labels|comments|milestones|reactions|reports)\./.test(id),
   },
   {
     file: 'events',
@@ -1573,8 +2036,10 @@ const ERROR_GROUPS: Array<[string, Array<string>]> = [
     [
       'invalid_state',
       'stale_head',
+      'stale_base',
       'parent_not_landed',
       'policy_blocked',
+      'secret_detected',
       'version_mismatch',
       'limit_reached',
       'upload_incomplete',

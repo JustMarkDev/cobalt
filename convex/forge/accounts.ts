@@ -1,4 +1,6 @@
 import { v } from 'convex/values'
+import { withNameAndBio } from '@cobaltforge/api/profile-md'
+import { lastProfile } from '../lib/profiles'
 import { tally, track } from '../lib/stats'
 import { newId, randomSource, seededId } from '@cobaltforge/api/ids'
 import { RESERVED_HANDLES, isValidHandle } from '@cobaltforge/api/handles'
@@ -7,7 +9,12 @@ import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { bodyOf } from '../lib/input'
 import { actorOf, signedIn, system } from '../lib/actor'
-import { accountByHandle, assertMatch, roleIn } from '../lib/access'
+import {
+  accountByHandle,
+  assertMatch,
+  listedRoleIn,
+  roleIn,
+} from '../lib/access'
 import { fail, finish, out } from '../lib/errors'
 import { iso, presentAccount, urls } from '../lib/present'
 import { queueMail } from '../mail'
@@ -80,7 +87,7 @@ async function membership(ctx: QueryCtx, org: Doc<'accounts'>, handle: string) {
     .unique()
 }
 
-async function editable(ctx: QueryCtx, handle: string, p: Actor) {
+export async function editable(ctx: QueryCtx, handle: string, p: Actor) {
   const a = await accountByHandle(ctx, handle)
   if (!a) fail('not_found', `No account ${handle}.`)
   if (p.repos)
@@ -107,7 +114,12 @@ async function editable(ctx: QueryCtx, handle: string, p: Actor) {
 
 async function memberOf(ctx: QueryCtx, handle: string, p: Actor) {
   const a = await accountByHandle(ctx, handle)
-  if (!a || a.kind !== 'organization' || !(await roleIn(ctx, a, p.handle)))
+  // Someone the second-factor rule keeps out can still leave.
+  if (
+    !a ||
+    a.kind !== 'organization' ||
+    !(await listedRoleIn(ctx, a._id, p.handle))
+  )
     fail('not_found', `No organization ${handle}.`)
   if (p.repos)
     fail(
@@ -223,6 +235,16 @@ export const update = mutation({
       updated: Date.now(),
       version: a.version + 1,
     })
+    // The file is the source of truth: keep it saying the same.
+    const last = await lastProfile(ctx, a._id)
+    if (last)
+      await ctx.db.insert('profileVersions', {
+        accountId: a._id,
+        version: last.version + 1,
+        source: withNameAndBio(last.source, next),
+        by: p.handle,
+        at: Date.now(),
+      })
     await audit(ctx, a, p, 'organization.updated', a.handle, {
       name: next.name !== a.name ? next.name : undefined,
       bio: next.bio !== a.bio ? true : undefined,

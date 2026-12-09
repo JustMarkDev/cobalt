@@ -44,8 +44,8 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks" \
 
 ```http
 HTTP/1.1 200
-etag: W/"aHQbvRum4ZNgT0Co"
-ratelimit: "read";r=1169;t=60
+etag: W/"uiQj5KXoSg7wUDn_"
+ratelimit: "read";r=1168;t=60
 ```
 
 ```json
@@ -54,7 +54,7 @@ ratelimit: "read";r=1169;t=60
   "data": [
     {
       "object": "webhook",
-      "id": "whk_01m6tq6r806vsfd61n",
+      "id": "whk_01m6tq6r80tk10514n",
       "repo": "dana/gitfs",
       "endpoint": "https://hooks.example.com/cobalt",
       "description": "Chat bridge",
@@ -64,7 +64,7 @@ ratelimit: "read";r=1169;t=60
       "secret": null,
       "last_delivery": null,
       "html_url": "https://cobaltforge.dev/dana/gitfs/settings",
-      "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n",
+      "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n",
       "created_at": "2026-11-07T10:00:00.000Z",
       "updated_at": "2026-11-07T10:00:00.000Z",
       "version": 1
@@ -128,14 +128,14 @@ curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks" \
 
 ```http
 HTTP/1.1 201
-location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n
+location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n
 ratelimit: "write";r=91;t=60
 ```
 
 ```json
 {
   "object": "webhook",
-  "id": "whk_01m6tq6r806vsfd61n",
+  "id": "whk_01m6tq6r80tk10514n",
   "repo": "dana/gitfs",
   "endpoint": "https://hooks.example.com/cobalt",
   "description": "Chat bridge",
@@ -145,7 +145,7 @@ ratelimit: "write";r=91;t=60
   "secret": "whsec_…",
   "last_delivery": null,
   "html_url": "https://cobaltforge.dev/dana/gitfs/settings",
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n",
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 1
@@ -190,7 +190,7 @@ Pending deliveries are dropped.
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -228,20 +228,20 @@ ratelimit: "write";r=84;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n" \
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"whk_01m6tq6r806vsfd61n.1...0-Fo5kJPZtZazuIpIR"
-ratelimit: "read";r=1168;t=60
+etag: W/"whk_01m6tq6r80tk10514n.1...0-Fo5kJPZtZazuIpIR"
+ratelimit: "read";r=1167;t=60
 ```
 
 ```json
 {
   "object": "webhook",
-  "id": "whk_01m6tq6r806vsfd61n",
+  "id": "whk_01m6tq6r80tk10514n",
   "repo": "dana/gitfs",
   "endpoint": "https://hooks.example.com/cobalt",
   "description": "Chat bridge",
@@ -251,7 +251,7 @@ ratelimit: "read";r=1168;t=60
   "secret": null,
   "last_delivery": null,
   "html_url": "https://cobaltforge.dev/dana/gitfs/settings",
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n",
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 1
@@ -305,7 +305,7 @@ Set `active: true` to turn a disabled endpoint back on. That also clears the fai
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"events":["change.*","issue.*"]}'
@@ -319,7 +319,7 @@ ratelimit: "write";r=90;t=60
 ```json
 {
   "object": "webhook",
-  "id": "whk_01m6tq6r806vsfd61n",
+  "id": "whk_01m6tq6r80tk10514n",
   "repo": "dana/gitfs",
   "endpoint": "https://hooks.example.com/cobalt",
   "description": "Chat bridge",
@@ -329,7 +329,7 @@ ratelimit: "write";r=90;t=60
   "secret": null,
   "last_delivery": null,
   "html_url": "https://cobaltforge.dev/dana/gitfs/settings",
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n",
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 2
@@ -375,14 +375,14 @@ Kept up to 1,000 per webhook.
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries?limit=2" \
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries?limit=2" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"h2xRH0S-R78-66D7"
-ratelimit: "read";r=1167;t=60
+etag: W/"UJyQKSsLq-BavKDa"
+ratelimit: "read";r=1166;t=60
 ```
 
 ```json
@@ -391,10 +391,10 @@ ratelimit: "read";r=1167;t=60
   "data": [
     {
       "object": "delivery",
-      "id": "dlv_01m6tq6r8087qsjpbk",
-      "webhook": "whk_01m6tq6r806vsfd61n",
+      "id": "dlv_01m6tq6r80teyt7ym0",
+      "webhook": "whk_01m6tq6r80tk10514n",
       "event": {
-        "id": "evt_01m6tq6r80px8sv67k",
+        "id": "evt_01m6tq6r8087qsjpbk",
         "type": "issue.created",
         "sequence": 18
       },
@@ -404,15 +404,15 @@ ratelimit: "read";r=1167;t=60
       "payload": null,
       "next_attempt_at": null,
       "redelivery_of": null,
-      "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r8087qsjpbk",
+      "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80teyt7ym0",
       "created_at": "2026-11-07T10:00:00.000Z"
     },
     {
       "object": "delivery",
-      "id": "dlv_01m6tq6r80cb8wdrft",
-      "webhook": "whk_01m6tq6r806vsfd61n",
+      "id": "dlv_01m6tq6r80kj1y7r6r",
+      "webhook": "whk_01m6tq6r80tk10514n",
       "event": {
-        "id": "evt_01m6tq6r80xr6j9s72",
+        "id": "evt_01m6tq6r80cb8wdrft",
         "type": "webhook.ping",
         "sequence": 0
       },
@@ -422,7 +422,7 @@ ratelimit: "read";r=1167;t=60
       "payload": null,
       "next_attempt_at": null,
       "redelivery_of": null,
-      "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r80cb8wdrft",
+      "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80kj1y7r6r",
       "created_at": "2026-11-07T10:00:00.000Z"
     }
   ],
@@ -461,23 +461,23 @@ ratelimit: "read";r=1167;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r8087qsjpbk" \
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80teyt7ym0" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"A9y1FQgrh3duGKAA"
-ratelimit: "read";r=1166;t=60
+etag: W/"Aazf5_PWvUTDxEP_"
+ratelimit: "read";r=1165;t=60
 ```
 
 ```json
 {
   "object": "delivery",
-  "id": "dlv_01m6tq6r8087qsjpbk",
-  "webhook": "whk_01m6tq6r806vsfd61n",
+  "id": "dlv_01m6tq6r80teyt7ym0",
+  "webhook": "whk_01m6tq6r80tk10514n",
   "event": {
-    "id": "evt_01m6tq6r80px8sv67k",
+    "id": "evt_01m6tq6r8087qsjpbk",
     "type": "issue.created",
     "sequence": 18
   },
@@ -494,7 +494,7 @@ ratelimit: "read";r=1166;t=60
   ],
   "payload": {
     "object": "event",
-    "id": "evt_01m6tq6r80px8sv67k",
+    "id": "evt_01m6tq6r8087qsjpbk",
     "sequence": 18,
     "created_at": "2026-11-07T10:00:00.000Z",
     "type": "issue.created",
@@ -512,13 +512,13 @@ ratelimit: "read";r=1166;t=60
     },
     "subject": {
       "object": "issue",
-      "id": "iss_01m6tq6r80z4gvmwk9",
+      "id": "iss_01m6tq6r80px8sv67k",
       "number": 221
     },
     "changes": ["state"],
     "data": {
       "object": "issue",
-      "id": "iss_01m6tq6r80z4gvmwk9",
+      "id": "iss_01m6tq6r80px8sv67k",
       "number": 221,
       "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/221",
       "html_url": "https://cobaltforge.dev/dana/gitfs/issues/221",
@@ -541,6 +541,10 @@ ratelimit: "read";r=1166;t=60
       "comments": 0,
       "closed_at": null,
       "closed_as": null,
+      "milestone": null,
+      "parent": null,
+      "sub_issues": null,
+      "locked": null,
       "created_at": "2026-11-07T10:00:00.000Z",
       "updated_at": "2026-11-07T10:00:00.000Z",
       "version": 1
@@ -548,7 +552,7 @@ ratelimit: "read";r=1166;t=60
   },
   "next_attempt_at": null,
   "redelivery_of": null,
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r8087qsjpbk",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80teyt7ym0",
   "created_at": "2026-11-07T10:00:00.000Z"
 }
 ```
@@ -585,23 +589,23 @@ Creates a new delivery of the same event. `webhook-id` is unchanged, so a receiv
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r8087qsjpbk/redeliver" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80teyt7ym0/redeliver" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 202
-location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r80dnf32jk6
+location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r8062rx90ds
 ratelimit: "write";r=87;t=60
 ```
 
 ```json
 {
   "object": "delivery",
-  "id": "dlv_01m6tq6r80dnf32jk6",
-  "webhook": "whk_01m6tq6r806vsfd61n",
+  "id": "dlv_01m6tq6r8062rx90ds",
+  "webhook": "whk_01m6tq6r80tk10514n",
   "event": {
-    "id": "evt_01m6tq6r80px8sv67k",
+    "id": "evt_01m6tq6r8087qsjpbk",
     "type": "issue.created",
     "sequence": 18
   },
@@ -610,8 +614,8 @@ ratelimit: "write";r=87;t=60
   "attempts": null,
   "payload": null,
   "next_attempt_at": "2026-11-07T10:00:00.000Z",
-  "redelivery_of": "dlv_01m6tq6r8087qsjpbk",
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r80dnf32jk6",
+  "redelivery_of": "dlv_01m6tq6r80teyt7ym0",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r8062rx90ds",
   "created_at": "2026-11-07T10:00:00.000Z"
 }
 ```
@@ -647,23 +651,23 @@ Sends a `webhook.ping` event so you can check the endpoint and your signature ch
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/ping" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/ping" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 202
-location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r80cb8wdrft
+location: https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80kj1y7r6r
 ratelimit: "write";r=89;t=60
 ```
 
 ```json
 {
   "object": "delivery",
-  "id": "dlv_01m6tq6r80cb8wdrft",
-  "webhook": "whk_01m6tq6r806vsfd61n",
+  "id": "dlv_01m6tq6r80kj1y7r6r",
+  "webhook": "whk_01m6tq6r80tk10514n",
   "event": {
-    "id": "evt_01m6tq6r80xr6j9s72",
+    "id": "evt_01m6tq6r80cb8wdrft",
     "type": "webhook.ping",
     "sequence": 0
   },
@@ -673,7 +677,7 @@ ratelimit: "write";r=89;t=60
   "payload": null,
   "next_attempt_at": "2026-11-07T10:00:00.000Z",
   "redelivery_of": null,
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/deliveries/dlv_01m6tq6r80cb8wdrft",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/deliveries/dlv_01m6tq6r80kj1y7r6r",
   "created_at": "2026-11-07T10:00:00.000Z"
 }
 ```
@@ -716,7 +720,7 @@ Sends every event after `after_sequence` that this webhook subscribes to, oldest
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/replay" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/replay" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"after_sequence":0,"limit":50}'
@@ -766,7 +770,7 @@ Returns the new secret once. Deliveries are signed with both the new and the old
 **Example**
 
 ```bash
-curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n/rotate-secret" \
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n/rotate-secret" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -778,7 +782,7 @@ ratelimit: "write";r=85;t=60
 ```json
 {
   "object": "webhook",
-  "id": "whk_01m6tq6r806vsfd61n",
+  "id": "whk_01m6tq6r80tk10514n",
   "repo": "dana/gitfs",
   "endpoint": "https://hooks.example.com/cobalt",
   "description": "Chat bridge",
@@ -787,12 +791,12 @@ ratelimit: "write";r=85;t=60
   "disabled_reason": null,
   "secret": "whsec_…",
   "last_delivery": {
-    "id": "dlv_01m6tq6r80mrsx9jhg",
+    "id": "dlv_01m6tq6r80cwa1cpd9",
     "state": "succeeded",
     "at": "2026-11-07T10:00:00.000Z"
   },
   "html_url": "https://cobaltforge.dev/dana/gitfs/settings",
-  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r806vsfd61n",
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/webhooks/whk_01m6tq6r80tk10514n",
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
   "version": 3

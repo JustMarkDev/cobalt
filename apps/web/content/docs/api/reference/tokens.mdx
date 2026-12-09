@@ -39,8 +39,8 @@ curl "https://api.cobaltforge.dev/v1/authorizations" \
 
 ```http
 HTTP/1.1 200
-etag: W/"qpdifagyuvIRyF-H"
-ratelimit: "read";r=1170;t=60
+etag: W/"l9pqxy9mO_viccCD"
+ratelimit: "read";r=1169;t=60
 ```
 
 ```json
@@ -49,15 +49,15 @@ ratelimit: "read";r=1170;t=60
   "data": [
     {
       "object": "authorization",
-      "id": "atz_01m6tq6r808bzk8j8h",
+      "id": "atz_01m6tq6r80296e9xad",
       "client": {
-        "id": "cl_7u65Xb4tXklYXrCKdI8O",
+        "id": "cl_WF6winSPDv2N3JgXGj2Z",
         "name": "My agent"
       },
       "device": null,
       "scopes": ["repo:read", "pulls:read"],
       "audience": ["api", "mcp"],
-      "url": "https://api.cobaltforge.dev/v1/authorizations/atz_01m6tq6r808bzk8j8h",
+      "url": "https://api.cobaltforge.dev/v1/authorizations/atz_01m6tq6r80296e9xad",
       "created_at": "2026-11-07T10:00:00.000Z",
       "last_used_at": null
     }
@@ -103,7 +103,7 @@ Every access and refresh token the application holds stops working at once.
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/authorizations/atz_01m6tq6r808bzk8j8h" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/authorizations/atz_01m6tq6r80296e9xad" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -141,8 +141,8 @@ curl "https://api.cobaltforge.dev/v1/tokens" \
 
 ```http
 HTTP/1.1 200
-etag: W/"WXZAABpO5SL4JE4t"
-ratelimit: "read";r=1172;t=60
+etag: W/"YqfYkpUOcr_R8ubJ"
+ratelimit: "read";r=1171;t=60
 ```
 
 ```json
@@ -237,23 +237,23 @@ curl -X POST "https://api.cobaltforge.dev/v1/tokens" \
 
 ```http
 HTTP/1.1 201
-location: https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80e5jvv8p8
+location: https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80wdm2r3xw
 ratelimit: "write";r=94;t=60
 ```
 
 ```json
 {
   "object": "token",
-  "id": "tok_01m6tq6r80e5jvv8p8",
+  "id": "tok_01m6tq6r80wdm2r3xw",
   "name": "ci",
   "kind": "personal",
   "device": null,
   "scopes": ["repo:read", "pulls:read"],
   "repos": ["dana/gitfs"],
   "paths": null,
-  "prefix": "cbp_dn2i",
+  "prefix": "cbp_XSmU",
   "secret": "cbp_…",
-  "url": "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80e5jvv8p8",
+  "url": "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80wdm2r3xw",
   "expires_at": "2026-12-07T10:00:00.000Z",
   "created_at": "2026-11-07T10:00:00.000Z",
   "last_used_at": null
@@ -296,7 +296,7 @@ It stops working at once. Revoking a token that is already revoked answers 404.
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80e5jvv8p8" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80wdm2r3xw" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -332,29 +332,29 @@ ratelimit: "write";r=93;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80e5jvv8p8" \
+curl "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80wdm2r3xw" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"Q6jtyIg-WApoPONQ"
-ratelimit: "read";r=1171;t=60
+etag: W/"_ahf56kKLAiKOKnR"
+ratelimit: "read";r=1170;t=60
 ```
 
 ```json
 {
   "object": "token",
-  "id": "tok_01m6tq6r80e5jvv8p8",
+  "id": "tok_01m6tq6r80wdm2r3xw",
   "name": "ci",
   "kind": "personal",
   "device": null,
   "scopes": ["repo:read", "pulls:read"],
   "repos": ["dana/gitfs"],
   "paths": null,
-  "prefix": "cbp_dn2i",
+  "prefix": "cbp_XSmU",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80e5jvv8p8",
+  "url": "https://api.cobaltforge.dev/v1/tokens/tok_01m6tq6r80wdm2r3xw",
   "expires_at": "2026-12-07T10:00:00.000Z",
   "created_at": "2026-11-07T10:00:00.000Z",
   "last_used_at": null

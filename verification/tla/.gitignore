@@ -1,3 +1,4 @@
 states/
 *.fp
 *.st
+*_TTrace_*

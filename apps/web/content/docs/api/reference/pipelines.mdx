@@ -10,6 +10,137 @@ description: Pipeline runs, their jobs, steps and logs; steps that wait on a per
   Examples are real responses from the sample data the preview serves.
 </Callout>
 
+### `environments.list`
+
+`GET /repos/{owner}/{repo}/environments`
+
+**Where pipeline jobs deploy**
+
+The three environments values already have (development, preview, production), as a job's `environment:` meets them: who approves a job before a runner takes it, and which branches it may run from.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a list of `environment`             |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/environments" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"pCp5BGINZ5DBNfaJ"
+ratelimit: "read";r=1171;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "environment",
+      "name": "development",
+      "reviewers": [],
+      "branches": [],
+      "values": true
+    },
+    {
+      "object": "environment",
+      "name": "preview",
+      "reviewers": [],
+      "branches": [],
+      "values": true
+    },
+    "…and 1 more"
+  ],
+  "has_more": false,
+  "next_cursor": null
+}
+```
+
+### `environments.update`
+
+`PUT /repos/{owner}/{repo}/environments/{environment}`
+
+**Protect an environment**
+
+Name who approves its jobs and the branches they may run from; both replace what was there, and empty lists remove the protection. Production values reach a job only once production has reviewers. An owner or admin of the repository.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `repo:write`            |
+| Rate limit | `write` pool, 1 unit    |
+| Dry run    | `?dry_run=true`         |
+| Success    | `200`, a `environment`  |
+
+**Path parameters**
+
+| Name          | Type                                       | Notes |
+| ------------- | ------------------------------------------ | ----- |
+| `owner`       | string                                     |       |
+| `repo`        | string                                     |       |
+| `environment` | `development` or `preview` or `production` |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member      | Type                                   | Notes         |
+| ----------- | -------------------------------------- | ------------- |
+| `reviewers` | array of string                        | Required.     |
+| `branches`  | array of string (up to 200 characters) | Default `[]`. |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/environments/production" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"reviewers":["hollis"],"branches":["main"]}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=66;t=60
+```
+
+```json
+{
+  "object": "environment",
+  "name": "production",
+  "reviewers": ["hollis"],
+  "branches": ["main"],
+  "values": true
+}
+```
+
 ### `handoffs.start`
 
 `POST /repos/{owner}/{repo}/handoffs`
@@ -35,10 +166,10 @@ What the Hand off button does: queues a job for your own agent, a runner labelle
 
 **Request body**
 
-| Member    | Type             | Notes                                                            |
-| --------- | ---------------- | ---------------------------------------------------------------- |
-| `subject` | string (pattern) | Required. An issue or change number, or run:N for a pipeline run |
-| `to`      | `t3`             | Default `"t3"`.                                                  |
+| Member    | Type             | Notes                                                                                                                                                                   |
+| --------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `subject` | string (pattern) | Required. An issue or change number, `run:N` for a pipeline run, `conflicts:N` to resolve the conflicts of change N, or `dep:<ecosystem>:<name>` to update a dependency |
+| `to`      | `t3`             | Default `"t3"`.                                                                                                                                                         |
 
 **Errors**
 
@@ -114,7 +245,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines?limit=2" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.p8.8.0.1-rjFhNa-wa2iKXxAu"
-ratelimit: "read";r=1147;t=60
+ratelimit: "read";r=1146;t=60
 ```
 
 ```json
@@ -140,6 +271,8 @@ ratelimit: "read";r=1147;t=60
       "duration_ms": null,
       "jobs": null,
       "runs_on_pending": false,
+      "inputs": null,
+      "artifacts": [],
       "annotations": [
         {
           "level": "warn",
@@ -169,6 +302,8 @@ ratelimit: "read";r=1147;t=60
       "duration_ms": 48000,
       "jobs": null,
       "runs_on_pending": false,
+      "inputs": null,
+      "artifacts": [],
       "annotations": [
         {
           "level": "warn",
@@ -197,7 +332,7 @@ ratelimit: "read";r=1147;t=60
 
 **Start a workflow**
 
-Queues a run of a workflow that has run before, on the newest commit of `branch` (the default branch if left out), for a runner to claim. Not idempotent by nature: send an `Idempotency-Key` to retry safely.
+Queues a run of a workflow (by its `name:` or file name) on the newest commit of `branch` (the default branch if left out), planned from its file there, for a runner to claim. `inputs` are its `workflow_dispatch` inputs, checked against the file: unknown, missing or ill-typed ones are `invalid_request`, and defaults fill the rest. A workflow that has run before but whose file is not readable is started as it last ran. Not idempotent by nature: send an `Idempotency-Key` to retry safely.
 
 | About      |                                     |
 | ---------- | ----------------------------------- |
@@ -223,10 +358,11 @@ Queues a run of a workflow that has run before, on the newest commit of `branch`
 
 **Request body**
 
-| Member     | Type                                      | Notes     |
-| ---------- | ----------------------------------------- | --------- |
-| `workflow` | string (up to 100 characters, at least 1) | Required. |
-| `branch`   | string (up to 200 characters, at least 1) |           |
+| Member     | Type                                                           | Notes                               |
+| ---------- | -------------------------------------------------------------- | ----------------------------------- |
+| `workflow` | string (up to 100 characters, at least 1)                      | Required.                           |
+| `branch`   | string (up to 200 characters, at least 1)                      |                                     |
+| `inputs`   | object of string (up to 10000 characters) or number or boolean | `workflow_dispatch` inputs, by name |
 
 **Errors**
 
@@ -250,7 +386,7 @@ ratelimit: "write";r=60;t=60
 ```json
 {
   "object": "pipeline_run",
-  "id": "pip_01m6tq6r80qtsn506q",
+  "id": "pip_01m6tq6r806s18p7kt",
   "number": 1844,
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1844",
   "html_url": "https://cobaltforge.dev/dana/gitfs/pipelines?n=1844",
@@ -276,6 +412,7 @@ ratelimit: "write";r=60;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -306,6 +443,7 @@ ratelimit: "write";r=60;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -328,6 +466,8 @@ ratelimit: "write";r=60;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 1
 }
@@ -371,7 +511,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1839" \
 ```http
 HTTP/1.1 200
 etag: W/"rep_01m3kkw4m0zvf3zfc9.p8.8.0.1-x2r-PLMP2JjVQMfY"
-ratelimit: "read";r=1146;t=60
+ratelimit: "read";r=1145;t=60
 ```
 
 ```json
@@ -403,6 +543,7 @@ ratelimit: "read";r=1146;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -433,6 +574,7 @@ ratelimit: "read";r=1146;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -455,6 +597,8 @@ ratelimit: "read";r=1146;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [
     {
       "level": "warn",
@@ -472,6 +616,47 @@ ratelimit: "read";r=1146;t=60
   ],
   "version": 1
 }
+```
+
+### `pipelines.artifacts.get`
+
+`GET /repos/{owner}/{repo}/pipelines/{run}/artifacts/{name}`
+
+**Download an artifact**
+
+The file a job kept, to anyone who can read the repository, until it expires; then it is deleted and this answers `not_found`.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, binary data                         |
+
+**Path parameters**
+
+| Name    | Type                                      | Notes |
+| ------- | ----------------------------------------- | ----- |
+| `owner` | string                                    |       |
+| `repo`  | string                                    |       |
+| `run`   | integer (min 1, max 9007199254740991)     |       |
+| `name`  | string (up to 100 characters, at least 1) |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/artifacts/release-notes" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "read";r=1170;t=60
 ```
 
 ### `pipelines.cancel`
@@ -550,6 +735,7 @@ ratelimit: "write";r=62;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -580,6 +766,7 @@ ratelimit: "write";r=62;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -602,6 +789,8 @@ ratelimit: "write";r=62;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [
     {
       "level": "warn",
@@ -611,6 +800,244 @@ ratelimit: "write";r=62;t=60
     }
   ],
   "version": 2
+}
+```
+
+### `pipelines.approve`
+
+`POST /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/approval`
+
+**Approve or reject a job for its environment**
+
+A job whose environment has reviewers waits for one of them before a runner takes it. Approved, it is queued; rejected, it fails with your comment and the jobs that need it are skipped.
+
+| About      |                                     |
+| ---------- | ----------------------------------- |
+| Safety     | `write`, not safe to repeat blindly |
+| Needs      | a token                             |
+| Scopes     | `repo:read`                         |
+| Rate limit | `write` pool, 1 unit                |
+| Dry run    | `?dry_run=true`                     |
+| Success    | `200`, a `pipeline_run`             |
+
+**Path parameters**
+
+| Name    | Type                                  | Notes |
+| ------- | ------------------------------------- | ----- |
+| `owner` | string                                |       |
+| `repo`  | string                                |       |
+| `run`   | integer (min 1, max 9007199254740991) |       |
+| `job`   | integer (min 1, max 9007199254740991) |       |
+
+**Query parameters**
+
+| Name      | Type    | Notes                                                                                                   |
+| --------- | ------- | ------------------------------------------------------------------------------------------------------- |
+| `dry_run` | boolean | Run every check and change nothing. The answer is what would have been returned, with Cb-Dry-Run: true. |
+
+**Request body**
+
+| Member    | Type                           | Notes     |
+| --------- | ------------------------------ | --------- |
+| `state`   | `approved` or `rejected`       | Required. |
+| `comment` | string (up to 2000 characters) |           |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X POST "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/jobs/1/approval" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"state":"approved","comment":"Blue is ready."}'
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=118;t=60
+```
+
+```json
+{
+  "object": "pipeline_run",
+  "id": "pip_01m6tq6r80cbdgvxp1",
+  "number": 1843,
+  "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843",
+  "html_url": "https://cobaltforge.dev/dana/gitfs/pipelines?n=1843",
+  "workflow": "Ship",
+  "file": ".github/workflows/ship.yml",
+  "title": "Ship on main",
+  "branch": "main",
+  "sha": "bbacafe50297190e9e18129ac3e36c0dfa2d5ecb",
+  "status": "queued",
+  "trigger": "manual",
+  "actor": "dana",
+  "started_at": "2026-11-07T10:00:00.000Z",
+  "finished_at": null,
+  "duration_ms": null,
+  "jobs": [
+    {
+      "name": "ship",
+      "runner": "",
+      "status": "queued",
+      "duration_ms": 0,
+      "runs_on": ["deploy"],
+      "runner_id": null,
+      "lease_expires_at": null,
+      "waiting_for_labels": ["deploy"],
+      "wait": null,
+      "environment": {
+        "name": "production",
+        "approval": {
+          "state": "approved",
+          "by": "hollis",
+          "at": "2026-11-07T10:00:00.000Z",
+          "comment": "Blue is ready."
+        }
+      },
+      "steps": [
+        {
+          "name": "./ship ${{ inputs.target }}",
+          "status": "queued",
+          "duration_ms": 0,
+          "lines": 0,
+          "log_url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/jobs/1/steps/1/log",
+          "wait": null
+        }
+      ]
+    }
+  ],
+  "runs_on_pending": false,
+  "inputs": {
+    "target": "blue"
+  },
+  "artifacts": [],
+  "annotations": [],
+  "version": 2
+}
+```
+
+### `pipelines.artifacts.put`
+
+`PUT /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/artifacts/{name}`
+
+**Keep a file from a job, as its runner**
+
+The runner holding the job sends the bytes as the body (at most 50 MB) with a Content-Type of application/gzip, application/zip, application/octet-stream, application/json, text/plain. Kept 7 days unless `retention_days` says otherwise (at most 30); a run keeps at most 50. The same name again replaces it.
+
+| About      |                         |
+| ---------- | ----------------------- |
+| Safety     | `write`, safe to repeat |
+| Needs      | a token                 |
+| Scopes     | `runners:report`        |
+| Rate limit | `write` pool, 2 units   |
+| Success    | `200`, a `artifact`     |
+
+**Path parameters**
+
+| Name    | Type                                               | Notes |
+| ------- | -------------------------------------------------- | ----- |
+| `owner` | string                                             |       |
+| `repo`  | string                                             |       |
+| `run`   | integer (min 1, max 9007199254740991)              |       |
+| `job`   | integer (min 1, max 9007199254740991)              |       |
+| `name`  | string (up to 100 characters, at least 1, pattern) |       |
+
+**Query parameters**
+
+| Name             | Type                                      | Notes |
+| ---------------- | ----------------------------------------- | ----- |
+| `filename`       | string (up to 200 characters, at least 1) |       |
+| `retention_days` | integer (min 1, max 30)                   |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`limit_reached`](/docs/api/errors#limit_reached), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl -X PUT "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/jobs/1/artifacts/release-notes?filename=notes.txt" \
+  -H "Authorization: Bearer $CB_TOKEN" \
+  -H "content-type: text/plain" \
+  --data-binary @after.png
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=45;t=60
+```
+
+```json
+{
+  "object": "artifact",
+  "name": "release-notes",
+  "job": 1,
+  "filename": "notes.txt",
+  "content_type": "text/plain",
+  "size": 14,
+  "created_at": "2026-11-07T10:00:00.000Z",
+  "expires_at": "2026-11-14T10:00:00.000Z",
+  "expired": false,
+  "download_url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/artifacts/release-notes"
+}
+```
+
+### `pipelines.env`
+
+`GET /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/env`
+
+**A running job's environment values, for its runner**
+
+The runner holding a job with an `environment:` reads that environment's values here, once: the job must be running on it, approved when the environment has reviewers (production always needs them), and not part of a run for a change. Every read is in the secrets audit log. The runner scrubs the values from what it reports.
+
+| About      |                                    |
+| ---------- | ---------------------------------- |
+| Safety     | `read`, not safe to repeat blindly |
+| Needs      | a token                            |
+| Scopes     | `runners:claim`                    |
+| Rate limit | `write` pool, 1 unit               |
+| Success    | `200`, a `env_values`              |
+
+**Path parameters**
+
+| Name    | Type                                  | Notes |
+| ------- | ------------------------------------- | ----- |
+| `owner` | string                                |       |
+| `repo`  | string                                |       |
+| `run`   | integer (min 1, max 9007199254740991) |       |
+| `job`   | integer (min 1, max 9007199254740991) |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`secrets_unavailable`](/docs/api/errors#secrets_unavailable), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843/jobs/1/env" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+ratelimit: "write";r=47;t=60
+```
+
+```json
+{
+  "object": "env_values",
+  "environment": "production",
+  "values": {
+    "DATABASE_URL": "postgres://dev:hunter2-dev-only@localhost:5432/gitfs",
+    "STRIPE_KEY": "sk_test_51MockMockMockMock9x",
+    "API_PORT": "8080"
+  },
+  "secrets": ["DATABASE_URL", "STRIPE_KEY"],
+  "confirmation": null
 }
 ```
 
@@ -695,6 +1122,7 @@ ratelimit: "write";r=58;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -725,6 +1153,7 @@ ratelimit: "write";r=58;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -747,6 +1176,8 @@ ratelimit: "write";r=58;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 3
 }
@@ -904,6 +1335,7 @@ ratelimit: "write";r=55;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -934,6 +1366,7 @@ ratelimit: "write";r=55;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -956,6 +1389,8 @@ ratelimit: "write";r=55;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 6
 }
@@ -1055,6 +1490,7 @@ ratelimit: "write";r=56;t=60
         "target": "hollis",
         "expires_at": "2026-11-10T10:00:00.000Z"
       },
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -1090,6 +1526,7 @@ ratelimit: "write";r=56;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -1112,6 +1549,8 @@ ratelimit: "write";r=56;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 5
 }
@@ -1168,7 +1607,7 @@ ratelimit: "write";r=63;t=60
 ```json
 {
   "object": "pipeline_run",
-  "id": "pip_01m6tq6r80gpehqm81",
+  "id": "pip_01m6tq6r80tbap36zh",
   "number": 1843,
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1843",
   "html_url": "https://cobaltforge.dev/dana/gitfs/pipelines?n=1843",
@@ -1194,6 +1633,7 @@ ratelimit: "write";r=63;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -1224,6 +1664,7 @@ ratelimit: "write";r=63;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -1246,6 +1687,8 @@ ratelimit: "write";r=63;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 1
 }
@@ -1322,7 +1765,9 @@ ratelimit: "write";r=59;t=60
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1837/jobs/1",
   "runs_on": [],
   "runner_id": null,
-  "lease_expires_at": null
+  "lease_expires_at": null,
+  "inputs": {},
+  "environment": null
 }
 ```
 
@@ -1362,8 +1807,8 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/triggers" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.t0.0.1-x2r-PLMP2JjVQMfY"
-ratelimit: "read";r=1145;t=60
+etag: W/"rep_01m3kkw4m0zvf3zfc9.t0.0.0.1-x2r-PLMP2JjVQMfY"
+ratelimit: "read";r=1144;t=60
 ```
 
 ```json
@@ -1376,6 +1821,85 @@ ratelimit: "read";r=1145;t=60
   "triggers": [],
   "errors": [],
   "recent": []
+}
+```
+
+### `workflows.list`
+
+`GET /repos/{owner}/{repo}/workflows`
+
+**The workflows of a repository**
+
+Every workflow file in `.github/workflows` at the newest commit of `ref` (the default branch if left out), and which can be started by hand with which inputs.
+
+| About      |                                            |
+| ---------- | ------------------------------------------ |
+| Safety     | `read`, safe to repeat                     |
+| Needs      | nothing for public data, a token otherwise |
+| Scopes     | `repo:read`                                |
+| Rate limit | `read` pool, 1 unit                        |
+| Success    | `200`, a list of `workflow`                |
+
+**Path parameters**
+
+| Name    | Type   | Notes |
+| ------- | ------ | ----- |
+| `owner` | string |       |
+| `repo`  | string |       |
+
+**Query parameters**
+
+| Name  | Type                                      | Notes |
+| ----- | ----------------------------------------- | ----- |
+| `ref` | string (up to 200 characters, at least 1) |       |
+
+**Errors**
+
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unsupported_version`](/docs/api/errors#unsupported_version)
+
+**Example**
+
+```bash
+curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/workflows" \
+  -H "Authorization: Bearer $CB_TOKEN"
+```
+
+```http
+HTTP/1.1 200
+etag: W/"NSYim3lWIuTIDizI"
+ratelimit: "read";r=1172;t=60
+```
+
+```json
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "workflow",
+      "name": "ci",
+      "file": ".github/workflows/ci.yml",
+      "dispatch": null
+    },
+    {
+      "object": "workflow",
+      "name": "Ship",
+      "file": ".github/workflows/ship.yml",
+      "dispatch": {
+        "inputs": [
+          {
+            "name": "target",
+            "description": "Which colour goes live",
+            "type": "choice",
+            "required": true,
+            "default": null,
+            "options": ["blue", "green"]
+          }
+        ]
+      }
+    }
+  ],
+  "has_more": false,
+  "next_cursor": null
 }
 ```
 
@@ -1414,8 +1938,8 @@ curl "https://api.cobaltforge.dev/v1/runners" \
 
 ```http
 HTTP/1.1 200
-etag: W/"GPi_fUNoS-PicidP"
-ratelimit: "read";r=1142;t=60
+etag: W/"BrapuUO3M6yTr7lm"
+ratelimit: "read";r=1136;t=60
 ```
 
 ```json
@@ -1424,7 +1948,7 @@ ratelimit: "read";r=1142;t=60
   "data": [
     {
       "object": "runner",
-      "id": "rnr_01m6tq6r80djs5h7g2",
+      "id": "rnr_01m6tq6r80bv0f7t2k",
       "name": "mac-mini",
       "account": "dana",
       "kind": "self-hosted",
@@ -1438,8 +1962,8 @@ ratelimit: "read";r=1142;t=60
       "created_at": "2026-11-07T10:00:00.000Z",
       "created_by": "dana",
       "secret": null,
-      "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2",
-      "html_url": "https://cobaltforge.dev/settings?section=runners&runner=rnr_01m6tq6r80djs5h7g2"
+      "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+      "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
     }
   ],
   "has_more": false,
@@ -1497,14 +2021,14 @@ curl -X POST "https://api.cobaltforge.dev/v1/runners" \
 
 ```http
 HTTP/1.1 201
-location: https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2
+location: https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k
 ratelimit: "write";r=52;t=60
 ```
 
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r80djs5h7g2",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1518,8 +2042,8 @@ ratelimit: "write";r=52;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": "cbr_…",
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2",
-  "html_url": "https://cobaltforge.dev/settings?section=runners&runner=rnr_01m6tq6r80djs5h7g2"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1559,7 +2083,7 @@ Disables it and revokes its token in the same write: its next request is refused
 **Example**
 
 ```bash
-curl -X DELETE "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2" \
+curl -X DELETE "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
@@ -1571,7 +2095,7 @@ ratelimit: "write";r=46;t=60
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r80djs5h7g2",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1585,8 +2109,8 @@ ratelimit: "write";r=46;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2",
-  "html_url": "https://cobaltforge.dev/settings?section=runners&runner=rnr_01m6tq6r80djs5h7g2"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1617,20 +2141,20 @@ ratelimit: "write";r=46;t=60
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2" \
+curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
-etag: W/"oSj5GwlrLnTqRHKu"
-ratelimit: "read";r=1141;t=60
+etag: W/"h20Fguu-meNn4cCE"
+ratelimit: "read";r=1135;t=60
 ```
 
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r80djs5h7g2",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1644,8 +2168,8 @@ ratelimit: "read";r=1141;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2",
-  "html_url": "https://cobaltforge.dev/settings?section=runners&runner=rnr_01m6tq6r80djs5h7g2"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1694,7 +2218,7 @@ Its name, labels, repositories or concurrency. Its token follows the repositorie
 **Example**
 
 ```bash
-curl -X PATCH "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2" \
+curl -X PATCH "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k" \
   -H "Authorization: Bearer $CB_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"labels":["macos","arm64","xcode-16","xcode-15"]}'
@@ -1708,7 +2232,7 @@ ratelimit: "write";r=51;t=60
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r80djs5h7g2",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1722,8 +2246,8 @@ ratelimit: "write";r=51;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2",
-  "html_url": "https://cobaltforge.dev/settings?section=runners&runner=rnr_01m6tq6r80djs5h7g2"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1756,14 +2280,14 @@ Running or waiting. Readable by the runner itself and by members of its account.
 **Example**
 
 ```bash
-curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2/jobs" \
+curl "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k/jobs" \
   -H "Authorization: Bearer $CB_TOKEN"
 ```
 
 ```http
 HTTP/1.1 200
 etag: W/"viFMjQOv7DXT_2B3"
-ratelimit: "read";r=1140;t=60
+ratelimit: "read";r=1134;t=60
 ```
 
 ```json
@@ -1841,8 +2365,10 @@ ratelimit: "write";r=49;t=60
   ],
   "url": "https://api.cobaltforge.dev/v1/repos/dana/gitfs/pipelines/1837/jobs/2",
   "runs_on": [],
-  "runner_id": "rnr_01m6tq6r80djs5h7g2",
-  "lease_expires_at": "2026-11-07T10:15:00.000Z"
+  "runner_id": "rnr_01m6tq6r80bv0f7t2k",
+  "lease_expires_at": "2026-11-07T10:15:00.000Z",
+  "inputs": {},
+  "environment": null
 }
 ```
 
@@ -1881,7 +2407,7 @@ ratelimit: "write";r=50;t=60
 ```json
 {
   "object": "runner",
-  "id": "rnr_01m6tq6r80djs5h7g2",
+  "id": "rnr_01m6tq6r80bv0f7t2k",
   "name": "mac-mini",
   "account": "dana",
   "kind": "self-hosted",
@@ -1895,8 +2421,8 @@ ratelimit: "write";r=50;t=60
   "created_at": "2026-11-07T10:00:00.000Z",
   "created_by": "dana",
   "secret": null,
-  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80djs5h7g2",
-  "html_url": "https://cobaltforge.dev/settings?section=runners&runner=rnr_01m6tq6r80djs5h7g2"
+  "url": "https://api.cobaltforge.dev/v1/runners/rnr_01m6tq6r80bv0f7t2k",
+  "html_url": "https://cobaltforge.dev/settings/runners?runner=rnr_01m6tq6r80bv0f7t2k"
 }
 ```
 
@@ -1975,6 +2501,7 @@ ratelimit: "write";r=48;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -2001,10 +2528,11 @@ ratelimit: "write";r=48;t=60
       "status": "running",
       "duration_ms": 0,
       "runs_on": [],
-      "runner_id": "rnr_01m6tq6r80djs5h7g2",
+      "runner_id": "rnr_01m6tq6r80bv0f7t2k",
       "lease_expires_at": "2026-11-07T10:15:00.000Z",
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -2027,6 +2555,8 @@ ratelimit: "write";r=48;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 8
 }
@@ -2108,6 +2638,7 @@ ratelimit: "write";r=47;t=60
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": null,
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -2134,7 +2665,7 @@ ratelimit: "write";r=47;t=60
       "status": "waiting",
       "duration_ms": 0,
       "runs_on": [],
-      "runner_id": "rnr_01m6tq6r80djs5h7g2",
+      "runner_id": "rnr_01m6tq6r80bv0f7t2k",
       "lease_expires_at": null,
       "waiting_for_labels": null,
       "wait": {
@@ -2143,6 +2674,7 @@ ratelimit: "write";r=47;t=60
         "target": "hollis",
         "expires_at": "2026-11-14T10:00:00.000Z"
       },
+      "environment": null,
       "steps": [
         {
           "name": "Set up job",
@@ -2170,6 +2702,8 @@ ratelimit: "write";r=47;t=60
     }
   ],
   "runs_on_pending": false,
+  "inputs": null,
+  "artifacts": [],
   "annotations": [],
   "version": 9
 }

@@ -19,11 +19,14 @@ import { authClient } from '~/lib/auth/client'
 
 type WriteOptions = { ifMatch?: string; dryRun?: boolean }
 
+export type FieldProblem = { pointer: string; code: string; message: string }
+
 export type Refusal = {
   code: string
   message: string
   hint: string | null
   status: number
+  errors?: ReadonlyArray<FieldProblem>
 }
 
 type Wire = { ok: true; json: string } | { ok: false; refused: Refusal | null }
@@ -65,6 +68,7 @@ const callForge = createServerFn({ method: 'POST' })
             message: r.message,
             hint: r.hint,
             status: r.status,
+            ...(r.errors ? { errors: r.errors } : {}),
           },
         }),
       ),
@@ -86,8 +90,10 @@ export class ForgeRefused extends Error {
   readonly hint: string | null
   readonly status: number
   readonly moved_to: string | null
+  readonly errors: ReadonlyArray<FieldProblem>
   constructor(r: Refusal, movedTo?: string) {
     super(r.message)
+    this.errors = r.errors ?? []
     this.moved_to = movedTo ?? null
     this.name = 'ForgeRefused'
     this.code = r.code
@@ -196,6 +202,9 @@ const apiQuery = <TId extends OperationId>(
   queryOptions({
     queryKey: ['cb', id, input] as const,
     queryFn: () => op(id, input),
+    // Not live: the change page reads it again when the change moves; this
+    // catches what moves elsewhere (the policy, a parent in a stack).
+    ...(id === 'changes.landability' ? { refetchInterval: 60_000 } : {}),
     staleTime: STALE,
   })
 
@@ -320,7 +329,14 @@ export function useOpMaybe<TId extends OperationId>(
 
 export type WriteResult<TValue> =
   | { data: TValue; error: null }
-  | { data: null; error: { code: string; message: string } }
+  | {
+      data: null
+      error: {
+        code: string
+        message: string
+        errors?: ReadonlyArray<FieldProblem>
+      }
+    }
 
 const unavailable = {
   code: 'unavailable',
@@ -354,7 +370,10 @@ export function useWrite() {
         return { data: r.value, error: null }
       } catch (e) {
         if (e instanceof ForgeRefused)
-          return { data: null, error: { code: e.code, message: e.message } }
+          return {
+            data: null,
+            error: { code: e.code, message: e.message, errors: e.errors },
+          }
         const r = live && refusalOf(e)
         if (r)
           return { data: null, error: { code: r.code, message: r.message } }

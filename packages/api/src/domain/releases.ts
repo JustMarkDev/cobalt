@@ -9,6 +9,7 @@ import type {
   Viewer,
 } from './records'
 import { DomainNotifications } from './notifications'
+import { deleteRefusal, editRefusal, presentFlags } from '../release-rules'
 
 export abstract class DomainReleases extends DomainNotifications {
   protected presentRelease(repo: RepoRec, r: ReleaseRec) {
@@ -38,12 +39,22 @@ export abstract class DomainReleases extends DomainNotifications {
       downloads: r.assets.reduce((n, a) => n + a.downloads, 0),
       author: this.actor(r.author),
       published_at: iso(r.published),
+      ...presentFlags(r),
       version: r.version,
     }
   }
 
-  private releaseOf(repo: RepoRec, tag: string) {
-    const r = repo.releases?.find((x) => x.tag === tag)
+  /** Drafts are for people who can write here. */
+  private seesDrafts(repo: RepoRec, p: Viewer) {
+    return this.canWrite(repo, p)
+  }
+
+  private releaseOf(repo: RepoRec, tag: string, p?: Viewer) {
+    const r = repo.releases?.find(
+      (x) =>
+        x.tag === tag &&
+        (!x.draft || p === undefined || this.seesDrafts(repo, p)),
+    )
     if (!r)
       throw apiError(
         'not_found',
@@ -69,8 +80,9 @@ export abstract class DomainReleases extends DomainNotifications {
     },
   ) {
     const repo = this.resolve(owner, name, p)
+    const drafts = this.seesDrafts(repo, p)
     const all = (repo.releases ?? []).filter(
-      (r) => !q.channel || r.channel === q.channel,
+      (r) => (!q.channel || r.channel === q.channel) && (drafts || !r.draft),
     )
     let start = 0
     if (q.after) {
@@ -96,7 +108,7 @@ export abstract class DomainReleases extends DomainNotifications {
 
   async getRelease(owner: string, name: string, tag: string, p: Viewer) {
     const repo = this.resolve(owner, name, p)
-    return this.presentRelease(repo, this.releaseOf(repo, tag))
+    return this.presentRelease(repo, this.releaseOf(repo, tag, p))
   }
 
   async createRelease(
@@ -110,6 +122,8 @@ export abstract class DomainReleases extends DomainNotifications {
       notes?: Partial<ReleaseRec['notes']>
       signed?: boolean
       commit?: string
+      draft?: boolean
+      prerelease?: boolean
       assets?: Array<
         Omit<AssetRec, 'downloads' | 'uploadId' | 'size' | 'sha256'> & {
           size?: number
@@ -177,6 +191,9 @@ export abstract class DomainReleases extends DomainNotifications {
       author: by,
       published: at,
       version: 1,
+      ...(body.draft ? { draft: true } : {}),
+      ...(body.prerelease !== undefined ? { prerelease: body.prerelease } : {}),
+      ...(!body.draft && repo.immutableReleases ? { immutable: true } : {}),
     }
     const shown = this.presentRelease(repo, r)
     if (!dry) {
@@ -187,6 +204,18 @@ export abstract class DomainReleases extends DomainNotifications {
           u.attachedRepoId = repo.id
         }
       this.seedRelease(repo, r)
+      if (!r.draft) this.announceRelease(repo, r, by, shown)
+    }
+    return { release: shown, outcome: 'created' as const }
+  }
+
+  private announceRelease(
+    repo: RepoRec,
+    r: ReleaseRec,
+    by: ReturnType<DomainReleases['asActor']>,
+    shown: ReturnType<DomainReleases['presentRelease']>,
+  ) {
+    {
       this.emit(
         repo,
         'release.published',
@@ -205,7 +234,6 @@ export abstract class DomainReleases extends DomainNotifications {
               path: `/${repo.owner}/${repo.name}/releases`,
             })
     }
-    return { release: shown, outcome: 'created' as const }
   }
 
   async updateRelease(
@@ -217,13 +245,26 @@ export abstract class DomainReleases extends DomainNotifications {
       title?: string
       notes?: Partial<ReleaseRec['notes']>
       withdrawn?: string | null
+      draft?: boolean
+      prerelease?: boolean
     },
     dry: boolean,
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     const r = this.releaseOf(repo, tag)
+    const refused = editRefusal(r, body)
+    if (refused) throw apiError('invalid_state', refused)
+    const publishing = r.draft === true && body.draft === false
     const next: ReleaseRec = {
       ...r,
+      ...(body.prerelease !== undefined ? { prerelease: body.prerelease } : {}),
+      ...(publishing
+        ? {
+            draft: false,
+            published: this.now(),
+            ...(repo.immutableReleases ? { immutable: true } : {}),
+          }
+        : {}),
       title: body.title ?? r.title,
       notes: { ...r.notes, ...body.notes },
       withdrawn:
@@ -236,6 +277,11 @@ export abstract class DomainReleases extends DomainNotifications {
     if (dry) return this.presentRelease(repo, next)
     Object.assign(r, next, { version: r.version + 1 })
     const shown = this.presentRelease(repo, r)
+    if (publishing) {
+      this.announceRelease(repo, r, this.asActor(p!), shown)
+      return shown
+    }
+    if (r.draft) return shown
     this.emit(
       repo,
       body.withdrawn ? 'release.withdrawn' : 'release.updated',
@@ -247,6 +293,31 @@ export abstract class DomainReleases extends DomainNotifications {
     return shown
   }
 
+  async deleteRelease(
+    owner: string,
+    name: string,
+    tag: string,
+    p: Viewer,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const r = this.releaseOf(repo, tag)
+    const refused = deleteRefusal(r)
+    if (refused) throw apiError('invalid_state', refused)
+    if (dry) return
+    repo.releases = (repo.releases ?? []).filter((x) => x !== r)
+    for (const a of r.assets) if (a.uploadId) this.memUploads.remove(a.uploadId)
+    if (!r.draft)
+      this.emit(
+        repo,
+        'release.deleted',
+        this.asActor(p!),
+        { object: 'release', id: r.id, number: null },
+        ['releases'],
+        this.presentRelease(repo, r),
+      )
+  }
+
   async downloadAsset(
     owner: string,
     name: string,
@@ -255,7 +326,7 @@ export abstract class DomainReleases extends DomainNotifications {
     p: Viewer,
   ) {
     const repo = this.resolve(owner, name, p)
-    const r = this.releaseOf(repo, tag)
+    const r = this.releaseOf(repo, tag, p)
     const a = r.assets.find((x) => x.name === asset)
     if (!a) throw apiError('not_found', `No file ${asset} in ${tag}.`)
     if (r.withdrawn)

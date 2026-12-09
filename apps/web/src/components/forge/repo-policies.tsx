@@ -6,7 +6,7 @@ import { cn } from 'cn'
 import { Chip, Modal, Panel, SectionLabel, Seg } from './bits'
 import type { Repo } from '~/lib/model/data'
 import type { Rule } from '~/lib/model/platform'
-import { codeTheme, useCodeOverflow } from '~/lib/highlight'
+import { codeTheme, reachableCode, useCodeOverflow } from '~/lib/highlight'
 import { Button } from '~/components/ui/button'
 import { Select, SelectItem } from '~/components/ui/select'
 import { useIsDark } from '~/lib/theme'
@@ -409,7 +409,11 @@ export function PoliciesPage({ repo }: { repo: Repo }) {
           <div className="surface lit-edge overflow-hidden rounded-2xl border bg-card">
             <File
               file={{ name: 'main.yml', contents: set.yaml }}
-              options={{ theme: codeTheme(dark), overflow }}
+              options={{
+                theme: codeTheme(dark),
+                overflow,
+                onPostRender: reachableCode,
+              }}
             />
           </div>
           <p className="text-xs text-muted-foreground">

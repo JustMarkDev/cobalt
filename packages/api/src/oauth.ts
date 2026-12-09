@@ -80,11 +80,14 @@ export class MemorySessions implements SessionResolver {
   }
 }
 
-type Client = {
+export type Client = {
   id: string
   name: string
   redirectUris: ReadonlyArray<string>
   createdAt: number
+  /** For an app an account registered: whose it is, and its home page. */
+  owner?: string
+  homepage?: string | null
 }
 
 type Pending = {
@@ -143,6 +146,8 @@ export type OAuthOptions = {
   userScopes?: (handle: string) => ReadonlyArray<Scope>
   now?: () => number
   guard?: Guard
+  /** Apps accounts registered here (cla_ ids), besides dynamic clients. */
+  apps?: (clientId: string) => Promise<Client | undefined>
 }
 
 const ACCESS_TTL = 3600
@@ -252,7 +257,7 @@ const dangerousSchemes = new Set([
   'about:',
 ])
 
-function validRedirect(uri: string): boolean {
+export function validRedirect(uri: string): boolean {
   if (uri.length > 2000 || /[\s*]/.test(uri)) return false
   let u: URL
   try {
@@ -378,6 +383,15 @@ export class OAuthServer {
 
   sweepNow() {
     return this.sweep()
+  }
+
+  /** A dynamically registered client, or an app an account registered. */
+  private async clientOf(id: string): Promise<Client | undefined> {
+    if (!id) return undefined
+    return (
+      (await this.state.get<Client>('client', id)) ??
+      (id.startsWith('cla_') ? await this.o.apps?.(id) : undefined)
+    )
   }
 
   private sweep() {
@@ -571,10 +585,7 @@ export class OAuthServer {
     const url = new URL(req.url)
     if (req.method === 'POST') return this.decide(req)
     const p = url.searchParams
-    const client = await this.state.get<Client>(
-      'client',
-      p.get('client_id') ?? '',
-    )
+    const client = await this.clientOf(p.get('client_id') ?? '')
     const redirectUri = p.get('redirect_uri') ?? ''
     if (!client || !client.redirectUris.includes(redirectUri))
       return page(
@@ -651,6 +662,7 @@ export class OAuthServer {
     return page(
       'Authorize',
       `<h1>Authorize ${esc(pending.client.name)}</h1>
+${pending.client.owner ? `<p class="muted">Registered by <strong>${esc(pending.client.owner)}</strong>${pending.client.homepage ? `, <a href="${esc(pending.client.homepage)}" rel="noopener noreferrer">${esc(pending.client.homepage)}</a>` : ''}.</p>` : '<p class="muted">This application registered itself; nobody here vouches for it.</p>'}
 <p>Signed in as <strong>${esc(user.handle)}</strong>. This application will be able to:</p>
 <ul>${pending.scopes.map((s) => `<li>${esc(this.describeScope(s))} <code>${esc(s)}</code></li>`).join('')}</ul>
 <p class="muted">It will send you back to <code>${esc(new URL(pending.redirectUri).origin === 'null' ? pending.redirectUri : new URL(pending.redirectUri).origin)}</code>. You can revoke it any time in Settings.</p>
@@ -851,6 +863,11 @@ export class OAuthServer {
       return bad()
     const a = await this.o.auth.getAuthorization(r.authorizationId)
     if (!a || a.revokedAt !== null) return bad()
+    // An app its account deleted signs nobody in again.
+    if (r.clientId.startsWith('cla_') && !(await this.clientOf(r.clientId))) {
+      await this.o.auth.revokeAuthorization(a.id)
+      return bad()
+    }
     if (r.used) {
       await this.o.auth.revokeAuthorization(a.id)
       return bad()
@@ -915,10 +932,7 @@ export class OAuthServer {
     if (limited) return limited
     const f = await formOf(req)
     if (!f) return oauthError('invalid_request', 'The body is too large.', 413)
-    const client = await this.state.get<Client>(
-      'client',
-      f.get('client_id') ?? '',
-    )
+    const client = await this.clientOf(f.get('client_id') ?? '')
     if (!client)
       return oauthError(
         'invalid_client',

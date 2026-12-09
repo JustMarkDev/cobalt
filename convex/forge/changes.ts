@@ -1,3 +1,9 @@
+import { landingState, recordLanding, settleLanding } from '../lib/baseLandings'
+import { askOwners } from '../lib/codeowners'
+import { assertUnlocked } from '@cobaltforge/api/reactions'
+import { startsRuns } from '@cobaltforge/api/triggers'
+import { audit } from '../lib/audit'
+import { changeTitle } from '@cobaltforge/api/lifecycles'
 import { assertMayTouch, hiddenChangeNumbers } from '../lib/accessRules'
 import { pathRefusal, touchedFiles } from '@cobaltforge/api/paths'
 import { attachUpload, evidenceFits, evidenceUpload } from '../lib/uploads'
@@ -45,7 +51,7 @@ import {
 import type { LandingStepRec } from '@cobaltforge/api/landing'
 import { readLandedPolicy } from '../lib/policyFile'
 import { readLandedTriggers } from '../lib/triggerFile'
-import { dispatchTriggers } from './triggers'
+import { dispatchTriggers, startWaitingRuns } from './triggers'
 import { issueRefs } from '@cobaltforge/api/references'
 import { fileKey, presentSeen } from '@cobaltforge/api/seen'
 import { checkGuide, presentGuide } from '@cobaltforge/api/guides'
@@ -84,7 +90,8 @@ import type {
   ReviewRec,
   ViaRec,
 } from '../lib/changeTypes'
-import type { Doc } from '../_generated/dataModel'
+import { noteChange } from '../lib/achievements'
+import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
 const position = v.union(
@@ -142,6 +149,7 @@ async function commit(
     await tally(ctx, 'change.opened')
     l.doc = (await ctx.db.get('changes', await insertChange(ctx, repo, l.rec)))!
   } else await saveChange(ctx, l)
+  await noteChange(ctx, repo, l.rec)
   await syncIssueRefs(ctx, repo, l.doc._id, l.rec)
   const c = await counters(ctx, repo)
   const open =
@@ -165,6 +173,14 @@ async function commit(
     true,
     event.via,
   )
+  // Landing dispatches by itself, after it reads the trigger file it lands.
+  if (event.type !== 'change.landed' && startsRuns(event.type, event.changes))
+    await dispatchTriggers(ctx, fresh, l.rec, {
+      type: event.type,
+      actor: event.by.handle,
+      model: (event.via ?? (await viaOf(ctx))).model,
+      sequence: (await counters(ctx, fresh)).rev,
+    })
 }
 
 async function autoLandReady(
@@ -174,10 +190,16 @@ async function autoLandReady(
   ref: string,
 ) {
   const repo = await repoByKey(ctx, `${owner}/${name}`)
-  const by = repo?.autoLand?.by
-  if (!repo || !by) return null
+  if (!repo) return null
   const doc = await findChange(ctx, repo, ref)
   if (!doc) return null
+  // The change's own setting first, then the repository's.
+  const by = doc.autoMerge?.by ?? repo.autoLand?.by
+  if (!by) return null
+  if (doc.autoMerge?.mode === 'queue') {
+    const first = await queueFirst(ctx, repo._id, doc.base)
+    if (first?._id !== doc._id) return null
+  }
   const l = await hydrate(ctx, doc)
   const c = l.rec
   if (c.state !== 'open' || c.stackId) return null
@@ -211,8 +233,178 @@ async function autoLandReady(
   if (view.policyState(view.evaluate(c)) !== 'met') return null
   const head = c.patchSets[c.patchSets.length - 1]
   if (landingWaits(view.policy.landing, c.checks, head).length) return null
-  return { repo, l, by, base: c.base, sha: head.sha }
+  return {
+    repo,
+    l,
+    by,
+    base: c.base,
+    branch: c.branch,
+    sha: head.sha,
+    trust: view.policy.landing.trust,
+    explicit: !!doc.autoMerge,
+  }
 }
+
+/** The first open change waiting in a base branch's queue. */
+async function queueFirst(ctx: QueryCtx, repoId: Id<'repos'>, base: string) {
+  for (const x of await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_queueBase_and_queueAt', (q) =>
+      q.eq('repoId', repoId).eq('queueBase', base),
+    )
+    .take(20))
+    if (x.state === 'open' || x.state === 'draft') return x
+  return null
+}
+
+export const setAutoMerge = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    ref: v.string(),
+    mode: v.union(v.null(), v.literal('auto'), v.literal('queue')),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    const l = await loadChange(ctx, repo, a.ref, p)
+    const c = l.rec
+    if (a.mode !== null) {
+      if (c.state !== 'open')
+        fail(
+          'invalid_state',
+          c.state === 'draft'
+            ? `#${c.number} is a draft: mark it ready first.`
+            : `#${c.number} is ${c.state}.`,
+        )
+      if (c.stackId)
+        fail(
+          'invalid_state',
+          `#${c.number} is in a stack: a stack lands together, with stacks.land.`,
+        )
+    }
+    c.autoMerge =
+      a.mode === null
+        ? null
+        : {
+            by: p.handle,
+            // Changing between auto and queue keeps the place it had.
+            at: c.autoMerge?.mode === a.mode ? c.autoMerge.at : Date.now(),
+            mode: a.mode,
+          }
+    if (a.mode === 'queue') c.queueLeft = null
+    touch(c)
+    await commit(ctx, repo, l, c.state, {
+      type: 'change.updated',
+      by: await actorFor(ctx, p.handle),
+      changes: ['auto_merge'],
+    })
+    return finish(a.dry, await shown(ctx, repo, c, p, Date.now()))
+  },
+})
+
+export const listQueue = query({
+  args: { owner: v.string(), name: v.string(), base: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'read')
+    const docs = (
+      await ctx.db
+        .query('changes')
+        .withIndex('by_repoId_and_queueBase_and_queueAt', (q) =>
+          q.eq('repoId', repo._id).eq('queueBase', a.base),
+        )
+        .take(100)
+    ).filter((x) => x.state === 'open' || x.state === 'draft')
+    const hidden = await hiddenChangeNumbers(ctx, repo, p)
+    const out_ = []
+    for (const doc of docs) {
+      if (hidden.has(doc.number)) continue
+      const l = await hydrate(ctx, doc)
+      const view = await viewFor(ctx, repo, p, Date.now(), [l.rec])
+      out_.push({
+        number: doc.number,
+        title: doc.title,
+        branch: doc.headBranch ?? doc.branch,
+        author: doc.author.handle,
+        by: doc.autoMerge!.by,
+        since: doc.autoMerge!.at,
+        policy: view.policyState(view.evaluate(l.rec)),
+      })
+    }
+    return out(out_)
+  },
+})
+
+export const queueHead = query({
+  args: { owner: v.string(), name: v.string(), ref: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(null)
+    const doc = await findChange(ctx, repo, a.ref)
+    if (!doc) return out(null)
+    const head = await queueFirst(ctx, repo._id, doc.base)
+    if (!head) return out(null)
+    const l = await hydrate(ctx, head)
+    const by = head.autoMerge!.by
+    const as: Actor = {
+      handle: by,
+      actingAs: by,
+      via: serverReceipt('auto-land'),
+      session: false,
+      scopes: new Set(['pulls:merge', 'repo:read']),
+      repos: null,
+      tokenId: null,
+      system: false,
+    }
+    const view = await viewFor(ctx, repo, as, Date.now(), [l.rec])
+    const ps = l.rec.patchSets[l.rec.patchSets.length - 1]
+    const failed = [
+      ...view.evaluate(l.rec),
+      ...landingWaits(view.policy.landing, l.rec.checks, ps),
+    ].filter((r) => r.state === 'fail')
+    return out({
+      number: head.number,
+      base: head.base,
+      failed:
+        head.state === 'draft'
+          ? 'It went back to draft.'
+          : !(await canWrite(ctx, repo, as))
+            ? `${by}, who queued it, can no longer write here.`
+            : failed.length
+              ? failed.map((r) => r.detail).join(' ')
+              : null,
+    })
+  },
+})
+
+export const leaveQueue = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    number: v.number(),
+    reason: v.string(),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(null)
+    const doc = await findChange(ctx, repo, String(a.number))
+    if (!doc || doc.autoMerge?.mode !== 'queue') return out(null)
+    const l = await hydrate(ctx, doc)
+    l.rec.autoMerge = null
+    l.rec.queueLeft = { reason: a.reason.slice(0, 1000), at: Date.now() }
+    touch(l.rec)
+    await saveChange(ctx, l)
+    return out(null)
+  },
+})
 
 export const autoLandCandidate = query({
   args: { owner: v.string(), name: v.string(), ref: v.string() },
@@ -226,7 +418,9 @@ export const autoLandCandidate = query({
             full: `${r.repo.owner}/${r.repo.name}`,
             by: r.by,
             base: r.base,
+            branch: r.branch,
             sha: r.sha,
+            ...(r.trust ? { trust: r.trust } : {}),
           }
         : null,
     )
@@ -239,12 +433,19 @@ export const autoLand = mutation({
     name: v.string(),
     ref: v.string(),
     sha: v.string(),
+    baseSeq: v.optional(v.number()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     await system(ctx)
     const r = await autoLandReady(ctx, a.owner, a.name, a.ref)
     if (!r || r.sha !== a.sha) return out(false)
+    if (
+      a.baseSeq !== undefined &&
+      (await landingState(ctx, r.repo._id, r.base, Date.now())).seq !==
+        a.baseSeq
+    )
+      return out(false)
     await doLand(
       ctx,
       r.repo,
@@ -588,12 +789,26 @@ export const create = mutation({
     ),
     /** What the branch changes against its base, read from git by the API. */
     stats: v.optional(fileStatsValidator),
+    /** A change from a fork, whose branch the API copied to `branch` here. */
+    fromFork: v.optional(v.object({ repo: v.string(), branch: v.string() })),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
-    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    // From a fork, reading this repository is enough: that is how people
+    // outside it propose changes.
+    const repo = await resolve(
+      ctx,
+      a.owner,
+      a.name,
+      p,
+      a.fromFork ? 'read' : 'write',
+    )
+    const [forkOwner = '', forkName = ''] = (a.fromFork?.repo ?? '').split('/')
+    const fork = a.fromFork
+      ? await resolve(ctx, forkOwner, forkName, p, 'write')
+      : null
     assertMayContribute(repo, p, 'change')
     const real = a.stats && a.sha ? filesOfStats(a.stats, a.sha) : undefined
     await assertMayTouch(ctx, repo, p, a.branch, [])
@@ -620,6 +835,7 @@ export const create = mutation({
         addresses: a.addresses,
       })
       withinPaths(l.rec.patchSets[l.rec.patchSets.length - 1], p.paths)
+      await askOwners(ctx, repo, l.rec)
       await commit(ctx, repo, l, was, patchSetEvent(by, addressed))
       return finish(a.dry, {
         change: await shown(ctx, repo, l.rec, p, at),
@@ -641,12 +857,23 @@ export const create = mutation({
     const rec: ChangeRec = {
       id: newId('change', at),
       number: c.nextNumber,
-      title: a.title ?? `Changes from ${a.branch}`,
+      title: changeTitle(a.title, a.message, a.fromFork?.branch ?? a.branch),
       description: a.description ?? '',
       state: a.draft ? 'draft' : 'open',
       author: by,
       base: a.base ?? repo.defaultBranch,
       branch: a.branch,
+      ...(fork && a.fromFork
+        ? {
+            headRepo: fork._id,
+            headRepoName: `${fork.owner}/${fork.name}`,
+            headBranch: a.fromFork.branch,
+            ...((await canWrite(ctx, repo, p)) ||
+            (await hasLanded(ctx, repo, p.handle))
+              ? {}
+              : { firstTime: true }),
+          }
+        : {}),
       patchSets: [
         {
           n: 1,
@@ -656,13 +883,8 @@ export const create = mutation({
           author: by,
           created: at,
           // Without git (the sample), a stand-in file.
-          files: real ?? {
-            [`src/${a.branch.replace(/\W+/g, '_')}.rs`]: {
-              hash: sha.slice(0, 6),
-              add: 10,
-              del: 1,
-            },
-          },
+          // What git says the branch changes; nothing when git cannot say.
+          files: real ?? {},
           kind: 'initial',
           via,
         },
@@ -690,6 +912,7 @@ export const create = mutation({
       touchedFiles(rec.patchSets[0]),
     )
     const l = { rec, parts: new Map() } as unknown as Loaded
+    await askOwners(ctx, repo, rec)
     await commit(ctx, repo, l, null, {
       type: 'change.opened',
       by,
@@ -1092,6 +1315,18 @@ export const raiseFinding = mutation({
     body: v.optional(v.string()),
     suggestion: v.optional(suggestion),
     prompt: v.optional(v.string()),
+    category: v.optional(
+      v.union(
+        v.literal('security'),
+        v.literal('correctness'),
+        v.literal('reliability'),
+        v.literal('performance'),
+        v.literal('quality'),
+        v.literal('tests'),
+      ),
+    ),
+    rule: v.optional(v.string()),
+    tool: v.optional(v.string()),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -1158,6 +1393,9 @@ export const raiseFinding = mutation({
       created: at,
       ...(a.suggestion ? { suggestion: a.suggestion } : {}),
       ...(a.prompt ? { prompt: a.prompt } : {}),
+      ...(a.category ? { category: a.category } : {}),
+      ...(a.rule ? { rule: a.rule } : {}),
+      ...(a.tool ? { tool: a.tool } : {}),
       via: await viaOf(ctx),
     }
     c.findings.push(f)
@@ -1243,6 +1481,37 @@ export const reportCheck = mutation({
     checkName: v.optional(v.string()),
     details_url: v.optional(v.string()),
     cases: v.optional(v.array(testCase)),
+    quality: v.optional(
+      v.object({
+        kind: v.union(
+          v.literal('test'),
+          v.literal('lint'),
+          v.literal('typecheck'),
+          v.literal('coverage'),
+          v.literal('proof'),
+          v.literal('build'),
+          v.literal('scan'),
+        ),
+        coverage: v.optional(v.number()),
+        proof: v.optional(
+          v.object({
+            tool: v.union(
+              v.literal('tla'),
+              v.literal('dafny'),
+              v.literal('lean'),
+              v.literal('kani'),
+              v.literal('coq'),
+              v.literal('isabelle'),
+              v.literal('fstar'),
+              v.literal('other'),
+            ),
+            properties: v.optional(v.number()),
+            proved: v.optional(v.number()),
+            evidence: v.optional(v.string()),
+          }),
+        ),
+      }),
+    ),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -1259,7 +1528,9 @@ export const reportCheck = mutation({
         found.state === a.state &&
         nextDetails === found.detailsUrl &&
         (a.cases === undefined ||
-          JSON.stringify(a.cases) === JSON.stringify(found.cases))
+          JSON.stringify(a.cases) === JSON.stringify(found.cases)) &&
+        (a.quality === undefined ||
+          JSON.stringify(a.quality) === JSON.stringify(found.quality))
           ? 'unchanged'
           : 'updated'
     }
@@ -1270,6 +1541,7 @@ export const reportCheck = mutation({
         found.state = a.state
         found.detailsUrl = a.details_url ?? found.detailsUrl
         if (a.cases) found.cases = a.cases
+        if (a.quality) found.quality = a.quality
         found.updated = at
       } else {
         rec = {
@@ -1282,6 +1554,7 @@ export const reportCheck = mutation({
           created: at,
           updated: at,
           ...(a.cases ? { cases: a.cases } : {}),
+          ...(a.quality ? { quality: a.quality } : {}),
         }
         c.checks.push(rec)
       }
@@ -1510,7 +1783,16 @@ async function doLand(
     fail('invalid_state', `#${c.number} is ${c.state}; it cannot land.`)
   c.state = 'landed'
   c.landed = Date.now()
+  // Landed: nothing left to land by itself.
+  c.autoMerge = null
+  c.landFailed = null
   touch(c)
+  await recordLanding(ctx, repo._id, c.base, c.number)
+  if (!(await hasLanded(ctx, repo, c.author.handle)))
+    await ctx.db.insert('landers', {
+      repoId: repo._id,
+      handle: c.author.handle,
+    })
   await commit(ctx, repo, l, was, {
     type: 'change.landed',
     by,
@@ -1605,12 +1887,57 @@ export const landability = query({
   },
 })
 
+async function assertBaseUnmoved(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  c: ChangeRec,
+  seq: number | undefined,
+) {
+  if (seq === undefined) return
+  const now = await landingState(ctx, repo._id, c.base, Date.now())
+  if (now.seq !== seq)
+    fail(
+      'stale_base',
+      `Something landed on ${c.base} after #${c.number} was checked against it.`,
+      { hint: 'Land it again: it is checked against the new base first.' },
+    )
+}
+
+export const landingOf = query({
+  args: { owner: v.string(), name: v.string(), base: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out({ seq: 0, inFlight: [] })
+    return out(await landingState(ctx, repo._id, a.base, Date.now()))
+  },
+})
+
+export const waitingToLand = query({
+  args: { owner: v.string(), name: v.string(), base: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out([])
+    const rows = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_autoBase', (q) =>
+        q.eq('repoId', repo._id).eq('autoBase', a.base),
+      )
+      .take(50)
+    return out(rows.filter((r) => r.state === 'open').map((r) => r.number))
+  },
+})
+
 export const land = mutation({
   args: {
     owner: v.string(),
     name: v.string(),
     ref: v.string(),
     expectedTree: v.string(),
+    baseSeq: v.optional(v.number()),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -1621,6 +1948,7 @@ export const land = mutation({
     const l = await loadChange(ctx, repo, a.ref, p)
     const view = await viewFor(ctx, repo, p, Date.now(), [l.rec])
     checkLandable(view, l.rec, p, a.expectedTree)
+    await assertBaseUnmoved(ctx, repo, l.rec, a.baseSeq)
     if (hasAfterSteps(view.policy.landing))
       return finish(a.dry, {
         operation: await startLanding(
@@ -1967,6 +2295,12 @@ export const createReviewComment = mutation({
     const repo = await resolve(ctx, a.owner, a.name, p)
     const l = await loadChange(ctx, repo, a.ref, p)
     const c = l.rec
+    assertUnlocked(
+      (code, detail, more) => fail(code, detail, more),
+      c.locked,
+      await canWrite(ctx, repo, p),
+      `#${c.number}`,
+    )
     const comments = (c.comments ??= [])
     const latest = c.patchSets[c.patchSets.length - 1].n
     let file = a.file ?? null
@@ -2888,5 +3222,253 @@ export const setPatchSetSha = mutation({
     const k = await counters(ctx, found.repo)
     await ctx.db.patch('repoCounters', k._id, { changeRev: k.changeRev + 1 })
     return out(true)
+  },
+})
+
+/**
+ * Open changes whose commits come from a fork's branch, for the API to copy
+ * a push to that branch into each repository the changes are proposed to.
+ */
+export const fromFork = query({
+  args: { storeId: v.string(), branch: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const fork = await ctx.db
+      .query('repos')
+      .withIndex('by_storeId', (q) => q.eq('storeId', a.storeId))
+      .unique()
+    if (!fork) return out([])
+    const rows = await ctx.db
+      .query('changes')
+      .withIndex('by_headRepoId_and_headBranch', (q) =>
+        q.eq('headRepoId', fork._id).eq('headBranch', a.branch),
+      )
+      .take(100)
+    const out_ = []
+    for (const c of rows) {
+      if (c.state !== 'open' && c.state !== 'draft') continue
+      const repo = await ctx.db.get('repos', c.repoId)
+      if (repo)
+        out_.push({
+          repo: `${repo.owner}/${repo.name}`,
+          storeId: repo.storeId,
+          branch: c.branch,
+        })
+    }
+    return out(out_)
+  },
+})
+
+/** Whether someone has had a change land here: they are not new. */
+export async function hasLanded(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  handle: string,
+) {
+  if (
+    await ctx.db
+      .query('landers')
+      .withIndex('by_repoId_and_handle', (q) =>
+        q.eq('repoId', repo._id).eq('handle', handle),
+      )
+      .first()
+  )
+    return true
+  // Changes that landed before landers were kept: the newest are enough.
+  for (const c of await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_updated_and_publicId', (q) =>
+      q.eq('repoId', repo._id),
+    )
+    .order('desc')
+    .take(500))
+    if (c.state === 'landed' && c.author.handle === handle) return true
+  return false
+}
+
+export const approveRuns = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    ref: v.string(),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    const l = await loadChange(ctx, repo, a.ref, p)
+    const c = l.rec
+    const at = Date.now()
+    if (!c.headRepoName || !c.firstTime)
+      fail(
+        'invalid_state',
+        `#${c.number} is not a first-time contributor's change from a fork; its runs need no approval.`,
+      )
+    if (c.runsApprovedBy) return out(await shown(ctx, repo, c, p, at))
+    const by = await actorFor(ctx, p.handle)
+    c.runsApprovedBy = p.handle
+    touch(c)
+    await commit(ctx, repo, l, c.state, {
+      type: 'change.runs_approved',
+      by,
+      changes: ['runs_approved_by'],
+    })
+    await audit(
+      ctx,
+      repo.ownerId,
+      p,
+      'change.runs_approved',
+      `${repo.owner}/${repo.name}#${c.number}`,
+      { from: c.headRepoName, author: c.author.handle },
+    )
+    await startWaitingRuns(ctx, repo, c, p.handle)
+    return finish(a.dry, await shown(ctx, repo, c, p, at))
+  },
+})
+
+/** How long a claim to merge a landed change holds before another may retry. */
+const MERGE_CLAIM_MS = 5 * 60_000
+
+/**
+ * Merging a landed change in git happens once, whichever API server reads the
+ * event, and however often the feed replays it. `claim` answers whether this
+ * caller merges; `done` records what it merged to; `release` gives a failed
+ * claim back so a later delivery can retry.
+ */
+export const gitMerge = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    number: v.number(),
+    action: v.union(
+      v.literal('claim'),
+      v.literal('done'),
+      v.literal('release'),
+      v.literal('reopen'),
+    ),
+    sha: v.optional(v.string()),
+    reason: v.optional(v.string()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(false)
+    const c = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_number', (q) =>
+        q.eq('repoId', repo._id).eq('number', a.number),
+      )
+      .unique()
+    if (!c || c.state !== 'landed') return out(false)
+    const now = Date.now()
+    if (a.action === 'claim') {
+      const m = c.gitMerge
+      if (m?.state === 'done') return out(false)
+      if (m?.state === 'claimed' && now - m.at < MERGE_CLAIM_MS)
+        return out(false)
+      await ctx.db.patch('changes', c._id, {
+        gitMerge: { state: 'claimed', at: now },
+      })
+      return out(true)
+    }
+    if (a.action === 'reopen') {
+      const l = await hydrate(ctx, c)
+      l.rec.state = 'open'
+      l.rec.landed = null
+      l.rec.landFailed = {
+        reason: (a.reason ?? 'It could not be merged into its base.').slice(
+          0,
+          1000,
+        ),
+        at: now,
+      }
+      touch(l.rec)
+      await commit(ctx, repo, l, 'landed', {
+        type: 'change.updated',
+        by: await actorFor(ctx, 'cobalt'),
+        changes: ['state', 'landed_at', 'land_failed'],
+      })
+      await ctx.db.patch('changes', c._id, { gitMerge: undefined })
+      await settleLanding(ctx, repo._id, c.base, c.number)
+      return out(true)
+    }
+    await ctx.db.patch('changes', c._id, {
+      gitMerge:
+        a.action === 'done'
+          ? { state: 'done', at: now, ...(a.sha ? { sha: a.sha } : {}) }
+          : undefined,
+    })
+    if (a.action === 'done') {
+      await settleLanding(ctx, repo._id, c.base, c.number)
+      return out(await branchToDelete(ctx, repo, c))
+    }
+    return out(true)
+  },
+})
+
+/**
+ * After a landing: the change's branch, when the repository deletes branches
+ * that landed and nothing else needs it. Never a fork's branch (its copy here
+ * is deleted anyway), the base or the default branch, nor one another open
+ * change is on or builds on.
+ */
+async function branchToDelete(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  c: Doc<'changes'>,
+): Promise<string | null> {
+  if (!repo.deleteBranchOnLand || c.headRepoId) return null
+  if (c.branch === c.base || c.branch === repo.defaultBranch) return null
+  const open = (x: Doc<'changes'>) =>
+    x._id !== c._id && (x.state === 'open' || x.state === 'draft')
+  const onIt = await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_branch', (q) =>
+      q.eq('repoId', repo._id).eq('branch', c.branch),
+    )
+    .take(50)
+  if (onIt.some(open)) return null
+  if (c.stackId) {
+    const stack = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_stackId', (q) =>
+        q.eq('repoId', repo._id).eq('stackId', c.stackId),
+      )
+      .take(50)
+    if (stack.some((x) => open(x) && x.base === c.branch)) return null
+  }
+  const recent = await ctx.db
+    .query('changes')
+    .withIndex('by_repoId_and_updated_and_publicId', (q) =>
+      q.eq('repoId', repo._id),
+    )
+    .order('desc')
+    .take(300)
+  if (recent.some((x) => open(x) && x.base === c.branch)) return null
+  return c.branch
+}
+
+/** Every commit of a landed change was signed by a known key (from the API server). */
+export const markSigned = mutation({
+  args: { owner: v.string(), name: v.string(), number: v.number() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out(null)
+    const doc = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_number', (q) =>
+        q.eq('repoId', repo._id).eq('number', a.number),
+      )
+      .unique()
+    if (!doc || doc.state !== 'landed' || doc.signed) return out(null)
+    await ctx.db.patch('changes', doc._id, { signed: true })
+    const fresh = (await ctx.db.get('changes', doc._id))!
+    await noteChange(ctx, repo, (await hydrate(ctx, fresh)).rec)
+    return out(null)
   },
 })

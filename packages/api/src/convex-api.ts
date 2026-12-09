@@ -6,8 +6,14 @@ import { createApi } from './pipeline'
 import { EventLog } from './events'
 import { ConvexDomain, run } from './domain/convex'
 import { OAuthServer } from './oauth'
+import { appClients } from './oauth-apps'
+import { retryWaiting } from './auto-land'
 import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
+import { indexPending, indexRepo } from './code-index'
+import { guardPush, scanPush } from './push-protection'
+import { osvClient } from './osv'
+import { repoScan } from './dependency-scan'
 import { StoreGit, invalidateOnPush } from './git'
 import { HttpTransport } from './webhooks'
 import { UploadSigner } from './uploads'
@@ -87,9 +93,15 @@ export function createConvexApi(o: ConvexApiOptions) {
       transport: new HttpTransport(o.allowPrivateWebhooks ?? false),
       allowPrivate: o.allowPrivateWebhooks ?? false,
     }),
-    git: new StoreGit(undefined, codeStorageStores()),
+    git: new StoreGit(
+      undefined,
+      codeStorageStores(),
+      o.gitRemotes ?? codeStorageRemotes(),
+    ),
     mail: mailerFromEnv(),
     github: githubFromEnv(env, o.storeSecret ?? env.CB_SECRETS_KEY),
+    // Advisories from osv.dev; only package names and versions are sent.
+    osv: env.CB_OSV === 'off' ? null : osvClient(),
   } as unknown as Attached
   const providers = providersFromEnv(env, {
     call,
@@ -150,12 +162,13 @@ export function createConvexApi(o: ConvexApiOptions) {
           number: e.subject.number,
           by: e.actor.handle,
         })
-        .then((r) => {
+        .then(async (r) => {
           if (r)
             console.log(
               '[land]',
               JSON.stringify({ repo: e.repo, change: e.subject.number, ...r }),
             )
+          await retryWaiting(d, e.repo!, e.subject.number!)
         })
         .catch((err: unknown) =>
           console.error(
@@ -167,7 +180,11 @@ export function createConvexApi(o: ConvexApiOptions) {
         )
     if (e.type !== 'repository.pushed' || !e.repo) return
     if (now() - Date.parse(e.created_at) > 10 * 60_000) return
-    const data = e.data as { ref?: string; after?: string } | null
+    const data = e.data as {
+      ref?: string
+      before?: string
+      after?: string
+    } | null
     if (!data?.ref || !data.after) return
     void d
       .queueWorkflows({
@@ -186,6 +203,49 @@ export function createConvexApi(o: ConvexApiOptions) {
       .catch((err: unknown) =>
         console.error('[pipelines] could not start workflows', e.repo, err),
       )
+    // What got in with a secret becomes an alert (push protection stopped
+    // the rest, when the push came through here).
+    const pushed = {
+      ref: data.ref,
+      before: data.before ?? '0'.repeat(40),
+      after: data.after,
+    }
+    const repoFull = e.repo
+    void d
+      .codeIndexState(repoFull)
+      .then((st) =>
+        scanPush(
+          d,
+          { full: repoFull, by: e.actor.handle, defaultBranch: st.branch },
+          pushed,
+        ),
+      )
+      .then((n) => {
+        if (n)
+          console.log('[secrets] alerts', JSON.stringify({ repo: repoFull, n }))
+      })
+      .catch((err: unknown) =>
+        console.error('[secrets] could not scan', repoFull, err),
+      )
+    // The default branch's dependencies, read again when it moves.
+    if (data.ref.startsWith('refs/heads/'))
+      void repoScan(d, repoFull).catch((err: unknown) =>
+        console.error('[deps] could not scan', repoFull, err),
+      )
+    // The code index follows the default branch (the store checks which
+    // branch it reads; another branch's push finds nothing new).
+    if (data.ref.startsWith('refs/heads/'))
+      void indexRepo(d, e.repo)
+        .then((r) => {
+          if (r)
+            console.log(
+              '[code] indexed',
+              JSON.stringify({ repo: e.repo, ...r }),
+            )
+        })
+        .catch((err: unknown) =>
+          console.error('[code] could not index', e.repo, err),
+        )
     void d
       .detectFacts({
         repo: e.repo,
@@ -236,6 +296,12 @@ export function createConvexApi(o: ConvexApiOptions) {
       }).start(60_000)
     }
     providers.start()
+    // Repositories never indexed, or asked for again, a few at a time.
+    const backfill = () =>
+      indexPending(d, 3)
+        .catch((err: unknown) => console.error('[code] backfill', err))
+        .finally(() => setTimeout(backfill, 30_000).unref())
+    setTimeout(backfill, 5_000).unref()
     await feed.start()
     await d.refreshSearch()
     svc.search.ensure()
@@ -279,6 +345,7 @@ export function createConvexApi(o: ConvexApiOptions) {
   const oauth = new OAuthServer({
     auth: svc.auth,
     state: domain.oauthState,
+    apps: appClients(domain),
     issuer: o.htmlBase,
     apiBase: o.base,
     resources: { api: o.base, mcp: `${o.htmlBase}/mcp` },
@@ -320,6 +387,7 @@ export function createConvexApi(o: ConvexApiOptions) {
     remotes: o.gitRemotes ?? codeStorageRemotes(),
     beforeGit: (full, write) => providers.beforeGit(full, write),
     afterPush: (at, updates) => d.recordPushes(at, updates),
+    guardPush: (at, updates) => guardPush(d, at, updates),
     log: (line) => console.log('[git]', JSON.stringify(line)),
   })
   const serveGit = async (req: Request, ip?: string) => {

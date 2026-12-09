@@ -1,5 +1,15 @@
+import type { SpecEntry, SpecInputs } from '../speculation'
+import type { RepoInviteRec, presentCollaborator } from '../repo-invites'
+import type { AppRec } from '../oauth-apps'
+import type {
+  ArtifactRec,
+  DeployEnvironment,
+  EnvProtection,
+  EnvSettings,
+} from '../deployments'
 import type { LfsObject, LfsVerdict } from '../lfs-rules'
 import type { z } from 'zod'
+import type { ViewRec, ViewScope } from '../saved-views'
 import type { ProposalEditBody } from '../policy-proposals'
 import type { Principal } from '../auth'
 import type { CursorPosition, Page } from '../cursor'
@@ -7,6 +17,27 @@ import type { EventLog } from '../events'
 import type { Pre } from '../registry'
 import type * as S from '../schemas'
 import type { ForgeOps } from '../forge/ports'
+import type { WatchLevel } from '../watching'
+import type { StoredCodeowners } from '../codeowners'
+import type { LockReason, Reaction } from '../reactions'
+import type { Planned } from '../actions'
+import type { FindingCategory } from '../sarif'
+import type { DependencyScan } from '../dependency-scan'
+import type { CheckQuality, TrustRequire } from '../quality'
+import type { SecretHit } from '../secret-scan'
+import type {
+  Resolution,
+  SecretAlertRec,
+  presentBypass,
+  presentSecretAlert,
+} from '../secret-alerts'
+import type {
+  CodeDoc,
+  CodeHit,
+  CodeIndexState,
+  CodeQuery,
+} from '../code-search'
+import type { LimitDuration, LimitLevel, ReportReason } from '../moderation'
 import type { SearchDoc } from '../search'
 import type { UploadRec } from '../uploads'
 import type { GuideBody } from '../guides'
@@ -23,6 +54,18 @@ import type {
 } from './records'
 
 type Out<TSchema extends z.ZodType> = z.output<TSchema>
+
+/** A change waiting in a queue. */
+export type QueueEntry = {
+  number: number
+  title: string
+  branch: string
+  author: string
+  by: string
+  since: number
+  /** The policy as it stands: met, pending or blocked. */
+  policy: 'met' | 'pending' | 'blocked'
+}
 
 export type WaitBody = {
   kind: 'person' | 'agent' | 'approval'
@@ -89,6 +132,11 @@ export interface DomainPort {
   readonly svc: Attached
   readonly accessRevision: number
   sweepOperations: () => void | Promise<void>
+  /** Record commits that reached the store without a git push (web edits). */
+  recordPushes?: (
+    at: { full: string; storeId: string; by?: string },
+    updates: ReadonlyArray<{ ref: string; before: string; after: string }>,
+  ) => Promise<void>
 
   canActAs: (login: string, account: string) => Promise<boolean>
   canSee: (p: Viewer) => (full: string | null) => boolean | Promise<boolean>
@@ -268,9 +316,34 @@ export interface DomainPort {
       description?: string
       visibility: 'public' | 'private'
       maintainers?: Array<string>
+      /** `owner/name` this repository is a fork of: its history is copied. */
+      forkOf?: string
     },
     dry: Dry,
   ) => Promise<{ repo: Out<typeof S.Repo>; created: boolean }>
+  /** Forks of a repository you can read, newest first. */
+  listForks: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    q: { after: CursorPosition | null; limit: number },
+  ) => Promise<{
+    items: Array<Out<typeof S.Repo>>
+    next: CursorPosition | null
+  }>
+  /** Stop being a fork: the repository keeps its history and stands alone. */
+  detachFork: (
+    owner: string,
+    name: string,
+    p: Principal,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Repo>>
+  /** The fork's parent, for syncing: its `owner/name` and default branch. */
+  forkParent: (
+    owner: string,
+    name: string,
+    p: Principal,
+  ) => Promise<{ full: string; defaultBranch: string } | null>
   updateRepo: (
     owner: string,
     name: string,
@@ -282,12 +355,17 @@ export interface DomainPort {
       default_branch?: string
       maintainers?: Array<string>
       category?: Out<typeof S.Repo>['category'] | null
+      topics?: Array<string>
       website?: string | null
       docs_url?: string | null
       install?: string | null
       declined_models?: Array<string>
       auto_land?: boolean
       github_bot_writes?: boolean
+      dependency_lookups?: boolean
+      delete_branch_on_land?: boolean
+      immutable_releases?: boolean
+      queue_speculation?: boolean
       vouched?: Array<string>
       denounced?: Array<{ handle: string; reason: string }>
     },
@@ -388,7 +466,15 @@ export interface DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    q: Paging & { state: string; label?: string; author?: string },
+    q: Paging & {
+      state: string
+      label?: string
+      author?: string
+      assignee?: string
+      milestone?: number | 'none'
+      parent?: number
+      sort?: 'newest' | 'oldest'
+    },
   ) => Promise<Page<Pre>>
   issueListVersion: (owner: string, name: string, p: Viewer) => Promise<string>
   getIssue: (
@@ -412,6 +498,8 @@ export interface DomainPort {
       body?: string
       labels?: Array<string>
       assignees?: Array<string>
+      milestone?: number | null
+      parent?: number | null
     },
     dry: Dry,
   ) => Promise<{
@@ -429,10 +517,73 @@ export interface DomainPort {
       labels?: Array<string>
       state?: 'open' | 'closed'
       assignees?: Array<string>
+      closed_as?: 'completed' | 'not_planned'
+      milestone?: number | null
+      parent?: number | null
     },
     ifMatch: IfMatch,
     dry: Dry,
   ) => Promise<Out<typeof S.Issue>>
+
+  getWatch: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    subject: string,
+  ) => Promise<{ repo: WatchLevel | null; subject: WatchLevel | null }>
+  setWatch: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    subject: string,
+    level: WatchLevel | null,
+    dry: Dry,
+  ) => Promise<{ repo: WatchLevel | null; subject: WatchLevel | null }>
+  /** Every level you set, in repositories you can read. */
+  listWatches: (
+    p: Viewer,
+  ) => Promise<Array<{ repo: string; subject: string; level: WatchLevel }>>
+
+  listMilestones: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    q: { state: 'open' | 'closed' | 'all' },
+  ) => Promise<Array<Out<typeof S.Milestone>>>
+  milestonesVersion: (owner: string, name: string, p: Viewer) => Promise<string>
+  getMilestone: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+  ) => Promise<Out<typeof S.Milestone>>
+  createMilestone: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    body: { title: string; description?: string; due_on?: string | null },
+    dry: Dry,
+  ) => Promise<Out<typeof S.Milestone>>
+  updateMilestone: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    body: {
+      title?: string
+      description?: string
+      due_on?: string | null
+      state?: 'open' | 'closed'
+    },
+    dry: Dry,
+  ) => Promise<Out<typeof S.Milestone>>
+  deleteMilestone: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<void>
 
   listReleases: (
     owner: string,
@@ -462,6 +613,8 @@ export interface DomainPort {
       }
       signed?: boolean
       commit?: string
+      draft?: boolean
+      prerelease?: boolean
       assets?: Array<{
         name: string
         platform: 'macos' | 'windows' | 'linux'
@@ -489,9 +642,19 @@ export interface DomainPort {
         fixed?: Array<string>
       }
       withdrawn?: string | null
+      draft?: boolean
+      prerelease?: boolean
     },
     dry: Dry,
   ) => Promise<Out<typeof S.Release>>
+  /** A draft, or a release that is not immutable. */
+  deleteRelease: (
+    owner: string,
+    name: string,
+    tag: string,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<void>
   downloadAsset: (
     owner: string,
     name: string,
@@ -534,9 +697,58 @@ export interface DomainPort {
     owner: string,
     name: string,
     p: Viewer,
-    body: { workflow: string; branch?: string },
+    body: {
+      workflow: string
+      branch?: string
+      /** Planned from the workflow file at the branch's head; without one the last run is copied. */
+      plan?: Planned | null
+      inputs?: Record<string, string>
+    },
     dry: Dry,
   ) => Promise<Out<typeof S.PipelineRun>>
+  /** Who approves jobs for each environment, and from which branches. */
+  environments: (owner: string, name: string, p: Viewer) => Promise<EnvSettings>
+  setEnvironment: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    environment: DeployEnvironment,
+    body: EnvProtection,
+    dry: Dry,
+  ) => Promise<EnvSettings>
+  /** A reviewer approves or rejects a job waiting for its environment. */
+  decidePipelineJob: (
+    owner: string,
+    name: string,
+    n: number,
+    job: number,
+    p: Viewer,
+    state: 'approved' | 'rejected',
+    comment: string | null,
+    dry: Dry,
+  ) => Promise<Out<typeof S.PipelineRun>>
+  /** For the runner holding a job: the environment whose values it may read. */
+  pipelineJobEnvironment: (
+    owner: string,
+    name: string,
+    n: number,
+    job: number,
+    p: Viewer,
+  ) => Promise<{ environment: DeployEnvironment }>
+  addPipelineArtifact: (
+    owner: string,
+    name: string,
+    n: number,
+    p: Viewer,
+    rec: ArtifactRec,
+  ) => Promise<void>
+  pipelineArtifact: (
+    owner: string,
+    name: string,
+    n: number,
+    artifact: string,
+    p: Viewer,
+  ) => Promise<ArtifactRec>
   claimPipelineJob: (
     owner: string,
     name: string,
@@ -645,6 +857,10 @@ export interface DomainPort {
       number: number
       file: string
       sha: string
+      workflow: string
+      branch: string
+      /** Its jobs are still to be planned from the workflow file. */
+      plan: boolean
     }>
   >
   setRunsOn: (
@@ -655,6 +871,8 @@ export interface DomainPort {
       jobs: Record<string, Array<string>>
       warnings: Array<string>
     } | null,
+    /** For a run still to be planned: the plan, or null when the file is not there. */
+    plan?: Planned | null,
   ) => Promise<void>
 
   /** Queue a hand-off for the person's own agent (a runner labelled t3). */
@@ -929,6 +1147,108 @@ export interface DomainPort {
     body: Partial<Omit<Out<typeof S.AccountPreferences>, 'object'>>,
   ) => Promise<Out<typeof S.AccountPreferences>>
   follow: (p: Viewer, handle: string, on: boolean) => Promise<void>
+  listViews: (
+    p: Viewer,
+    scope: ViewScope | undefined,
+    repo: string | undefined,
+  ) => Promise<Array<ViewRec>>
+  createView: (
+    p: Viewer,
+    body: {
+      scope: ViewScope
+      repo: string | null
+      name: string
+      query: Record<string, string>
+    },
+    dry: Dry,
+  ) => Promise<ViewRec>
+  updateView: (
+    p: Viewer,
+    id: string,
+    body: { name?: string; query?: Record<string, string> },
+    dry: Dry,
+  ) => Promise<ViewRec>
+  deleteView: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** Whether an organization requires a second factor, and who has none. */
+  orgSecurity: (handle: string, p: Viewer) => Promise<Out<typeof S.OrgSecurity>>
+  setOrgSecurity: (
+    handle: string,
+    p: Viewer,
+    requireTwoFactor: boolean,
+    dry: Dry,
+  ) => Promise<Out<typeof S.OrgSecurity>>
+  /** Who may write here from outside the account, and who is invited to. */
+  listCollaborators: (
+    owner: string,
+    name: string,
+    p: Viewer,
+  ) => Promise<Array<ReturnType<typeof presentCollaborator>>>
+  inviteCollaborator: (
+    owner: string,
+    name: string,
+    login: string,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<ReturnType<typeof presentCollaborator>>
+  removeCollaborator: (
+    owner: string,
+    name: string,
+    login: string,
+    p: Viewer,
+    dry: Dry,
+  ) => Promise<void>
+  /** Invitations to repositories waiting for the signed-in person. */
+  myRepoInvites: (p: Viewer) => Promise<Array<RepoInviteRec>>
+  answerRepoInvite: (
+    p: Viewer,
+    id: string,
+    accept: boolean,
+    dry: Dry,
+  ) => Promise<void>
+  /** OAuth applications the signed-in account registered. */
+  listApps: (p: Viewer) => Promise<Array<AppRec>>
+  createApp: (
+    p: Viewer,
+    body: {
+      name: string
+      redirectUris: Array<string>
+      homepage: string | null
+      description: string
+    },
+    dry: Dry,
+  ) => Promise<AppRec>
+  updateApp: (
+    p: Viewer,
+    id: string,
+    body: {
+      name?: string
+      redirectUris?: Array<string>
+      homepage?: string | null
+      description?: string
+    },
+    dry: Dry,
+  ) => Promise<AppRec>
+  deleteApp: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** System: a registered app by its client id, for the OAuth server. */
+  appClient: (clientId: string) => Promise<AppRec | null>
+  listSshKeys: (p: Viewer) => Promise<Array<Out<typeof S.SshKey>>>
+  addSshKey: (
+    p: Viewer,
+    body: { title: string; key: string },
+    dry: Dry,
+  ) => Promise<Out<typeof S.SshKey>>
+  removeSshKey: (p: Viewer, id: string, dry: Dry) => Promise<void>
+  /** A person's public keys, for anyone; null when there is no such person. */
+  publicSshKeys: (
+    handle: string,
+  ) => Promise<Array<Out<typeof S.PublicSshKey>> | null>
+  listSecurityEvents: (
+    p: Viewer,
+    q: { after: CursorPosition | null; limit: number },
+  ) => Promise<{
+    items: Array<Out<typeof S.SecurityEvent>>
+    next: CursorPosition | null
+  }>
   listFollows: (
     handle: string,
     which: 'followers' | 'following',
@@ -1122,11 +1442,236 @@ export interface DomainPort {
       message?: string
       addresses?: Array<{ comment: string; note?: string }>
       dry_run?: boolean
+      /**
+       * A change from a fork: its branch there. `branch` is then where its
+       * commits were copied in this repository, and the caller only needs to
+       * read this repository.
+       */
+      fromFork?: { repo: string; branch: string }
     },
   ) => Promise<{
     change: Out<typeof S.Change>
     outcome: 'created' | 'patch_set_added' | 'unchanged'
   }>
+  /**
+   * A maintainer lets a first-time contributor's change from a fork run its
+   * pipelines; the runs that waited start.
+   */
+  approveRuns: (
+    owner: string,
+    name: string,
+    ref: string,
+    p: Principal,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Change>>
+  /** The CODEOWNERS file a repository keeps, as last read; null for none. */
+  getCodeowners: (
+    owner: string,
+    name: string,
+    p: Viewer,
+  ) => Promise<StoredCodeowners | null>
+  /** Keep what was read from git: derived from the code, so a reader may. */
+  putCodeowners: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    value: StoredCodeowners | null,
+  ) => Promise<void>
+  listReactions: (
+    owner: string,
+    name: string,
+    subject: string,
+    p: Viewer,
+  ) => Promise<Out<typeof S.Reactions>>
+  react: (
+    owner: string,
+    name: string,
+    subject: string,
+    reaction: Reaction,
+    on: boolean,
+    p: Principal,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Reactions>>
+  /** Lock or unlock an issue's or change's conversation. Owners and admins. */
+  setLock: (
+    owner: string,
+    name: string,
+    kind: 'issue' | 'change',
+    number: number,
+    p: Principal,
+    reason: LockReason | null,
+    dry: Dry,
+  ) => Promise<void>
+  /** Why `p` may not open, comment or react here, or null. */
+  interactionRefusal: (
+    owner: string,
+    name: string,
+    p: Principal,
+  ) => Promise<string | null>
+  setInteractionLimit: (
+    owner: string,
+    name: string,
+    p: Principal,
+    limit: { level: LimitLevel; duration: LimitDuration } | null,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Repo>>
+  listBlocks: (
+    account: string,
+    p: Principal,
+  ) => Promise<Array<Out<typeof S.Block>>>
+  setBlock: (
+    account: string,
+    handle: string,
+    p: Principal,
+    on: boolean,
+    dry: Dry,
+  ) => Promise<void>
+  createReport: (
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { subject: string; reason: ReportReason; note: string },
+    dry: Dry,
+  ) => Promise<Out<typeof S.Report>>
+  listReports: (
+    owner: string,
+    name: string,
+    p: Principal,
+    state: 'open' | 'resolved' | 'dismissed' | 'all',
+  ) => Promise<Array<Out<typeof S.Report>>>
+  resolveReport: (
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    state: 'resolved' | 'dismissed',
+    dry: Dry,
+  ) => Promise<Out<typeof S.Report>>
+  /**
+   * The memory store indexes code when it is searched; the Convex store on
+   * push and in the background.
+   */
+  readonly codeIndexOnSearch: boolean
+  /** System: how far a repository's code is indexed. */
+  codeIndexState: (full: string) => Promise<CodeIndexState>
+  /** System: the repository settings work in the background reads. */
+  repoSettings: (full: string) => Promise<{
+    dependencyLookups: boolean
+    deleteBranchOnLand: boolean
+  }>
+  /** System: the paths indexed, a page at a time. */
+  codeIndexPaths: (
+    full: string,
+    after: string | null,
+  ) => Promise<{ paths: Array<string>; next: string | null }>
+  /** System: write part of a pass; `done` ends it. */
+  putCodeIndex: (
+    full: string,
+    o: {
+      docs: Array<CodeDoc>
+      removed: Array<string>
+      done: { sha: string; branch: string; files: number } | null
+    },
+  ) => Promise<void>
+  /** System: repositories never indexed or asked for again. */
+  codeIndexPending: (limit: number) => Promise<Array<string>>
+  getCodeIndex: (
+    owner: string,
+    name: string,
+    p: Viewer,
+  ) => Promise<CodeIndexState>
+  wantCodeIndex: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    dry: boolean,
+  ) => Promise<CodeIndexState>
+  /** Files that match, in repositories the viewer can read, ranked. */
+  searchCode: (
+    q: CodeQuery,
+    p: Viewer,
+    limit: number,
+  ) => Promise<Array<CodeHit>>
+
+  /** System: the person who added the SSH key with this fingerprint. */
+  sshKeyOwner: (fingerprint: string) => Promise<string | null>
+  /** System: a landed change's commits were all signed by known keys. */
+  markSignedLanding: (full: string, number: number) => Promise<void>
+  /** System: the last dependency scan of the default branch, if any. */
+  getDependencyScan: (full: string) => Promise<DependencyScan | null>
+  putDependencyScan: (full: string, scan: DependencyScan) => Promise<void>
+  /** The DomainPort's clock, for records made outside a store. */
+  now: () => number
+  /** System: record secrets found in a push; how many were new. */
+  recordSecretAlerts: (
+    full: string,
+    hits: Array<SecretHit>,
+    at: {
+      sha: string
+      ref: string
+      by: string
+      state: 'open' | 'blocked'
+      bypass: { by: string; reason: string } | null
+    },
+  ) => Promise<number>
+  listSecretAlerts: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    state: SecretAlertRec['state'] | null,
+  ) => Promise<Array<ReturnType<typeof presentSecretAlert>>>
+  getSecretAlert: (
+    owner: string,
+    name: string,
+    id: string,
+    p: Viewer,
+  ) => Promise<ReturnType<typeof presentSecretAlert>>
+  resolveSecretAlert: (
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    body: { resolution: Resolution; note: string | null },
+    dry: boolean,
+  ) => Promise<ReturnType<typeof presentSecretAlert>>
+  createSecretBypass: (
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { fingerprint: string; reason: string },
+    dry: boolean,
+  ) => Promise<ReturnType<typeof presentBypass>>
+  /**
+   * System: the fingerprints allowed through, each with who allowed it: a
+   * bypass that has not expired, or an alert resolved as not a real secret.
+   */
+  secretAllowances: (
+    full: string,
+    fingerprints: Array<string>,
+  ) => Promise<Map<string, { by: string; reason: string }>>
+
+  getAchievements: (
+    handle: string,
+    p: Viewer,
+  ) => Promise<Out<typeof S.Achievements>>
+  getProfileDocument: (
+    handle: string,
+    p: Viewer,
+  ) => Promise<Out<typeof S.ProfileDocument>>
+  /** Throws invalid_request with a pointer per problem; name and bio follow. */
+  putProfileDocument: (
+    handle: string,
+    p: Principal,
+    source: string,
+    base: number | undefined,
+    dry: Dry,
+  ) => Promise<Out<typeof S.ProfileDocument>>
+  listProfileVersions: (
+    handle: string,
+    p: Principal,
+  ) => Promise<Array<Out<typeof S.ProfileVersion>>>
+  /** The id of the root of a repository's fork network (its own for a root). */
+  networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (
     owner: string,
     name: string,
@@ -1148,12 +1693,80 @@ export interface DomainPort {
     owner: string,
     name: string,
     ref: string,
-  ) => Promise<{ full: string; by: string; base: string; sha: string } | null>
+  ) => Promise<{
+    full: string
+    by: string
+    base: string
+    branch: string
+    sha: string
+    trust?: TrustRequire
+    /** Asked for on this change by a person, not by the repository's setting. */
+    explicit?: boolean
+  } | null>
+  /**
+   * A change set to land that conflicts with its base, handed to the agent
+   * of whoever set it (a runner labelled t3), once per head. Stores without
+   * agents leave it to a person.
+   */
+  handConflictsToAgent?: (
+    full: string,
+    number: number,
+    by: string,
+  ) => Promise<boolean>
+  /** Land this change by itself once it can, or in turn in its base's queue; null stops. */
+  setAutoMerge: (
+    owner: string,
+    name: string,
+    ref: string,
+    p: Viewer,
+    mode: 'auto' | 'queue' | null,
+    dry: Dry,
+  ) => Promise<Out<typeof S.Change>>
+  /** The queue of a base branch, in order. */
+  listQueue: (
+    owner: string,
+    name: string,
+    base: string,
+    p: Viewer,
+  ) => Promise<Array<QueueEntry>>
+  /**
+   * System: the first change in the queue of the base `ref`'s change is on,
+   * and what stops it for good (a failed rule, a closed change), if anything.
+   */
+  queueHead: (
+    owner: string,
+    name: string,
+    ref: string,
+  ) => Promise<{ number: number; base: string; failed: string | null } | null>
+  /** System: take a change out of its queue, saying why. */
+  leaveQueue: (
+    owner: string,
+    name: string,
+    number: number,
+    reason: string,
+  ) => Promise<void>
   autoLand: (
     owner: string,
     name: string,
     ref: string,
     sha: string,
+    baseSeq?: number,
+  ) => Promise<boolean>
+  landingOf?: (
+    full: string,
+    base: string,
+  ) => Promise<{ seq: number; inFlight: Array<number> }>
+  speculationInputs?: (full: string, base: string) => Promise<SpecInputs | null>
+  queueSpec?: (
+    full: string,
+    base: string,
+  ) => Promise<{ version: number; entries: Array<SpecEntry> }>
+  saveQueueSpec?: (
+    full: string,
+    base: string,
+    entries: Array<SpecEntry>,
+    version: number,
+    fresh: Array<SpecEntry>,
   ) => Promise<boolean>
   land: (
     owner: string,
@@ -1162,6 +1775,7 @@ export interface DomainPort {
     p: Viewer,
     body: { expected_tree: string },
     dry: Dry,
+    baseSeq?: number,
   ) => Promise<Out<typeof S.Change> | { operation: Out<typeof S.Operation> }>
   landStack: (
     owner: string,
@@ -1303,6 +1917,9 @@ export interface DomainPort {
         lines: Array<string>
       }
       prompt?: string
+      category?: FindingCategory
+      rule?: string
+      tool?: string
     },
     dry: Dry,
   ) => Promise<Out<typeof S.Finding>>
@@ -1334,6 +1951,7 @@ export interface DomainPort {
       name?: string
       details_url?: string
       cases?: Array<Out<typeof S.TestCase>>
+      quality?: CheckQuality
     },
     dry: Dry,
   ) => Promise<{

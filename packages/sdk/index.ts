@@ -71,11 +71,51 @@ export type AccountRef = {
   html_url: string
 }
 
+export type Achievements = {
+  object: 'achievements'
+  handle: string
+  /** They hide them (show_achievements: false in profile.md). Others then get an empty list */
+  hidden: boolean
+  data: Array<{
+    object: 'achievement'
+    id:
+      | 'first_land'
+      | 'stack_builder'
+      | 'reviewer'
+      | 'maintainer'
+      | 'verified'
+      | 'agent_assisted'
+      | 'secret_hunter'
+      | 'fork_bridge'
+    title: string
+    /** What earned it */
+    how: string
+    /** RFC 3339 time, UTC */
+    earned_at: string
+  }>
+}
+
 export type Actor = {
   object: 'actor'
   /** Starts with acc_ */
   id: string
   handle: string
+}
+
+export type Artifact = {
+  object: 'artifact'
+  name: string
+  /** The job that kept it, counted from 1 */
+  job: number
+  filename: string
+  content_type: string
+  size: number
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** When it is deleted */
+  expires_at: string
+  expired: boolean
+  download_url: string
 }
 
 export type AuditEntry = {
@@ -116,6 +156,17 @@ export type BatchResult = {
   }>
 }
 
+export type Block = {
+  object: 'block'
+  /** Who blocks: a person or an organization */
+  account: string
+  /** Who is blocked */
+  handle: string
+  by: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+}
+
 export type Change = {
   object: 'change'
   /** Starts with chg_ */
@@ -129,7 +180,18 @@ export type Change = {
   state: 'draft' | 'open' | 'landed' | 'abandoned'
   author: Actor
   base: string
+  /** Where its commits are: in `head_repo` when set */
   branch: string
+  /** The fork `owner/name` the change comes from; null when it comes from a branch of this repository */
+  head_repo: string | null
+  /** When locked: only people with write access comment, and why. Null when open to everyone who can read */
+  locked: {
+    reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+    /** Who locked it */
+    by: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   patch_set_count: number
   head: {
     patch_set: number
@@ -196,6 +258,27 @@ export type Change = {
       reasons: Array<string>
     }
   } | null
+  /** Set to land by itself; null otherwise */
+  auto_merge: {
+    /** `auto`: lands by itself once it can. `queue`: lands in turn, after the changes queued before it on the same base */
+    mode: 'auto' | 'queue'
+    /** Who asked; it lands under their account */
+    by: string
+    /** RFC 3339 time, UTC */
+    since: string
+  } | null
+  /** Why it was last taken out of the queue: a rule failed, or it went back to draft. Null once queued again */
+  left_queue: {
+    reason: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
+  /** It was marked landed but could not be merged into its base, and is open again: why */
+  land_failed: {
+    reason: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   landed_at: string | null
   /** RFC 3339 time, UTC */
   created_at: string
@@ -253,6 +336,37 @@ export type ChangeComment = {
   version: number
 }
 
+export type ChangeConflicts = {
+  object: 'change_conflicts'
+  change: number
+  /** The base branch */
+  base: string
+  /** Its commit, compared with */
+  base_sha: string
+  /** The change's head; send it to resolve */
+  head_sha: string
+  /** Where the two histories split */
+  merge_base: string | null
+  /** Nothing conflicts */
+  mergeable: boolean
+  /** Files changed on both sides that merge by themselves */
+  merged_cleanly: number
+  /** False for a change from a fork: its branch is in the fork */
+  resolvable: boolean
+  files: Array<{
+    path: string
+    kind: 'content' | 'delete' | 'binary'
+    /** Where they split; null when the file was not there */
+    ancestor: string | null
+    /** On the base now; null when deleted */
+    base: string | null
+    /** In the change; null when it deletes the file */
+    change: string | null
+    /** A text conflict merged with git's conflict markers */
+    merged: string | null
+  }>
+}
+
 export type ChangeGuide = {
   object: 'change_guide'
   change: number
@@ -307,10 +421,111 @@ export type CheckRun = {
   details_url: string | null
   /** Test results case by case, when the check sent them */
   cases: Array<TestCase> | null
+  /** What it checks: as reported, or read from its key and name (eslint is lint, tsc is typecheck); null when neither says */
+  kind:
+    | 'test'
+    | 'lint'
+    | 'typecheck'
+    | 'coverage'
+    | 'proof'
+    | 'build'
+    | 'scan'
+    | null
+  /** Percent of lines covered, for a coverage check */
+  coverage: number | null
+  /** For a proof: the prover and what it proved */
+  proof: {
+    tool:
+      | 'tla'
+      | 'dafny'
+      | 'lean'
+      | 'kani'
+      | 'coq'
+      | 'isabelle'
+      | 'fstar'
+      | 'other'
+    properties: number | null
+    proved: number | null
+    /** The `upl_` evidence upload with the proof log or certificate */
+    evidence: string | null
+  } | null
   /** RFC 3339 time, UTC */
   created_at: string
   /** RFC 3339 time, UTC */
   updated_at: string
+}
+
+export type CodeIndex = {
+  object: 'code_index'
+  repo: string
+  branch: string
+  /** The commit search reads */
+  sha: string | null
+  files: number
+  updated_at: string | null
+  /** A pass is due or running */
+  pending: boolean
+}
+
+export type CodeMatch = {
+  object: 'code_match'
+  /** owner/name */
+  repo: string
+  path: string
+  language: string | null
+  /** Bytes */
+  size: number
+  branch: string
+  /** The commit the file was read at */
+  sha: string | null
+  /** Up to three lines that match, each cut to 200 characters */
+  matches: Array<{
+    line: number
+    text: string
+  }>
+  /** The file in the browser, at that commit */
+  url: string
+}
+
+export type CodeResults = {
+  object: 'list'
+  data: Array<CodeMatch>
+  has_more: boolean
+  next_cursor: null
+  /** A branch read directly had more files than were read */
+  partial: boolean
+}
+
+export type Codeowners = {
+  object: 'codeowners'
+  /** Where the file was found: `.github/CODEOWNERS`, `CODEOWNERS` or `docs/CODEOWNERS`. Null when there is none */
+  path: string | null
+  /** The default branch commit it was read at */
+  sha: string | null
+  rules: Array<{
+    line: number
+    pattern: string
+    /** `@handle` or `@org/team`. Empty: the path has no owner */
+    owners: Array<string>
+  }>
+  errors: Array<{
+    line: number
+    message: string
+  }>
+}
+
+export type Collaborator = {
+  object: 'collaborator'
+  login: string
+  /** `invited` until they accept */
+  state: 'active' | 'invited'
+  permission: 'write'
+  /** Also a maintainer of the repository */
+  maintainer: boolean
+  invited_by: string | null
+  invited_at: string | null
+  /** When an invitation lapses */
+  expires_at: string | null
 }
 
 export type Confirmation = {
@@ -489,6 +704,64 @@ export type Delivery = {
   created_at: string
 }
 
+export type DependencyReport = {
+  object: 'dependency_report'
+  repo: string
+  branch: string | null
+  /** The commit whose lockfiles were read */
+  sha: string | null
+  scanned_at: string | null
+  lockfiles: Array<string>
+  /** Distinct packages and versions */
+  dependencies: number
+  /** `unavailable`: nothing is known, which is not nothing found */
+  osv: 'ok' | 'unavailable'
+  /** False when the repository turned dependency lookups off: nothing was sent, and `osv` is `unavailable` */
+  lookups: boolean
+  /** Packages from another registry, git or a path: their names are never sent, so they are not looked up */
+  not_looked_up: number
+  vulnerable: Array<{
+    ecosystem: string
+    name: string
+    version: string
+    file: string
+    /** A dependency of a dependency, when the lockfile says */
+    transitive: boolean | null
+    severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown'
+    advisories: Array<{
+      /** The OSV id, such as GHSA-… or RUSTSEC-… */
+      id: string
+      /** Other ids for it, such as a CVE */
+      aliases: Array<string>
+      summary: string
+      severity: 'critical' | 'high' | 'medium' | 'low' | 'unknown'
+      /** The first version that fixes it, when OSV knows */
+      fixed: string | null
+      url: string
+    }>
+  }>
+}
+
+export type DependencyUpdate = {
+  object: 'dependency_update'
+  ecosystem: string
+  name: string
+  /** The pipeline run that carries it, or null when already queued */
+  run: number | null
+  /** Whether a runner labelled t3 exists to take it */
+  agent: boolean
+}
+
+export type DispatchInput = {
+  name: string
+  description: string
+  type: 'string' | 'boolean' | 'number' | 'choice' | 'environment'
+  required: boolean
+  default: string | null
+  /** For a choice or an environment */
+  options: Array<string>
+}
+
 export type Download = {
   object: 'download'
   release: string
@@ -530,6 +803,17 @@ export type EnvVar = {
   /** When a value was last set */
   rotated_at: string | null
   rotated_by: string | null
+}
+
+export type EnvironmentProtection = {
+  object: 'environment'
+  name: 'development' | 'preview' | 'production'
+  /** Who can approve a job for it; empty lets jobs run at once */
+  reviewers: Array<string>
+  /** Branch patterns a job may run from; empty allows any */
+  branches: Array<string>
+  /** Whether a job gets its values: production only once it has reviewers */
+  values: boolean
 }
 
 export type ErrorCatalog = {
@@ -600,6 +884,19 @@ export type ExternalActor = {
   deleted: boolean
 }
 
+export type FileCommit = {
+  object: 'file_commit'
+  path: string
+  /** The branch the commit went on */
+  branch: string
+  /** The new commit; null on a dry run, which writes nothing */
+  sha: string | null
+  /** The commit it was made on top of */
+  parent: string
+  /** The change opened with `open_change`, or null */
+  change: Change | null
+}
+
 export type Finding = {
   object: 'finding'
   /** Starts with fnd_ */
@@ -622,8 +919,32 @@ export type Finding = {
   prompt: string | null
   /** How it got here; null for old records */
   via: Via | null
+  /** What kind of problem; null when whoever raised it did not say */
+  category:
+    | 'security'
+    | 'correctness'
+    | 'reliability'
+    | 'performance'
+    | 'quality'
+    | 'tests'
+    | null
+  /** The scanner's rule, or a CWE such as CWE-89 */
+  rule: string | null
+  /** The scanner or reviewer that raised it */
+  tool: string | null
   /** RFC 3339 time, UTC */
   created_at: string
+}
+
+export type ForkSync = {
+  object: 'fork_sync'
+  branch: string
+  /** The `owner/name` it was synced from */
+  parent: string
+  /** Where the fork's branch was; null when it had none */
+  before: string | null
+  after: string | null
+  outcome: 'updated' | 'unchanged'
 }
 
 export type GitBlame = {
@@ -683,6 +1004,21 @@ export type GitCommit = {
   change: number | null
   /** Whether the checks on it passed, when any ran */
   checks: 'pass' | 'fail' | null
+  /** On one commit read by itself: its SSH signature checked against the keys accounts here added. Not in lists */
+  verification?: {
+    state: 'verified' | 'unverified' | 'unsigned'
+    reason:
+      | 'gpg_not_checked'
+      | 'malformed'
+      | 'bad_signature'
+      | 'unknown_key'
+      | 'unsupported_key'
+      | null
+    /** The account whose SSH key signed it */
+    signer: string | null
+    /** The signing key's SHA256 fingerprint */
+    fingerprint: string | null
+  }
 }
 
 export type GitCommitDiff = {
@@ -727,6 +1063,17 @@ export type GitCompare = {
     patch: string
     truncated: boolean
   }>
+}
+
+export type GitRef = {
+  object: 'ref'
+  kind: 'branch' | 'tag'
+  /** Short name: `main`, `v1.2.0` */
+  name: string
+  /** The commit it points at */
+  sha: string
+  /** The default branch of the repository; false for a tag */
+  is_default: boolean
 }
 
 export type GitTree = {
@@ -874,6 +1221,7 @@ export type InboxItem = {
   /** What it is */
   kind:
     | 'mirror_stopped'
+    | 'secret_found'
     | 'main_failing'
     | 'change_blocked'
     | 'checks_failing'
@@ -956,6 +1304,23 @@ export type Issue = {
   closed_at: string | null
   /** Why it was closed, when that was said: done, not going to be done, or the same as another */
   closed_as: 'completed' | 'not_planned' | 'duplicate' | null
+  /** The number of its milestone, or null */
+  milestone: number | null
+  /** The issue it is a sub-issue of, or null */
+  parent: number | null
+  /** Progress of its sub-issues; null when it has none */
+  sub_issues: {
+    total: number
+    closed: number
+  } | null
+  /** When locked: only people with write access comment, and why. Null when open to everyone who can read */
+  locked: {
+    reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+    /** Who locked it */
+    by: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   /** RFC 3339 time, UTC */
   created_at: string
   /** RFC 3339 time, UTC */
@@ -995,6 +1360,20 @@ export type IssueEvidence = {
   created_by: Actor
   /** RFC 3339 time, UTC */
   created_at: string
+}
+
+export type IssueTemplate = {
+  object: 'issue_template'
+  /** Where it is in the repository */
+  path: string
+  name: string
+  about: string
+  /** What the title starts as */
+  title: string
+  labels: Array<string>
+  assignees: Array<string>
+  /** Markdown the description starts as */
+  body: string
 }
 
 export type Label = {
@@ -1041,6 +1420,27 @@ export type Landing = {
   verify: 'before' | 'after'
   /** `{wait_checks: [...]}`, `{run_pipeline: name}` or `{webhook: url}`, in order */
   steps: Array<Record<string, unknown>>
+  /** `trust.require` in the policy file: what a change must show on the tree that lands. Absent when it asks for nothing */
+  trust?: {
+    tests?: boolean
+    lint?: boolean
+    typecheck?: boolean
+    coverage?: number
+    proof?:
+      | boolean
+      | Array<
+          | 'tla'
+          | 'dafny'
+          | 'lean'
+          | 'kani'
+          | 'coq'
+          | 'isabelle'
+          | 'fstar'
+          | 'other'
+        >
+    vulnerabilities?: 'high' | 'any'
+    signed?: boolean
+  }
 }
 
 export type Limits = {
@@ -1093,6 +1493,62 @@ export type Member = {
   name: string
   role: 'owner' | 'admin' | 'member'
   url: string
+}
+
+export type MergeQueue = {
+  object: 'merge_queue'
+  repo: string
+  base: string
+  data: Array<{
+    /** 1 lands next */
+    position: number
+    change: number
+    title: string
+    branch: string
+    author: string
+    /** It lands under their account */
+    queued_by: string
+    /** RFC 3339 time, UTC */
+    queued_at: string
+    /** Where its policy stands now */
+    policy: 'met' | 'pending' | 'blocked'
+    /** With queue_speculation on: what it was tested together with. Null when it is not tested yet, or the setting is off */
+    together: {
+      /** How it does merged with the base and every change ahead of it: its checks passed, failed or are still running there; it conflicts with them; or it holds a binary file and is tested on its own */
+      state: 'pass' | 'fail' | 'pending' | 'conflict' | 'untestable'
+      /** The commit tested, on the branch below; report checks with it as `tree` */
+      sha: string | null
+      branch: string
+      /** The changes it was merged after */
+      ahead: Array<number>
+      failed: Array<string>
+      waiting: Array<string>
+      reason: string | null
+    } | null
+    url: string
+  }>
+  /** Whether this repository tests queued changes together before landing them */
+  speculation: boolean
+}
+
+export type Milestone = {
+  object: 'milestone'
+  /** Starts with mst_ */
+  id: string
+  number: number
+  title: string
+  description: string
+  state: 'open' | 'closed'
+  /** The day it is due, `YYYY-MM-DD`, or null */
+  due_on: string | null
+  open_issues: number
+  closed_issues: number
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+  closed_at: string | null
+  version: number
 }
 
 export type Mirror = {
@@ -1155,6 +1611,24 @@ export type NumberRef = {
   url: string
 }
 
+export type OAuthApp = {
+  object: 'oauth_app'
+  id: string
+  /** Send it as `client_id`; it is not a secret */
+  client_id: string
+  owner: string
+  name: string
+  description: string
+  homepage: string | null
+  redirect_uris: Array<string>
+  /** Where to send people to approve it */
+  authorize_url: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
 export type Operation = {
   object: 'operation'
   /** Starts with op_ */
@@ -1185,6 +1659,18 @@ export type Operation = {
     detail: string
     finished_at: string | null
   }>
+}
+
+export type OrgSecurity = {
+  object: 'organization_security'
+  account: string
+  /** Admins and members without a second factor are left out of the organization until they turn one on; owners keep access */
+  require_two_factor: boolean
+  /** Members who sign in without a second factor; for owners and admins only */
+  without_two_factor: Array<{
+    handle: string
+    role: 'owner' | 'admin' | 'member'
+  }> | null
 }
 
 export type PatchSet = {
@@ -1272,6 +1758,10 @@ export type PipelineJob = {
   runner_id: string | null
   /** When the job goes back to the queue unless the runner reports or sends a heartbeat */
   lease_expires_at: string | null
+  /** What the run was started with by hand, as `inputs.<name>` */
+  inputs: Record<string, string>
+  /** Where the job deploys: read its values with GET …/jobs/{job}/env while it runs */
+  environment: 'development' | 'preview' | 'production' | null
 }
 
 export type PipelineLog = {
@@ -1336,6 +1826,17 @@ export type PipelineRun = {
     waiting_for_labels: Array<string> | null
     /** What its waiting step waits for */
     wait: PipelineWait | null
+    /** The job's `environment:`, when it has one */
+    environment: {
+      name: 'development' | 'preview' | 'production'
+      /** Null when the environment has no reviewers; `pending` holds the job until one answers */
+      approval: {
+        state: 'pending' | 'approved' | 'rejected'
+        by: string | null
+        at: string | null
+        comment: string | null
+      } | null
+    } | null
     steps: Array<{
       name: string
       status:
@@ -1355,6 +1856,10 @@ export type PipelineRun = {
   }> | null
   /** A trigger started it and its jobs' `runs-on` is still being read from the workflow file at `sha`; no runner takes it until then */
   runs_on_pending: boolean
+  /** The `workflow_dispatch` inputs it was started with by hand */
+  inputs: Record<string, string> | null
+  /** Files its jobs kept; each is deleted when it expires */
+  artifacts: Array<Artifact>
   /** What to look at first */
   annotations: Array<{
     level: 'error' | 'warn'
@@ -1571,6 +2076,39 @@ export type Profile = {
   activity_hidden: boolean
 }
 
+export type ProfileDocument = {
+  object: 'profile_document'
+  handle: string
+  /** 0 until the account first writes its profile.md */
+  version: number
+  /** The file. Until it is first written, one made from the name and bio */
+  source: string
+  /** From the file, else the account name */
+  name: string
+  bio: string
+  status: string | null
+  links: Array<{
+    label: string
+    url: string
+  }>
+  /** `owner/name`, in order; only those you can see */
+  pinned: Array<string>
+  show_achievements: boolean
+  /** The body, after the frontmatter */
+  markdown: string
+  updated_at: string | null
+  updated_by: string | null
+}
+
+export type ProfileVersion = {
+  object: 'profile_version'
+  version: number
+  source: string
+  by: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+}
+
 export type Provenance = {
   object: 'provenance'
   path: string
@@ -1709,6 +2247,42 @@ export type ProviderRepoPage = {
   next_cursor: string | null
 }
 
+export type PublicSshKey = {
+  object: 'public_key'
+  /** Starts with ssh_ */
+  id: string
+  key: string
+  type:
+    | 'ssh-ed25519'
+    | 'sk-ssh-ed25519@openssh.com'
+    | 'ecdsa-sha2-nistp256'
+    | 'ecdsa-sha2-nistp384'
+    | 'ecdsa-sha2-nistp521'
+    | 'sk-ecdsa-sha2-nistp256@openssh.com'
+    | 'ssh-rsa'
+  fingerprint: string
+}
+
+export type Reactions = {
+  object: 'reactions'
+  subject: string
+  /** Reactions given, in the fixed order; none listed at zero */
+  counts: Array<{
+    reaction:
+      | '+1'
+      | '-1'
+      | 'laugh'
+      | 'hooray'
+      | 'confused'
+      | 'heart'
+      | 'rocket'
+      | 'eyes'
+    count: number
+    /** Whether you reacted this way */
+    mine: boolean
+  }>
+}
+
 export type Reference = {
   object: 'reference'
   change: number
@@ -1753,6 +2327,12 @@ export type Release = {
   author: Actor
   /** RFC 3339 time, UTC */
   published_at: string
+  /** Not published: only people who can write see it, and nobody was told */
+  draft: boolean
+  /** Not for everyone yet; by default, any channel but stable */
+  prerelease: boolean
+  /** Published while the repository kept releases immutable: it can only be withdrawn */
+  immutable: boolean
   version: number
 }
 
@@ -1769,6 +2349,19 @@ export type ReleaseAsset = {
   content_url: string | null
   /** Where the file is kept when it is not stored here, such as on the provider the repository was imported from */
   source_url: string | null
+}
+
+export type ReleaseNotesDraft = {
+  object: 'release_notes'
+  /** The release they start after; null when there is none */
+  since: string | null
+  notes: {
+    added: Array<string>
+    changed: Array<string>
+    fixed: Array<string>
+  }
+  /** The landed changes they come from */
+  changes: Array<number>
 }
 
 export type RemoteComment = {
@@ -1894,6 +2487,10 @@ export type Repo = {
   /** Stars in the last 24 hours */
   stars_today: number
   forks: number
+  /** Whether it was forked from another repository */
+  fork: boolean
+  /** The `owner/name` it was forked from. Null when it is not a fork or the parent is private. A fork whose parent is deleted, or that is detached, stands alone */
+  parent: string | null
   /** Where the code is developed when this repository mirrors it. Null when it lives here */
   upstream: {
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea'
@@ -1904,6 +2501,15 @@ export type Repo = {
   install: string | null
   /** Where Discover lists it. Set by its owners */
   category: 'Developer tools' | 'Apps' | 'Infrastructure' | 'Databases' | null
+  /** What the project is about, set by its owners. Discover filters by them */
+  topics: Array<string>
+  /** A temporary limit on who may open, comment or react: accounts older than a day, people who contributed, or collaborators. Null when there is none */
+  interaction_limit: {
+    level: 'existing_users' | 'contributors' | 'collaborators'
+    /** RFC 3339 time, UTC */
+    expires_at: string
+    by: string
+  } | null
   /** The language most of the code is in */
   language: string | null
   /** Share of the code by language, largest first. Read from the default branch */
@@ -1923,6 +2529,14 @@ export type Repo = {
   declined_models: Array<string>
   /** Whether a change lands by itself once it can, under the account that turned this on */
   auto_land: boolean
+  /** Whether the names and versions of public packages in its lockfiles are looked up on osv.dev for advisories (the default). Packages from another registry are never sent */
+  dependency_lookups: boolean
+  /** Whether the merge queue tests each change merged with base and every change ahead of it, on a branch cobalt/queue/<number>, before landing it */
+  queue_speculation: boolean
+  /** Whether releases published from now on are immutable: their notes, files and tag never change, and they can only be withdrawn */
+  immutable_releases: boolean
+  /** Whether a change's branch is deleted once it lands. Never a fork's branch, and never one another open change still builds on */
+  delete_branch_on_land: boolean
   /** On a repository mirrored to GitHub: whether people without a linked GitHub account may write here, their issues, comments and changes posted on GitHub by the cobalt app with their name in the text (the default). Off, they need a linked account (`link_required`) */
   github_bot_writes: boolean
   /** Accounts the owners trust. Their changes come first */
@@ -1987,12 +2601,49 @@ export type RepoIntegration = {
   enabled: boolean
 }
 
+export type RepoPermission = {
+  object: 'repo_permission'
+  read: boolean
+  /** Push, commit files, and work on changes and issues */
+  write: boolean
+  /** Change the repository settings */
+  admin: boolean
+}
+
 export type RepoRef = {
   object: 'repo'
   /** Starts with rep_ */
   id: string
   full_name: string
   url: string
+}
+
+export type Report = {
+  object: 'report'
+  /** Starts with rpt_ */
+  id: string
+  repo: string
+  /** `issue:N`, `change:N`, or a comment on one */
+  subject: string
+  reason: 'spam' | 'abuse' | 'off-topic' | 'other'
+  note: string
+  by: string
+  state: 'open' | 'resolved' | 'dismissed'
+  resolved_by: string | null
+  /** RFC 3339 time, UTC */
+  created_at: string
+}
+
+export type RepositoryInvitation = {
+  object: 'repository_invitation'
+  id: string
+  repo: string
+  invited_by: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  expires_at: string
+  html_url: string
 }
 
 export type Requirement = {
@@ -2074,6 +2725,34 @@ export type RunnerJob = {
   url: string
 }
 
+export type SarifImport = {
+  object: 'sarif_import'
+  raised: Array<Finding>
+  /** Results that did not become findings, and why */
+  skipped: Array<{
+    file: string | null
+    line: number | null
+    reason: string
+  }>
+}
+
+export type SavedView = {
+  object: 'saved_view'
+  /** Starts with svw_ */
+  id: string
+  /** `issues`: one repository's issues. `work`: the Work queue */
+  scope: 'issues' | 'work'
+  /** The repository of an issues view */
+  repo: string | null
+  name: string
+  /** The filters, as the list it opens takes them */
+  query: Record<string, string>
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
 export type SearchResult = {
   object: 'search_result'
   type: 'change' | 'issue' | 'repo'
@@ -2089,6 +2768,104 @@ export type SearchResult = {
   url: string
   /** RFC 3339 time, UTC */
   updated_at: string
+}
+
+export type SecretAlert = {
+  object: 'secret_alert'
+  /** Starts with sal_ */
+  id: string
+  repo: string
+  /** Which kind of credential, such as aws_access_key */
+  rule: string
+  rule_name: string
+  path: string
+  line: number
+  /** sha256 of the value: the same secret anywhere has the same one. The value is never kept */
+  fingerprint: string
+  /** Its first four characters, to recognise it */
+  hint: string
+  /** The commit it was found in */
+  sha: string
+  ref: string
+  pushed_by: string
+  /** `blocked`: push protection stopped it, so it never got in */
+  state: 'open' | 'resolved' | 'blocked'
+  /** Who let it through, and why */
+  bypass: {
+    by: string
+    reason: string
+  } | null
+  resolution: 'removed' | 'revoked' | 'false_positive' | 'used_in_tests' | null
+  resolved_by: string | null
+  note: string | null
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
+export type SecretBypass = {
+  object: 'secret_bypass'
+  /** Starts with sby_ */
+  id: string
+  repo: string
+  fingerprint: string
+  by: string
+  reason: string
+  /** RFC 3339 time, UTC */
+  created_at: string
+  /** RFC 3339 time, UTC */
+  expires_at: string
+}
+
+export type SecurityEvent = {
+  object: 'security_event'
+  /** Starts with sec_ */
+  id: string
+  action:
+    | 'account_created'
+    | 'signed_in'
+    | 'sign_in_failed'
+    | 'password_changed'
+    | 'password_reset'
+    | 'email_changed'
+    | 'two_factor_enabled'
+    | 'two_factor_disabled'
+    | 'recovery_codes_regenerated'
+    | 'session_revoked'
+    | 'sessions_revoked'
+    | 'ssh_key_added'
+    | 'ssh_key_removed'
+  /** RFC 3339 time, UTC */
+  at: string
+  /** Where it came from, when the request said */
+  ip: string | null
+  /** The browser or tool, if sent */
+  user_agent: string | null
+  /** More about it: a key fingerprint, a session’s device */
+  detail: string | null
+}
+
+export type SshKey = {
+  object: 'ssh_key'
+  /** Starts with ssh_ */
+  id: string
+  /** What you called it, such as the machine */
+  title: string
+  /** The public key: type and base64, no comment */
+  key: string
+  type:
+    | 'ssh-ed25519'
+    | 'sk-ssh-ed25519@openssh.com'
+    | 'ecdsa-sha2-nistp256'
+    | 'ecdsa-sha2-nistp384'
+    | 'ecdsa-sha2-nistp521'
+    | 'sk-ecdsa-sha2-nistp256@openssh.com'
+    | 'ssh-rsa'
+  /** `SHA256:…`, as `ssh-keygen -lf` prints it */
+  fingerprint: string
+  /** RFC 3339 time, UTC */
+  created_at: string
 }
 
 export type Star = {
@@ -2308,7 +3085,7 @@ export type TriggerSet = {
   recent: Array<{
     trigger: string
     event_sequence: number
-    state: 'started' | 'failed' | 'capped'
+    state: 'started' | 'failed' | 'capped' | 'waiting'
     run: number | null
     error: string | null
     /** RFC 3339 time, UTC */
@@ -2346,6 +3123,18 @@ export type Via = {
   model: string | null
 }
 
+export type Watch = {
+  object: 'watch'
+  /** `issue:N` or `change:N`, or null for the repository */
+  subject: string | null
+  /** What you set here; null when you set nothing */
+  level: 'all' | 'participating' | 'none' | null
+  /** What you set for the whole repository, if anything */
+  repository_level: 'all' | 'participating' | 'none' | null
+  /** What reaches you: this level, else the repository’s, else participating */
+  effective: 'all' | 'participating' | 'none'
+}
+
 export type Webhook = {
   object: 'webhook'
   /** Starts with whk_ */
@@ -2373,6 +3162,67 @@ export type Webhook = {
   /** RFC 3339 time, UTC */
   updated_at: string
   version: number
+}
+
+export type WorkCounts = {
+  object: 'work_counts'
+  /** Items that wait on you */
+  needs: number
+  /** Open changes and issues that involve you */
+  everything: number
+  /** Unread notifications */
+  unread: number
+}
+
+export type WorkItem = {
+  object: 'work_item'
+  /** Stable while the item stands. A need keeps its inbox id, a change or issue its `chg_` or `iss_` id, a notification its `ntf_` id */
+  id: string
+  /** `needs`: waits on you. `everything`: open work that involves you. `notifications`: what happened */
+  section: 'needs' | 'everything' | 'notifications'
+  /** What the item is about */
+  type: 'change' | 'issue' | 'run' | 'mirror' | 'notification' | 'secret'
+  /** For a need, the inbox `kind`; for a notification, its `kind`; otherwise `change` or `issue` */
+  kind: string
+  title: string
+  /** `owner/name`, when there is one */
+  repo: string | null
+  /** The change, issue or run number */
+  number: number | null
+  /** A change or issue state; `open` for a need; `unread` or `read` for a notification */
+  state: string
+  /** For a need: how costly it is to leave */
+  severity:
+    | 'stopped'
+    | 'failing'
+    | 'blocked'
+    | 'review'
+    | 'handoff'
+    | 'assigned'
+    | 'mention'
+    | null
+  /** For a need: what to do about it */
+  action: 'open' | 'review' | 'fix' | 'retry' | 'resume' | 'answer' | null
+  /** Who opened it, when known */
+  author: string | null
+  labels: Array<string>
+  note: string | null
+  /** A need is always unread; a notification until it is read */
+  unread: boolean
+  /** Where it is in the web app */
+  path: string
+  /** RFC 3339 time, UTC */
+  updated_at: string
+}
+
+export type Workflow = {
+  object: 'workflow'
+  name: string
+  file: string
+  /** Present when it can be started by hand (`on: workflow_dispatch`), with its inputs */
+  dispatch: {
+    inputs: Array<DispatchInput>
+  } | null
 }
 
 // ----- Operations
@@ -2461,6 +3311,13 @@ export interface Operations {
     }
     output: Account
   }
+  /** A person's achievements (`GET /accounts/{handle}/achievements`) */
+  'achievements.list': {
+    input: {
+      handle: string
+    }
+    output: Achievements
+  }
   /** Several requests in one (`POST /batch`) */
   'api.batch': {
     input: {
@@ -2495,6 +3352,50 @@ export interface Operations {
     input: Record<string, never>
     output: Root
   }
+  /** Register an OAuth application (`POST /user/apps`) */
+  'apps.create': {
+    input: {
+      body: {
+        name: string
+        /** Where people are sent back after approving: https, or http on a loopback address */
+        redirect_uris: Array<string>
+        homepage?: string | null
+        description?: string
+      }
+    }
+    output: OAuthApp
+  }
+  /** Delete an OAuth application (`DELETE /user/apps/{id}`) */
+  'apps.delete': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Your OAuth applications (`GET /user/apps`) */
+  'apps.list': {
+    input: Record<string, never>
+    output: {
+      object: 'list'
+      data: Array<OAuthApp>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Change an OAuth application (`PATCH /user/apps/{id}`) */
+  'apps.update': {
+    input: {
+      id: string
+      body: {
+        name?: string
+        /** Where people are sent back after approving: https, or http on a loopback address */
+        redirect_uris?: Array<string>
+        homepage?: string | null
+        description?: string
+      }
+    }
+    output: OAuthApp
+  }
   /** Who this token is (`GET /auth/principal`) */
   'auth.principal': {
     input: Record<string, never>
@@ -2514,6 +3415,34 @@ export interface Operations {
   'authorizations.revoke': {
     input: {
       id: string
+    }
+    output: void
+  }
+  /** Block someone (`PUT /accounts/{account}/blocks/{handle}`) */
+  'blocks.add': {
+    input: {
+      account: string
+      handle: string
+    }
+    output: void
+  }
+  /** People an account has blocked (`GET /accounts/{account}/blocks`) */
+  'blocks.list': {
+    input: {
+      account: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Block>
+      has_more: false
+      next_cursor: null
+    }
+  }
+  /** Unblock someone (`DELETE /accounts/{account}/blocks/{handle}`) */
+  'blocks.remove': {
+    input: {
+      account: string
+      handle: string
     }
     output: void
   }
@@ -2605,6 +3534,57 @@ export interface Operations {
     }
     output: Change
   }
+  /** Let a first-time contributor's change run its pipelines (`POST /repos/{owner}/{repo}/changes/{number}/runs/approve`) */
+  'changes.approve_runs': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** Stop a change landing by itself (`DELETE /repos/{owner}/{repo}/changes/{number}/auto-merge`) */
+  'changes.auto_merge.cancel': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** Land a change by itself once it can (`PUT /repos/{owner}/{repo}/changes/{number}/auto-merge`) */
+  'changes.auto_merge.set': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** What conflicts between a change and its base (`GET /repos/{owner}/{repo}/changes/{number}/conflicts`) */
+  'changes.conflicts.get': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: ChangeConflicts
+  }
+  /** Resolve the conflicts of a change (`POST /repos/{owner}/{repo}/changes/{number}/conflicts`) */
+  'changes.conflicts.resolve': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** The head commit the conflicts were read at */
+        expected_head: string
+        /** Each conflicting file, whole, by path; null deletes it */
+        files: Record<string, string | null>
+      }
+    }
+    output: PatchSet
+  }
   /** Create a change from a branch (`POST /repos/{owner}/{repo}/changes`) */
   'changes.create': {
     input: {
@@ -2612,6 +3592,8 @@ export interface Operations {
       repo: string
       body: {
         branch: string
+        /** A fork of this repository (`owner/name`) that `branch` is in. You need to be able to push to the fork, and to read this repository */
+        head_repo?: string
         base?: string
         title?: string
         description?: string
@@ -2724,6 +3706,19 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Lock a change's conversation (`PUT /repos/{owner}/{repo}/changes/{number}/lock`) */
+  'changes.lock': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** Shown on the conversation */
+        reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+      }
+    }
+    output: Change
+  }
   /** Take a draft out of draft (`POST /repos/{owner}/{repo}/changes/{number}/ready`) */
   'changes.mark_ready': {
     input: {
@@ -2759,12 +3754,43 @@ export interface Operations {
     }
     output: Presence
   }
+  /** Put a change in the queue of its base (`PUT /repos/{owner}/{repo}/changes/{number}/queue`) */
+  'changes.queue.join': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
+  /** Take a change out of the queue (`DELETE /repos/{owner}/{repo}/changes/{number}/queue`) */
+  'changes.queue.leave': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
   /** Reopen an abandoned change (`POST /repos/{owner}/{repo}/changes/{number}/restore`) */
   'changes.restore': {
     input: {
       owner: string
       repo: string
       number: string
+    }
+    output: Change
+  }
+  /** Revert a landed change (`POST /repos/{owner}/{repo}/changes/{number}/revert`) */
+  'changes.revert': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** Open it as a draft */
+        draft?: boolean
+      }
     }
     output: Change
   }
@@ -2809,6 +3835,15 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Unlock a change's conversation (`DELETE /repos/{owner}/{repo}/changes/{number}/lock`) */
+  'changes.unlock': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+    }
+    output: Change
+  }
   /** Edit title, description or labels (`PATCH /repos/{owner}/{repo}/changes/{number}`) */
   'changes.update': {
     input: {
@@ -2851,9 +3886,75 @@ export interface Operations {
         details_url?: string
         /** Test results case by case, to show beside the check */
         cases?: Array<TestCase>
+        /** What it checks. Left out, it is read from the key and name. `trust.require` in the policy file counts checks by kind */
+        kind?:
+          | 'test'
+          | 'lint'
+          | 'typecheck'
+          | 'coverage'
+          | 'proof'
+          | 'build'
+          | 'scan'
+        /** Percent of lines covered (kind coverage) */
+        coverage?: number
+        /** For kind proof: the prover and what it proved. No proof is checked here; the prover ran in your pipeline */
+        proof?: {
+          tool:
+            | 'tla'
+            | 'dafny'
+            | 'lean'
+            | 'kani'
+            | 'coq'
+            | 'isabelle'
+            | 'fstar'
+            | 'other'
+          properties?: number
+          proved?: number
+          /** An evidence upload with the proof log or certificate */
+          evidence?: string
+        }
       }
     }
     output: CheckRun
+  }
+  /** The CODEOWNERS file, read (`GET /repos/{owner}/{repo}/codeowners`) */
+  'codeowners.get': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: Codeowners
+  }
+  /** Invite someone to write to one repository (`PUT /repos/{owner}/{repo}/collaborators/{login}`) */
+  'collaborators.invite': {
+    input: {
+      owner: string
+      repo: string
+      login: string
+    }
+    output: Collaborator
+  }
+  /** Outside collaborators of a repository (`GET /repos/{owner}/{repo}/collaborators`) */
+  'collaborators.list': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Collaborator>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Take away an outside collaborator, or an invitation (`DELETE /repos/{owner}/{repo}/collaborators/{login}`) */
+  'collaborators.remove': {
+    input: {
+      owner: string
+      repo: string
+      login: string
+    }
+    output: void
   }
   /** Comment on an issue (`POST /repos/{owner}/{repo}/issues/{number}/comments`) */
   'comments.create': {
@@ -2950,6 +4051,26 @@ export interface Operations {
     }
     output: Dashboard
   }
+  /** A repository's dependencies with known advisories (`GET /repos/{owner}/{repo}/dependencies`) */
+  'dependencies.list': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: DependencyReport
+  }
+  /** Have your agent update a dependency (`POST /repos/{owner}/{repo}/dependencies/update`) */
+  'dependencies.update': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        ecosystem: 'npm' | 'crates.io' | 'PyPI' | 'Go' | 'RubyGems'
+        name: string
+      }
+    }
+    output: DependencyUpdate
+  }
   /** Who did what with values (`GET /repos/{owner}/{repo}/env/audit`) */
   'env.audit': {
     input: {
@@ -3005,6 +4126,32 @@ export interface Operations {
       check_only?: 'true' | 'false'
     }
     output: EnvValues
+  }
+  /** Where pipeline jobs deploy (`GET /repos/{owner}/{repo}/environments`) */
+  'environments.list': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: {
+      object: 'list'
+      data: Array<EnvironmentProtection>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Protect an environment (`PUT /repos/{owner}/{repo}/environments/{environment}`) */
+  'environments.update': {
+    input: {
+      owner: string
+      repo: string
+      environment: 'development' | 'preview' | 'production'
+      body: {
+        reviewers: Array<string>
+        branches?: Array<string>
+      }
+    }
+    output: EnvironmentProtection
   }
   /** The event log, oldest first (`GET /events`) */
   'events.list': {
@@ -3068,6 +4215,34 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Create, update or delete one file with a commit (`POST /repos/{owner}/{repo}/files`) */
+  'files.put': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** The file, relative to the root, without a leading slash */
+        path: string
+        /** The whole new content as UTF-8 text; null deletes the file */
+        content: string | null
+        /** The commit message */
+        message: string
+        /** The branch the commit goes on */
+        branch: string
+        /** When `branch` does not exist yet: the branch it starts from. Default: `branch` itself */
+        from?: string
+        /** The commit you read the file at: the head of `branch`, or of `from` for a new branch */
+        base_sha: string
+        /** Open a change from `branch` into `from` in the same call. Needs `from` and a `branch` that differs from it */
+        open_change?: {
+          title?: string
+          description?: string
+          draft?: boolean
+        }
+      }
+    }
+    output: FileCommit
+  }
   /** Raise a finding on a line (`POST /repos/{owner}/{repo}/changes/{number}/findings`) */
   'findings.create': {
     input: {
@@ -3088,6 +4263,15 @@ export interface Operations {
           lines: Array<string>
         }
         prompt?: string
+        category?:
+          | 'security'
+          | 'correctness'
+          | 'reliability'
+          | 'performance'
+          | 'quality'
+          | 'tests'
+        rule?: string
+        tool?: string
       }
     }
     output: Finding
@@ -3104,6 +4288,19 @@ export interface Operations {
       }
     }
     output: Finding
+  }
+  /** Turn a scanner's SARIF into findings (`POST /repos/{owner}/{repo}/changes/{number}/findings/sarif`) */
+  'findings.import_sarif': {
+    input: {
+      owner: string
+      repo: string
+      number: string
+      body: {
+        /** The SARIF log, as the scanner wrote it */
+        sarif: Record<string, unknown>
+      }
+    }
+    output: SarifImport
   }
   /** Findings left by reviewers (`GET /repos/{owner}/{repo}/changes/{number}/findings`) */
   'findings.list': {
@@ -3267,6 +4464,29 @@ export interface Operations {
     }
     output: Response
   }
+  /** Branches and tags (`GET /repos/{owner}/{repo}/git/refs`) */
+  'git.refs': {
+    input: {
+      owner: string
+      repo: string
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+      /** Only branches, or only tags */
+      kind?: 'branch' | 'tag'
+      /** Only refs whose name contains this, ignoring case */
+      q?: string
+      /** Comma list of fields to return, dotted for nested. `object` and `id` always stay. */
+      fields?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<GitRef>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
   /** List a directory (`GET /repos/{owner}/{repo}/git/tree`) */
   'git.tree': {
     input: {
@@ -3341,7 +4561,7 @@ export interface Operations {
       owner: string
       repo: string
       body: {
-        /** An issue or change number, or run:N for a pipeline run */
+        /** An issue or change number, `run:N` for a pipeline run, `conflicts:N` to resolve the conflicts of change N, or `dep:<ecosystem>:<name>` to update a dependency */
         subject: string
         to?: 't3'
       }
@@ -3550,6 +4770,10 @@ export interface Operations {
         labels?: Array<string>
         /** Handles of people or agents who can read the repository */
         assignees?: Array<string>
+        /** The number of an open milestone */
+        milestone?: number | null
+        /** Open it as a sub-issue of this issue */
+        parent?: number
       }
     }
     output: Issue
@@ -3581,6 +4805,14 @@ export interface Operations {
       label?: string
       /** Handle of the author */
       author?: string
+      /** Handle of someone assigned */
+      assignee?: string
+      /** A milestone number, or `none` for issues in no milestone */
+      milestone?: 'none' | number
+      /** Only the sub-issues of this issue */
+      parent?: number
+      /** By number: newest or oldest first */
+      sort?: 'newest' | 'oldest'
       /** Comma list of fields to return, dotted for nested. `object` and `id` always stay. */
       fields?: string
       /** With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. */
@@ -3592,6 +4824,19 @@ export interface Operations {
       has_more: boolean
       next_cursor: string | null
     }
+  }
+  /** Lock an issue's conversation (`PUT /repos/{owner}/{repo}/issues/{number}/lock`) */
+  'issues.lock': {
+    input: {
+      owner: string
+      repo: string
+      number: number
+      body: {
+        /** Shown on the conversation */
+        reason: 'off-topic' | 'too heated' | 'resolved' | 'spam'
+      }
+    }
+    output: Issue
   }
   /** Who is looking at an issue (`GET /repos/{owner}/{repo}/issues/{number}/presence`) */
   'issues.presence.get': {
@@ -3619,6 +4864,19 @@ export interface Operations {
     }
     output: Presence
   }
+  /** Issue templates on the default branch (`GET /repos/{owner}/{repo}/issue-templates`) */
+  'issues.templates': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: {
+      object: 'list'
+      data: Array<IssueTemplate>
+      has_more: false
+      next_cursor: null
+    }
+  }
   /** An issue's timeline (`GET /repos/{owner}/{repo}/issues/{number}/timeline`) */
   'issues.timeline': {
     input: {
@@ -3637,6 +4895,15 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Unlock an issue's conversation (`DELETE /repos/{owner}/{repo}/issues/{number}/lock`) */
+  'issues.unlock': {
+    input: {
+      owner: string
+      repo: string
+      number: number
+    }
+    output: Issue
+  }
   /** Edit an issue, or close or reopen it (`PATCH /repos/{owner}/{repo}/issues/{number}`) */
   'issues.update': {
     input: {
@@ -3650,6 +4917,12 @@ export interface Operations {
         state?: 'open' | 'closed'
         /** Replaces who is assigned. `[]` unassigns everyone */
         assignees?: Array<string>
+        /** Why it is closed: done, or not going to be done. With `state: closed`, or on a closed issue */
+        closed_as?: 'completed' | 'not_planned'
+        /** The number of a milestone; null takes it out of its milestone */
+        milestone?: number | null
+        /** Make it a sub-issue of this issue, or null to make it stand alone. One level: the parent has no parent, and an issue with sub-issues cannot become one */
+        parent?: number | null
       }
     }
     output: Issue
@@ -3784,6 +5057,69 @@ export interface Operations {
       }
     }
     output: Member
+  }
+  /** Create a milestone (`POST /repos/{owner}/{repo}/milestones`) */
+  'milestones.create': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        title: string
+        description?: string
+        /** `YYYY-MM-DD` */
+        due_on?: string | null
+      }
+    }
+    output: Milestone
+  }
+  /** Delete an empty milestone (`DELETE /repos/{owner}/{repo}/milestones/{milestone}`) */
+  'milestones.delete': {
+    input: {
+      owner: string
+      repo: string
+      milestone: number
+    }
+    output: void
+  }
+  /** One milestone, with its progress (`GET /repos/{owner}/{repo}/milestones/{milestone}`) */
+  'milestones.get': {
+    input: {
+      owner: string
+      repo: string
+      milestone: number
+    }
+    output: Milestone
+  }
+  /** Milestones in a repository (`GET /repos/{owner}/{repo}/milestones`) */
+  'milestones.list': {
+    input: {
+      owner: string
+      repo: string
+      state?: 'open' | 'closed' | 'all'
+      /** With If-None-Match: hold the request up to this many seconds until the ETag would change. 0 to 30. */
+      wait?: number
+    }
+    output: {
+      object: 'list'
+      data: Array<Milestone>
+      has_more: false
+      next_cursor: null
+    }
+  }
+  /** Rename, describe, date, close or reopen a milestone (`PATCH /repos/{owner}/{repo}/milestones/{milestone}`) */
+  'milestones.update': {
+    input: {
+      owner: string
+      repo: string
+      milestone: number
+      body: {
+        title?: string
+        description?: string
+        due_on?: string | null
+        state?: 'open' | 'closed'
+      }
+    }
+    output: Milestone
   }
   /** Add a mirror (`POST /repos/{owner}/{repo}/mirrors`) */
   'mirrors.create': {
@@ -3923,6 +5259,23 @@ export interface Operations {
     }
     output: Operation
   }
+  /** An organization's sign-in rule (`GET /accounts/{handle}/security`) */
+  'org_security.get': {
+    input: {
+      handle: string
+    }
+    output: OrgSecurity
+  }
+  /** Require a second factor in an organization (`PATCH /accounts/{handle}/security`) */
+  'org_security.update': {
+    input: {
+      handle: string
+      body: {
+        require_two_factor: boolean
+      }
+    }
+    output: OrgSecurity
+  }
   /** What changed between two patch sets (`GET /repos/{owner}/{repo}/changes/{number}/compare`) */
   'patch_sets.compare': {
     input: {
@@ -4011,6 +5364,45 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Approve or reject a job for its environment (`POST /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/approval`) */
+  'pipelines.approve': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      job: number
+      body: {
+        state: 'approved' | 'rejected'
+        comment?: string
+      }
+    }
+    output: PipelineRun
+  }
+  /** Download an artifact (`GET /repos/{owner}/{repo}/pipelines/{run}/artifacts/{name}`) */
+  'pipelines.artifacts.get': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      name: string
+    }
+    output: Response
+  }
+  /** Keep a file from a job, as its runner (`PUT /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/artifacts/{name}`) */
+  'pipelines.artifacts.put': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      job: number
+      name: string
+      filename?: string
+      retention_days?: number
+      body: BodyInit
+      contentType?: string
+    }
+    output: Artifact
+  }
   /** Cancel a run (`POST /repos/{owner}/{repo}/pipelines/{run}/cancel`) */
   'pipelines.cancel': {
     input: {
@@ -4031,6 +5423,16 @@ export interface Operations {
       }
     }
     output: PipelineJob
+  }
+  /** A running job's environment values, for its runner (`GET /repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/env`) */
+  'pipelines.env': {
+    input: {
+      owner: string
+      repo: string
+      run: number
+      job: number
+    }
+    output: EnvValues
   }
   /** One pipeline run, with its jobs and steps (`GET /repos/{owner}/{repo}/pipelines/{run}`) */
   'pipelines.get': {
@@ -4132,6 +5534,8 @@ export interface Operations {
       body: {
         workflow: string
         branch?: string
+        /** `workflow_dispatch` inputs, by name */
+        inputs?: Record<string, string | number | boolean>
       }
     }
     output: PipelineRun
@@ -4289,6 +5693,27 @@ export interface Operations {
                     webhook: string
                   }
               >
+              /** `trust.require`: what a change must show on the tree that lands. Replaces the whole set; `{}` asks for nothing */
+              trust?: {
+                tests?: boolean
+                lint?: boolean
+                typecheck?: boolean
+                coverage?: number
+                proof?:
+                  | boolean
+                  | Array<
+                      | 'tla'
+                      | 'dafny'
+                      | 'lean'
+                      | 'kani'
+                      | 'coq'
+                      | 'isabelle'
+                      | 'fstar'
+                      | 'other'
+                    >
+                vulnerabilities?: 'high' | 'any'
+                signed?: boolean
+              }
             }
         >
       }
@@ -4381,6 +5806,38 @@ export interface Operations {
     }
     output: AccountPreferences
   }
+  /** An account's profile.md (`GET /accounts/{handle}/profile.md`) */
+  'profile_md.get': {
+    input: {
+      handle: string
+    }
+    output: ProfileDocument
+  }
+  /** Write your profile.md (`PUT /accounts/{handle}/profile.md`) */
+  'profile_md.put': {
+    input: {
+      handle: string
+      body: {
+        /** The whole file */
+        source: string
+        /** The version you edited. If someone wrote since, the write is refused with version_mismatch */
+        base_version?: number
+      }
+    }
+    output: ProfileDocument
+  }
+  /** Every profile.md written (`GET /accounts/{handle}/profile.md/versions`) */
+  'profile_md.versions': {
+    input: {
+      handle: string
+    }
+    output: {
+      object: 'list'
+      data: Array<ProfileVersion>
+      has_more: false
+      next_cursor: null
+    }
+  }
   /** What you connected, imported and unlinked (`GET /providers/audit`) */
   'providers.audit': {
     input: Record<string, never>
@@ -4453,6 +5910,66 @@ export interface Operations {
     }
     output: ProviderRepoPage
   }
+  /** A base branch's queue (`GET /repos/{owner}/{repo}/queue`) */
+  'queues.get': {
+    input: {
+      owner: string
+      repo: string
+      /** The base branch */
+      base: string
+    }
+    output: MergeQueue
+  }
+  /** React (`PUT /repos/{owner}/{repo}/reactions`) */
+  'reactions.add': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` */
+        subject: string
+        reaction:
+          | '+1'
+          | '-1'
+          | 'laugh'
+          | 'hooray'
+          | 'confused'
+          | 'heart'
+          | 'rocket'
+          | 'eyes'
+      }
+    }
+    output: Reactions
+  }
+  /** Reactions to an issue, a change or a comment (`GET /repos/{owner}/{repo}/reactions`) */
+  'reactions.list': {
+    input: {
+      owner: string
+      repo: string
+      /** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` */
+      subject: string
+    }
+    output: Reactions
+  }
+  /** Take a reaction back (`DELETE /repos/{owner}/{repo}/reactions`) */
+  'reactions.remove': {
+    input: {
+      owner: string
+      repo: string
+      /** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID` */
+      subject: string
+      reaction:
+        | '+1'
+        | '-1'
+        | 'laugh'
+        | 'hooray'
+        | 'confused'
+        | 'heart'
+        | 'rocket'
+        | 'eyes'
+    }
+    output: Reactions
+  }
   /** Publish a release (`POST /repos/{owner}/{repo}/releases`) */
   'releases.create': {
     input: {
@@ -4469,6 +5986,10 @@ export interface Operations {
         }
         signed?: boolean
         commit?: string
+        /** Keep it unpublished: only people who can write see it */
+        draft?: boolean
+        /** Mark it not for everyone yet; by default any channel but stable is */
+        prerelease?: boolean
         assets?: Array<{
           name: string
           platform: 'macos' | 'windows' | 'linux'
@@ -4483,6 +6004,15 @@ export interface Operations {
       }
     }
     output: Release
+  }
+  /** Delete a release (`DELETE /repos/{owner}/{repo}/releases/{tag}`) */
+  'releases.delete': {
+    input: {
+      owner: string
+      repo: string
+      tag: string
+    }
+    output: void
   }
   /** Download a file of a release (`POST /repos/{owner}/{repo}/releases/{tag}/assets/{asset}/download`) */
   'releases.download': {
@@ -4521,6 +6051,16 @@ export interface Operations {
       next_cursor: string | null
     }
   }
+  /** Notes from what landed since the last release (`GET /repos/{owner}/{repo}/release-notes`) */
+  'releases.notes': {
+    input: {
+      owner: string
+      repo: string
+      /** Start after this release */
+      since?: string
+    }
+    output: ReleaseNotesDraft
+  }
   /** Edit or withdraw a release (`PATCH /repos/{owner}/{repo}/releases/{tag}`) */
   'releases.update': {
     input: {
@@ -4535,9 +6075,69 @@ export interface Operations {
           fixed?: Array<string>
         }
         withdrawn?: string | null
+        /** Publish a draft */
+        draft?: false
+        prerelease?: boolean
       }
     }
     output: Release
+  }
+  /** Report an issue, a change or a comment (`POST /repos/{owner}/{repo}/reports`) */
+  'reports.create': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** `issue:N`, `change:N`, or a comment on one */
+        subject: string
+        reason: 'spam' | 'abuse' | 'off-topic' | 'other'
+        /** What is wrong, for the maintainers */
+        note?: string
+      }
+    }
+    output: Report
+  }
+  /** Reports filed in a repository (`GET /repos/{owner}/{repo}/reports`) */
+  'reports.list': {
+    input: {
+      owner: string
+      repo: string
+      state?: 'open' | 'resolved' | 'dismissed' | 'all'
+    }
+    output: {
+      object: 'list'
+      data: Array<Report>
+      has_more: false
+      next_cursor: null
+    }
+  }
+  /** Close a report (`PATCH /repos/{owner}/{repo}/reports/{id}`) */
+  'reports.resolve': {
+    input: {
+      owner: string
+      repo: string
+      id: string
+      body: {
+        state: 'resolved' | 'dismissed'
+      }
+    }
+    output: Report
+  }
+  /** How far a repository's code is indexed (`GET /repos/{owner}/{repo}/code-index`) */
+  'repos.code_index.get': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: CodeIndex
+  }
+  /** Index a repository's code again (`POST /repos/{owner}/{repo}/code-index`) */
+  'repos.code_index.reindex': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: CodeIndex
   }
   /** Everything needed to start work, in one request (`GET /repos/{owner}/{repo}/context`) */
   'repos.context': {
@@ -4589,6 +6189,58 @@ export interface Operations {
     }
     output: void
   }
+  /** Stop being a fork (`POST /repos/{owner}/{repo}/fork/detach`) */
+  'repos.detach': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: Repo
+  }
+  /** Fork a repository (`POST /repos/{owner}/{repo}/forks`) */
+  'repos.fork': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** Account handle. Default: the account you act as */
+        owner?: string
+        /** Default: the parent's name */
+        name?: string
+        /** Default: the parent's */
+        visibility?: 'public' | 'private'
+      }
+    }
+    output: Repo
+  }
+  /** Forks of a repository (`GET /repos/{owner}/{repo}/forks`) */
+  'repos.forks.list': {
+    input: {
+      owner: string
+      repo: string
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Repo>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Bring a fork's branch up to its parent's (`POST /repos/{owner}/{repo}/fork/sync`) */
+  'repos.forks.sync': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        branch?: string
+      }
+    }
+    output: ForkSync
+  }
   /** One repository (`GET /repos/{owner}/{repo}`) */
   'repos.get': {
     input: {
@@ -4608,6 +6260,32 @@ export interface Operations {
       repo: string
     }
     output: RepoInsights
+  }
+  /** Lift an interaction limit (`DELETE /repos/{owner}/{repo}/interaction-limit`) */
+  'repos.interaction_limit.remove': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: Repo
+  }
+  /** Limit who can interact, for a while (`PUT /repos/{owner}/{repo}/interaction-limit`) */
+  'repos.interaction_limit.set': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        level: 'existing_users' | 'contributors' | 'collaborators'
+        /** How long, from now */
+        duration:
+          | 'one_day'
+          | 'three_days'
+          | 'one_week'
+          | 'one_month'
+          | 'six_months'
+      }
+    }
+    output: Repo
   }
   /** Repositories you can see (`GET /repos`) */
   'repos.list': {
@@ -4636,6 +6314,14 @@ export interface Operations {
       number: number
     }
     output: NumberRef
+  }
+  /** What you may do in a repository (`GET /repos/{owner}/{repo}/permission`) */
+  'repos.permission': {
+    input: {
+      owner: string
+      repo: string
+    }
+    output: RepoPermission
   }
   /** Where a line of code came from (`GET /repos/{owner}/{repo}/provenance`) */
   'repos.provenance': {
@@ -4805,6 +6491,8 @@ export interface Operations {
           | 'Infrastructure'
           | 'Databases'
           | null
+        /** What the project is about, for Discover. At most 20 */
+        topics?: Array<string>
         website?: string | null
         docs_url?: string | null
         install?: string | null
@@ -4812,6 +6500,14 @@ export interface Operations {
         declined_models?: Array<string>
         /** Land a change by itself once it can. You answer for what lands this way */
         auto_land?: boolean
+        /** Look up the public packages of its lockfiles on osv.dev. Off, dependencies are still listed, with no advisories */
+        dependency_lookups?: boolean
+        /** Test each queued change merged with base and every change ahead of it, before landing it. CI must run on pushes to cobalt/queue/** and report on the change with that commit as `tree` */
+        queue_speculation?: boolean
+        /** Make releases published from now on immutable. Ones already published stay as they are */
+        immutable_releases?: boolean
+        /** Delete a change's branch once it lands. Never a fork's branch, and never one another open change builds on */
+        delete_branch_on_land?: boolean
         /** On a repository mirrored to GitHub, let people without a linked GitHub account write: the cobalt app posts for them, naming them */
         github_bot_writes?: boolean
         /** Accounts you trust; their changes come first. Replaces the list */
@@ -4824,6 +6520,30 @@ export interface Operations {
       }
     }
     output: Repo
+  }
+  /** Accept an invitation to a repository (`POST /user/repository-invitations/{id}/accept`) */
+  'repository_invitations.accept': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Decline an invitation to a repository (`DELETE /user/repository-invitations/{id}`) */
+  'repository_invitations.decline': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Repositories you are invited to (`GET /user/repository-invitations`) */
+  'repository_invitations.list': {
+    input: Record<string, never>
+    output: {
+      object: 'list'
+      data: Array<RepositoryInvitation>
+      has_more: boolean
+      next_cursor: string | null
+    }
   }
   /** Approve, comment or ask for changes (`POST /repos/{owner}/{repo}/changes/{number}/reviews`) */
   'reviews.create': {
@@ -4956,6 +6676,16 @@ export interface Operations {
     }
     output: PipelineRun
   }
+  /** Search code (`GET /search/code`) */
+  'search.code': {
+    input: {
+      /** The query */
+      q: string
+      /** Files at most */
+      limit?: number
+    }
+    output: CodeResults
+  }
   /** Search repositories, changes and issues (`GET /search`) */
   'search.query': {
     input: {
@@ -4971,6 +6701,103 @@ export interface Operations {
     output: {
       object: 'list'
       data: Array<SearchResult>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Secrets found in a repository (`GET /repos/{owner}/{repo}/secret-alerts`) */
+  'secret_alerts.list': {
+    input: {
+      owner: string
+      repo: string
+      state?: 'open' | 'resolved' | 'blocked'
+    }
+    output: {
+      object: 'list'
+      data: Array<SecretAlert>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Resolve a secret alert (`POST /repos/{owner}/{repo}/secret-alerts/{id}/resolve`) */
+  'secret_alerts.resolve': {
+    input: {
+      owner: string
+      repo: string
+      id: string
+      body: {
+        resolution: 'removed' | 'revoked' | 'false_positive' | 'used_in_tests'
+        note?: string
+      }
+    }
+    output: SecretAlert
+  }
+  /** Let one secret through push protection (`POST /repos/{owner}/{repo}/secret-bypasses`) */
+  'secret_bypasses.create': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** The sha256 fingerprint the refusal or the alert names */
+        fingerprint: string
+        /** Why it may go in */
+        reason: string
+      }
+    }
+    output: SecretBypass
+  }
+  /** Your security log (`GET /user/security-log`) */
+  'security_log.list': {
+    input: {
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<SecurityEvent>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Add an SSH public key (`POST /user/keys`) */
+  'ssh_keys.create': {
+    input: {
+      body: {
+        /** A name for it, such as the machine */
+        title: string
+        /** The public key line */
+        key: string
+      }
+    }
+    output: SshKey
+  }
+  /** Remove an SSH public key (`DELETE /user/keys/{id}`) */
+  'ssh_keys.delete': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Your SSH public keys (`GET /user/keys`) */
+  'ssh_keys.list': {
+    input: Record<string, never>
+    output: {
+      object: 'list'
+      data: Array<SshKey>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** A person’s SSH public keys (`GET /accounts/{handle}/keys`) */
+  'ssh_keys.public': {
+    input: {
+      handle: string
+    }
+    output: {
+      object: 'list'
+      data: Array<PublicSshKey>
       has_more: boolean
       next_cursor: string | null
     }
@@ -5243,6 +7070,75 @@ export interface Operations {
     }
     output: Upload
   }
+  /** Save a view (`POST /user/views`) */
+  'views.create': {
+    input: {
+      body: {
+        scope: 'issues' | 'work'
+        /** For an issues view: `owner/name` */
+        repo?: string
+        name: string
+        query: Record<string, string>
+      }
+    }
+    output: SavedView
+  }
+  /** Delete a saved view (`DELETE /user/views/{id}`) */
+  'views.delete': {
+    input: {
+      id: string
+    }
+    output: void
+  }
+  /** Your saved views (`GET /user/views`) */
+  'views.list': {
+    input: {
+      /** Only issues or Work views */
+      scope?: 'issues' | 'work'
+      /** Only the views of this repository, `owner/name` */
+      repo?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<SavedView>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** Rename a view or change its filters (`PATCH /user/views/{id}`) */
+  'views.update': {
+    input: {
+      id: string
+      body: {
+        name?: string
+        query?: Record<string, string>
+      }
+    }
+    output: SavedView
+  }
+  /** How closely you follow a repository, issue or change (`GET /repos/{owner}/{repo}/watch`) */
+  'watches.get': {
+    input: {
+      owner: string
+      repo: string
+      /** `issue:N` or `change:N`; leave out for the repository */
+      subject?: string
+    }
+    output: Watch
+  }
+  /** Follow a repository, issue or change at a level (`PUT /repos/{owner}/{repo}/watch`) */
+  'watches.set': {
+    input: {
+      owner: string
+      repo: string
+      body: {
+        /** `issue:N` or `change:N`; leave out for the repository */
+        subject?: string
+        level: 'all' | 'participating' | 'none' | null
+      }
+    }
+    output: Watch
+  }
   /** Create a webhook (`POST /repos/{owner}/{repo}/webhooks`) */
   'webhooks.create': {
     input: {
@@ -5378,6 +7274,63 @@ export interface Operations {
     }
     output: Webhook
   }
+  /** How much is in each part of your queue (`GET /work/counts`) */
+  'work.counts': {
+    input: {
+      /** Only this repository, `owner/name` */
+      repo?: string
+      /** Only this kind of subject */
+      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification' | 'secret'
+      /** Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` */
+      state?: string
+      /** Only work opened by them */
+      author?: string
+      /** Only work with this label */
+      label?: string
+    }
+    output: WorkCounts
+  }
+  /** Your work queue (`GET /work`) */
+  'work.list': {
+    input: {
+      /** Items per page, 1 to 200. Larger values are clamped. */
+      limit?: number
+      /** `next_cursor` from the previous page, exactly as returned */
+      cursor?: string
+      /** Which part of the queue */
+      section?: 'needs' | 'everything' | 'notifications'
+      /** Only this repository, `owner/name` */
+      repo?: string
+      /** Only this kind of subject */
+      type?: 'change' | 'issue' | 'run' | 'mirror' | 'notification' | 'secret'
+      /** Only this state. In `everything` the default is `open` and `draft`; give `landed`, `abandoned` or `closed` for the rest. For notifications, `unread` or `read` */
+      state?: string
+      /** Only work opened by them */
+      author?: string
+      /** Only work with this label */
+      label?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<WorkItem>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
+  /** The workflows of a repository (`GET /repos/{owner}/{repo}/workflows`) */
+  'workflows.list': {
+    input: {
+      owner: string
+      repo: string
+      ref?: string
+    }
+    output: {
+      object: 'list'
+      data: Array<Workflow>
+      has_more: boolean
+      next_cursor: string | null
+    }
+  }
 }
 
 /** The facts about each operation that the client needs at run time. */
@@ -5470,6 +7423,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'achievements.list': {
+    method: 'GET',
+    path: '/accounts/{handle}/achievements',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'api.batch': {
     method: 'POST',
     path: '/batch',
@@ -5525,6 +7489,50 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'apps.create': {
+    method: 'POST',
+    path: '/user/apps',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'apps.delete': {
+    method: 'DELETE',
+    path: '/user/apps/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'apps.list': {
+    method: 'GET',
+    path: '/user/apps',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'apps.update': {
+    method: 'PATCH',
+    path: '/user/apps/{id}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'auth.principal': {
     method: 'GET',
     path: '/auth/principal',
@@ -5557,6 +7565,39 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: false,
     safety: 'destructive',
+  },
+  'blocks.add': {
+    method: 'PUT',
+    path: '/accounts/{account}/blocks/{handle}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'blocks.list': {
+    method: 'GET',
+    path: '/accounts/{account}/blocks',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'blocks.remove': {
+    method: 'DELETE',
+    path: '/accounts/{account}/blocks/{handle}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'change_comments.address': {
     method: 'POST',
@@ -5623,6 +7664,61 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: false,
     safety: 'destructive',
+  },
+  'changes.approve_runs': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/runs/approve',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.auto_merge.cancel': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/changes/{number}/auto-merge',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.auto_merge.set': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/changes/{number}/auto-merge',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.conflicts.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/changes/{number}/conflicts',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'changes.conflicts.resolve': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/conflicts',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
   },
   'changes.create': {
     method: 'POST',
@@ -5712,6 +7808,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'changes.lock': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/changes/{number}/lock',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.mark_ready': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes/{number}/ready',
@@ -5745,11 +7852,44 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'changes.queue.join': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/changes/{number}/queue',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.queue.leave': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/changes/{number}/queue',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.restore': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes/{number}/restore',
     query: [],
     body: false,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'changes.revert': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/revert',
+    query: [],
+    body: true,
     rawBody: false,
     json: true,
     idempotent: false,
@@ -5789,6 +7929,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'changes.unlock': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/changes/{number}/lock',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'changes.update': {
     method: 'PATCH',
     path: '/repos/{owner}/{repo}/changes/{number}',
@@ -5816,6 +7967,50 @@ const OPERATIONS = {
     path: '/repos/{owner}/{repo}/changes/{number}/checks',
     query: [],
     body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'codeowners.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/codeowners',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'collaborators.invite': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/collaborators/{login}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'collaborators.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/collaborators',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'collaborators.remove': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/collaborators/{login}',
+    query: [],
+    body: false,
     rawBody: false,
     json: true,
     idempotent: true,
@@ -5910,6 +8105,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'dependencies.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/dependencies',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'dependencies.update': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/dependencies/update',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'env.audit': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/env/audit',
@@ -5953,6 +8170,28 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: true,
     safety: 'read',
+  },
+  'environments.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/environments',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'environments.update': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/environments/{environment}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'events.list': {
     method: 'GET',
@@ -5998,6 +8237,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'files.put': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/files',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
   'findings.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes/{number}/findings',
@@ -6017,6 +8267,17 @@ const OPERATIONS = {
     rawBody: false,
     json: true,
     idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'findings.import_sarif': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/changes/{number}/findings/sarif',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
     secretResponse: false,
     safety: 'write',
   },
@@ -6159,6 +8420,17 @@ const OPERATIONS = {
     body: false,
     rawBody: false,
     json: false,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'git.refs': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/git/refs',
+    query: ['limit', 'cursor', 'kind', 'q', 'fields'],
+    body: false,
+    rawBody: false,
+    json: true,
     idempotent: true,
     secretResponse: false,
     safety: 'read',
@@ -6441,13 +8713,36 @@ const OPERATIONS = {
   'issues.list': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/issues',
-    query: ['limit', 'cursor', 'state', 'label', 'author', 'fields', 'wait'],
+    query: [
+      'limit',
+      'cursor',
+      'state',
+      'label',
+      'author',
+      'assignee',
+      'milestone',
+      'parent',
+      'sort',
+      'fields',
+      'wait',
+    ],
     body: false,
     rawBody: false,
     json: true,
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'issues.lock': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/issues/{number}/lock',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'issues.presence.get': {
     method: 'GET',
@@ -6471,6 +8766,17 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'issues.templates': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/issue-templates',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'issues.timeline': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/issues/{number}/timeline',
@@ -6481,6 +8787,17 @@ const OPERATIONS = {
     idempotent: true,
     secretResponse: false,
     safety: 'read',
+  },
+  'issues.unlock': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/issues/{number}/lock',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
   },
   'issues.update': {
     method: 'PATCH',
@@ -6595,6 +8912,61 @@ const OPERATIONS = {
   'members.set': {
     method: 'PUT',
     path: '/accounts/{handle}/members/{login}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'milestones.create': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/milestones',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'milestones.delete': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/milestones/{milestone}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'destructive',
+  },
+  'milestones.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/milestones/{milestone}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'milestones.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/milestones',
+    query: ['state', 'wait'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'milestones.update': {
+    method: 'PATCH',
+    path: '/repos/{owner}/{repo}/milestones/{milestone}',
     query: [],
     body: true,
     rawBody: false,
@@ -6735,6 +9107,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'org_security.get': {
+    method: 'GET',
+    path: '/accounts/{handle}/security',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'org_security.update': {
+    method: 'PATCH',
+    path: '/accounts/{handle}/security',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'patch_sets.compare': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/changes/{number}/compare',
@@ -6801,6 +9195,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'pipelines.approve': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/approval',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'pipelines.artifacts.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/artifacts/{name}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: false,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'pipelines.artifacts.put': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/artifacts/{name}',
+    query: ['filename', 'retention_days'],
+    body: false,
+    rawBody: true,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'pipelines.cancel': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/pipelines/{run}/cancel',
@@ -6822,6 +9249,17 @@ const OPERATIONS = {
     idempotent: false,
     secretResponse: false,
     safety: 'write',
+  },
+  'pipelines.env': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/env',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: true,
+    safety: 'read',
   },
   'pipelines.get': {
     method: 'GET',
@@ -7032,6 +9470,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'profile_md.get': {
+    method: 'GET',
+    path: '/accounts/{handle}/profile.md',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'profile_md.put': {
+    method: 'PUT',
+    path: '/accounts/{handle}/profile.md',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'profile_md.versions': {
+    method: 'GET',
+    path: '/accounts/{handle}/profile.md/versions',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'providers.audit': {
     method: 'GET',
     path: '/providers/audit',
@@ -7098,11 +9569,66 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'queues.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/queue',
+    query: ['base'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'reactions.add': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/reactions',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'reactions.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/reactions',
+    query: ['subject'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'reactions.remove': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/reactions',
+    query: ['subject', 'reaction'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'releases.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/releases',
     query: [],
     body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'releases.delete': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/releases/{tag}',
+    query: [],
+    body: false,
     rawBody: false,
     json: true,
     idempotent: true,
@@ -7142,11 +9668,77 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'releases.notes': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/release-notes',
+    query: ['since'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'releases.update': {
     method: 'PATCH',
     path: '/repos/{owner}/{repo}/releases/{tag}',
     query: [],
     body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'reports.create': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/reports',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'reports.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/reports',
+    query: ['state'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'reports.resolve': {
+    method: 'PATCH',
+    path: '/repos/{owner}/{repo}/reports/{id}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repos.code_index.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/code-index',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'repos.code_index.reindex': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/code-index',
+    query: [],
+    body: false,
     rawBody: false,
     json: true,
     idempotent: true,
@@ -7197,6 +9789,50 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'destructive',
   },
+  'repos.detach': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/fork/detach',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'destructive',
+  },
+  'repos.fork': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/forks',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repos.forks.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/forks',
+    query: ['limit', 'cursor'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'repos.forks.sync': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/fork/sync',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'repos.get': {
     method: 'GET',
     path: '/repos/{owner}/{repo}',
@@ -7219,6 +9855,28 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'read',
   },
+  'repos.interaction_limit.remove': {
+    method: 'DELETE',
+    path: '/repos/{owner}/{repo}/interaction-limit',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repos.interaction_limit.set': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/interaction-limit',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'repos.list': {
     method: 'GET',
     path: '/repos',
@@ -7233,6 +9891,17 @@ const OPERATIONS = {
   'repos.number': {
     method: 'GET',
     path: '/repos/{owner}/{repo}/numbers/{number}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'repos.permission': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/permission',
     query: [],
     body: false,
     rawBody: false,
@@ -7395,6 +10064,39 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'repository_invitations.accept': {
+    method: 'POST',
+    path: '/user/repository-invitations/{id}/accept',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repository_invitations.decline': {
+    method: 'DELETE',
+    path: '/user/repository-invitations/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'repository_invitations.list': {
+    method: 'GET',
+    path: '/user/repository-invitations',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'reviews.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/changes/{number}/reviews',
@@ -7516,10 +10218,109 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'search.code': {
+    method: 'GET',
+    path: '/search/code',
+    query: ['q', 'limit'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
   'search.query': {
     method: 'GET',
     path: '/search',
     query: ['limit', 'cursor', 'q', 'fields'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'secret_alerts.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/secret-alerts',
+    query: ['state'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'secret_alerts.resolve': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/secret-alerts/{id}/resolve',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'secret_bypasses.create': {
+    method: 'POST',
+    path: '/repos/{owner}/{repo}/secret-bypasses',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'security_log.list': {
+    method: 'GET',
+    path: '/user/security-log',
+    query: ['limit', 'cursor'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'ssh_keys.create': {
+    method: 'POST',
+    path: '/user/keys',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'ssh_keys.delete': {
+    method: 'DELETE',
+    path: '/user/keys/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'destructive',
+  },
+  'ssh_keys.list': {
+    method: 'GET',
+    path: '/user/keys',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'ssh_keys.public': {
+    method: 'GET',
+    path: '/accounts/{handle}/keys',
+    query: [],
     body: false,
     rawBody: false,
     json: true,
@@ -7791,6 +10592,72 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'views.create': {
+    method: 'POST',
+    path: '/user/views',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: false,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'views.delete': {
+    method: 'DELETE',
+    path: '/user/views/{id}',
+    query: [],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'views.list': {
+    method: 'GET',
+    path: '/user/views',
+    query: ['scope', 'repo'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'views.update': {
+    method: 'PATCH',
+    path: '/user/views/{id}',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
+  'watches.get': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/watch',
+    query: ['subject'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'watches.set': {
+    method: 'PUT',
+    path: '/repos/{owner}/{repo}/watch',
+    query: [],
+    body: true,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'write',
+  },
   'webhooks.create': {
     method: 'POST',
     path: '/repos/{owner}/{repo}/webhooks',
@@ -7912,6 +10779,48 @@ const OPERATIONS = {
     secretResponse: false,
     safety: 'write',
   },
+  'work.counts': {
+    method: 'GET',
+    path: '/work/counts',
+    query: ['repo', 'type', 'state', 'author', 'label'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'work.list': {
+    method: 'GET',
+    path: '/work',
+    query: [
+      'limit',
+      'cursor',
+      'section',
+      'repo',
+      'type',
+      'state',
+      'author',
+      'label',
+    ],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
+  'workflows.list': {
+    method: 'GET',
+    path: '/repos/{owner}/{repo}/workflows',
+    query: ['ref'],
+    body: false,
+    rawBody: false,
+    json: true,
+    idempotent: true,
+    secretResponse: false,
+    safety: 'read',
+  },
 } as const
 
 export interface Client extends Core {
@@ -7951,6 +10860,12 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['accounts.update']['output']>
   }
+  achievements: {
+    list: (
+      input: Operations['achievements.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['achievements.list']['output']>
+  }
   api: {
     batch: (
       input: Operations['api.batch']['input'],
@@ -7973,6 +10888,24 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['api.root']['output']>
   }
+  apps: {
+    create: (
+      input: Operations['apps.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.create']['output']>
+    delete: (
+      input: Operations['apps.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.delete']['output']>
+    list: (
+      input?: Operations['apps.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.list']['output']>
+    update: (
+      input: Operations['apps.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['apps.update']['output']>
+  }
   auth: {
     principal: (
       input?: Operations['auth.principal']['input'],
@@ -7988,6 +10921,20 @@ export interface Client extends Core {
       input: Operations['authorizations.revoke']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['authorizations.revoke']['output']>
+  }
+  blocks: {
+    add: (
+      input: Operations['blocks.add']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['blocks.add']['output']>
+    list: (
+      input: Operations['blocks.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['blocks.list']['output']>
+    remove: (
+      input: Operations['blocks.remove']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['blocks.remove']['output']>
   }
   change_comments: {
     address: (
@@ -8016,6 +10963,10 @@ export interface Client extends Core {
       input: Operations['changes.abandon']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.abandon']['output']>
+    approve_runs: (
+      input: Operations['changes.approve_runs']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.approve_runs']['output']>
     create: (
       input: Operations['changes.create']['input'],
       options?: RequestOptions,
@@ -8036,6 +10987,10 @@ export interface Client extends Core {
       input: Operations['changes.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.list']['output']>
+    lock: (
+      input: Operations['changes.lock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.lock']['output']>
     mark_ready: (
       input: Operations['changes.mark_ready']['input'],
       options?: RequestOptions,
@@ -8044,14 +10999,42 @@ export interface Client extends Core {
       input: Operations['changes.restore']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.restore']['output']>
+    revert: (
+      input: Operations['changes.revert']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.revert']['output']>
     timeline: (
       input: Operations['changes.timeline']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.timeline']['output']>
+    unlock: (
+      input: Operations['changes.unlock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['changes.unlock']['output']>
     update: (
       input: Operations['changes.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['changes.update']['output']>
+    auto_merge: {
+      cancel: (
+        input: Operations['changes.auto_merge.cancel']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.auto_merge.cancel']['output']>
+      set: (
+        input: Operations['changes.auto_merge.set']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.auto_merge.set']['output']>
+    }
+    conflicts: {
+      get: (
+        input: Operations['changes.conflicts.get']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.conflicts.get']['output']>
+      resolve: (
+        input: Operations['changes.conflicts.resolve']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.conflicts.resolve']['output']>
+    }
     guide: {
       get: (
         input: Operations['changes.guide.get']['input'],
@@ -8071,6 +11054,16 @@ export interface Client extends Core {
         input: Operations['changes.presence.put']['input'],
         options?: RequestOptions,
       ) => Promise<Operations['changes.presence.put']['output']>
+    }
+    queue: {
+      join: (
+        input: Operations['changes.queue.join']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.queue.join']['output']>
+      leave: (
+        input: Operations['changes.queue.leave']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['changes.queue.leave']['output']>
     }
     seen: {
       get: (
@@ -8092,6 +11085,26 @@ export interface Client extends Core {
       input: Operations['checks.report']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['checks.report']['output']>
+  }
+  codeowners: {
+    get: (
+      input: Operations['codeowners.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['codeowners.get']['output']>
+  }
+  collaborators: {
+    invite: (
+      input: Operations['collaborators.invite']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['collaborators.invite']['output']>
+    list: (
+      input: Operations['collaborators.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['collaborators.list']['output']>
+    remove: (
+      input: Operations['collaborators.remove']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['collaborators.remove']['output']>
   }
   comments: {
     create: (
@@ -8131,6 +11144,16 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['dashboard.get']['output']>
   }
+  dependencies: {
+    list: (
+      input: Operations['dependencies.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['dependencies.list']['output']>
+    update: (
+      input: Operations['dependencies.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['dependencies.update']['output']>
+  }
   env: {
     audit: (
       input: Operations['env.audit']['input'],
@@ -8148,6 +11171,16 @@ export interface Client extends Core {
       input: Operations['env.values']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['env.values']['output']>
+  }
+  environments: {
+    list: (
+      input: Operations['environments.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['environments.list']['output']>
+    update: (
+      input: Operations['environments.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['environments.update']['output']>
   }
   events: {
     list: (
@@ -8169,6 +11202,12 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['evidence.list']['output']>
   }
+  files: {
+    put: (
+      input: Operations['files.put']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['files.put']['output']>
+  }
   findings: {
     create: (
       input: Operations['findings.create']['input'],
@@ -8178,6 +11217,10 @@ export interface Client extends Core {
       input: Operations['findings.dismiss']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['findings.dismiss']['output']>
+    import_sarif: (
+      input: Operations['findings.import_sarif']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['findings.import_sarif']['output']>
     list: (
       input: Operations['findings.list']['input'],
       options?: RequestOptions,
@@ -8234,6 +11277,10 @@ export interface Client extends Core {
       input: Operations['git.raw']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['git.raw']['output']>
+    refs: (
+      input: Operations['git.refs']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['git.refs']['output']>
     tree: (
       input: Operations['git.tree']['input'],
       options?: RequestOptions,
@@ -8362,10 +11409,22 @@ export interface Client extends Core {
       input: Operations['issues.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['issues.list']['output']>
+    lock: (
+      input: Operations['issues.lock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['issues.lock']['output']>
+    templates: (
+      input: Operations['issues.templates']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['issues.templates']['output']>
     timeline: (
       input: Operations['issues.timeline']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['issues.timeline']['output']>
+    unlock: (
+      input: Operations['issues.unlock']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['issues.unlock']['output']>
     update: (
       input: Operations['issues.update']['input'],
       options?: RequestOptions,
@@ -8427,6 +11486,28 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['members.set']['output']>
   }
+  milestones: {
+    create: (
+      input: Operations['milestones.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.create']['output']>
+    delete: (
+      input: Operations['milestones.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.delete']['output']>
+    get: (
+      input: Operations['milestones.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.get']['output']>
+    list: (
+      input: Operations['milestones.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.list']['output']>
+    update: (
+      input: Operations['milestones.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['milestones.update']['output']>
+  }
   mirrors: {
     create: (
       input: Operations['mirrors.create']['input'],
@@ -8481,6 +11562,16 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['operations.get']['output']>
   }
+  org_security: {
+    get: (
+      input: Operations['org_security.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['org_security.get']['output']>
+    update: (
+      input: Operations['org_security.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['org_security.update']['output']>
+  }
   patch_sets: {
     compare: (
       input: Operations['patch_sets.compare']['input'],
@@ -8510,6 +11601,10 @@ export interface Client extends Core {
     ) => Promise<Operations['people.list']['output']>
   }
   pipelines: {
+    approve: (
+      input: Operations['pipelines.approve']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['pipelines.approve']['output']>
     cancel: (
       input: Operations['pipelines.cancel']['input'],
       options?: RequestOptions,
@@ -8518,6 +11613,10 @@ export interface Client extends Core {
       input: Operations['pipelines.claim']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['pipelines.claim']['output']>
+    env: (
+      input: Operations['pipelines.env']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['pipelines.env']['output']>
     get: (
       input: Operations['pipelines.get']['input'],
       options?: RequestOptions,
@@ -8550,6 +11649,16 @@ export interface Client extends Core {
       input: Operations['pipelines.wait']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['pipelines.wait']['output']>
+    artifacts: {
+      get: (
+        input: Operations['pipelines.artifacts.get']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['pipelines.artifacts.get']['output']>
+      put: (
+        input: Operations['pipelines.artifacts.put']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['pipelines.artifacts.put']['output']>
+    }
   }
   policy: {
     add_exception: (
@@ -8601,6 +11710,20 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['preferences.update']['output']>
   }
+  profile_md: {
+    get: (
+      input: Operations['profile_md.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['profile_md.get']['output']>
+    put: (
+      input: Operations['profile_md.put']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['profile_md.put']['output']>
+    versions: (
+      input: Operations['profile_md.versions']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['profile_md.versions']['output']>
+  }
   providers: {
     audit: (
       input?: Operations['providers.audit']['input'],
@@ -8631,11 +11754,35 @@ export interface Client extends Core {
       ) => Promise<Operations['providers.repos.list']['output']>
     }
   }
+  queues: {
+    get: (
+      input: Operations['queues.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['queues.get']['output']>
+  }
+  reactions: {
+    add: (
+      input: Operations['reactions.add']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reactions.add']['output']>
+    list: (
+      input: Operations['reactions.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reactions.list']['output']>
+    remove: (
+      input: Operations['reactions.remove']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reactions.remove']['output']>
+  }
   releases: {
     create: (
       input: Operations['releases.create']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['releases.create']['output']>
+    delete: (
+      input: Operations['releases.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['releases.delete']['output']>
     download: (
       input: Operations['releases.download']['input'],
       options?: RequestOptions,
@@ -8648,10 +11795,28 @@ export interface Client extends Core {
       input: Operations['releases.list']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['releases.list']['output']>
+    notes: (
+      input: Operations['releases.notes']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['releases.notes']['output']>
     update: (
       input: Operations['releases.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['releases.update']['output']>
+  }
+  reports: {
+    create: (
+      input: Operations['reports.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reports.create']['output']>
+    list: (
+      input: Operations['reports.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reports.list']['output']>
+    resolve: (
+      input: Operations['reports.resolve']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['reports.resolve']['output']>
   }
   repos: {
     context: (
@@ -8670,6 +11835,14 @@ export interface Client extends Core {
       input: Operations['repos.delete']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.delete']['output']>
+    detach: (
+      input: Operations['repos.detach']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repos.detach']['output']>
+    fork: (
+      input: Operations['repos.fork']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repos.fork']['output']>
     get: (
       input: Operations['repos.get']['input'],
       options?: RequestOptions,
@@ -8686,6 +11859,10 @@ export interface Client extends Core {
       input: Operations['repos.number']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.number']['output']>
+    permission: (
+      input: Operations['repos.permission']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repos.permission']['output']>
     provenance: (
       input: Operations['repos.provenance']['input'],
       options?: RequestOptions,
@@ -8698,6 +11875,36 @@ export interface Client extends Core {
       input: Operations['repos.update']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['repos.update']['output']>
+    code_index: {
+      get: (
+        input: Operations['repos.code_index.get']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.code_index.get']['output']>
+      reindex: (
+        input: Operations['repos.code_index.reindex']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.code_index.reindex']['output']>
+    }
+    forks: {
+      list: (
+        input: Operations['repos.forks.list']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.forks.list']['output']>
+      sync: (
+        input: Operations['repos.forks.sync']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.forks.sync']['output']>
+    }
+    interaction_limit: {
+      remove: (
+        input: Operations['repos.interaction_limit.remove']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.interaction_limit.remove']['output']>
+      set: (
+        input: Operations['repos.interaction_limit.set']['input'],
+        options?: RequestOptions,
+      ) => Promise<Operations['repos.interaction_limit.set']['output']>
+    }
     provider: {
       adopt: (
         input: Operations['repos.provider.adopt']['input'],
@@ -8751,6 +11958,20 @@ export interface Client extends Core {
       }
     }
   }
+  repository_invitations: {
+    accept: (
+      input: Operations['repository_invitations.accept']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repository_invitations.accept']['output']>
+    decline: (
+      input: Operations['repository_invitations.decline']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repository_invitations.decline']['output']>
+    list: (
+      input?: Operations['repository_invitations.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['repository_invitations.list']['output']>
+  }
   reviews: {
     create: (
       input: Operations['reviews.create']['input'],
@@ -8800,10 +12021,54 @@ export interface Client extends Core {
     ) => Promise<Operations['runners.wait']['output']>
   }
   search: {
+    code: (
+      input: Operations['search.code']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['search.code']['output']>
     query: (
       input: Operations['search.query']['input'],
       options?: RequestOptions,
     ) => Promise<Operations['search.query']['output']>
+  }
+  secret_alerts: {
+    list: (
+      input: Operations['secret_alerts.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['secret_alerts.list']['output']>
+    resolve: (
+      input: Operations['secret_alerts.resolve']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['secret_alerts.resolve']['output']>
+  }
+  secret_bypasses: {
+    create: (
+      input: Operations['secret_bypasses.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['secret_bypasses.create']['output']>
+  }
+  security_log: {
+    list: (
+      input?: Operations['security_log.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['security_log.list']['output']>
+  }
+  ssh_keys: {
+    create: (
+      input: Operations['ssh_keys.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.create']['output']>
+    delete: (
+      input: Operations['ssh_keys.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.delete']['output']>
+    list: (
+      input?: Operations['ssh_keys.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.list']['output']>
+    public: (
+      input: Operations['ssh_keys.public']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['ssh_keys.public']['output']>
   }
   stacks: {
     land: (
@@ -8921,6 +12186,34 @@ export interface Client extends Core {
       options?: RequestOptions,
     ) => Promise<Operations['uploads.put']['output']>
   }
+  views: {
+    create: (
+      input: Operations['views.create']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.create']['output']>
+    delete: (
+      input: Operations['views.delete']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.delete']['output']>
+    list: (
+      input?: Operations['views.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.list']['output']>
+    update: (
+      input: Operations['views.update']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['views.update']['output']>
+  }
+  watches: {
+    get: (
+      input: Operations['watches.get']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['watches.get']['output']>
+    set: (
+      input: Operations['watches.set']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['watches.set']['output']>
+  }
   webhooks: {
     create: (
       input: Operations['webhooks.create']['input'],
@@ -8968,6 +12261,22 @@ export interface Client extends Core {
         options?: RequestOptions,
       ) => Promise<Operations['webhooks.deliveries.redeliver']['output']>
     }
+  }
+  work: {
+    counts: (
+      input?: Operations['work.counts']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['work.counts']['output']>
+    list: (
+      input?: Operations['work.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['work.list']['output']>
+  }
+  workflows: {
+    list: (
+      input: Operations['workflows.list']['input'],
+      options?: RequestOptions,
+    ) => Promise<Operations['workflows.list']['output']>
   }
 }
 

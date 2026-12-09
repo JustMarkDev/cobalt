@@ -24,6 +24,7 @@ export const idPrefixes = {
   run: 'run',
   invitation: 'inv',
   label: 'lbl',
+  milestone: 'mst',
   notification: 'ntf',
   release: 'rel',
   pipeline: 'pip',
@@ -31,6 +32,13 @@ export const idPrefixes = {
   automation: 'aut',
   runner: 'rnr',
   accessRule: 'acr',
+  sshKey: 'ssh',
+  securityEvent: 'sec',
+  report: 'rpt',
+  secretAlert: 'sal',
+  secretBypass: 'sby',
+  savedView: 'svw',
+  repoInvite: 'rin',
 } as const
 
 export type IdKind = keyof typeof idPrefixes

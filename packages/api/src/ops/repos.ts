@@ -1,3 +1,4 @@
+import { refreshCodeowners } from '../codeowners-read'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
@@ -447,7 +448,95 @@ export const listContributors = defineOp({
     }),
 })
 
+export const repoPermission = defineOp({
+  ...common,
+  id: 'repos.permission',
+  summary: 'What you may do in a repository',
+  description:
+    '`write` says whether you may push, commit files and open, review and close changes and issues; `admin` whether you may change settings. A token without the scope for it answers false. Signed out, both are false.',
+  tags: ['repositories'],
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/permission',
+  params: repoParams,
+  scopes: ['repo:read'],
+  response: S.RepoPermission,
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const { owner, repo } = ctx.params
+      return yield* run(async (d) => {
+        await d.repoAccess(owner, repo, ctx.principal, 'read')
+        const p = ctx.principal
+        const may = async (need: 'write') => {
+          if (!p) return false
+          try {
+            await d.repoAccess(owner, repo, p, need)
+            return true
+          } catch (e) {
+            if (e instanceof ApiError && e.code === 'forbidden') return false
+            throw e
+          }
+        }
+        const write = (await may('write')) && !!p?.scopes.has('repo:write')
+        const admin =
+          write &&
+          p !== null &&
+          (await d
+            .updateRepo(owner, repo, p, {}, null, true)
+            .then(() => true)
+            .catch((e: unknown) => {
+              if (e instanceof ApiError && e.code === 'forbidden') return false
+              throw e
+            }))
+        return {
+          object: 'repo_permission' as const,
+          read: true,
+          write,
+          admin,
+        }
+      })
+    }),
+})
+
+export const getCodeowners = defineOp({
+  id: 'codeowners.get',
+  summary: 'The CODEOWNERS file, read',
+  description:
+    'Read from the default branch at its newest commit: `.github/CODEOWNERS`, then `CODEOWNERS`, then `docs/CODEOWNERS`. The last rule that matches a file names its owners. A change touching owned files asks those owners to review it, and the `codeowners` policy rule (dry run by default) waits for one approval from the owners of each file. Errors say the line: email owners, negated patterns, character ranges, and people or teams that cannot be found.',
+  tags: ['repositories'],
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/codeowners',
+  params: repoParams,
+  auth: 'optional',
+  pool: 'read',
+  safety: 'read',
+  idempotent: true,
+  response: S.Codeowners,
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const c = yield* run((d) =>
+        refreshCodeowners(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
+      return {
+        object: 'codeowners' as const,
+        path: c?.path ?? null,
+        sha: c?.sha ?? null,
+        rules: (c?.rules ?? []).map((r) => ({
+          line: r.line,
+          pattern: r.pattern,
+          owners: r.owners.map((o) => `@${o}`),
+        })),
+        errors: c?.errors ?? [],
+      }
+    }),
+})
+
 export const repoOps = [
+  getCodeowners,
+  repoPermission,
   listAccounts,
   getAccount,
   listRepos,

@@ -1,3 +1,4 @@
+import { useAppearance } from '~/lib/theme'
 import * as React from 'react'
 import { useRouterState } from '@tanstack/react-router'
 import { LazyMotion, MotionConfig } from 'motion/react'
@@ -15,13 +16,14 @@ const loadFeatures = () =>
   import('./motion-features').then((mod) => mod.default)
 
 export function MotionProvider({ children }: { children: React.ReactNode }) {
+  const { motion } = useAppearance()
   React.useEffect(() => {
     markMotionReady()
   }, [])
   return (
     <LazyMotion features={loadFeatures}>
       <MotionConfig
-        reducedMotion="user"
+        reducedMotion={motion === 'reduce' ? 'always' : 'user'}
         transition={{ type: 'spring', stiffness: 500, damping: 38 }}
       >
         {children}

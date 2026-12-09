@@ -37,6 +37,7 @@ export const sampleRepos: Array<Repo> = [
   {
     owner: 'dana',
     name: 'gitfs',
+    defaultBranch: 'main',
     description:
       'Git over object storage. Mount any bucket as a repository and clone it from anywhere.',
     category: 'Developer tools',
@@ -92,6 +93,7 @@ export const sampleRepos: Array<Repo> = [
   {
     owner: 'dana',
     name: 'tinyqueue',
+    defaultBranch: 'main',
     description:
       'Zero-dependency job queue with retries and exponential backoff.',
     category: 'Infrastructure',
@@ -112,6 +114,7 @@ export const sampleRepos: Array<Repo> = [
   {
     owner: 'northwind',
     name: 'relay',
+    defaultBranch: 'main',
     description:
       'A small message relay with at-least-once delivery and a replayable log.',
     category: 'Infrastructure',
@@ -131,6 +134,7 @@ export const sampleRepos: Array<Repo> = [
   {
     owner: 'ines',
     name: 'tern',
+    defaultBranch: 'main',
     description:
       'Typed schema migrations for Postgres. Plan, diff and roll back from one binary.',
     category: 'Databases',

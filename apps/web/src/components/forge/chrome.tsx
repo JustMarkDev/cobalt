@@ -17,11 +17,11 @@ import {
   TerminalWindowIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { useOpMaybe } from '~/lib/forge'
+import { useQuery } from '@tanstack/react-query'
+import { opQuery, useOpMaybe } from '~/lib/forge'
 import { Kbd } from './bits'
 import { AccountTile } from './organization'
 import type { LinkProps } from '@tanstack/react-router'
-import { siDiscord, siGithub, siX, siYoutube } from '~/components/social-icons'
 import { Pill } from '~/components/motion'
 import { Button } from '~/components/ui/button'
 import { Dropdown, MenuItem, MenuSeparator } from '~/components/ui/menu'
@@ -29,6 +29,7 @@ import { switchAccount, useAccounts } from '~/lib/auth/accounts'
 import { useTarget } from '~/lib/platform'
 import { authClient } from '~/lib/auth/client'
 import { SUPPORT_EMAIL, socials } from '~/lib/site'
+import { siDiscord, siGithub, siX, siYoutube } from '~/components/social-icons'
 import { BrandMark } from '~/components/brand-mark'
 import { SETUP_PROMPT } from '~/lib/setup-prompt'
 
@@ -124,6 +125,7 @@ function UserMenu() {
 }
 
 const accountOnly = new Set([
+  'work',
   'dashboard',
   'inbox',
   'settings',
@@ -136,7 +138,14 @@ type Command = {
   id: string
   label: string
   hint: string
-  group: 'Projects' | 'People' | 'Go to' | 'Accounts'
+  group:
+    | 'Search'
+    | 'Projects'
+    | 'Changes'
+    | 'Issues'
+    | 'People'
+    | 'Go to'
+    | 'Accounts'
   keys?: string
   run: () => void
 }
@@ -156,16 +165,26 @@ function CommandPalette({
   const [active, setActive] = React.useState(0)
   const repos = useOpMaybe('repos.list', { limit: 200 }, open)?.data ?? []
   const people = useOpMaybe('people.list', { limit: 200 }, open)?.data ?? []
+  const asked = React.useDeferredValue(query.trim())
+  const found =
+    useQuery({
+      ...opQuery('search.query', {
+        q: `${asked} type:change type:issue`,
+        limit: 6,
+      }),
+      enabled: open && asked.length >= 2,
+      retry: false,
+    }).data?.data ?? []
 
   const commands = React.useMemo<Array<Command>>(
     () => [
       {
-        id: 'dashboard',
-        label: 'Dashboard',
-        hint: 'Your inbox, your repositories and your numbers',
+        id: 'work',
+        label: 'Work',
+        hint: 'What needs you, open work and notifications',
         group: 'Go to',
-        keys: 'g d',
-        run: () => void navigate({ to: '/dashboard' }),
+        keys: 'g w',
+        run: () => void navigate({ to: '/work' }),
       },
       {
         id: 'discover',
@@ -176,17 +195,9 @@ function CommandPalette({
         run: () => void navigate({ to: '/discover' }),
       },
       {
-        id: 'inbox',
-        label: 'Inbox',
-        hint: 'Reviews, mentions and releases',
-        group: 'Go to',
-        keys: 'g i',
-        run: () => void navigate({ to: '/dashboard' }),
-      },
-      {
         id: 'settings',
         label: 'Settings',
-        hint: 'Profile, linked accounts, integrations, agents',
+        hint: 'Profile, connections, agents, security',
         group: 'Go to',
         keys: 'g s',
         run: () =>
@@ -196,25 +207,25 @@ function CommandPalette({
           }),
       },
       {
-        id: 'integrations',
-        label: 'Integrations',
-        hint: 'Reviewers, runners, agent environments, secrets',
+        id: 'connections',
+        label: 'Connections',
+        hint: 'Linked accounts, imports and integrations',
         group: 'Go to',
         run: () =>
           void navigate({
             to: '/settings/$section',
-            params: { section: 'integrations' },
+            params: { section: 'connections' },
           }),
       },
       {
-        id: 'accounts',
-        label: 'Linked accounts',
-        hint: 'Bring your history from another host',
+        id: 'security',
+        label: 'Security',
+        hint: 'Password, two-factor, SSH keys, sessions',
         group: 'Go to',
         run: () =>
           void navigate({
             to: '/settings/$section',
-            params: { section: 'accounts' },
+            params: { section: 'security' },
           }),
       },
       {
@@ -313,13 +324,58 @@ function CommandPalette({
           },
           ...commands.filter((c) => !accountOnly.has(c.id)),
         ]
+    const hits = found.map<Command>((r) => {
+      const [handle = '', repo = ''] = r.repo.split('/')
+      return {
+        id: r.id,
+        label: `#${r.number} ${r.title}`,
+        hint: `${r.repo} · ${r.type} · ${r.state}`,
+        group: r.type === 'change' ? 'Changes' : 'Issues',
+        run: () =>
+          void navigate({
+            to: '/$handle/$repo/$tab',
+            params: {
+              handle,
+              repo,
+              tab: r.type === 'change' ? 'changes' : 'issues',
+            },
+            search: { n: r.number ?? undefined },
+          }),
+      }
+    })
+    const everywhere: Array<Command> = q
+      ? [
+          {
+            id: 'search',
+            label: `Search for “${query.trim()}”`,
+            hint: 'Repositories, changes, issues and people',
+            group: 'Search',
+            run: () =>
+              void navigate({ to: '/search', search: { q: query.trim() } }),
+          },
+          {
+            id: 'search-code',
+            label: `Search code for “${query.trim()}”`,
+            hint: 'Files in every repository you can read',
+            group: 'Search',
+            run: () =>
+              void navigate({
+                to: '/search',
+                search: { q: query.trim(), type: 'code' },
+              }),
+          },
+        ]
+      : []
     const list = q
-      ? available.filter((c) =>
-          `${c.label} ${c.hint}`.toLowerCase().includes(q),
-        )
+      ? [
+          ...available.filter((c) =>
+            `${c.label} ${c.hint}`.toLowerCase().includes(q),
+          ),
+          ...hits,
+        ]
       : available.filter((c) => c.group === 'Go to' || c.group === 'Accounts')
-    return list.slice(0, 8)
-  }, [commands, query, signedIn, navigate, me, acting, accounts])
+    return [...everywhere, ...list.slice(0, 9)]
+  }, [commands, query, signedIn, navigate, me, acting, accounts, found])
 
   const pick = (c: Command | undefined) => {
     if (!c) return
@@ -419,10 +475,7 @@ const publicLinks = [
   { label: 'Discover', to: '/discover' },
   { label: 'Pricing', to: '/pricing' },
 ] as const
-const navLinks = [
-  { label: 'Dashboard', to: '/dashboard' },
-  ...publicLinks,
-] as const
+const navLinks = [{ label: 'Work', to: '/work' }, ...publicLinks] as const
 
 const navItem =
   'relative inline-flex h-9 shrink-0 items-center rounded-lg px-3.5 text-[14.5px] whitespace-nowrap text-muted-foreground focus-ring-inset transition-colors hover:bg-muted hover:text-foreground max-[359px]:px-2.5'
@@ -646,8 +699,8 @@ export function SiteHeader() {
         if (e.key === 'h') void navigate({ to: '/' })
         if (e.key === 'e') void navigate({ to: '/discover' })
         if (!signedInRef.current) return
-        if (e.key === 'd') void navigate({ to: '/dashboard' })
-        if (e.key === 'i') void navigate({ to: '/dashboard' })
+        if (e.key === 'w' || e.key === 'd' || e.key === 'i')
+          void navigate({ to: '/work' })
         if (e.key === 's')
           void navigate({
             to: '/settings/$section',
@@ -751,7 +804,7 @@ export function SiteHeader() {
               pill={desktopPill}
               to={l.to}
               label={l.label}
-              count={l.to === '/dashboard' ? unread : 0}
+              count={l.to === '/work' ? unread : 0}
             />
           ))}
           <NavItem
@@ -813,7 +866,7 @@ export function SiteHeader() {
                 pill={mobilePill}
                 to={l.to}
                 label={l.label}
-                count={l.to === '/dashboard' ? unread : 0}
+                count={l.to === '/work' ? unread : 0}
               />
             ))}
             <NavItem
@@ -842,6 +895,10 @@ const socialIcons = {
   github: siGithub,
 } as const
 
+const liveSocials = socials.flatMap((s) =>
+  s.href ? [{ ...s, href: s.href }] : [],
+)
+
 type FooterLink = { label: string; link: LinkProps | null; href?: string }
 
 const footerColumns: Array<[string, Array<FooterLink>]> = [
@@ -851,7 +908,7 @@ const footerColumns: Array<[string, Array<FooterLink>]> = [
       { label: 'Discover', link: { to: '/discover' } },
       { label: 'Compare', link: { to: '/', hash: 'compare' } },
       { label: 'Pricing', link: { to: '/pricing' } },
-      { label: 'Dashboard', link: { to: '/dashboard' } },
+      { label: 'Work', link: { to: '/work' } },
     ],
   ],
   [
@@ -891,10 +948,9 @@ export function SiteFooter() {
           <p className="max-w-xs text-muted-foreground">
             Git hosting. Agent native.
           </p>
-          <ul className="flex gap-2">
-            {socials.map((s) => {
-              const icon = socialIcons[s.id]
-              return (
+          {liveSocials.length > 0 && (
+            <ul className="flex gap-2">
+              {liveSocials.map((s) => (
                 <li key={s.id}>
                   <a
                     href={s.href}
@@ -908,18 +964,18 @@ export function SiteFooter() {
                       className="size-4"
                       fill="currentColor"
                     >
-                      <path d={icon.path} />
+                      <path d={socialIcons[s.id].path} />
                     </svg>
                   </a>
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </div>
         {footerColumns.map(([title, all]) => {
           const links = session
             ? all
-            : all.filter(({ label }) => label !== 'Dashboard')
+            : all.filter(({ label }) => label !== 'Work')
           return (
             <nav key={title} aria-label={title} className="space-y-2">
               <h2 className="text-[13px] font-medium text-muted-foreground">
