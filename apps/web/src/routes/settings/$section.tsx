@@ -1,3 +1,5 @@
+import { setMotionChoice, setThemeChoice, useAppearance } from '~/lib/theme'
+import { Seg } from '~/components/forge/bits'
 import * as React from 'react'
 import {
   Link,
@@ -799,6 +801,44 @@ function ProviderControls({
   )
 }
 
+function Appearance() {
+  const { theme, motion } = useAppearance()
+  return (
+    <section className="mb-8 space-y-4 rounded-2xl border p-4">
+      <div>
+        <h3 className="font-medium">Appearance</h3>
+        <p className="text-sm text-muted-foreground">
+          On this device. The system&apos;s setting is followed unless you
+          choose here.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="w-20 text-sm">Theme</span>
+        <Seg
+          value={theme}
+          onChange={setThemeChoice}
+          options={[
+            ['system', 'System'],
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+          ]}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="w-20 text-sm">Motion</span>
+        <Seg
+          value={motion}
+          onChange={setMotionChoice}
+          options={[
+            ['system', 'System'],
+            ['reduce', 'Reduced'],
+          ]}
+        />
+      </div>
+    </section>
+  )
+}
+
 function Preferences() {
   const prefs = useOp('preferences.get', {})
   const write = useWrite()
@@ -829,6 +869,7 @@ function Preferences() {
         </Link>
         .
       </Header>
+      <Appearance />
       {error && <p className="mb-3 text-sm text-danger">{error}</p>}
       <div className="space-y-8">
         <section className="space-y-3">

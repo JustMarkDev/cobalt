@@ -892,14 +892,22 @@ export function InsightsPage({ repo }: { repo: Repo }) {
   const people = useOp('repos.contributors', at).data.slice(0, 8)
   const release = latestStable(repo)
   const topCommits = Math.max(1, ...people.map((c) => c.commits))
-  const daily = ins.downloads.daily.map((value, i) => ({
-    label: `Day ${i + 1}`,
+  // Both series end today, oldest first: name each point by its date.
+  const day = (back: number) =>
+    new Date(Date.now() - back * 86_400_000).toLocaleDateString('en', {
+      month: 'short',
+      day: 'numeric',
+    })
+  const daily = ins.downloads.daily.map((value, i, all) => ({
+    label: day(all.length - 1 - i),
     value,
   }))
-  const weekly = ins.commits.by_week.map((value, i) => ({
-    label: `W${i + 1}`,
+  const weekly = ins.commits.by_week.map((value, i, all) => ({
+    // Rolling 7-day windows that end now: named by the day each ends.
+    label: day((all.length - 1 - i) * 7),
     value,
   }))
+  const quiet = (xs: Array<{ value: number }>) => xs.every((x) => x.value === 0)
   const byModel = ins.commits.by_model.map((m) => ({
     name: m.model ?? 'No model declared',
     value: m.count,
@@ -938,18 +946,43 @@ export function InsightsPage({ repo }: { repo: Repo }) {
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium">Downloads per day</h2>
-          <Panel className="h-56 p-3">
-            <TrendChart data={daily} unit="Downloads" className="h-full" />
-          </Panel>
+          {quiet(daily) ? (
+            <p className="text-sm text-muted-foreground">
+              No downloads in the last 30 days.
+            </p>
+          ) : (
+            <Panel className="h-56 p-3">
+              <TrendChart
+                data={daily}
+                unit="Downloads"
+                whole
+                className="h-full"
+              />
+            </Panel>
+          )}
         </section>
 
         <section className="space-y-3">
           <h2 className="text-sm font-medium">
             Commits per week, and the models they were written with
           </h2>
-          <Panel className="h-56 p-3">
-            <TrendChart data={weekly} unit="Commits" className="h-full" />
-          </Panel>
+          <p className="text-xs text-muted-foreground">
+            Each point is the 7 days up to its date.
+          </p>
+          {quiet(weekly) ? (
+            <p className="text-sm text-muted-foreground">
+              No commits in the last 26 weeks.
+            </p>
+          ) : (
+            <Panel className="h-56 p-3">
+              <TrendChart
+                data={weekly}
+                unit="Commits"
+                whole
+                className="h-full"
+              />
+            </Panel>
+          )}
           <ShareBar className="max-w-md" data={byModel} />
         </section>
 

@@ -718,6 +718,15 @@ header[data-open] {
     transition: none;
   }
 }
+/* Reduced motion chosen on this device, whatever the system says. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
 
 @utility pop {
   transition:

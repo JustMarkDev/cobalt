@@ -1102,8 +1102,9 @@ export class ConvexDomain implements DomainPort {
               : undefined,
           )
         // The store answered, and the branch is not there.
-        if (head === null) return 'missing' as const
-        sha = head
+        if (head === null && this.svc.git.authoritative)
+          return 'missing' as const
+        sha = head ?? undefined
       }
       if (!sha) return null
       const [d, commit] = await Promise.all([

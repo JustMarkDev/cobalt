@@ -63,6 +63,11 @@ export interface GitData {
   refs?: (repo: string) => Promise<Refs>
   /** The commit a branch points at, or null when it has none. */
   head?: (repo: string, branch: string) => Promise<string | null>
+  /**
+   * The branches here are the truth: one that is not here does not exist.
+   * False for the sample store, whose changes stand for pushes never made.
+   */
+  readonly authoritative?: boolean
   /** Commit files on a branch in the store; the new commit's sha. */
   commitFiles?: (repo: string, o: CommitFilesOptions) => Promise<string>
   /** Remove a branch that is not the default. */
@@ -155,6 +160,7 @@ async function guarded<T>(what: string, call: () => Promise<T>): Promise<T> {
 }
 
 export class StoreGit implements GitData {
+  readonly authoritative: boolean
   private readonly stores = new Map<string, string>()
   constructor(
     private readonly open: ((storeId: string) => GitRepo) & {
@@ -169,6 +175,7 @@ export class StoreGit implements GitData {
     provisioner?: GitStores,
     remotes?: GitRemotes,
   ) {
+    this.authoritative = remotes !== undefined
     const copy = open.copy
     const setBranch = open.setBranch
     if (remotes)

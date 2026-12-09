@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '~/lib/theme'
 import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -69,7 +70,7 @@ function Lit({
   const words = children.split(' ')
   React.useEffect(() => {
     const el = ref.current
-    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el || prefersLessMotion()) return
     const spans = [...el.querySelectorAll('span')]
     const paint = () => {
       const mid = window.innerHeight * 0.66

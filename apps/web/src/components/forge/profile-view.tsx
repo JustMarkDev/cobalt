@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
@@ -23,23 +24,14 @@ import { CopyAddress, EmptyState, LangDot, Tile } from './bits'
 import { RepoCard, RepoRow } from './repo-card'
 import { ContributionGraph } from './repo-shell'
 import { MarkdownBody } from './markdown'
-import { profileTabs } from './profile-tabs'
-import type { LinkProps } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import type { Repo } from '~/lib/model/data'
 import type { ProfileTab } from './profile-tabs'
-import {
-  GroupedBars,
-  RankedBars,
-  ShareBar,
-  TrendChart,
-} from '~/components/charts'
+import { GroupedBars, RankedBars, ShareBar } from '~/components/charts'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
-import { LinkTabs } from '~/components/ui/tabs'
 import { compact } from '~/lib/model/data'
-import { Stagger } from '~/components/motion'
 import { authClient } from '~/lib/auth/client'
 import { timeAgo, toRepo } from '~/lib/repo'
 import { useOpMaybe, useWrite } from '~/lib/forge'
@@ -71,18 +63,20 @@ const monthName = (m: string) =>
   })
 
 function Block({
+  id,
   title,
   note,
   children,
   className,
 }: {
+  id?: string
   title: string
   note?: string
   children: ReactNode
   className?: string
 }) {
   return (
-    <section className={className}>
+    <section id={id} className={cn('scroll-mt-header', className)}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-medium">{title}</h2>
         {note && <span className="text-xs text-muted-foreground">{note}</span>}
@@ -94,14 +88,13 @@ function Block({
 
 export function ProfileView({
   handle,
-  tab,
-  tabLink,
+  section,
   embedded = false,
 }: {
   embedded?: boolean
   handle: string
-  tab: ProfileTab
-  tabLink: (tab: ProfileTab) => LinkProps
+  /** An old tab link: the section it named is scrolled to. */
+  section?: 'repositories' | 'activity'
 }) {
   const { data } = useQuery(convexQuery(api.profiles.get, { handle }))
   const profile = useOpMaybe('accounts.profile', { handle })
@@ -122,6 +115,12 @@ export function ProfileView({
   const contributions = profile?.contributions.total ?? 0
 
   const listed = useOpMaybe('repos.list', { owner: handle, limit: 100 })
+  // Scrolled to once what it names has loaded.
+  const loaded = listed !== undefined
+  React.useEffect(() => {
+    if (section && loaded)
+      document.getElementById(section)?.scrollIntoView({ block: 'start' })
+  }, [section, loaded])
   const projects: Array<Repo> = React.useMemo(
     () =>
       (listed?.data ?? [])
@@ -246,176 +245,151 @@ export function ProfileView({
       </aside>
 
       <div className="min-w-0 space-y-8">
-        <LinkTabs
-          label="Profile"
-          tabs={profileTabs.map(([id, label]) => ({
-            label,
-            active: id === tab,
-            count: id === 'repositories' ? projects.length : undefined,
-            link: tabLink(id),
-          }))}
-        />
-
-        {tab === 'overview' && (
-          <div className="space-y-10">
-            {doc?.markdown && (
-              <section
-                aria-label="profile.md"
-                className="surface rounded-2xl border bg-card p-5"
-              >
-                <MarkdownBody
-                  source={doc.markdown}
-                  html={false}
-                  className="[&>:first-child]:mt-0 [&>:last-child]:mb-0"
-                />
-              </section>
-            )}
-            {!!badges?.data.length && (
-              <Block
-                title="Achievements"
-                note={
-                  badges.hidden
-                    ? 'Only you see these: show_achievements is false in your profile.md'
-                    : undefined
-                }
-              >
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {badges.data.map((b) => {
-                    const Icon = BADGE_ICONS[b.id]
-                    return (
-                      <li
-                        key={b.id}
-                        title={b.how}
-                        className="flex items-center gap-3 rounded-xl border bg-card p-3"
-                      >
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand/10 text-brand">
-                          <Icon className="size-5" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium">
-                            {b.title}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {new Date(b.earned_at).toLocaleDateString('en', {
-                              month: 'short',
-                              year: 'numeric',
-                            })}
-                          </span>
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </Block>
-            )}
-            {!!doc?.pinned.length && (
-              <Block title="Pinned">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {doc.pinned.map((full) => (
-                    <PinnedRepo key={full} full={full} />
-                  ))}
-                </div>
-              </Block>
-            )}
-            <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
-              {[
-                [
-                  'Contributions',
-                  contributions.toLocaleString('en'),
-                  'past year',
-                ],
-                ['Releases', String(releases), 'shipped'],
-                ['Downloads', compact(downloads), 'all time'],
-                [
-                  'With agents',
-                  profile?.agent_share === null ||
-                  profile?.agent_share === undefined
-                    ? 'n/a'
-                    : `${profile.agent_share}%`,
-                  'of changes reviewed',
-                ],
-              ].map(([k, v, h]) => (
-                <div key={k}>
-                  <dt className="text-xs text-muted-foreground">{k}</dt>
-                  <dd className="text-2xl font-semibold tracking-tight tabular-nums">
-                    {v}
-                  </dd>
-                  <dd className="text-xs text-muted-foreground">{h}</dd>
-                </div>
-              ))}
-            </dl>
-
+        <div className="space-y-10">
+          {doc?.markdown && (
+            <section
+              aria-label="profile.md"
+              className="surface rounded-2xl border bg-card p-5"
+            >
+              <MarkdownBody
+                source={doc.markdown}
+                html={false}
+                className="[&>:first-child]:mt-0 [&>:last-child]:mb-0"
+              />
+            </section>
+          )}
+          {!!badges?.data.length && (
             <Block
-              title="Contributions"
+              title="Achievements"
               note={
-                profile?.contributions.private
-                  ? `Past year, ${profile.contributions.private} of them in private repositories`
-                  : 'Past year: commits, reviews, changes, issues and releases'
+                badges.hidden
+                  ? 'Only you see these: show_achievements is false in your profile.md'
+                  : undefined
               }
             >
-              <div className="h-52 surface rounded-2xl border bg-card p-3">
-                <TrendChart
-                  data={charts.year}
-                  unit="Contributions"
-                  className="h-full"
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {badges.data.map((b) => {
+                  const Icon = BADGE_ICONS[b.id]
+                  return (
+                    <li
+                      key={b.id}
+                      title={b.how}
+                      className="flex items-center gap-3 rounded-xl border bg-card p-3"
+                    >
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand/10 text-brand">
+                        <Icon className="size-5" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">
+                          {b.title}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {new Date(b.earned_at).toLocaleDateString('en', {
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </Block>
+          )}
+          {!!doc?.pinned.length && (
+            <Block title="Pinned">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {doc.pinned.map((full) => (
+                  <PinnedRepo key={full} full={full} />
+                ))}
+              </div>
+            </Block>
+          )}
+          <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            {[
+              [
+                'Contributions',
+                contributions.toLocaleString('en'),
+                'past year',
+              ],
+              ['Releases', String(releases), 'shipped'],
+              ['Downloads', compact(downloads), 'all time'],
+              [
+                'With agents',
+                profile?.agent_share === null ||
+                profile?.agent_share === undefined
+                  ? 'n/a'
+                  : `${profile.agent_share}%`,
+                'of changes reviewed',
+              ],
+            ].map(([k, v, h]) => (
+              <div key={k}>
+                <dt className="text-xs text-muted-foreground">{k}</dt>
+                <dd className="text-2xl font-semibold tracking-tight tabular-nums">
+                  {v}
+                </dd>
+                <dd className="text-xs text-muted-foreground">{h}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <Block
+            id="activity"
+            title="Contributions"
+            note={
+              profile?.contributions.private
+                ? `Past 26 weeks, some of them in private repositories`
+                : 'Past 26 weeks: commits, reviews, changes, issues and releases'
+            }
+          >
+            <div className="surface rounded-2xl border bg-card p-4">
+              {profile?.activity_hidden ? (
+                <p className="text-sm text-muted-foreground">
+                  {name} keeps their activity private.
+                </p>
+              ) : (
+                <ContributionGraph
+                  seed={seed}
+                  counts={profile?.contributions.by_day}
+                  weeks={26}
+                />
+              )}
+            </div>
+          </Block>
+
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+            <Block title="What they work on">
+              <RankedBars data={charts.shape} />
+            </Block>
+            <Block title="Languages">
+              <ShareBar data={charts.langs} />
+            </Block>
+            <Block title="Week by week">
+              <div className="h-48">
+                <GroupedBars
+                  data={charts.week}
+                  series={[
+                    { key: 'commits', label: 'Commits' },
+                    { key: 'reviews', label: 'Reviews' },
+                  ]}
                 />
               </div>
             </Block>
-
-            <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-              <Block title="What they work on">
-                <RankedBars data={charts.shape} />
-              </Block>
-              <Block title="Languages">
-                <ShareBar data={charts.langs} />
-              </Block>
-              <Block title="Week by week">
-                <div className="h-48">
-                  <GroupedBars
-                    data={charts.week}
-                    series={[
-                      { key: 'commits', label: 'Commits' },
-                      { key: 'reviews', label: 'Reviews' },
-                    ]}
-                  />
-                </div>
-              </Block>
-            </div>
-
-            {projects.length > 0 && (
-              <Block title="Popular projects">
-                <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {projects.slice(0, 4).map((r) => (
-                    <RepoCard key={r.name} repo={r} />
-                  ))}
-                </Stagger>
-              </Block>
-            )}
           </div>
-        )}
 
-        {tab === 'repositories' && <Repositories projects={projects} />}
-
-        {tab === 'activity' && (
-          <div className="space-y-10">
-            <Block title="Daily activity" note="Past 26 weeks">
-              <div className="surface rounded-2xl border bg-card p-4">
-                {profile?.activity_hidden ? (
-                  <p className="text-sm text-muted-foreground">
-                    {name} keeps their activity private.
-                  </p>
-                ) : (
-                  <ContributionGraph
-                    seed={seed}
-                    counts={profile?.contributions.by_day}
-                    weeks={26}
-                  />
-                )}
-              </div>
+          {projects.length > 0 && (
+            <Block
+              id="repositories"
+              title={`Repositories (${projects.length})`}
+            >
+              <Repositories projects={projects} />
             </Block>
+          )}
+
+          <Block title="Recent activity">
             <Feed items={feed} handle={handle} />
-          </div>
-        )}
+          </Block>
+        </div>
       </div>
     </div>
   )
