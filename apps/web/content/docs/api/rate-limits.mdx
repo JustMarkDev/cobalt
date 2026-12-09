@@ -20,11 +20,26 @@ The budget belongs to the **login**, not to the token. Your personal tokens, you
 | `search`    | Search                                          | 60 per minute             |
 | `anonymous` | Any request without a token, per client address | 60 per minute             |
 
-These are **starting values**, to be tuned against real traffic. They are served by `GET /v1/limits`, so read them from there. Each operation names its pool and its cost in units (`x-cb-pool`, `x-cb-cost` in the OpenAPI document, and in the [reference](/docs/api/reference/changes)). Most cost one unit.
+These are **starting values**, to be tuned against real traffic, and they are the Free plan's. A paid plan multiplies every pool except `anonymous`, as set out under [plans](#plans). They are served by `GET /v1/limits`, so read them from there. Each operation names its pool and its cost in units (`x-cb-pool`, `x-cb-cost` in the OpenAPI document, and in the [reference](/docs/api/reference/changes)). Most cost one unit.
 
 The [OAuth](/docs/api/oauth#errors) endpoints have their own limits per client address, because they are open to anyone: 20 registrations an hour, 120 token requests a minute, 30 device codes a minute, 10 user-code guesses per 15 minutes. An upload to a signed address costs 2 units of `write`.
 
 Not limited: `GET /v1`, `/v1/limits`, `/v1/errors`, `/v1/openapi.json`, `/v1/auth/principal`, and git transport (clone, fetch, push).
+
+## Plans
+
+Paying raises every limit, so that the people who keep this running get the most room.
+
+| Plan     | Multiple of the starting limits |
+| -------- | ------------------------------- |
+| Free     | 1×                              |
+| Pro      | 2×                              |
+| Team 5×  | 5×                              |
+| Team 10× | 10×                             |
+
+A login gets the best of its own plan and the plans of the organizations it belongs to, so joining a Team 5× organization takes a Free login to 5×. A plan change is picked up within a minute. Enterprise plans are agreed with us, and start at 20×.
+
+`GET /v1/auth/principal` says what you get now: `rate_multiplier`, and your pools with the multiple applied. `GET /v1/limits` lists every plan's multiple as `plan_multipliers`. The `RateLimit-Policy` header on every response carries the limit that applies to you.
 
 ## Headers
 

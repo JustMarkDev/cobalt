@@ -100,6 +100,8 @@ export type Ctx<TParams, TQuery, TBody> = {
   readonly body: TBody
   readonly method: string
   readonly principal: Principal | null
+  /** The multiple of the base rate limits this caller gets (1 when anonymous). */
+  readonly rateMultiplier: () => Promise<number>
   readonly requestId: string
   readonly dryRun: boolean
   readonly ifMatch: string | null

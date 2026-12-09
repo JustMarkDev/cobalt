@@ -58,6 +58,8 @@ export type ApiOptions = {
   trustedProxyHops?: number
   bodyCache?: number
   pools?: Record<string, Policy>
+  /** Scale the pools by the caller's plan. On unless false. */
+  planRates?: boolean
 }
 
 const CORS = {
@@ -218,6 +220,24 @@ export function createApi(options: ApiOptions) {
   sweeper.unref()
   const domain = options.domain
   const policyHeaders: Record<string, string> = {}
+  // The multiple of the base limits a login gets from its plans, kept a minute
+  // so a request does not cost a read. A failed lookup keeps the last answer,
+  // or the base limits: a plan outage never locks anyone out.
+  const rates = new Map<string, { n: number; until: number }>()
+  const rateOf = async (p: Principal | null): Promise<number> => {
+    if (!p || options.planRates === false) return 1
+    const hit = rates.get(p.handle)
+    if (hit && hit.until > now()) return hit.n
+    let n = hit?.n ?? 1
+    try {
+      n = Math.max(1, Math.floor(await domain.apiRate(p)))
+    } catch (e) {
+      console.error('[api] rate multiplier not read', e)
+    }
+    if (rates.size > 10_000) rates.clear()
+    rates.set(p.handle, { n, until: now() + 60_000 })
+    return n
+  }
   const variants = new Map<string, string>()
   const hops = options.trustedProxyHops ?? 1
   const clientAddress = (req: Request) => {
@@ -480,13 +500,16 @@ export function createApi(options: ApiOptions) {
     let rate: { header: string; policy: string } | null = null
     let refund: (() => void) | null = null
     if (poolName !== 'none') {
-      const policy = pools[poolName] ?? defaultPools[poolName]
+      const starting = pools[poolName] ?? defaultPools[poolName]
+      const times = principal ? await rateOf(principal) : 1
+      const policy =
+        times === 1 ? starting : { ...starting, limit: starting.limit * times }
       const lk = `${poolName}:${budgetKey}`
       const d =
         limiter.tryLocal(lk, policy, cost) ??
         (await limiter.check(lk, policy, cost))
       rate = {
-        policy: (policyHeaders[poolName] ??=
+        policy: (policyHeaders[`${poolName}:${policy.limit}`] ??=
           `"${poolName}";q=${policy.limit};w=${policy.windowMs / 1000}`),
         header: `"${poolName}";r=${d.remaining};t=${d.resetSeconds}`,
       }
@@ -800,6 +823,7 @@ export function createApi(options: ApiOptions) {
       body,
       method: req.method,
       principal,
+      rateMultiplier: () => rateOf(principal),
       requestId,
       dryRun,
       ifMatch,

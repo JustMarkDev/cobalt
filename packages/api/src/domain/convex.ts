@@ -303,6 +303,13 @@ export class ConvexDomain implements DomainPort {
     this.q('repos:get', { owner, name, at: this.now() }, p)
   gitAccess: Port['gitAccess'] = (owner, name, p, need) =>
     this.q('repos:gitAccess', { owner, name, need }, p)
+  lfsBatch: Port['lfsBatch'] = (owner, name, p, operation, objects) =>
+    this.m('lfs:batch', { owner, name, operation, objects }, p)
+  lfsObject: Port['lfsObject'] = (owner, name, p, oid, operation) =>
+    this.m('lfs:object', { owner, name, oid, operation }, p)
+  lfsStored: Port['lfsStored'] = (owner, name, p, oid) =>
+    this.m('lfs:stored', { owner, name, oid }, p)
+  apiRate: Port['apiRate'] = (p) => this.q<number>('limits:apiRate', {}, p)
   repoVersion: Port['repoVersion'] = (owner, name, p) =>
     this.q('repos:version', { owner, name }, p)
   changeListVersion: Port['changeListVersion'] = (owner, name, p) =>

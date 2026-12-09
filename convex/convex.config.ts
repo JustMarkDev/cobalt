@@ -16,6 +16,8 @@ const app = defineApp({
     CODE_STORAGE_WEBHOOK_SECRET: v.optional(v.string()),
     POLAR_WEBHOOK_SECRET: v.optional(v.string()),
     POLAR_ACCESS_TOKEN: v.optional(v.string()),
+    POLAR_PRODUCT_TEAM_5X: v.optional(v.string()),
+    POLAR_PRODUCT_TEAM_10X: v.optional(v.string()),
     MAIL_FROM: v.optional(v.string()),
     MAIL_FROM_TEAM: v.optional(v.string()),
     POSTHOG_KEY: v.optional(v.string()),

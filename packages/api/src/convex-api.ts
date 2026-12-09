@@ -29,6 +29,9 @@ import {
   convexCaller,
 } from './stores/convex'
 import { blobStoreFromEnv } from './stores/blobs'
+import { lfsStoreFromEnv } from './stores/lfs-store'
+import { createLfs } from './lfs'
+import type { LfsStore } from './stores/lfs-store'
 import { StoreWorker } from './stores/store-worker'
 import { githubFromEnv } from './github'
 import { providersFromEnv } from './forge/env'
@@ -59,6 +62,8 @@ export type ConvexApiOptions = {
   blobFolder: string
   gitAdmin?: GitAdmin
   gitRemotes?: GitRemotes
+  /** Where Git LFS files go; the bucket or the disk by default. */
+  lfsStore?: LfsStore
   env?: Record<string, string | undefined>
   allowPrivateWebhooks?: boolean
 }
@@ -69,6 +74,7 @@ export function createConvexApi(o: ConvexApiOptions) {
   const urls = { api: o.base, html: o.htmlBase }
   const call = convexHttpCall(o.convexUrl, o.jwt)
   const blobs = blobStoreFromEnv(env, o.blobFolder)
+  const lfsStore = o.lfsStore ?? lfsStoreFromEnv(env, o.blobFolder)
   const events = new EventLog(now)
   const svc = {
     auth: new ConvexTokens(call),
@@ -283,8 +289,9 @@ export function createConvexApi(o: ConvexApiOptions) {
         secret: o.storeSecret,
         ...(git ? { git } : {}),
         blobs,
+        lfs: lfsStore,
         onError: (e) => console.error('[store-worker]', e),
-      }).start()
+      }).start(60_000)
     }
     providers.start()
     // Repositories never indexed, or asked for again, a few at a time.
@@ -374,6 +381,7 @@ export function createConvexApi(o: ConvexApiOptions) {
   const gitHttp = createGitHttp({
     verifyToken: api.verifyToken,
     domain,
+    lfs: createLfs({ domain, store: lfsStore }),
     remotes: o.gitRemotes ?? codeStorageRemotes(),
     beforeGit: (full, write) => providers.beforeGit(full, write),
     afterPush: (at, updates) => d.recordPushes(at, updates),

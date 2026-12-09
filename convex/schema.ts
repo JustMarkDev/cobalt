@@ -107,8 +107,29 @@ export default defineSchema({
     pushBytes: v.number(),
   }).index('by_accountId_and_month', ['accountId', 'month']),
 
+  // Git LFS files, by the sha-256 a client names them with. A row is pending
+  // from the batch request until the bytes arrive and hash to the id.
+  lfsObjects: defineTable({
+    repoId: v.id('repos'),
+    oid: v.string(),
+    size: v.number(),
+    ready: v.boolean(),
+    created: v.number(),
+  }).index('by_repoId_and_oid', ['repoId', 'oid']),
+
+  // What a repository holds in LFS, so a limit never sums a table.
+  repoLfs: defineTable({
+    repoId: v.id('repos'),
+    bytes: v.number(),
+  }).index('by_repoId', ['repoId']),
+
   sweeps: defineTable({
-    kind: v.union(v.literal('git'), v.literal('blob'), v.literal('provider')),
+    kind: v.union(
+      v.literal('git'),
+      v.literal('blob'),
+      v.literal('lfs'),
+      v.literal('provider'),
+    ),
     key: v.string(),
     created: v.number(),
     lease: v.number(),
@@ -1127,6 +1148,8 @@ export default defineSchema({
     ),
     hasPatch: v.boolean(),
     comments: v.number(),
+    checksDigest: v.optional(v.string()),
+    checksAt: v.optional(v.number()),
     removed: v.union(
       v.null(),
       v.object({
@@ -1136,7 +1159,13 @@ export default defineSchema({
     ),
   })
     .index('by_repoId_and_kind_and_key', ['repoId', 'kind', 'key'])
-    .index('by_repoId_and_kind_and_updated', ['repoId', 'kind', 'updated']),
+    .index('by_repoId_and_kind_and_updated', ['repoId', 'kind', 'updated'])
+    .index('by_repoId_and_kind_and_state_and_updated', [
+      'repoId',
+      'kind',
+      'state',
+      'updated',
+    ]),
 
   remoteComments: defineTable({
     itemId: v.id('remoteItems'),

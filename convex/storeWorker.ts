@@ -9,7 +9,9 @@ const LEASE_MS = 5 * 60_000
 export const claim = mutation({
   args: {
     secret: v.string(),
-    kinds: v.array(v.union(v.literal('git'), v.literal('blob'))),
+    kinds: v.array(
+      v.union(v.literal('git'), v.literal('blob'), v.literal('lfs')),
+    ),
     measure: v.boolean(),
     max: v.number(),
   },
@@ -17,7 +19,7 @@ export const claim = mutation({
     sweeps: v.array(
       v.object({
         id: v.id('sweeps'),
-        kind: v.union(v.literal('git'), v.literal('blob')),
+        kind: v.union(v.literal('git'), v.literal('blob'), v.literal('lfs')),
         key: v.string(),
       }),
     ),
@@ -29,7 +31,7 @@ export const claim = mutation({
     const max = Math.max(1, Math.min(a.max, 100))
     const sweeps: Array<{
       id: Id<'sweeps'>
-      kind: 'git' | 'blob'
+      kind: 'git' | 'blob' | 'lfs'
       key: string
     }> = []
     for (const kind of a.kinds)

@@ -2894,13 +2894,21 @@ export const Principal = named(
     scopes: z.array(z.string()),
     repos: z.array(z.string()).nullable(),
     expires_at: ts,
-    pools: z.array(
-      obj({
-        name: z.string(),
-        limit: z.number().int(),
-        window_seconds: z.number().int(),
-      }),
-    ),
+    rate_multiplier: z
+      .number()
+      .int()
+      .describe(
+        'The multiple of the base rate limits this login gets from its plans',
+      ),
+    pools: z
+      .array(
+        obj({
+          name: z.string(),
+          limit: z.number().int(),
+          window_seconds: z.number().int(),
+        }),
+      )
+      .describe('The pools as this login gets them, multiplier applied'),
   }),
 )
 
@@ -3220,13 +3228,26 @@ export const Limits = named(
   'Limits',
   obj({
     object: z.literal('limits'),
-    pools: z.array(
-      obj({
-        name: z.string(),
-        limit: z.number().int(),
-        window_seconds: z.number().int(),
-      }),
-    ),
+    pools: z
+      .array(
+        obj({
+          name: z.string(),
+          limit: z.number().int(),
+          window_seconds: z.number().int(),
+        }),
+      )
+      .describe('The base pools, per login on the Free plan'),
+    plan_multipliers: z
+      .array(
+        obj({
+          plan: z.enum(['free', 'solo', 'team', 'business']),
+          name: z.string(),
+          multiplier: z.number().int(),
+        }),
+      )
+      .describe(
+        'How many times the base pools a login gets on each plan. `team` is Team 5×, `business` is Team 10×. A login gets the best of its own plan and its organizations’',
+      ),
     page: obj({ default: z.number().int(), max: z.number().int() }),
     concurrency: obj({ per_token_per_node: z.number().int() }),
     body_bytes: z.number().int(),

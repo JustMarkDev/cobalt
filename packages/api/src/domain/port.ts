@@ -6,6 +6,7 @@ import type {
   EnvProtection,
   EnvSettings,
 } from '../deployments'
+import type { LfsObject, LfsVerdict } from '../lfs-rules'
 import type { z } from 'zod'
 import type { ViewRec, ViewScope } from '../saved-views'
 import type { ProposalEditBody } from '../policy-proposals'
@@ -240,13 +241,51 @@ export interface DomainPort {
     p: Principal,
     dry: Dry,
   ) => Promise<Out<typeof S.Member>>
+  /** The multiple of the base rate limits this login gets, from its plans. */
+  apiRate: (p: Viewer) => Promise<number>
   repoVersion: (owner: string, name: string, p: Viewer) => Promise<string>
   gitAccess: (
     owner: string,
     name: string,
     p: Viewer,
     need: 'read' | 'write',
-  ) => Promise<{ storeId: string; defaultBranch: string }>
+  ) => Promise<{
+    storeId: string
+    defaultBranch: string
+    /** What a push may bring in; null where nothing is limited. */
+    pushLimits: { maxObjectBytes: number; maxPackBytes: number } | null
+  }>
+  /**
+   * Git LFS: what may move for these files, and what the repository holds.
+   * An upload asks to write; both fail the way a push or a clone would.
+   */
+  lfsBatch: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    operation: 'upload' | 'download',
+    objects: ReadonlyArray<LfsObject>,
+  ) => Promise<{ storeId: string; verdicts: Array<LfsVerdict> }>
+  /** One file about to move. A download counts against the account. */
+  lfsObject: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    oid: string,
+    operation: 'upload' | 'download',
+  ) => Promise<{
+    storeId: string
+    found: boolean
+    size: number
+    ready: boolean
+  }>
+  /** The file arrived and its hash is its id. False when there is no room. */
+  lfsStored: (
+    owner: string,
+    name: string,
+    p: Viewer,
+    oid: string,
+  ) => Promise<{ ok: boolean; message: string }>
   commitFacts: (
     full: string,
     commits: ReadonlyArray<{ sha: string; author: { email: string } }>,
@@ -1709,7 +1748,12 @@ export interface DomainPort {
     name: string,
     ref: string,
     sha: string,
+    baseSeq?: number,
   ) => Promise<boolean>
+  landingOf?: (
+    full: string,
+    base: string,
+  ) => Promise<{ seq: number; inFlight: Array<number> }>
   land: (
     owner: string,
     name: string,
@@ -1717,6 +1761,7 @@ export interface DomainPort {
     p: Viewer,
     body: { expected_tree: string },
     dry: Dry,
+    baseSeq?: number,
   ) => Promise<Out<typeof S.Change> | { operation: Out<typeof S.Operation> }>
   landStack: (
     owner: string,

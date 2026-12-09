@@ -35,3 +35,7 @@ says how to add an operation and which rules are tested. v1 only adds: the
 OpenAPI snapshot and the generated reference pages are committed, so an API
 change includes `bun scripts/api-snapshot.ts`, `bun scripts/api-docs.ts` and
 `bun scripts/api-sdk.ts` (the committed TypeScript client in `packages/sdk/`).
+
+## Commenti
+
+Non aggiungere commenti nel codice. Niente commenti esplicativi, TODO o note inline; lascia solo direttive tecniche indispensabili già presenti.

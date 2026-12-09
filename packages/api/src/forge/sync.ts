@@ -44,6 +44,7 @@ const REFRESH_MARGIN_MS = 2 * 60_000
 const REFRESH_LEASE_MS = 30_000
 const ITEM_LEASE_MS = 10 * 60_000
 const ITEM_ATTEMPTS = 6
+const IDLE_MS = 30_000
 
 export type SyncHost = {
   requireAdmin: (p: Principal, full: string) => Promise<void>
@@ -1652,12 +1653,13 @@ export class ProviderSync {
     }
   }
 
-  private timer: ReturnType<typeof setInterval> | null = null
+  private timer: ReturnType<typeof setTimeout> | null = null
   private ticking = false
   private lastSweep = 0
+  private idleFor = 0
 
   async tick(o: { concurrency?: number; staleEvery?: number } = {}) {
-    if (this.ticking) return { items: 0, pulled: 0, swept: 0 }
+    if (this.ticking) return { items: 0, due: 0, pulled: 0, swept: 0 }
     this.ticking = true
     try {
       const claimed = await this.store.claimItems(
@@ -1666,7 +1668,8 @@ export class ProviderSync {
         o.concurrency ?? 3,
       )
       await Promise.all(claimed.map(({ item, job }) => this.runItem(item, job)))
-      for (const r of await this.store.itemsDue(this.now(), 2))
+      const due = await this.store.itemsDue(this.now(), 2)
+      for (const r of due)
         await this.items.syncRepo(r).catch((e: unknown) => {
           this.deps.log?.({
             msg: 'items sync failed',
@@ -1696,7 +1699,7 @@ export class ProviderSync {
         swept = await this.sweep()
         await this.store.sweepDeliveries?.(this.now() - 7 * 86_400_000)
       }
-      return { items: claimed.length, pulled, swept }
+      return { items: claimed.length, due: due.length, pulled, swept }
     } finally {
       this.ticking = false
     }
@@ -1704,16 +1707,28 @@ export class ProviderSync {
 
   start(everyMs = 5_000) {
     if (this.timer) return
-    this.timer = setInterval(() => {
-      void this.tick().catch((e: unknown) =>
-        this.deps.log?.({ msg: 'provider worker', error: String(e) }),
+    const step = () => {
+      void this.tick().then(
+        (r) => {
+          const busy = r.items > 0 || r.due > 0 || r.pulled > 0 || r.swept > 0
+          this.idleFor = busy ? 0 : this.idleFor + 1
+          const wait = Math.min(everyMs * 2 ** this.idleFor, IDLE_MS)
+          this.timer = setTimeout(step, wait)
+          ;(this.timer as { unref?: () => void }).unref?.()
+        },
+        (e: unknown) => {
+          this.deps.log?.({ msg: 'provider worker', error: String(e) })
+          this.timer = setTimeout(step, IDLE_MS)
+          ;(this.timer as { unref?: () => void }).unref?.()
+        },
       )
-    }, everyMs)
+    }
+    this.timer = setTimeout(step, everyMs)
     ;(this.timer as { unref?: () => void }).unref?.()
   }
 
   stop() {
-    if (this.timer) clearInterval(this.timer)
+    if (this.timer) clearTimeout(this.timer)
     this.timer = null
   }
 

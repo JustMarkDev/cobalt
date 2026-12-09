@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 import { convexTest } from 'convex-test'
 import { api as forge } from '../../../../convex/_generated/api'
 import schema from '../../../../convex/schema'
@@ -9,11 +10,12 @@ import { exportWorld } from '../seed-export'
 
 process.env.API_JWT_ISSUER = 'https://convex.test'
 
-const dir = new URL('../../../../convex/', import.meta.url).pathname
+const dir = fileURLToPath(new URL('../../../../convex/', import.meta.url))
 const modules: Record<string, () => Promise<never>> = {}
 for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
   if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f}`] = () => import(`${dir}${f}`) as Promise<never>
+    modules[`./${f.replaceAll('\\', '/')}`] = () =>
+      import(`${dir}${f}`) as Promise<never>
 
 const START = new Date('2026-11-08T12:00:00Z').getTime()
 beforeEach(() => setSystemTime(new Date(START)))

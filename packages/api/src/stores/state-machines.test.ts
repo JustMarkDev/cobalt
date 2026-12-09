@@ -6,6 +6,7 @@ import {
   setSystemTime,
   test,
 } from 'bun:test'
+import { fileURLToPath } from 'node:url'
 import { ConvexError } from 'convex/values'
 import { convexTest } from 'convex-test'
 import { api as forge, internal } from '../../../../convex/_generated/api'
@@ -16,7 +17,7 @@ import { exportWorld } from '../seed-export'
 
 process.env.API_JWT_ISSUER = 'https://convex.test'
 
-const dir = new URL('../../../../convex/', import.meta.url).pathname
+const dir = fileURLToPath(new URL('../../../../convex/', import.meta.url))
 
 const failAfterWrite = { armed: false }
 const pipelinesPath = `${dir}forge/pipelines.ts`
@@ -40,7 +41,8 @@ void mock.module(pipelinesPath, () => ({
 const modules: Record<string, () => Promise<never>> = {}
 for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
   if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f}`] = () => import(`${dir}${f}`) as Promise<never>
+    modules[`./${f.replaceAll('\\', '/')}`] = () =>
+      import(`${dir}${f}`) as Promise<never>
 
 const SECRET = 'test-secret-0123456789'
 const START = new Date('2026-11-08T12:00:00Z').getTime()

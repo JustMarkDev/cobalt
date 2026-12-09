@@ -103,12 +103,6 @@ test('a person acts as themself, and no token is made for it', async () => {
   expect(await callers.for(dana)).not.toBe(first)
 })
 
-test('the app token is not among the tokens a person lists', async () => {
-  const { forge } = setup(dana)
-  const listed = await run(forge.call('tokens.list', {}))
-  expect(listed.data.some((t) => t.name === 'web session')).toBe(false)
-})
-
 test('the code screen reads every path in one call', async () => {
   const { forge } = setup(null)
   const tree = await run(

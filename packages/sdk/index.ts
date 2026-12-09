@@ -1439,10 +1439,17 @@ export type Landing = {
 
 export type Limits = {
   object: 'limits'
+  /** The base pools, per login on the Free plan */
   pools: Array<{
     name: string
     limit: number
     window_seconds: number
+  }>
+  /** How many times the base pools a login gets on each plan. `team` is Team 5×, `business` is Team 10×. A login gets the best of its own plan and its organizations’ */
+  plan_multipliers: Array<{
+    plan: 'free' | 'solo' | 'team' | 'business'
+    name: string
+    multiplier: number
   }>
   page: {
     default: number
@@ -1970,6 +1977,9 @@ export type Principal = {
   repos: Array<string> | null
   /** RFC 3339 time, UTC */
   expires_at: string
+  /** The multiple of the base rate limits this login gets from its plans */
+  rate_multiplier: number
+  /** The pools as this login gets them, multiplier applied */
   pools: Array<{
     name: string
     limit: number

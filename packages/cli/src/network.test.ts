@@ -252,7 +252,8 @@ describe('signing in with a code', () => {
         access_token: 'cbo_access_token_value',
         refresh_token: 'cbf_refresh_token_value',
       })
-      expect(statSync(join(dir, 'credentials.json')).mode & 0o777).toBe(0o600)
+      if (process.platform !== 'win32')
+        expect(statSync(join(dir, 'credentials.json')).mode & 0o777).toBe(0o600)
       expect(calls.some((x) => x.body.includes('device_code=cbd_x'))).toBe(true)
       expect(readCredentials('https://other.example.com/v1')).toBeNull()
     } finally {

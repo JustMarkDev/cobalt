@@ -270,32 +270,35 @@ describe('secrets through your login', () => {
     }
   }
 
-  test("an agent on a team member's machine runs with values, scrubbed from what it sees", async () => {
-    const ran = await asAgent(() =>
-      cb(
-        'env',
-        'run',
-        '-R',
-        'dana/gitfs',
-        '--',
-        'sh',
-        '-c',
-        'echo "db=$DATABASE_URL port=$API_PORT stripe=[$STRIPE_KEY]"; printf %s "$DATABASE_URL" | base64',
-      ),
-    )
-    expect(ran.code).toBe(0)
-    const out = JSON.parse(ran.out)
-    expect(out.stdout).toContain('db=«DATABASE_URL»')
-    expect(out.stdout).toContain('stripe=[]')
-    expect(out.stdout).toContain('port=8080')
-    expect(ran.out).not.toContain('hunter2')
-    expect(ran.out).not.toContain(
-      Buffer.from(
-        'postgres://dev:hunter2-dev-only@localhost:5432/gitfs',
-      ).toString('base64'),
-    )
-    expect(out.redacted).toContain('DATABASE_URL')
-  })
+  test.skipIf(process.platform === 'win32')(
+    "an agent on a team member's machine runs with values, scrubbed from what it sees",
+    async () => {
+      const ran = await asAgent(() =>
+        cb(
+          'env',
+          'run',
+          '-R',
+          'dana/gitfs',
+          '--',
+          'sh',
+          '-c',
+          'echo "db=$DATABASE_URL port=$API_PORT stripe=[$STRIPE_KEY]"; printf %s "$DATABASE_URL" | base64',
+        ),
+      )
+      expect(ran.code).toBe(0)
+      const out = JSON.parse(ran.out)
+      expect(out.stdout).toContain('db=«DATABASE_URL»')
+      expect(out.stdout).toContain('stripe=[]')
+      expect(out.stdout).toContain('port=8080')
+      expect(ran.out).not.toContain('hunter2')
+      expect(ran.out).not.toContain(
+        Buffer.from(
+          'postgres://dev:hunter2-dev-only@localhost:5432/gitfs',
+        ).toString('base64'),
+      )
+      expect(out.redacted).toContain('DATABASE_URL')
+    },
+  )
 
   test('production waits for the person to confirm this login, and says where', async () => {
     const r = await asAgent(() =>

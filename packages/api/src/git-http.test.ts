@@ -3,7 +3,14 @@ import { createGitHttp } from './git-http'
 import { apiError } from './problem'
 import { sampleTokens } from './sample'
 import { harness } from './testing'
+import { concat, pkt } from '@cobaltforge/git/transfer'
 import type { GitRemotes } from '@cobaltforge/git/remote'
+
+// A push that only deletes a branch: commands and no pack.
+const deleteOnly = concat([
+  pkt(`${'a'.repeat(40)} ${'0'.repeat(40)} refs/heads/old\0 report-status\n`),
+  new TextEncoder().encode('0000'),
+]) as BodyInit
 
 function setup(beforeGit?: (full: string, write: boolean) => Promise<void>) {
   const h = harness()
@@ -40,7 +47,7 @@ function setup(beforeGit?: (full: string, write: boolean) => Promise<void>) {
       new Request(`https://cb.test${path}`, {
         method,
         headers: token ? { authorization: basic(token) } : {},
-        body: method === 'POST' ? 'pack' : undefined,
+        body: method === 'POST' ? deleteOnly : undefined,
       }),
     )
   return { call, opened, sent }
@@ -130,22 +137,29 @@ test('a linked repository is checked before git starts: a broken link refuses a 
 
 test('push protection: a refused ref comes back as ng, with why on the progress band', async () => {
   const h = harness()
-  const pkt = (s: string) =>
+  const line = (s: string) =>
     `${(s.length + 4).toString(16).padStart(4, '0')}${s}`
   const a = '1'.repeat(40)
   const b = '2'.repeat(40)
   const c = '3'.repeat(40)
-  const request =
-    pkt(`${a} ${b} refs/heads/main\0report-status side-band-64k\n`) +
-    pkt(`${a} ${c} refs/heads/docs\n`) +
-    '0000PACK'
+  const pack = new Uint8Array(32)
+  pack.set(new TextEncoder().encode('PACK'), 0)
+  pack[7] = 2
+  const request = concat([
+    new TextEncoder().encode(
+      line(`${a} ${b} refs/heads/main\0report-status side-band-64k\n`) +
+        line(`${a} ${c} refs/heads/docs\n`) +
+        '0000',
+    ),
+    pack,
+  ])
   // The store took both refs.
   const stored =
-    pkt(
+    line(
       '\u0001' +
-        pkt('unpack ok\n') +
-        pkt('ok refs/heads/main\n') +
-        pkt('ok refs/heads/docs\n') +
+        line('unpack ok\n') +
+        line('ok refs/heads/main\n') +
+        line('ok refs/heads/docs\n') +
         '0000',
     ) + '0000'
   const recorded: Array<string> = []
@@ -180,7 +194,7 @@ test('push protection: a refused ref comes back as ng, with why on the progress 
     new Request('https://cb.test/dana/gitfs.git/git-receive-pack', {
       method: 'POST',
       headers: { authorization: `Basic ${btoa(`git:${sampleTokens.dana}`)}` },
-      body: request,
+      body: request as BodyInit,
     }),
   )
   const text = await res.text()

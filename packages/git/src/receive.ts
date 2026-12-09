@@ -133,8 +133,6 @@ export function capabilitiesOf(head: Uint8Array): Set<string> {
   )
 }
 
-const enc = new TextEncoder()
-
 /** One pkt-line holding `data`. */
 function pkt(data: Uint8Array): Uint8Array {
   const out = new Uint8Array(data.length + 4)
@@ -143,12 +141,24 @@ function pkt(data: Uint8Array): Uint8Array {
   return out
 }
 
-const join = (parts: Array<Uint8Array>) => {
+const enc = new TextEncoder()
+const FLUSH = enc.encode('0000')
+
+function line(text: string): Uint8Array {
+  const body = enc.encode(text)
+  const head = enc.encode((body.length + 4).toString(16).padStart(4, '0'))
+  const out = new Uint8Array(head.length + body.length)
+  out.set(head, 0)
+  out.set(body, head.length)
+  return out
+}
+
+function join(parts: ReadonlyArray<Uint8Array>): Uint8Array {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
-  let o = 0
+  let at = 0
   for (const p of parts) {
-    out.set(p, o)
-    o += p.length
+    out.set(p, at)
+    at += p.length
   }
   return out
 }
@@ -187,4 +197,40 @@ export function reportOf(
     parts.push(pkt(join([new Uint8Array([1]), report.subarray(i, i + max)])))
   parts.push(enc.encode('0000'))
   return join(parts)
+}
+
+// A band packet carries up to 65515 bytes of what it wraps.
+function band(n: 1 | 2, payload: Uint8Array): Uint8Array {
+  const out: Array<Uint8Array> = []
+  for (let at = 0; at < payload.length || at === 0; at += 65_515) {
+    const piece = payload.subarray(at, at + 65_515)
+    const framed = new Uint8Array(piece.length + 1)
+    framed[0] = n
+    framed.set(piece, 1)
+    const head = enc.encode((framed.length + 4).toString(16).padStart(4, '0'))
+    out.push(head, framed)
+    if (piece.length === 0) break
+  }
+  return join(out)
+}
+
+/**
+ * What receive-pack answers when it will not take a push: every ref refused,
+ * and a message that git prints with a `remote:` in front. `reason` is the
+ * short text beside each branch; `message` says why, a line at a time.
+ */
+export function refusal(
+  updates: ReadonlyArray<{ ref: string }>,
+  reason: string,
+  message: ReadonlyArray<string>,
+  sideband: boolean,
+): Uint8Array {
+  const report = join([
+    line('unpack ok\n'),
+    ...updates.map((u) => line(`ng ${u.ref} ${reason}\n`)),
+    FLUSH,
+  ])
+  if (!sideband) return report
+  const said = enc.encode(message.map((m) => `${m}\n`).join(''))
+  return join([band(2, said), band(1, report), FLUSH])
 }

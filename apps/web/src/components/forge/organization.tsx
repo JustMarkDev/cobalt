@@ -714,7 +714,6 @@ function Members({ me, org, role, members, invites, owners }: Context) {
 export type PlanChoice = {
   plan: 'team' | 'business'
   seats: number
-  cycle: 'month' | 'year'
 }
 
 export function NewOrganizationForm({

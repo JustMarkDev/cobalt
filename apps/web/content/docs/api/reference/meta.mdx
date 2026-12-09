@@ -94,7 +94,7 @@ curl "https://api.cobaltforge.dev/v1/auth/principal" \
 
 ```http
 HTTP/1.1 200
-etag: W/"soMrKOKAx3sJEvY0"
+etag: W/"oteodftLcafih36k"
 ```
 
 ```json
@@ -107,6 +107,7 @@ etag: W/"soMrKOKAx3sJEvY0"
   "scopes": ["issues:comment", "issues:read", "…and 14 more"],
   "repos": null,
   "expires_at": "2027-11-07T10:00:00.000Z",
+  "rate_multiplier": 1,
   "pools": [
     {
       "name": "read",
@@ -264,7 +265,7 @@ curl "https://api.cobaltforge.dev/v1/errors"
 
 ```http
 HTTP/1.1 200
-etag: W/"JMLcz3Tl3RMs7L2e"
+etag: W/"L1qj3RZK8vmqr62A"
 ```
 
 ```json
@@ -322,7 +323,7 @@ curl "https://api.cobaltforge.dev/v1/limits"
 
 ```http
 HTTP/1.1 200
-etag: W/"H_fzFMiwA-n9CJb-"
+etag: W/"nNvQL3Oua8AglnPU"
 ```
 
 ```json
@@ -340,6 +341,19 @@ etag: W/"H_fzFMiwA-n9CJb-"
       "window_seconds": 60
     },
     "…and 3 more"
+  ],
+  "plan_multipliers": [
+    {
+      "plan": "free",
+      "name": "Free",
+      "multiplier": 1
+    },
+    {
+      "plan": "solo",
+      "name": "Pro",
+      "multiplier": 2
+    },
+    "…and 2 more"
   ],
   "page": {
     "default": 50,
@@ -383,7 +397,7 @@ curl "https://api.cobaltforge.dev/v1/openapi.json"
 
 ```http
 HTTP/1.1 200
-etag: W/"z7B7lcmKPjNwej0N"
+etag: W/"gIAI-0Z_qf9c4cZO"
 ```
 
 ```json

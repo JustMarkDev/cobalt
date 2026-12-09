@@ -40536,6 +40536,12 @@
             "type": "string",
             "description": "RFC 3339 time, UTC"
           },
+          "rate_multiplier": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The multiple of the base rate limits this login gets from its plans"
+          },
           "pools": {
             "type": "array",
             "items": {
@@ -40560,7 +40566,8 @@
                 "limit",
                 "window_seconds"
               ]
-            }
+            },
+            "description": "The pools as this login gets them, multiplier applied"
           }
         },
         "required": [
@@ -40572,6 +40579,7 @@
           "scopes",
           "repos",
           "expires_at",
+          "rate_multiplier",
           "pools"
         ]
       },
@@ -42282,7 +42290,39 @@
                 "limit",
                 "window_seconds"
               ]
-            }
+            },
+            "description": "The base pools, per login on the Free plan"
+          },
+          "plan_multipliers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "plan": {
+                  "type": "string",
+                  "enum": [
+                    "free",
+                    "solo",
+                    "team",
+                    "business"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "multiplier": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "plan",
+                "name",
+                "multiplier"
+              ]
+            },
+            "description": "How many times the base pools a login gets on each plan. `team` is Team 5×, `business` is Team 10×. A login gets the best of its own plan and its organizations’"
           },
           "page": {
             "type": "object",
@@ -42340,6 +42380,7 @@
         "required": [
           "object",
           "pools",
+          "plan_multipliers",
           "page",
           "concurrency",
           "body_bytes",

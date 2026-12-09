@@ -1,5 +1,6 @@
 import { RESERVED_HANDLES, isValidHandle } from '../handles'
 import { hashToken } from '../auth'
+import { apiRateOf } from '../plans'
 import { newId, randomSource, seededId } from '../ids'
 import { apiError } from '../problem'
 import { withNameAndBio } from '../profile-md'
@@ -184,6 +185,17 @@ export abstract class DomainAccounts extends DomainEvents {
     return [...a.members]
       .sort(([x], [y]) => (x < y ? -1 : 1))
       .map(([login, role]) => this.presentMember(a, login, role))
+  }
+
+  // The base limits times the best plan this login has, its own or an
+  // organization's it belongs to. A sample account with no plan is on Free.
+  async apiRate(p: Viewer) {
+    if (!p) return 1
+    let best = apiRateOf(this.accounts.get(p.handle)?.plan ?? 'free')
+    for (const a of this.accounts.values())
+      if (a.kind === 'organization' && a.members.has(p.handle))
+        best = Math.max(best, apiRateOf(a.plan ?? 'free'))
+    return best
   }
 
   async membersVersion(handle: string, _p: Viewer) {

@@ -67,6 +67,7 @@ describe('rate limits across many nodes', () => {
 
   test('on the wire: headers say what is left, 429 says when to come back', async () => {
     const h = harness({
+      planRates: false,
       pools: {
         read: { limit: 5, windowMs: 60_000 },
         write: { limit: 5, windowMs: 60_000 },
@@ -106,6 +107,7 @@ describe('rate limits across many nodes', () => {
   test('one login has one budget, however many tokens it holds', async () => {
     const pool = { limit: 3, windowMs: 60_000 }
     const h = harness({
+      planRates: false,
       pools: {
         read: pool,
         write: pool,
@@ -240,8 +242,8 @@ describe('rate limits across many nodes', () => {
       read: { limit: 4, windowMs: 60_000 },
       write: { limit: 100, windowMs: 60_000 },
     }
-    const a = harness({ now, limitStore, idempotency, pools })
-    const b = harness({ now, limitStore, idempotency, pools })
+    const a = harness({ now, limitStore, idempotency, pools, planRates: false })
+    const b = harness({ now, limitStore, idempotency, pools, planRates: false })
     const headers = { 'idempotency-key': 'across-nodes' }
     const first = await a.call('POST', `${REPO}/issues`, {
       body: { title: 'Once' },
