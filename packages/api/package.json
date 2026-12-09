@@ -18,8 +18,8 @@
     "@noble/hashes": "^2.4.0",
     "convex": "^1.51.0",
     "diff": "9.0.0",
-    "effect": "^4.1.5",
-    "jose": "^6.2.18",
+    "effect": "^4.2.0",
+    "jose": "^6.2.19",
     "libsodium-wrappers": "0.8.4",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
@@ -27,7 +27,7 @@
   "devDependencies": {
     "@cobaltforge/sdk": "workspace:*",
     "@types/libsodium-wrappers": "0.8.2",
-    "convex-test": "^0.0.73",
-    "oxfmt": "0.80.0"
+    "convex-test": "^0.0.75",
+    "oxfmt": "0.81.0"
   }
 }
