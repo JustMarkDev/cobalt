@@ -12,7 +12,7 @@ import { Chip, Modal, Panel, SectionLabel, Seg } from './bits'
 import { CopyField } from './repo-shell'
 import type { Repo } from '~/lib/model/data'
 import type { AuditEvent, EnvName, EnvVar } from '~/lib/model/platform'
-import { codeTheme, useCodeOverflow } from '~/lib/highlight'
+import { codeTheme, reachableCode, useCodeOverflow } from '~/lib/highlight'
 import { Button } from '~/components/ui/button'
 import { useIsDark } from '~/lib/theme'
 import { envNames } from '~/lib/model/platform'
@@ -432,7 +432,7 @@ export function SecretsPage({ repo }: { repo: Repo }) {
           <div className="surface lit-edge overflow-hidden rounded-2xl border bg-card">
             <File
               file={{ name: '.env.schema', contents: envSchema }}
-              options={{ theme, overflow }}
+              options={{ theme, overflow, onPostRender: reachableCode }}
             />
           </div>
           <p className="text-xs text-muted-foreground">

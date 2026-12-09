@@ -17,7 +17,7 @@ import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
 import { op, useOpMaybe, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
-import { codeTheme, useCodeOverflow } from '~/lib/highlight'
+import { codeTheme, reachableCode, useCodeOverflow } from '~/lib/highlight'
 import { useIsDark } from '~/lib/theme'
 import { blocks, problemsOf, resolveAll, resolveBlock } from '~/lib/conflicts'
 import type { Problem, Side } from '~/lib/conflicts'
@@ -508,7 +508,12 @@ function ConflictFile({
   const factory = useEditorFactory(editing)
   const left = typeof text === 'string' ? blocks(text).length : 0
   const errors = problems.filter((p) => p.level === 'error').length
-  const options = { theme: codeTheme(dark), overflow, disableFileHeader: true }
+  const options = {
+    theme: codeTheme(dark),
+    overflow,
+    disableFileHeader: true,
+    onPostRender: reachableCode,
+  }
 
   let body: React.ReactNode
   if (f.kind === 'binary')

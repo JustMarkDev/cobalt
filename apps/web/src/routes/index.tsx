@@ -85,7 +85,8 @@ function Lit({
     }
   }, [])
   return (
-    <Tag ref={ref as never} className={className} aria-label={children}>
+    <Tag ref={ref as never} className={className}>
+      <span className="sr-only">{children}</span>
       {words.map((w, i) => (
         <React.Fragment key={i}>
           {i > 0 && ' '}

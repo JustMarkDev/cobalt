@@ -26,7 +26,7 @@ import { BlameView, LineProvenance } from './line-provenance'
 import { DeleteFileButton, useCanWrite } from './file-editor'
 import type { RepoDoc } from './markdown'
 import type { Repo } from '~/lib/model/data'
-import { codeTheme, useCodeOverflow } from '~/lib/highlight'
+import { codeTheme, reachableCode, useCodeOverflow } from '~/lib/highlight'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
 import { Segmented } from '~/components/ui/tabs'
@@ -464,6 +464,7 @@ export function CodeBrowser({
                 key={path}
                 file={{ name: path, contents }}
                 options={{
+                  onPostRender: reachableCode,
                   theme: codeTheme(dark),
                   overflow,
                   disableFileHeader: true,

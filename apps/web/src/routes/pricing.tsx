@@ -192,7 +192,12 @@ function Pricing() {
 
       <section className="-mt-8 space-y-5">
         <h2 className="text-2xl font-semibold tracking-tight">Plan limits</h2>
-        <div className="surface overflow-x-auto rounded-2xl border bg-card">
+        <div
+          role="region"
+          aria-label="Plan limits"
+          tabIndex={0}
+          className="surface overflow-x-auto rounded-2xl border bg-card focus-ring"
+        >
           <table className="w-full min-w-[40rem] table-fixed border-collapse text-left text-sm">
             <caption className="sr-only">What each plan allows</caption>
             <thead>
