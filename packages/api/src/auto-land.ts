@@ -92,19 +92,29 @@ async function landOne(
       (await touchesProtected(d, ready.full, ready.base, ready.sha))
     )
       return false
-    const stop = await gitStops(d, ready)
-    if (stop) {
-      await handConflicts(d, ready, Number(ref), stop)
-      return false
+    for (let i = 0; i < 3; i++) {
+      const seq = d.landingOf
+        ? (await d.landingOf(ready.full, ready.base)).seq
+        : undefined
+      const stop = await gitStops(d, ready)
+      if (stop) {
+        await handConflicts(d, ready, Number(ref), stop)
+        return false
+      }
+      if (await d.autoLand(owner, name, ref, ready.sha, seq)) {
+        await noteSignedLanding(d, ready.full, {
+          number: Number(ref),
+          base: ready.base,
+          sha: ready.sha,
+        })
+        return true
+      }
+      const after = d.landingOf
+        ? (await d.landingOf(ready.full, ready.base)).seq
+        : undefined
+      if (after === seq) return false
     }
-    const landed = await d.autoLand(owner, name, ref, ready.sha)
-    if (landed)
-      await noteSignedLanding(d, ready.full, {
-        number: Number(ref),
-        base: ready.base,
-        sha: ready.sha,
-      })
-    return landed
+    return false
   } catch {
     return false
   }
@@ -131,6 +141,9 @@ export async function advanceQueue(
       }
       const ready = await d.autoLandCandidate(owner, name, String(head.number))
       if (!ready) return
+      const seq = d.landingOf
+        ? (await d.landingOf(ready.full, ready.base)).seq
+        : undefined
       const stop = await gitStops(d, ready)
       if (stop?.state === 'fail') {
         const handed = await handConflicts(d, ready, head.number, stop)
@@ -145,7 +158,7 @@ export async function advanceQueue(
         continue
       }
       if (stop) return
-      if (!(await d.autoLand(owner, name, String(head.number), ready.sha)))
+      if (!(await d.autoLand(owner, name, String(head.number), ready.sha, seq)))
         return
       await noteSignedLanding(d, ready.full, {
         number: head.number,
@@ -187,4 +200,22 @@ function sameBytes(a: Uint8Array, b: Uint8Array) {
   if (a.length !== b.length) return false
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
   return true
+}
+
+export async function retryWaiting(
+  d: DomainPort & {
+    waitingToLand?: (full: string, base: string) => Promise<Array<number>>
+  },
+  full: string,
+  number: number,
+) {
+  const [owner, name] = full.split('/')
+  const c = await d
+    .getChange(owner, name, String(number), 'system' as never)
+    .catch(() => null)
+  if (!c) return
+  const { base } = JSON.parse(JSON.stringify(c)) as { base: string }
+  await advanceQueue(d, owner, name, String(number))
+  for (const n of (await d.waitingToLand?.(full, base).catch(() => [])) ?? [])
+    await landOne(d, owner, name, String(n))
 }

@@ -51,6 +51,7 @@ export type ChangeRec = {
   autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
   /** Why it was last taken out of the queue. */
   queueLeft?: { reason: string; at: number } | null
+  landFailed?: { reason: string; at: number } | null
   title: string
   description: string
   state: ChangeState

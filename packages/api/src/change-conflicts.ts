@@ -151,9 +151,23 @@ type Requirement = {
 export async function mergeableRequirement(
   d: DomainPort,
   full: string,
-  c: { base: string; branch: string; sha: string },
+  c: { base: string; branch: string; sha: string; number?: number },
 ): Promise<Requirement> {
   const rule = `Merges into ${c.base} without conflicts`
+  const flying = d.landingOf
+    ? (await d.landingOf(full, c.base).catch(() => null))?.inFlight.filter(
+        (n) => n !== c.number,
+      )
+    : undefined
+  if (flying?.length)
+    return {
+      id: 'mergeable',
+      rule,
+      state: 'pending',
+      detail: `#${flying[0]} has landed on ${c.base} and is being merged; this is checked against it once it is in.`,
+      needs: null,
+      blocking: [],
+    }
   try {
     const r = await changeConflicts(d, full, c)
     if (!r.conflicts.length)

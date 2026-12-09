@@ -253,6 +253,7 @@ ratelimit: "write";r=113;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -418,6 +419,7 @@ ratelimit: "read";r=1192;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-06T09:00:00.000Z",
@@ -577,6 +579,7 @@ ratelimit: "write";r=114;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-02T09:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.002Z",
@@ -718,6 +721,7 @@ ratelimit: "write";r=111;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.001Z",
@@ -879,6 +883,7 @@ ratelimit: "write";r=80;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -1029,6 +1034,7 @@ ratelimit: "write";r=81;t=60
     "since": "2026-11-07T10:00:00.000Z"
   },
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-02T09:00:00.000Z",
   "updated_at": "2026-11-03T09:00:00.000Z",
@@ -2561,7 +2567,7 @@ Lands exactly the tree you name. If the change moved, it is stale_head. If polic
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`parent_not_landed`](/docs/api/errors#parent_not_landed), [`payload_too_large`](/docs/api/errors#payload_too_large), [`policy_blocked`](/docs/api/errors#policy_blocked), [`request_in_progress`](/docs/api/errors#request_in_progress), [`stale_head`](/docs/api/errors#stale_head), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`parent_not_landed`](/docs/api/errors#parent_not_landed), [`payload_too_large`](/docs/api/errors#payload_too_large), [`policy_blocked`](/docs/api/errors#policy_blocked), [`request_in_progress`](/docs/api/errors#request_in_progress), [`stale_base`](/docs/api/errors#stale_base), [`stale_head`](/docs/api/errors#stale_head), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -2668,6 +2674,7 @@ ratelimit: "write";r=119;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": "2026-11-07T10:00:00.000Z",
   "created_at": "2026-11-05T10:00:00.000Z",
   "updated_at": "2026-11-06T04:00:00.000Z",
@@ -2923,6 +2930,7 @@ ratelimit: "write";r=109;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-06T09:00:00.000Z",
@@ -3096,6 +3104,7 @@ ratelimit: "write";r=110;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-06T09:00:00.000Z",
@@ -3679,6 +3688,7 @@ ratelimit: "write";r=78;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-04T09:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.001Z",
@@ -3829,6 +3839,7 @@ ratelimit: "write";r=79;t=60
     "since": "2026-11-07T10:00:00.000Z"
   },
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-02T09:00:00.000Z",
   "updated_at": "2026-11-03T09:00:00.000Z",
@@ -3966,6 +3977,7 @@ ratelimit: "write";r=112;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -4103,6 +4115,7 @@ ratelimit: "write";r=110;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-07T08:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.002Z",
@@ -4237,6 +4250,7 @@ ratelimit: "write";r=82;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.000Z",
@@ -4448,6 +4462,7 @@ ratelimit: "write";r=98;t=60
   },
   "auto_merge": null,
   "left_queue": null,
+  "land_failed": null,
   "landed_at": null,
   "created_at": "2026-11-07T10:00:00.000Z",
   "updated_at": "2026-11-07T10:00:00.001Z",

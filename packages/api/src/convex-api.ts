@@ -7,6 +7,7 @@ import { EventLog } from './events'
 import { ConvexDomain, run } from './domain/convex'
 import { OAuthServer } from './oauth'
 import { appClients } from './oauth-apps'
+import { retryWaiting } from './auto-land'
 import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
 import { indexPending, indexRepo } from './code-index'
@@ -161,12 +162,13 @@ export function createConvexApi(o: ConvexApiOptions) {
           number: e.subject.number,
           by: e.actor.handle,
         })
-        .then((r) => {
+        .then(async (r) => {
           if (r)
             console.log(
               '[land]',
               JSON.stringify({ repo: e.repo, change: e.subject.number, ...r }),
             )
+          await retryWaiting(d, e.repo!, e.subject.number!)
         })
         .catch((err: unknown) =>
           console.error(

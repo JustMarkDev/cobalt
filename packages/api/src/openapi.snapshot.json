@@ -11518,6 +11518,7 @@
           "policy_blocked",
           "rate_limited",
           "request_in_progress",
+          "stale_base",
           "stale_head",
           "token_expired",
           "token_invalid",
@@ -43600,6 +43601,30 @@
             ],
             "description": "Why it was last taken out of the queue: a rule failed, or it went back to draft. Null once queued again"
           },
+          "land_failed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "at": {
+                    "type": "string",
+                    "description": "RFC 3339 time, UTC"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "at"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "It was marked landed but could not be merged into its base, and is open again: why"
+          },
           "landed_at": {
             "anyOf": [
               {
@@ -43655,6 +43680,7 @@
           "actions",
           "auto_merge",
           "left_queue",
+          "land_failed",
           "landed_at",
           "created_at",
           "updated_at",

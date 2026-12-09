@@ -110,6 +110,19 @@ export function MergeActions({
 
   return (
     <div className="space-y-3">
+      {api.land_failed && (
+        <p
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2 text-sm"
+        >
+          <WarningIcon className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>
+            Marked landed {timeAgo(api.land_failed.at)}, but it could not be
+            merged: {api.land_failed.reason}
+          </span>
+        </p>
+      )}
+
       {api.left_queue && !am && (
         <p
           role="status"

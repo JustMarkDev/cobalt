@@ -273,6 +273,12 @@ export type Change = {
     /** RFC 3339 time, UTC */
     at: string
   } | null
+  /** It was marked landed but could not be merged into its base, and is open again: why */
+  land_failed: {
+    reason: string
+    /** RFC 3339 time, UTC */
+    at: string
+  } | null
   landed_at: string | null
   /** RFC 3339 time, UTC */
   created_at: string

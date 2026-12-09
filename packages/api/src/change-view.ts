@@ -39,6 +39,7 @@ type Change = {
   number: number
   autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
   queueLeft?: { reason: string; at: number } | null
+  landFailed?: { reason: string; at: number } | null
   title: string
   description: string
   state: 'draft' | 'open' | 'landed' | 'abandoned'
@@ -502,6 +503,9 @@ export function presentChange(a: {
       : null,
     left_queue: c.queueLeft
       ? { reason: c.queueLeft.reason, at: iso(c.queueLeft.at) }
+      : null,
+    land_failed: c.landFailed
+      ? { reason: c.landFailed.reason, at: iso(c.landFailed.at) }
       : null,
     landed_at: c.landed ? iso(c.landed) : null,
     created_at: iso(c.created),

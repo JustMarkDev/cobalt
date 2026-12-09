@@ -168,6 +168,7 @@ export type ChangeRec = {
   autoMerge?: AutoMergeRec | null
   /** Why it was taken out of the queue, last time. */
   queueLeft?: { reason: string; at: number } | null
+  landFailed?: { reason: string; at: number } | null
   /** Landed with every commit signed by a key an account here added. */
   signed?: boolean
   title: string

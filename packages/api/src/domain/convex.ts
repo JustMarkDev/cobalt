@@ -1,3 +1,4 @@
+import { changeConflicts } from '../change-conflicts'
 import { MAX_APPS, newClientId } from '../oauth-apps'
 import { depSubject } from '../dependency-scan'
 import { patchSetFilesFromGit } from '../patch-set-files'
@@ -1154,12 +1155,40 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
   }
-  autoLand: Port['autoLand'] = (owner, name, ref, sha) =>
-    this.m('changes:autoLand', { owner, name, ref, sha }, 'system')
-  land: Port['land'] = (owner, name, ref, p, body, dry) =>
+  autoLand: Port['autoLand'] = (owner, name, ref, sha, baseSeq) =>
+    this.m(
+      'changes:autoLand',
+      { owner, name, ref, sha, ...(baseSeq !== undefined ? { baseSeq } : {}) },
+      'system',
+    )
+  waitingToLand(full: string, base: string) {
+    const [owner, name] = full.split('/')
+    return this.q<Array<number>>(
+      'changes:waitingToLand',
+      { owner, name, base },
+      'system',
+    )
+  }
+  landingOf: NonNullable<Port['landingOf']> = async (full, base) => {
+    const [owner, name] = full.split('/')
+    const r = await this.q<{ seq: number; inFlight: Array<number> }>(
+      'changes:landingOf',
+      { owner, name, base },
+      'system',
+    )
+    return this.svc.git.authoritative ? r : { ...r, inFlight: [] }
+  }
+  land: Port['land'] = (owner, name, ref, p, body, dry, baseSeq) =>
     this.m(
       'changes:land',
-      { owner, name, ref, expectedTree: body.expected_tree, dry },
+      {
+        owner,
+        name,
+        ref,
+        expectedTree: body.expected_tree,
+        ...(baseSeq !== undefined ? { baseSeq } : {}),
+        dry,
+      },
       p,
     )
   landStack: Port['landStack'] = (owner, name, stackId, p, body, dry) =>
@@ -2340,11 +2369,19 @@ export class ConvexDomain implements DomainPort {
   async landInGit(e: { repo: string; number: number; by: string }) {
     const [owner, name] = e.repo.split('/')
     const gitMerge = this.svc.git.merge?.bind(this.svc.git)
-    if (!gitMerge) return null
     const link = await this.svc.providers?.store
       .remoteOfRepo(e.repo)
       .catch(() => null)
-    if (link) return null
+    if (!gitMerge || link) {
+      await run(
+        this.call,
+        'mutation',
+        'forge/changes:gitMerge',
+        { owner, name, number: e.number, action: 'done' },
+        'system',
+      ).catch(() => null)
+      return null
+    }
     const c = await this.q<{
       number: number
       title: string
@@ -2369,12 +2406,23 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
     if (!mine) return null
-    const settle = (action: 'done' | 'release', sha?: string) =>
+    const settle = (
+      action: 'done' | 'release' | 'reopen',
+      sha?: string,
+      reason?: string,
+    ) =>
       run(
         this.call,
         'mutation',
         'forge/changes:gitMerge',
-        { owner, name, number: c.number, action, ...(sha ? { sha } : {}) },
+        {
+          owner,
+          name,
+          number: c.number,
+          action,
+          ...(sha ? { sha } : {}),
+          ...(reason ? { reason } : {}),
+        },
         'system',
       )
     const merge = async () => {
@@ -2400,10 +2448,26 @@ export class ConvexDomain implements DomainPort {
       })
       return { ...merged, source }
     }
+    let conflicted: Array<string> = []
     const r = await merge().catch(async (err: unknown) => {
+      const found = await changeConflicts(this, e.repo, {
+        base: c.base,
+        branch: c.branch,
+        sha: c.head.sha,
+      }).catch(() => null)
+      conflicted = found?.conflicts.map((f) => f.path) ?? []
+      if (conflicted.length) return null
       await settle('release')
       throw err
     })
+    if (!r) {
+      await settle(
+        'reopen',
+        undefined,
+        `${c.base} changed after it was checked: ${conflicted.slice(0, 5).join(', ')}${conflicted.length > 5 ? ', …' : ''} conflict${conflicted.length === 1 ? 's' : ''} now. It is open again; resolve the conflicts, then land it.`,
+      )
+      return null
+    }
     const drop = await settle('done', r.sha)
     // The repository deletes branches once they land, and nothing needs this one.
     if (typeof drop === 'string')

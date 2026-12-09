@@ -304,6 +304,7 @@ export async function gitRequirements(
       base: c.base,
       branch: c.branch,
       sha: c.head.sha,
+      number: c.number,
     }),
   ]
   if (trust?.vulnerabilities)
@@ -331,6 +332,10 @@ export async function assertGitRequirements(
   p: Parameters<DomainPort['getChange']>[3],
 ) {
   const l = await d.landability(owner, name, ref, p)
+  const base = (await changeHead(d, owner, name, ref, p)).base
+  const seq = d.landingOf
+    ? (await d.landingOf(`${owner}/${name}`, base)).seq
+    : undefined
   const reqs = await gitRequirements(d, owner, name, ref, p, l.landing.trust)
   const failed = reqs.filter((r) => r.state === 'fail' || r.state === 'pending')
   if (failed.length)
@@ -347,4 +352,5 @@ export async function assertGitRequirements(
         },
       },
     )
+  return seq
 }

@@ -1,3 +1,4 @@
+import { landingState, recordLanding, settleLanding } from '../lib/baseLandings'
 import { askOwners } from '../lib/codeowners'
 import { assertUnlocked } from '@cobaltforge/api/reactions'
 import { startsRuns } from '@cobaltforge/api/triggers'
@@ -432,12 +433,19 @@ export const autoLand = mutation({
     name: v.string(),
     ref: v.string(),
     sha: v.string(),
+    baseSeq: v.optional(v.number()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     await system(ctx)
     const r = await autoLandReady(ctx, a.owner, a.name, a.ref)
     if (!r || r.sha !== a.sha) return out(false)
+    if (
+      a.baseSeq !== undefined &&
+      (await landingState(ctx, r.repo._id, r.base, Date.now())).seq !==
+        a.baseSeq
+    )
+      return out(false)
     await doLand(
       ctx,
       r.repo,
@@ -1777,7 +1785,9 @@ async function doLand(
   c.landed = Date.now()
   // Landed: nothing left to land by itself.
   c.autoMerge = null
+  c.landFailed = null
   touch(c)
+  await recordLanding(ctx, repo._id, c.base, c.number)
   if (!(await hasLanded(ctx, repo, c.author.handle)))
     await ctx.db.insert('landers', {
       repoId: repo._id,
@@ -1877,12 +1887,57 @@ export const landability = query({
   },
 })
 
+async function assertBaseUnmoved(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  c: ChangeRec,
+  seq: number | undefined,
+) {
+  if (seq === undefined) return
+  const now = await landingState(ctx, repo._id, c.base, Date.now())
+  if (now.seq !== seq)
+    fail(
+      'stale_base',
+      `Something landed on ${c.base} after #${c.number} was checked against it.`,
+      { hint: 'Land it again: it is checked against the new base first.' },
+    )
+}
+
+export const landingOf = query({
+  args: { owner: v.string(), name: v.string(), base: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out({ seq: 0, inFlight: [] })
+    return out(await landingState(ctx, repo._id, a.base, Date.now()))
+  },
+})
+
+export const waitingToLand = query({
+  args: { owner: v.string(), name: v.string(), base: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const repo = await repoByKey(ctx, `${a.owner}/${a.name}`)
+    if (!repo) return out([])
+    const rows = await ctx.db
+      .query('changes')
+      .withIndex('by_repoId_and_autoBase', (q) =>
+        q.eq('repoId', repo._id).eq('autoBase', a.base),
+      )
+      .take(50)
+    return out(rows.filter((r) => r.state === 'open').map((r) => r.number))
+  },
+})
+
 export const land = mutation({
   args: {
     owner: v.string(),
     name: v.string(),
     ref: v.string(),
     expectedTree: v.string(),
+    baseSeq: v.optional(v.number()),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -1893,6 +1948,7 @@ export const land = mutation({
     const l = await loadChange(ctx, repo, a.ref, p)
     const view = await viewFor(ctx, repo, p, Date.now(), [l.rec])
     checkLandable(view, l.rec, p, a.expectedTree)
+    await assertBaseUnmoved(ctx, repo, l.rec, a.baseSeq)
     if (hasAfterSteps(view.policy.landing))
       return finish(a.dry, {
         operation: await startLanding(
@@ -3290,8 +3346,10 @@ export const gitMerge = mutation({
       v.literal('claim'),
       v.literal('done'),
       v.literal('release'),
+      v.literal('reopen'),
     ),
     sha: v.optional(v.string()),
+    reason: v.optional(v.string()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
@@ -3316,13 +3374,37 @@ export const gitMerge = mutation({
       })
       return out(true)
     }
+    if (a.action === 'reopen') {
+      const l = await hydrate(ctx, c)
+      l.rec.state = 'open'
+      l.rec.landed = null
+      l.rec.landFailed = {
+        reason: (a.reason ?? 'It could not be merged into its base.').slice(
+          0,
+          1000,
+        ),
+        at: now,
+      }
+      touch(l.rec)
+      await commit(ctx, repo, l, 'landed', {
+        type: 'change.updated',
+        by: await actorFor(ctx, 'cobalt'),
+        changes: ['state', 'landed_at', 'land_failed'],
+      })
+      await ctx.db.patch('changes', c._id, { gitMerge: undefined })
+      await settleLanding(ctx, repo._id, c.base, c.number)
+      return out(true)
+    }
     await ctx.db.patch('changes', c._id, {
       gitMerge:
         a.action === 'done'
           ? { state: 'done', at: now, ...(a.sha ? { sha: a.sha } : {}) }
           : undefined,
     })
-    if (a.action === 'done') return out(await branchToDelete(ctx, repo, c))
+    if (a.action === 'done') {
+      await settleLanding(ctx, repo._id, c.base, c.number)
+      return out(await branchToDelete(ctx, repo, c))
+    }
     return out(true)
   },
 })

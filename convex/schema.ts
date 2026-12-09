@@ -307,6 +307,13 @@ export default defineSchema({
     .index('by_login', ['login'])
     .index('by_publicId', ['publicId']),
 
+  baseLandings: defineTable({
+    repoId: v.id('repos'),
+    base: v.string(),
+    seq: v.number(),
+    pending: v.array(v.object({ number: v.number(), at: v.number() })),
+  }).index('by_repoId_and_base', ['repoId', 'base']),
+
   /** OAuth applications an account registered. */
   oauthApps: defineTable({
     accountId: v.id('accounts'),
@@ -771,8 +778,12 @@ export default defineSchema({
     /** Set while it waits in a queue: its base, and since when. */
     queueBase: v.optional(v.string()),
     queueAt: v.optional(v.number()),
+    autoBase: v.optional(v.string()),
     /** Why it was last taken out of the queue. */
     queueLeft: v.optional(
+      v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
+    ),
+    landFailed: v.optional(
       v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
     ),
     /** Merging a landed change in git: claimed by one API server, then done. */
@@ -799,6 +810,7 @@ export default defineSchema({
       'queueBase',
       'queueAt',
     ])
+    .index('by_repoId_and_autoBase', ['repoId', 'autoBase'])
     .index('by_headRepoId_and_headBranch', ['headRepoId', 'headBranch'])
     .index('by_publicId', ['publicId'])
     .searchIndex('search_text', {

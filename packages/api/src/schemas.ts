@@ -528,6 +528,11 @@ export const Change = named(
       .describe(
         'Why it was last taken out of the queue: a rule failed, or it went back to draft. Null once queued again',
       ),
+    land_failed: obj({ reason: z.string(), at: ts })
+      .nullable()
+      .describe(
+        'It was marked landed but could not be merged into its base, and is open again: why',
+      ),
     landed_at: ts.nullable(),
     created_at: ts,
     updated_at: ts,

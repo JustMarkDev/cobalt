@@ -186,6 +186,7 @@ export async function hydrate(
     ...(doc.signed ? { signed: true } : {}),
     ...(doc.autoMerge ? { autoMerge: doc.autoMerge } : {}),
     ...(doc.queueLeft ? { queueLeft: doc.queueLeft } : {}),
+    ...(doc.landFailed ? { landFailed: doc.landFailed } : {}),
     ...(doc.locked ? { locked: doc.locked as LockRec } : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
     reviews: lists.review as Array<ReviewRec>,
@@ -304,11 +305,16 @@ function changeFields(rec: ChangeRec) {
     locked: rec.locked,
     autoMerge: rec.autoMerge ?? undefined,
     queueLeft: rec.queueLeft ?? undefined,
+    landFailed: rec.landFailed ?? undefined,
     // Indexed while it waits its turn.
     ...(rec.autoMerge?.mode === 'queue' &&
     (rec.state === 'open' || rec.state === 'draft')
       ? { queueBase: rec.base, queueAt: rec.autoMerge.at }
       : { queueBase: undefined, queueAt: undefined }),
+    autoBase:
+      rec.autoMerge?.mode === 'auto' && rec.state === 'open'
+        ? rec.base
+        : undefined,
     stackId: rec.stackId,
     labels: rec.labels,
     mirrors: rec.mirrors,

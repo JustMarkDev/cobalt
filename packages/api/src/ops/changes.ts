@@ -22,7 +22,7 @@ import {
   repoParams,
   repoTopic,
 } from './common'
-import { apiError } from '../problem'
+import { ApiError, apiError } from '../problem'
 import { refreshCodeowners } from '../codeowners-read'
 import type { DomainPort } from '../domain/port'
 import type { Principal } from '../auth'
@@ -1142,6 +1142,7 @@ export const landChange = defineOp({
     'not_found',
     'forbidden',
     'stale_head',
+    'stale_base',
     'policy_blocked',
     'parent_not_landed',
     'invalid_state',
@@ -1150,25 +1151,30 @@ export const landChange = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      yield* run((d) =>
-        assertGitRequirements(
-          d,
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.params.number,
-          ctx.principal,
-        ),
-      )
-      const out = yield* run((d) =>
-        d.land(
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.params.number,
-          ctx.principal,
-          ctx.body,
-          ctx.dryRun,
-        ),
-      )
+      const out = yield* run(async (d) => {
+        const attempt = async () => {
+          const seq = await assertGitRequirements(
+            d,
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.params.number,
+            ctx.principal,
+          )
+          return d.land(
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.params.number,
+            ctx.principal,
+            ctx.body,
+            ctx.dryRun,
+            seq,
+          )
+        }
+        return attempt().catch((e: unknown) => {
+          if (e instanceof ApiError && e.code === 'stale_base') return attempt()
+          throw e
+        })
+      })
       if (!ctx.dryRun && !('operation' in out))
         yield* run((d) =>
           noteSignedLanding(d, `${ctx.params.owner}/${ctx.params.repo}`, {
