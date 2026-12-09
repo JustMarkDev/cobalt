@@ -74,6 +74,7 @@ import type * as lib_achievements from "../lib/achievements.js";
 import type * as lib_acl from "../lib/acl.js";
 import type * as lib_actor from "../lib/actor.js";
 import type * as lib_audit from "../lib/audit.js";
+import type * as lib_baseLandings from "../lib/baseLandings.js";
 import type * as lib_changeTypes from "../lib/changeTypes.js";
 import type * as lib_changes from "../lib/changes.js";
 import type * as lib_codeowners from "../lib/codeowners.js";
@@ -182,6 +183,7 @@ declare const fullApi: ApiFromModules<{
   "lib/acl": typeof lib_acl;
   "lib/actor": typeof lib_actor;
   "lib/audit": typeof lib_audit;
+  "lib/baseLandings": typeof lib_baseLandings;
   "lib/changeTypes": typeof lib_changeTypes;
   "lib/changes": typeof lib_changes;
   "lib/codeowners": typeof lib_codeowners;
