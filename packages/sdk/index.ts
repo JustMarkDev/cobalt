@@ -1008,11 +1008,12 @@ export type GitCommit = {
   verification?: {
     state: 'verified' | 'unverified' | 'unsigned'
     reason:
-      | 'gpg_not_checked'
       | 'malformed'
       | 'bad_signature'
       | 'unknown_key'
       | 'unsupported_key'
+      | 'key_expired'
+      | 'key_revoked'
       | null
     /** The account whose SSH key signed it */
     signer: string | null
@@ -2260,6 +2261,7 @@ export type PublicSshKey = {
     | 'ecdsa-sha2-nistp521'
     | 'sk-ecdsa-sha2-nistp256@openssh.com'
     | 'ssh-rsa'
+    | 'pgp'
   fingerprint: string
 }
 
@@ -2852,7 +2854,7 @@ export type SshKey = {
   id: string
   /** What you called it, such as the machine */
   title: string
-  /** The public key: type and base64, no comment */
+  /** The public key: type and base64 without the comment, or the armored OpenPGP block */
   key: string
   type:
     | 'ssh-ed25519'
@@ -2862,7 +2864,8 @@ export type SshKey = {
     | 'ecdsa-sha2-nistp521'
     | 'sk-ecdsa-sha2-nistp256@openssh.com'
     | 'ssh-rsa'
-  /** `SHA256:…`, as `ssh-keygen -lf` prints it */
+    | 'pgp'
+  /** `SHA256:…` as `ssh-keygen -lf` prints it, or the 40 hex digits of an OpenPGP key */
   fingerprint: string
   /** RFC 3339 time, UTC */
   created_at: string
@@ -6761,26 +6764,26 @@ export interface Operations {
       next_cursor: string | null
     }
   }
-  /** Add an SSH public key (`POST /user/keys`) */
+  /** Add an SSH or OpenPGP public key (`POST /user/keys`) */
   'ssh_keys.create': {
     input: {
       body: {
         /** A name for it, such as the machine */
         title: string
-        /** The public key line */
+        /** The public key line, or the armored OpenPGP block */
         key: string
       }
     }
     output: SshKey
   }
-  /** Remove an SSH public key (`DELETE /user/keys/{id}`) */
+  /** Remove a public key (`DELETE /user/keys/{id}`) */
   'ssh_keys.delete': {
     input: {
       id: string
     }
     output: void
   }
-  /** Your SSH public keys (`GET /user/keys`) */
+  /** Your SSH and OpenPGP public keys (`GET /user/keys`) */
   'ssh_keys.list': {
     input: Record<string, never>
     output: {

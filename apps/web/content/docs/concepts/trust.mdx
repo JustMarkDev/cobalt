@@ -16,7 +16,7 @@ A finding is a problem on a line of a change: severity, file, line, and what to 
 
 ## Signed commits
 
-Sign commits with the SSH key you push with: `git config gpg.format ssh`, `git config user.signingkey ~/.ssh/id_ed25519.pub`, `git config commit.gpgsign true`, and add the key in **Settings, Security**. A commit read by itself (`GET /v1/repos/{owner}/{repo}/git/commits/{sha}`) carries a `verification`: `verified` when its signature matches and the key belongs to an account here (which it names), `unverified` with the reason otherwise, or `unsigned`. OpenPGP signatures are recognised but not checked yet. With `signed: true` under `trust.require`, a change lands only when every commit it adds is verified, and landing one earns its author the **Verified** badge.
+Sign commits with an SSH key (`git config gpg.format ssh`, `git config user.signingkey ~/.ssh/id_ed25519.pub`, `git config commit.gpgsign true`) or a GPG key (`git config user.signingkey <id>`, `git config commit.gpgsign true`), and add the public key in **Settings, Security**: the contents of the `.pub` file, or `gpg --armor --export <id>`. A GPG signature made by a subkey is found by that subkey; one made after the key expired, or by a revoked key, is not verified. A commit read by itself (`GET /v1/repos/{owner}/{repo}/git/commits/{sha}`) carries a `verification`: `verified` when its signature matches and the key belongs to an account here (which it names), `unverified` with the reason otherwise, or `unsigned`. With `signed: true` under `trust.require`, a change lands only when every commit it adds is verified, and landing one earns its author the **Verified** badge.
 
 ## Dependencies
 

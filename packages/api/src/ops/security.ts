@@ -15,7 +15,7 @@ const own = {
 export const listSshKeys = defineOp({
   ...own,
   id: 'ssh_keys.list',
-  summary: 'Your SSH public keys',
+  summary: 'Your SSH and OpenPGP public keys',
   description: `The public keys on your account, oldest first, at most ${MAX_SSH_KEYS}. Anyone can read them at \`GET /accounts/{handle}/keys\`, to check that a commit signed with one of them is yours.`,
   method: 'GET',
   path: '/user/keys',
@@ -40,9 +40,9 @@ export const listSshKeys = defineOp({
 export const addSshKey = defineOp({
   ...own,
   id: 'ssh_keys.create',
-  summary: 'Add an SSH public key',
+  summary: 'Add an SSH or OpenPGP public key',
   description:
-    'Paste the one line of a `.pub` file. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after the key is dropped. A key can be on one account only. Shows up in your security log.',
+    'Paste the one line of a `.pub` file, or an armored OpenPGP public key (`gpg --armor --export <id>`). SSH keys sign commits (`gpg.format ssh`) and let `git` sign in over SSH; OpenPGP keys sign commits. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after an SSH key is dropped. A key can be on one account only. Shows up in your security log.',
   method: 'POST',
   path: '/user/keys',
   pool: 'write',
@@ -56,7 +56,11 @@ export const addSshKey = defineOp({
       .min(1)
       .max(100)
       .describe('A name for it, such as the machine'),
-    key: z.string().min(1).max(16_000).describe('The public key line'),
+    key: z
+      .string()
+      .min(1)
+      .max(16_000)
+      .describe('The public key line, or the armored OpenPGP block'),
   }),
   response: S.SshKey,
   status: 201,
@@ -71,7 +75,7 @@ export const addSshKey = defineOp({
 export const removeSshKey = defineOp({
   ...own,
   id: 'ssh_keys.delete',
-  summary: 'Remove an SSH public key',
+  summary: 'Remove a public key',
   method: 'DELETE',
   path: '/user/keys/{id}',
   params: z.strictObject({ id: z.string().describe('Starts with ssh_') }),
@@ -96,7 +100,7 @@ export const publicSshKeys = defineOp({
   id: 'ssh_keys.public',
   summary: 'A person’s SSH public keys',
   description:
-    'Public, as on other forges: the keys a person added, for checking their signatures.',
+    'Public, as on other forges: the SSH and OpenPGP keys a person added, for checking their signatures.',
   tags: ['accounts'],
   method: 'GET',
   path: '/accounts/{handle}/keys',

@@ -474,6 +474,17 @@ export abstract class DomainTrust extends DomainCode {
     return null
   }
 
+  async pgpKey(fingerprint: string) {
+    for (const [handle, keys] of this.sshKeys)
+      for (const k of keys)
+        if (
+          k.type === 'pgp' &&
+          (k.fingerprint === fingerprint || k.subkeys?.includes(fingerprint))
+        )
+          return { handle, key: k.key }
+    return null
+  }
+
   async markSignedLanding(full: string, number: number) {
     const c = this.repoByFull(full).changes.get(number)
     if (c) c.signed = true

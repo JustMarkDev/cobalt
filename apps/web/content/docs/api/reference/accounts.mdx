@@ -969,7 +969,7 @@ ratelimit: "write";r=22;t=60
 
 **A person’s SSH public keys**
 
-Public, as on other forges: the keys a person added, for checking their signatures.
+Public, as on other forges: the SSH and OpenPGP keys a person added, for checking their signatures.
 
 | About      |                                            |
 | ---------- | ------------------------------------------ |
@@ -3577,7 +3577,7 @@ ratelimit: "write";r=71;t=60
 
 `GET /user/keys`
 
-**Your SSH public keys**
+**Your SSH and OpenPGP public keys**
 
 The public keys on your account, oldest first, at most 50. Anyone can read them at `GET /accounts/{handle}/keys`, to check that a commit signed with one of them is yours.
 
@@ -3629,9 +3629,9 @@ ratelimit: "read";r=1199;t=60
 
 `POST /user/keys`
 
-**Add an SSH public key**
+**Add an SSH or OpenPGP public key**
 
-Paste the one line of a `.pub` file. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after the key is dropped. A key can be on one account only. Shows up in your security log.
+Paste the one line of a `.pub` file, or an armored OpenPGP public key (`gpg --armor --export <id>`). SSH keys sign commits (`gpg.format ssh`) and let `git` sign in over SSH; OpenPGP keys sign commits. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after an SSH key is dropped. A key can be on one account only. Shows up in your security log.
 
 | About      |                                     |
 | ---------- | ----------------------------------- |
@@ -3650,10 +3650,10 @@ Paste the one line of a `.pub` file. Ed25519, ECDSA, security keys (`sk-…`) an
 
 **Request body**
 
-| Member  | Type                                        | Notes                                        |
-| ------- | ------------------------------------------- | -------------------------------------------- |
-| `title` | string (up to 100 characters, at least 1)   | Required. A name for it, such as the machine |
-| `key`   | string (up to 16000 characters, at least 1) | Required. The public key line                |
+| Member  | Type                                        | Notes                                                       |
+| ------- | ------------------------------------------- | ----------------------------------------------------------- |
+| `title` | string (up to 100 characters, at least 1)   | Required. A name for it, such as the machine                |
+| `key`   | string (up to 16000 characters, at least 1) | Required. The public key line, or the armored OpenPGP block |
 
 **Errors**
 
@@ -3689,7 +3689,7 @@ ratelimit: "write";r=118;t=60
 
 `DELETE /user/keys/{id}`
 
-**Remove an SSH public key**
+**Remove a public key**
 
 | About      |                               |
 | ---------- | ----------------------------- |

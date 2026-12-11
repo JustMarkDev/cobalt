@@ -85,7 +85,7 @@ describe('SSH commit signatures', () => {
           owner,
         )
       ).reason,
-    ).toBe('gpg_not_checked')
+    ).toBe('malformed')
     expect(
       (
         await verifyCommit(
