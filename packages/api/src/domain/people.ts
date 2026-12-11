@@ -6,6 +6,7 @@ import type * as S from '../schemas'
 import type { z } from 'zod'
 import type { Principal } from '../auth'
 import { newId } from '../ids'
+import { isAuthoredBy } from '../contributors'
 import { MAX_SSH_KEYS, parseSshKey } from '../ssh-keys'
 import type { SecurityAction, SshKeyType } from '../ssh-keys'
 import type { CursorPosition } from '../cursor'
@@ -414,7 +415,7 @@ export abstract class DomainPeople extends DomainInsights {
     const own = p?.handle === handle
     const shown: Array<Contribution> = []
     let hidden = 0
-    const email = `${handle}@users.cobaltforge.dev`
+    const who = { handle, logins: [], ids: [] }
     for (const r of this.repos.values()) {
       const readable = this.canRead(r, p)
       if (!readable && !(own || prefs.private_totals)) continue
@@ -427,7 +428,7 @@ export abstract class DomainPeople extends DomainInsights {
       }
       for (const c of commits) {
         const at = Date.parse(c.date)
-        if (at >= since && c.author.email.toLowerCase() === email)
+        if (at >= since && isAuthoredBy(c.author.email, who))
           found.push({
             kind: 'push',
             at,

@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { DAY, presentProfile } from '@cobaltforge/api/profile'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
-import { actorOf, signedIn } from '../lib/actor'
+import { actorOf, signedIn, system } from '../lib/actor'
 import {
   accountByHandle,
   canRead,
@@ -313,6 +313,24 @@ export const profileRepos = query({
         names.push(`${r.owner}/${r.name}`)
     }
     return out(names)
+  },
+})
+
+export const authorIdentity = query({
+  args: { handle: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { handle }) => {
+    await system(ctx)
+    const rows = await ctx.db
+      .query('providerConnections')
+      .withIndex('by_handle_and_provider_and_instance', (q) =>
+        q.eq('handle', handle).eq('provider', 'github'),
+      )
+      .take(10)
+    return out({
+      logins: rows.map((r) => r.login),
+      ids: rows.map((r) => r.externalId),
+    })
   },
 })
 
