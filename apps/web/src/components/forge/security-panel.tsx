@@ -440,14 +440,14 @@ function SshKeysSection() {
   const handle = session?.user.handle
   return (
     <section className="space-y-3">
-      <SectionLabel>SSH keys</SectionLabel>
+      <SectionLabel>SSH and GPG keys</SectionLabel>
       <p className="max-w-prose text-sm text-muted-foreground">
         Your public keys, published at{' '}
         <code className="text-foreground">
           /v1/accounts/{handle ?? 'you'}/keys
         </code>{' '}
-        so others can check that what you sign with them is yours. Pushing over
-        SSH is not available; git uses HTTPS and your login.
+        so others can check that what you sign with them is yours. An SSH key
+        also lets git sign in over SSH.
       </p>
       {keys.length > 0 ? (
         <Panel as="div" className="divide-y">
@@ -460,7 +460,8 @@ function SshKeysSection() {
                   {k.fingerprint}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {k.type}, added {timeAgo(k.created_at)}
+                  {k.type === 'pgp' ? 'GPG' : k.type}, added{' '}
+                  {timeAgo(k.created_at)}
                 </p>
               </div>
               <Button size="sm" onClick={() => void remove(k.id, k.title)}>
@@ -471,8 +472,9 @@ function SshKeysSection() {
         </Panel>
       ) : (
         !adding && (
-          <EmptyState title="No SSH keys">
-            Add the public key of a machine you sign commits on.
+          <EmptyState title="No keys">
+            Add an SSH key to push over SSH and sign commits, or a GPG key to
+            sign them.
           </EmptyState>
         )
       )}
@@ -494,7 +496,7 @@ function SshKeysSection() {
               <textarea
                 id="ssh-key"
                 rows={4}
-                placeholder="ssh-ed25519 AAAA… you@machine"
+                placeholder="ssh-ed25519 AAAA… you@machine, or -----BEGIN PGP PUBLIC KEY BLOCK-----"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
                 disabled={busy}
@@ -502,8 +504,9 @@ function SshKeysSection() {
               />
             </Labelled>
             <p className="text-xs text-muted-foreground">
-              The contents of <code>~/.ssh/id_ed25519.pub</code>. Never the file
-              without <code>.pub</code>.
+              The contents of <code>~/.ssh/id_ed25519.pub</code>, or the output
+              of <code>gpg --armor --export you@example.com</code>. Never a
+              private key.
             </p>
             {error && <Problem>{error}</Problem>}
             <div className="flex gap-2">
@@ -529,7 +532,7 @@ function SshKeysSection() {
       ) : (
         <>
           {error && <Problem>{error}</Problem>}
-          <Button onClick={() => setAdding(true)}>Add SSH key</Button>
+          <Button onClick={() => setAdding(true)}>Add key</Button>
         </>
       )}
     </section>

@@ -363,6 +363,16 @@ export default defineSchema({
     .index('by_fingerprint', ['fingerprint'])
     .index('by_publicId', ['publicId']),
 
+  /** The signing subkeys of an OpenPGP key row, so a signature by one finds its account. */
+  keyAliases: defineTable({
+    accountId: v.id('accounts'),
+    keyId: v.string(),
+    fingerprint: v.string(),
+  })
+    .index('by_accountId', ['accountId'])
+    .index('by_keyId', ['keyId'])
+    .index('by_fingerprint', ['fingerprint']),
+
   securityEvents: defineTable({
     accountId: v.id('accounts'),
     publicId: v.string(),

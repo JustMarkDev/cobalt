@@ -1337,7 +1337,7 @@
       "get": {
         "operationId": "ssh_keys.public",
         "summary": "A person’s SSH public keys",
-        "description": "Public, as on other forges: the keys a person added, for checking their signatures.",
+        "description": "Public, as on other forges: the SSH and OpenPGP keys a person added, for checking their signatures.",
         "tags": [
           "accounts"
         ],
@@ -37953,7 +37953,7 @@
     "/user/keys/{id}": {
       "delete": {
         "operationId": "ssh_keys.delete",
-        "summary": "Remove an SSH public key",
+        "summary": "Remove a public key",
         "tags": [
           "accounts"
         ],
@@ -38039,7 +38039,7 @@
     "/user/keys": {
       "get": {
         "operationId": "ssh_keys.list",
-        "summary": "Your SSH public keys",
+        "summary": "Your SSH and OpenPGP public keys",
         "description": "The public keys on your account, oldest first, at most 50. Anyone can read them at `GET /accounts/{handle}/keys`, to check that a commit signed with one of them is yours.",
         "tags": [
           "accounts"
@@ -38143,8 +38143,8 @@
       },
       "post": {
         "operationId": "ssh_keys.create",
-        "summary": "Add an SSH public key",
-        "description": "Paste the one line of a `.pub` file. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after the key is dropped. A key can be on one account only. Shows up in your security log.",
+        "summary": "Add an SSH or OpenPGP public key",
+        "description": "Paste the one line of a `.pub` file, or an armored OpenPGP public key (`gpg --armor --export <id>`). SSH keys sign commits (`gpg.format ssh`) and let `git` sign in over SSH; OpenPGP keys sign commits. Ed25519, ECDSA, security keys (`sk-…`) and RSA of 2048 bits or more are accepted; the comment after an SSH key is dropped. A key can be on one account only. Shows up in your security log.",
         "tags": [
           "accounts"
         ],
@@ -38176,7 +38176,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 16000,
-                    "description": "The public key line"
+                    "description": "The public key line, or the armored OpenPGP block"
                   }
                 },
                 "required": [
@@ -39947,7 +39947,8 @@
               "ecdsa-sha2-nistp384",
               "ecdsa-sha2-nistp521",
               "sk-ecdsa-sha2-nistp256@openssh.com",
-              "ssh-rsa"
+              "ssh-rsa",
+              "pgp"
             ]
           },
           "fingerprint": {
@@ -47056,11 +47057,12 @@
                   {
                     "type": "string",
                     "enum": [
-                      "gpg_not_checked",
                       "malformed",
                       "bad_signature",
                       "unknown_key",
-                      "unsupported_key"
+                      "unsupported_key",
+                      "key_expired",
+                      "key_revoked"
                     ]
                   },
                   {
@@ -52324,7 +52326,7 @@
           },
           "key": {
             "type": "string",
-            "description": "The public key: type and base64, no comment"
+            "description": "The public key: type and base64 without the comment, or the armored OpenPGP block"
           },
           "type": {
             "type": "string",
@@ -52335,12 +52337,13 @@
               "ecdsa-sha2-nistp384",
               "ecdsa-sha2-nistp521",
               "sk-ecdsa-sha2-nistp256@openssh.com",
-              "ssh-rsa"
+              "ssh-rsa",
+              "pgp"
             ]
           },
           "fingerprint": {
             "type": "string",
-            "description": "`SHA256:…`, as `ssh-keygen -lf` prints it"
+            "description": "`SHA256:…` as `ssh-keygen -lf` prints it, or the 40 hex digits of an OpenPGP key"
           },
           "created_at": {
             "type": "string",

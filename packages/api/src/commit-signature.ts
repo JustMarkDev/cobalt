@@ -2,9 +2,12 @@
  * SSH commit signatures (`git config gpg.format ssh`): the SSHSIG format of
  * OpenSSH's PROTOCOL.sshsig, checked against the public key it carries, and
  * that key matched to an account here by its fingerprint. OpenPGP signatures
- * are recognised but not checked yet.
+ * (`gpg.format openpgp`, the default) are checked against the public key block
+ * an account added, by the issuer fingerprint they carry.
  */
 import { createHash, createPublicKey, verify } from 'node:crypto'
+import { PgpError, parsePgpRing, parseSignature } from './pgp'
+import type { PgpKey } from './pgp'
 
 export type Verification =
   | { state: 'unsigned'; reason: null; signer: null; fingerprint: null }
@@ -17,11 +20,12 @@ export type Verification =
   | {
       state: 'unverified'
       reason:
-        | 'gpg_not_checked'
         | 'malformed'
         | 'bad_signature'
         | 'unknown_key'
         | 'unsupported_key'
+        | 'key_expired'
+        | 'key_revoked'
       signer: null
       fingerprint: string | null
     }
@@ -130,23 +134,159 @@ function ecdsaDer(sig: Uint8Array) {
   return Uint8Array.from([0x30, body.length, ...body])
 }
 
+export type PgpLookup = (
+  fingerprint: string,
+) => Promise<{ handle: string; key: string } | null>
+
+const HASHES: Record<number, string> = {
+  8: 'sha256',
+  9: 'sha384',
+  10: 'sha512',
+  11: 'sha224',
+}
+
+const unpad = (b: Uint8Array, size: number) => {
+  if (b.length > size) return null
+  const out = new Uint8Array(size)
+  out.set(b, size - b.length)
+  return out
+}
+
+function pgpVerifies(
+  key: PgpKey,
+  sig: ReturnType<typeof parseSignature>,
+  payload: string,
+  hash: string,
+) {
+  const m = key.material
+  if (!m) return null
+  const trailer = new Uint8Array(6)
+  trailer[0] = 4
+  trailer[1] = 0xff
+  new DataView(trailer.buffer).setUint32(2, sig.header.length)
+  const signed = Buffer.concat([
+    Buffer.from(payload, 'utf8'),
+    sig.header,
+    trailer,
+  ])
+  if (m.kind === 'rsa') {
+    if (sig.pubAlgo !== 1 && sig.pubAlgo !== 3) return false
+    const size = m.n.length
+    const s = unpad(sig.mpis[0] ?? new Uint8Array(), size)
+    if (!s) return false
+    return verify(
+      hash,
+      signed,
+      createPublicKey({
+        key: { kty: 'RSA', n: b64url(m.n), e: b64url(m.e) },
+        format: 'jwk',
+      }),
+      s,
+    )
+  }
+  if (sig.mpis.length !== 2) return false
+  if (m.kind === 'eddsa') {
+    if (sig.pubAlgo !== 22) return false
+    const r = unpad(sig.mpis[0], 32)
+    const s = unpad(sig.mpis[1], 32)
+    if (!r || !s) return false
+    const digest = createHash(hash).update(signed).digest()
+    return verify(
+      null,
+      digest,
+      createPublicKey({
+        key: { kty: 'OKP', crv: 'Ed25519', x: b64url(m.point) },
+        format: 'jwk',
+      }),
+      Buffer.concat([r, s]),
+    )
+  }
+  if (sig.pubAlgo !== 19) return false
+  const size = (m.point.length - 1) / 2
+  const der = ecdsaDer(
+    Uint8Array.from([...sshString(sig.mpis[0]), ...sshString(sig.mpis[1])]),
+  )
+  return verify(
+    hash,
+    signed,
+    createPublicKey({
+      key: {
+        kty: 'EC',
+        crv: m.curve,
+        x: b64url(m.point.subarray(1, 1 + size)),
+        y: b64url(m.point.subarray(1 + size)),
+      },
+      format: 'jwk',
+    }),
+    der,
+  )
+}
+
+async function verifyPgp(
+  armored: string,
+  payload: string,
+  lookup: PgpLookup | undefined,
+): Promise<Verification> {
+  const fail = (
+    reason: Exclude<Verification['reason'], null>,
+    fingerprint: string | null = null,
+  ): Verification => ({
+    state: 'unverified',
+    reason,
+    signer: null,
+    fingerprint,
+  })
+  let sig: ReturnType<typeof parseSignature>
+  try {
+    sig = parseSignature(armored)
+  } catch {
+    return fail('malformed')
+  }
+  const hash = HASHES[sig.hashAlgo]
+  if (sig.type !== 0x00 && sig.type !== 0x01) return fail('malformed')
+  if (!hash) return fail('unsupported_key', sig.issuerFingerprint)
+  const issuer = sig.issuerFingerprint
+  if (!issuer || !lookup) return fail('unknown_key', issuer)
+  const held = await lookup(issuer)
+  if (!held) return fail('unknown_key', issuer)
+  try {
+    const key = parsePgpRing(held.key).keys.find(
+      (k) => k.fingerprint === issuer,
+    )
+    if (!key?.canSign || !key.material) return fail('unsupported_key', issuer)
+    if (!pgpVerifies(key, sig, payload, hash))
+      return fail('bad_signature', issuer)
+    if (key.revoked) return fail('key_revoked', issuer)
+    if (sig.created !== null) {
+      if (sig.created < key.created) return fail('bad_signature', issuer)
+      if (key.expires !== null && sig.created >= key.expires)
+        return fail('key_expired', issuer)
+    }
+  } catch (e) {
+    return fail(e instanceof PgpError ? 'malformed' : 'bad_signature', issuer)
+  }
+  return {
+    state: 'verified',
+    reason: null,
+    signer: held.handle,
+    fingerprint: issuer,
+  }
+}
+
 /**
  * Check a commit's signature over its payload, and name the account that
- * holds the key. `ownerOf` maps a key fingerprint to a handle.
+ * holds the key. `ownerOf` maps an SSH key fingerprint to a handle, and
+ * `pgpKey` an OpenPGP (sub)key fingerprint to the handle and public key block.
  */
 export async function verifyCommit(
   signature: string | undefined,
   payload: string | undefined,
   ownerOf: (fingerprint: string) => Promise<string | null>,
+  pgpKey?: PgpLookup,
 ): Promise<Verification> {
   if (!signature || payload === undefined) return unsigned
   if (signature.includes('BEGIN PGP SIGNATURE'))
-    return {
-      state: 'unverified',
-      reason: 'gpg_not_checked',
-      signer: null,
-      fingerprint: null,
-    }
+    return verifyPgp(signature, payload, pgpKey)
   const m =
     /-----BEGIN SSH SIGNATURE-----([\s\S]+?)-----END SSH SIGNATURE-----/.exec(
       signature,
@@ -222,9 +362,10 @@ export async function verifyCommit(
 
 /** The words a person reads for a verification state. */
 export const REASONS: Record<Exclude<Verification['reason'], null>, string> = {
-  gpg_not_checked: 'Signed with OpenPGP, which is not checked yet.',
   malformed: 'The signature could not be read.',
   bad_signature: 'The signature does not match the commit.',
-  unknown_key: 'Signed with an SSH key no account here has added.',
+  unknown_key: 'Signed with a key no account here has added.',
   unsupported_key: 'Signed with a kind of key that is not checked.',
+  key_expired: 'The key had expired when the commit was signed.',
+  key_revoked: 'The key has been revoked.',
 }

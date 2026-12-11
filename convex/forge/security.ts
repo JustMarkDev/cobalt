@@ -6,7 +6,7 @@ import { fail, finish, out } from '../lib/errors'
 import { newId } from '@cobaltforge/api/ids'
 import {
   MAX_SSH_KEYS,
-  parseSshKey,
+  parseKey,
   securityActions,
 } from '@cobaltforge/api/ssh-keys'
 import type { Doc, Id } from '../_generated/dataModel'
@@ -95,14 +95,23 @@ export const addKey = mutation({
   handler: async (ctx, args) => {
     const p = await signedIn(ctx)
     const a = await accountOf(ctx, p.handle)
-    const parsed = parseSshKey(args.key, (m) => fail('invalid_request', m))
+    const parsed = parseKey(args.key, (m) => fail('invalid_request', m))
     const taken = await ctx.db
       .query('sshKeys')
       .withIndex('by_fingerprint', (q) =>
         q.eq('fingerprint', parsed.fingerprint),
       )
       .first()
-    if (taken)
+    let aliasTaken = false
+    for (const f of parsed.subkeys ?? [])
+      if (
+        await ctx.db
+          .query('keyAliases')
+          .withIndex('by_fingerprint', (q) => q.eq('fingerprint', f))
+          .first()
+      )
+        aliasTaken = true
+    if (taken || aliasTaken)
       fail('invalid_request', 'That key is already added to an account.')
     const mine = await ctx.db
       .query('sshKeys')
@@ -111,15 +120,22 @@ export const addKey = mutation({
     if (mine.length >= MAX_SSH_KEYS)
       fail('limit_reached', `An account holds at most ${MAX_SSH_KEYS} keys.`)
     const created = Date.now()
+    const publicId = newId('sshKey', created)
     const id = await ctx.db.insert('sshKeys', {
       accountId: a._id,
-      publicId: newId('sshKey', created),
+      publicId,
       title: args.title,
       type: parsed.type,
       key: parsed.key,
       fingerprint: parsed.fingerprint,
       created,
     })
+    for (const fingerprint of parsed.subkeys ?? [])
+      await ctx.db.insert('keyAliases', {
+        accountId: a._id,
+        keyId: publicId,
+        fingerprint,
+      })
     await logSecurity(ctx, a._id, 'ssh_key_added', {
       detail: `${args.title} ${parsed.fingerprint}`,
     })
@@ -139,6 +155,11 @@ export const removeKey = mutation({
       .unique()
     if (!row || row.accountId !== a._id)
       fail('not_found', `No SSH key ${args.id}.`)
+    for (const alias of await ctx.db
+      .query('keyAliases')
+      .withIndex('by_keyId', (q) => q.eq('keyId', row.publicId))
+      .take(20))
+      await ctx.db.delete('keyAliases', alias._id)
     await ctx.db.delete('sshKeys', row._id)
     await logSecurity(ctx, a._id, 'ssh_key_removed', {
       detail: `${row.title} ${row.fingerprint}`,
@@ -246,5 +267,32 @@ export const keyOwner = query({
       .first()
     const acct = k ? await ctx.db.get('accounts', k.accountId) : null
     return out(acct?.handle ?? null)
+  },
+})
+
+export const pgpKey = query({
+  args: { fingerprint: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    let k = await ctx.db
+      .query('sshKeys')
+      .withIndex('by_fingerprint', (q) => q.eq('fingerprint', a.fingerprint))
+      .first()
+    if (!k) {
+      const alias = await ctx.db
+        .query('keyAliases')
+        .withIndex('by_fingerprint', (q) => q.eq('fingerprint', a.fingerprint))
+        .first()
+      k = alias
+        ? await ctx.db
+            .query('sshKeys')
+            .withIndex('by_publicId', (q) => q.eq('publicId', alias.keyId))
+            .unique()
+        : null
+    }
+    if (!k || k.type !== 'pgp') return out(null)
+    const acct = await ctx.db.get('accounts', k.accountId)
+    return out(acct ? { handle: acct.handle, key: k.key } : null)
   },
 })

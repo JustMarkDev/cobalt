@@ -15,8 +15,11 @@ export async function verificationOf(
   const had = seen.get(key)
   if (had && Date.now() - had.at < KEEP_MS) return had.v
   const c = await d.svc.git.commit(full, sha)
-  const v = await verifyCommit(c.signature, c.payload, (fp) =>
-    d.sshKeyOwner(fp),
+  const v = await verifyCommit(
+    c.signature,
+    c.payload,
+    (fp) => d.sshKeyOwner(fp),
+    (fp) => d.pgpKey(fp),
   )
   seen.set(key, { v, at: Date.now() })
   if (seen.size > 5000) seen.delete(seen.keys().next().value as string)

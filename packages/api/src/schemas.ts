@@ -1,7 +1,7 @@
 import { CHECK_KINDS, PROOF_TOOLS } from './quality'
 import { CATEGORIES } from './sarif'
 import { z } from 'zod'
-import { securityActions, sshKeyTypes } from './ssh-keys'
+import { keyTypes, securityActions } from './ssh-keys'
 import { LOCK_REASONS, REACTIONS } from './reactions'
 import { LIMIT_LEVELS, REPORT_REASONS } from './moderation'
 import { BADGE_IDS } from './achievements'
@@ -2492,11 +2492,17 @@ export const SshKey = named(
     object: z.literal('ssh_key'),
     id: id('ssh'),
     title: z.string().describe('What you called it, such as the machine'),
-    key: z.string().describe('The public key: type and base64, no comment'),
-    type: z.enum(sshKeyTypes),
+    key: z
+      .string()
+      .describe(
+        'The public key: type and base64 without the comment, or the armored OpenPGP block',
+      ),
+    type: z.enum(keyTypes),
     fingerprint: z
       .string()
-      .describe('`SHA256:…`, as `ssh-keygen -lf` prints it'),
+      .describe(
+        '`SHA256:…` as `ssh-keygen -lf` prints it, or the 40 hex digits of an OpenPGP key',
+      ),
     created_at: ts,
   }),
 )
@@ -2507,7 +2513,7 @@ export const PublicSshKey = named(
     object: z.literal('public_key'),
     id: id('ssh'),
     key: z.string(),
-    type: z.enum(sshKeyTypes),
+    type: z.enum(keyTypes),
     fingerprint: z.string(),
   }),
 )
@@ -3065,11 +3071,12 @@ export const GitCommit = named(
       state: z.enum(['verified', 'unverified', 'unsigned']),
       reason: z
         .enum([
-          'gpg_not_checked',
           'malformed',
           'bad_signature',
           'unknown_key',
           'unsupported_key',
+          'key_expired',
+          'key_revoked',
         ])
         .nullable(),
       signer: z

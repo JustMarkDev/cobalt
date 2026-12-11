@@ -15,6 +15,7 @@ type AppApi = Pick<
   'fetch' | 'fetchAs' | 'ops' | 'port' | 'oauth' | 'verifyToken'
 > & {
   gitHttp?: (req: Request, ip?: string) => Promise<Response>
+  sshBridge?: (req: Request, ip?: string) => Promise<Response>
   receiveHook?: (provider: string, req: Request) => Promise<Response>
 }
 
@@ -31,6 +32,7 @@ function convexApi(origin: string, sessions: AppSessions) {
       privateJwk: JSON.parse(key),
     },
     storeSecret: process.env.API_STORE_SECRET,
+    sshSecret: process.env.SSH_BRIDGE_SECRET,
     uploadSecret: process.env.UPLOAD_SECRET ?? key,
     mount: API_MOUNT,
     base: `${origin}${API_MOUNT}`,

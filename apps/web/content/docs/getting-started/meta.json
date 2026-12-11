@@ -1,5 +1,5 @@
 {
   "title": "Getting started",
-  "pages": ["quickstart", "import-and-mirrors", "large-files"],
+  "pages": ["quickstart", "import-and-mirrors", "ssh", "large-files"],
   "icon": "RocketLaunchIcon"
 }

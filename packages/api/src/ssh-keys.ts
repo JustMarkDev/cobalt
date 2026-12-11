@@ -1,4 +1,5 @@
 import { sha256 } from '@noble/hashes/sha2.js'
+import { isPgpPublicKey, parsePgpKey } from './pgp'
 
 /**
  * SSH public keys, shared by both stores. A key is the one line from
@@ -19,14 +20,19 @@ export const sshKeyTypes = [
 ] as const
 export type SshKeyType = (typeof sshKeyTypes)[number]
 
+export const keyTypes = [...sshKeyTypes, 'pgp'] as const
+export type KeyType = (typeof keyTypes)[number]
+
 export const MAX_SSH_KEYS = 50
 const MIN_RSA_BITS = 2048
 
 export type ParsedKey = {
-  type: SshKeyType
-  /** `type blob`, without the comment */
+  type: KeyType
+  /** `type blob`, without the comment; the armored block for OpenPGP */
   key: string
   fingerprint: string
+  /** OpenPGP only: the fingerprints of its signing subkeys */
+  subkeys?: Array<string>
 }
 
 type Fail = (message: string) => never
@@ -101,6 +107,20 @@ export function parseSshKey(line: string, fail: Fail): ParsedKey {
     key: `${known} ${data}`,
     fingerprint: fingerprintOf(blob),
   }
+}
+
+/** An SSH public key line or an armored OpenPGP public key block. */
+export function parseKey(text: string, fail: Fail): ParsedKey {
+  if (isPgpPublicKey(text) || /BEGIN PGP/.test(text)) {
+    const p = parsePgpKey(text, fail)
+    return {
+      type: 'pgp',
+      key: p.key,
+      fingerprint: p.fingerprint,
+      subkeys: p.signing.filter((f) => f !== p.fingerprint),
+    }
+  }
+  return parseSshKey(text, fail)
 }
 
 export const securityActions = [

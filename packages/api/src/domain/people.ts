@@ -7,8 +7,8 @@ import type { z } from 'zod'
 import type { Principal } from '../auth'
 import { newId } from '../ids'
 import { isAuthoredBy } from '../contributors'
-import { MAX_SSH_KEYS, parseSshKey } from '../ssh-keys'
-import type { SecurityAction, SshKeyType } from '../ssh-keys'
+import { MAX_SSH_KEYS, parseKey } from '../ssh-keys'
+import type { KeyType, SecurityAction } from '../ssh-keys'
 import type { CursorPosition } from '../cursor'
 import type { AccountRec, RepoRec, Viewer } from './records'
 import { DomainInsights } from './insights'
@@ -47,9 +47,10 @@ type Contribution = {
 type SshKeyRec = {
   id: string
   title: string
-  type: SshKeyType
+  type: KeyType
   key: string
   fingerprint: string
+  subkeys?: Array<string>
   created: number
 }
 
@@ -265,11 +266,20 @@ export abstract class DomainPeople extends DomainInsights {
     dry: boolean,
   ) {
     const h = this.personOnly(p)
-    const parsed = parseSshKey(body.key, (m) => {
+    const parsed = parseKey(body.key, (m) => {
       throw apiError('invalid_request', m)
     })
     for (const keys of this.sshKeys.values())
-      if (keys.some((k) => k.fingerprint === parsed.fingerprint))
+      if (
+        keys.some(
+          (k) =>
+            k.fingerprint === parsed.fingerprint ||
+            (parsed.subkeys ?? []).some(
+              (f) => k.fingerprint === f || k.subkeys?.includes(f),
+            ) ||
+            k.subkeys?.includes(parsed.fingerprint),
+        )
+      )
         throw apiError(
           'invalid_request',
           'That key is already added to an account.',

@@ -53,6 +53,7 @@ import { Route as HandleChar123repoChar125DotgitGitReceivePackRouteImport } from
 import { Route as HandleChar123repoChar125DotgitGitUploadPackRouteImport } from './routes/$handle/{$repo}[.]git.git-upload-pack'
 import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource_.mcp'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiSshSplatRouteImport } from './routes/api/ssh.$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as OrganizationsHandleSectionRouteImport } from './routes/organizations/$handle.$section'
 import { Route as HandleRepoChangesNRouteImport } from './routes/$handle/$repo/changes.$n'
@@ -286,6 +287,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSshSplatRoute = ApiSshSplatRouteImport.update({
+  id: '/api/ssh/$',
+  path: '/api/ssh/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
@@ -363,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/$handle/{$repo}.git/git-upload-pack': typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ssh/$': typeof ApiSshSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/organizations/$handle/$section': typeof OrganizationsHandleSectionRoute
   '/$handle/$repo/': typeof HandleRepoIndexRoute
@@ -415,6 +422,7 @@ export interface FileRoutesByTo {
   '/$handle/{$repo}.git/git-upload-pack': typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ssh/$': typeof ApiSshSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/organizations/$handle/$section': typeof OrganizationsHandleSectionRoute
   '/$handle/$repo': typeof HandleRepoIndexRoute
@@ -468,6 +476,7 @@ export interface FileRoutesById {
   '/$handle/{$repo}.git/git-upload-pack': typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   '/.well-known/oauth-protected-resource_/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ssh/$': typeof ApiSshSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/organizations/$handle/$section': typeof OrganizationsHandleSectionRoute
   '/$handle/$repo/': typeof HandleRepoIndexRoute
@@ -522,6 +531,7 @@ export interface FileRouteTypes {
     | '/$handle/{$repo}.git/git-upload-pack'
     | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/$'
+    | '/api/ssh/$'
     | '/api/v1/$'
     | '/organizations/$handle/$section'
     | '/$handle/$repo/'
@@ -574,6 +584,7 @@ export interface FileRouteTypes {
     | '/$handle/{$repo}.git/git-upload-pack'
     | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/$'
+    | '/api/ssh/$'
     | '/api/v1/$'
     | '/organizations/$handle/$section'
     | '/$handle/$repo'
@@ -626,6 +637,7 @@ export interface FileRouteTypes {
     | '/$handle/{$repo}.git/git-upload-pack'
     | '/.well-known/oauth-protected-resource_/mcp'
     | '/api/auth/$'
+    | '/api/ssh/$'
     | '/api/v1/$'
     | '/organizations/$handle/$section'
     | '/$handle/$repo/'
@@ -679,6 +691,7 @@ export interface RootRouteChildren {
   HandleChar123repoChar125DotgitGitUploadPackRoute: typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiSshSplatRoute: typeof ApiSshSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   OrganizationsHandleSectionRoute: typeof OrganizationsHandleSectionRoute
   HandleRepoIndexRoute: typeof HandleRepoIndexRoute
@@ -998,6 +1011,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ssh/$': {
+      id: '/api/ssh/$'
+      path: '/api/ssh/$'
+      fullPath: '/api/ssh/$'
+      preLoaderRoute: typeof ApiSshSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/$': {
       id: '/api/v1/$'
       path: '/api/v1/$'
@@ -1093,6 +1113,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownOauthProtectedResourceMcpRoute:
     DotwellKnownOauthProtectedResourceMcpRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiSshSplatRoute: ApiSshSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   OrganizationsHandleSectionRoute: OrganizationsHandleSectionRoute,
   HandleRepoIndexRoute: HandleRepoIndexRoute,
