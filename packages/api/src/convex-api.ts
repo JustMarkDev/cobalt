@@ -37,6 +37,7 @@ import { StoreWorker } from './stores/store-worker'
 import { githubFromEnv } from './github'
 import { providersFromEnv } from './forge/env'
 import { createGitHttp } from './git-http'
+import { sshBridge } from './ssh-bridge'
 import { codeStorageAdmin } from '@cobaltforge/git/admin'
 import { readCache } from '@cobaltforge/git'
 import { codeStorageStores } from '@cobaltforge/git/stores'
@@ -52,6 +53,8 @@ export type ConvexApiOptions = {
   convexUrl: string
   jwt: { issuer: string; privateJwk: JWK }
   storeSecret?: string
+  /** Shared with the SSH service, which signs people in by key and carries git for them. */
+  sshSecret?: string
   uploadSecret: string
   mount: string
   base: string
@@ -394,6 +397,15 @@ export function createConvexApi(o: ConvexApiOptions) {
     await ready
     return gitHttp(req, ip)
   }
+  const serveSsh = async (req: Request, ip?: string) => {
+    await ready
+    return sshBridge({
+      secret: o.sshSecret,
+      owner: (fingerprint) => d.sshKeyOwner(fingerprint),
+      git: gitHttp,
+      mount: '/api/ssh',
+    })(req, ip)
+  }
   const receiveHook = async (provider: string, req: Request) => {
     await ready
     return providers.receiveRequest(provider, req)
@@ -404,6 +416,7 @@ export function createConvexApi(o: ConvexApiOptions) {
     fetchAs,
     receiveHook,
     gitHttp: serveGit,
+    sshBridge: serveSsh,
     domain,
     port: domain,
     ready,

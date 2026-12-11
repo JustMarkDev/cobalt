@@ -154,7 +154,7 @@ export function createGitHttp(o: GitHttpOptions) {
   const send = o.fetch ?? fetch
   const log = o.log ?? (() => undefined)
 
-  return async function gitHttp(req: Request, ip = 'unknown') {
+  return async function gitHttp(req: Request, ip = 'unknown', as?: Principal) {
     const url = new URL(req.url)
     const route = matchRoute(url)
     if (!route) return notFound()
@@ -162,11 +162,15 @@ export function createGitHttp(o: GitHttpOptions) {
     const need = routes.get(`${req.method} ${route.path}`)
     if (!need && lfs === undefined) return notFound()
 
-    const token = tokenOf(req)
-    if (!token) return challenge()
-    const found = await o.verifyToken(token, 'api')
-    if (!found.ok) return challenge()
-    const principal: Principal = principalOf(found.record)
+    let principal: Principal
+    if (as) principal = as
+    else {
+      const token = tokenOf(req)
+      if (!token) return challenge()
+      const found = await o.verifyToken(token, 'api')
+      if (!found.ok) return challenge()
+      principal = principalOf(found.record)
+    }
     if (lfs !== undefined && o.lfs) {
       if (principal.paths) return notFound()
       const res = await o.lfs(

@@ -125,6 +125,18 @@ export class PackScanner {
     return this.cur !== null
   }
 
+  /**
+   * Whether the request is whole: the pack has ended, or the commands only
+   * delete (or are none) and so no pack follows.
+   */
+  get complete(): boolean {
+    if (this.found) return false
+    if (this.state === 'done') return true
+    return (
+      this.state === 'magic' && this.updates.every((u) => /^0+$/.test(u.after))
+    )
+  }
+
   /** Whether the request carried a pack at all (a delete does not). */
   get hasPack(): boolean {
     return this.sawPack

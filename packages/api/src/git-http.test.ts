@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { createGitHttp } from './git-http'
 import { apiError } from './problem'
 import { sampleTokens } from './sample'
+import { sshPrincipal } from './ssh-bridge'
 import { harness } from './testing'
 import { concat, pkt } from '@cobaltforge/git/transfer'
 import type { GitRemotes } from '@cobaltforge/git/remote'
@@ -202,4 +203,49 @@ test('push protection: a refused ref comes back as ng, with why on the progress 
   expect(text).toContain('ok refs/heads/docs')
   expect(text).toContain('\u0002  GitHub token in keys.txt line 1')
   expect(recorded).toEqual(['refs/heads/docs'])
+})
+
+test('a person signed in over SSH reads and pushes where they may, and nowhere else', async () => {
+  const h = harness()
+  const sent: Array<string> = []
+  const gitHttp = createGitHttp({
+    verifyToken: h.api.verifyToken,
+    domain: h.api.port,
+    remotes: {
+      open: () =>
+        Promise.resolve({
+          url: 'https://git.test/x.git',
+          authorization: 'Basic upstream',
+        }),
+    },
+    fetch: ((url: string) => {
+      sent.push(url)
+      return Promise.resolve(new Response('refs'))
+    }) as unknown as typeof fetch,
+  })
+  const as = (handle: string, path: string, method = 'GET') =>
+    gitHttp(
+      new Request(`https://cb.test${path}`, {
+        method,
+        body: method === 'POST' ? deleteOnly : undefined,
+      }),
+      undefined,
+      sshPrincipal(handle, Date.now()),
+    )
+  expect((await as('dana', refs)).status).toBe(200)
+  expect(
+    (await as('dana', '/dana/gitfs.git/info/refs?service=git-receive-pack'))
+      .status,
+  ).toBe(200)
+  const notes = (service: string) =>
+    `/dana/notes.git/info/refs?service=git-${service}-pack`
+  expect((await as('dana', notes('upload'))).status).toBe(200)
+  // A stranger sees public code, but a private repository does not exist for them.
+  expect((await as('stranger', refs)).status).toBe(200)
+  expect((await as('stranger', notes('upload'))).status).toBe(404)
+  expect(
+    (await as('stranger', '/dana/gitfs.git/info/refs?service=git-receive-pack'))
+      .status,
+  ).not.toBe(200)
+  expect(sent).toHaveLength(4)
 })

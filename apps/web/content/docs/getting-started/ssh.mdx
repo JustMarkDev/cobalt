@@ -1,0 +1,42 @@
+---
+icon: KeyIcon
+title: Git over SSH
+description: Clone, fetch and push with an SSH key instead of a token, and sign commits with SSH or GPG keys.
+---
+
+Add the public key of a machine and `git` signs in with it. There is no token to paste and nothing to rotate.
+
+## Add a key
+
+1. Print the public half: `cat ~/.ssh/id_ed25519.pub`. No key yet? `ssh-keygen -t ed25519` makes one.
+2. In **Settings, Security**, choose **Add key** and paste the line.
+3. Clone with the SSH address from the **Clone** menu:
+
+```bash
+git clone git@cobaltforge.dev:dana/notes.git
+```
+
+Fetch and push work as they do over HTTPS, and the same rules apply: your access to the repository, the plan's limits on what a push may bring in, push protection and the policy of the branch. A key signs in as you and can read and push to every repository you can. It cannot change settings or call the API.
+
+## What it needs
+
+- **Git 2.26 or newer.** The SSH transport speaks protocol version 2, which is git's default from that release. An older client is told so and how to switch it on: `git config --global protocol.version 2`.
+- **Git LFS over HTTPS.** SSH carries git itself. LFS files go over HTTPS with a token, as in [Large files](/docs/getting-started/large-files); `git lfs` falls back to the HTTPS address of the repository by itself.
+- **One account per key.** A key can belong to one account. Remove it from the old one first.
+
+## Signing commits
+
+The same page holds keys for signing. Add an SSH key to sign with `gpg.format ssh`, or the output of `gpg --armor --export <id>` to sign with GPG. See [Trust](/docs/concepts/trust#signed-commits).
+
+## For operators
+
+SSH is a separate small service, `packages/ssh`, because the web app cannot hold a long-lived TCP connection open on its own port. It checks the key, then asks the web app for the repository over HTTPS as the person who signed in, so access control, limits and push protection are the ones the web app already applies. Its settings:
+
+| Variable            | Where              | What it is                                                                                                                                       |
+| ------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SSH_BRIDGE_SECRET` | web app and bridge | A shared secret of at least 32 characters. Without it nothing is served.                                                                         |
+| `COBALT_URL`        | bridge             | The address of the web app, such as `https://cobaltforge.dev`.                                                                                   |
+| `SSH_HOST_KEY`      | bridge             | The server's private key (OpenSSH format). Keep it across restarts, or clients see a changed host key. `SSH_HOST_KEY_FILE` reads it from a file. |
+| `PORT`              | bridge             | The port to listen on, `2222` if unset. Point `git@cobaltforge.dev` port 22 at it.                                                               |
+
+Run it with `bun packages/ssh/src/main.ts`.
