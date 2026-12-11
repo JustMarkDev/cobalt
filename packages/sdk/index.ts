@@ -6970,6 +6970,7 @@ export interface Operations {
           | 'secrets:decrypt'
           | 'webhooks:read'
           | 'webhooks:write'
+          | 'account:write'
           | 'tokens:manage'
           | 'runners:manage'
           | 'runners:claim'

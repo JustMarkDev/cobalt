@@ -41,7 +41,7 @@ export const updateOrgSecurity = defineOp({
   params,
   body: z.strictObject({ require_two_factor: z.boolean() }),
   auth: 'required',
-  scopes: [],
+  scopes: ['account:write' as const],
   pool: 'write',
   safety: 'write',
   idempotent: true,

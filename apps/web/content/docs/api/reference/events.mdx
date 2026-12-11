@@ -6,8 +6,8 @@ description: The event log, the stream, keeping a local copy in sync, and long-r
 
 {/* Generated from the API definitions by scripts/api-docs.ts. Do not edit by hand. */}
 
-<Callout type="warn" title="Preview">
-  Examples are real responses from the sample data the preview serves.
+<Callout type="info" title="Examples">
+  Examples are real responses from the sample data the API serves in tests.
 </Callout>
 
 ### `events.list`
@@ -16,7 +16,7 @@ description: The event log, the stream, keeping a local copy in sync, and long-r
 
 **The event log, oldest first**
 
-Everything that happened in repositories you can see. Pass the last `next_cursor` to continue. The preview keeps a bounded count/size window; the hosted service keeps 30 days. `type` takes a comma list; `change.*` matches every change event.
+Everything that happened in repositories you can see. Pass the last `next_cursor` to continue. The log keeps a bounded window of recent events. `type` takes a comma list; `change.*` matches every change event.
 
 | About      |                                 |
 | ---------- | ------------------------------- |
@@ -52,7 +52,7 @@ curl "https://api.cobaltforge.dev/v1/events?repo=dana/gitfs&type=issue.*&limit=2
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.17.1-bTX0eC22Zq1ol50_"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.17.1-9LerIfI4Up2lrroL"
 ratelimit: "read";r=1178;t=60
 ```
 
@@ -257,7 +257,7 @@ curl "https://api.cobaltforge.dev/v1/operations/op_01m6tq6r80v5tf6w5q" \
 
 ```http
 HTTP/1.1 200
-etag: W/"op_01m6tq6r80v5tf6w5q.succeeded.3-Wl6BEwDcre9bPIqr"
+etag: W/"op_01m6tq6r80v5tf6w5q.succeeded.3-zjbifCX54p3F9dBY"
 ratelimit: "read";r=1106;t=60
 ```
 
@@ -341,7 +341,7 @@ curl "https://api.cobaltforge.dev/v1/sync?repo=dana/tinyqueue" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m4dbvam0dtex0we7.1.0.0.8.0.1-NgDPzv76KZmuI3dw"
+etag: W/"rep_01m4dbvam0dtex0we7.1.0.0.8.0.1-p0ZViIO33soDyBT6"
 ratelimit: "read";r=1177;t=60
 ```
 

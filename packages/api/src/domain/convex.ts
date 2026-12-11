@@ -10,7 +10,8 @@ import { LICENSE_FILES, languagesOf, licenseOf } from '../detect'
 import { isWorkflowFile, planPush, runOf } from '../actions'
 import { codeStorageRemotes } from '@cobaltforge/git/remote'
 import { copyHistory } from '@cobaltforge/git/transfer'
-import { groupAuthors } from '../contributors'
+import { groupAuthors, isAuthoredBy } from '../contributors'
+import type { AuthorIdentity } from '../contributors'
 import { receiptFor } from '../receipt'
 import { runsOnOf } from '../workflow'
 import { INBOX_MAX, dashboardNeeds, needsFrom, presentInbox } from '../inbox'
@@ -3222,7 +3223,7 @@ export class ConvexDomain implements DomainPort {
       { handle, since },
       p,
     )
-    const email = `${handle}@users.cobaltforge.dev`
+    const who = await this.authorIdentity(handle)
     const pushes: Array<{ repo: string; at: number; title: string }> = []
     for (const full of repos) {
       let commits: Awaited<ReturnType<Attached['git']['commits']>> = []
@@ -3233,11 +3234,20 @@ export class ConvexDomain implements DomainPort {
       }
       for (const c of commits) {
         const at = Date.parse(c.date)
-        if (at >= since && c.author.email.toLowerCase() === email)
+        if (at >= since && isAuthoredBy(c.author.email, who))
           pushes.push({ repo: full, at, title: c.message.split('\n')[0] })
       }
     }
     return this.q('people:profile', { handle, at: this.now(), pushes }, p)
+  }
+
+  private async authorIdentity(handle: string): Promise<AuthorIdentity> {
+    const found = await this.q<{ logins: Array<string>; ids: Array<string> }>(
+      'people:authorIdentity',
+      { handle },
+      'system',
+    )
+    return { handle, logins: found.logins, ids: found.ids }
   }
 
   private async history(full: string, limit: number) {
@@ -3489,9 +3499,10 @@ export class ConvexDomain implements DomainPort {
         })
       }
     const commitTimes: Array<number> = []
+    const who = await this.authorIdentity(me)
     for (const r of f.owned)
       for (const c of await this.history(r.repo, 300))
-        if (c.author.email.toLowerCase() === `${me}@users.cobaltforge.dev`)
+        if (isAuthoredBy(c.author.email, who))
           commitTimes.push(Date.parse(c.date))
     const bucket = (times: Array<number>) => {
       const days = Array.from({ length: 56 }, () => 0)

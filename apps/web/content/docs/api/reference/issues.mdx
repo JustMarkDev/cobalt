@@ -6,8 +6,8 @@ description: List, open, edit, assign and close issues; their labels and comment
 
 {/* Generated from the API definitions by scripts/api-docs.ts. Do not edit by hand. */}
 
-<Callout type="warn" title="Preview">
-  Examples are real responses from the sample data the preview serves.
+<Callout type="info" title="Examples">
+  Examples are real responses from the sample data the API serves in tests.
 </Callout>
 
 ### `issues.templates`
@@ -113,7 +113,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues?state=all&limit=2" 
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.0.1.0-ug0rcma9XAYQN7o8"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.0.1.0-TB9rTdEPcp8YQUn5"
 ratelimit: "read";r=1185;t=60
 ```
 
@@ -335,7 +335,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/4" \
 
 ```http
 HTTP/1.1 200
-etag: W/"iss_01m60vspm0e27awv79.1.1.0-Fo5kJPZtZazuIpIR"
+etag: W/"iss_01m60vspm0e27awv79.1.1.0-I86TbnloGBubfnb9"
 ratelimit: "read";r=1184;t=60
 ```
 
@@ -434,7 +434,7 @@ Send If-Match with the ETag you read. `state: closed` closes, as `completed` unl
 ```bash
 curl -X PATCH "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/4" \
   -H "Authorization: Bearer $CB_TOKEN" \
-  -H "if-match: W/\"iss_01m60vspm0e27awv79.1.1.0-Fo5kJPZtZazuIpIR\"" \
+  -H "if-match: W/\"iss_01m60vspm0e27awv79.1.1.0-I86TbnloGBubfnb9\"" \
   -H "Content-Type: application/json" \
   -d '{"state":"closed"}'
 ```
@@ -532,7 +532,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/issues/4/comments" \
 
 ```http
 HTTP/1.1 200
-etag: W/"iss_01m60vspm0e27awv79.2.c.0-Fo5kJPZtZazuIpIR"
+etag: W/"iss_01m60vspm0e27awv79.2.c.0-I86TbnloGBubfnb9"
 ratelimit: "read";r=1180;t=60
 ```
 
@@ -1229,7 +1229,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/labels" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.0.2.0-Fo5kJPZtZazuIpIR"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.0.2.0-I86TbnloGBubfnb9"
 ratelimit: "read";r=1182;t=60
 ```
 
@@ -1491,7 +1491,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/milestones" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.1.6.4-cdDRVa-SJA3uQa9Y"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.1.6.4-tbe0_miNJzGZP0zI"
 ratelimit: "read";r=1186;t=60
 ```
 
@@ -1784,7 +1784,7 @@ ratelimit: "write";r=96;t=60
 | ---------- | ----------------------- |
 | Safety     | `write`, safe to repeat |
 | Needs      | a token                 |
-| Scopes     | none                    |
+| Scopes     | `issues:comment`        |
 | Rate limit | `write` pool, 1 unit    |
 | Dry run    | `?dry_run=true`         |
 | Success    | `200`, a `reactions`    |
@@ -1806,7 +1806,7 @@ ratelimit: "write";r=96;t=60
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -1898,7 +1898,7 @@ One of a fixed set: `+1`, `-1`, `laugh`, `hooray`, `confused`, `heart`, `rocket`
 | ---------- | ----------------------- |
 | Safety     | `write`, safe to repeat |
 | Needs      | a token                 |
-| Scopes     | none                    |
+| Scopes     | `issues:comment`        |
 | Rate limit | `write` pool, 1 unit    |
 | Dry run    | `?dry_run=true`         |
 | Success    | `200`, a `reactions`    |
@@ -1925,7 +1925,7 @@ One of a fixed set: `+1`, `-1`, `laugh`, `hooray`, `confused`, `heart`, `rocket`
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`invalid_state`](/docs/api/errors#invalid_state), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -2035,7 +2035,7 @@ Goes to the repository's owners and admins, who are notified. Anyone who can rea
 | ---------- | ----------------------------------- |
 | Safety     | `write`, not safe to repeat blindly |
 | Needs      | a token                             |
-| Scopes     | none                                |
+| Scopes     | `account:write`                     |
 | Rate limit | `write` pool, 1 unit                |
 | Dry run    | `?dry_run=true`                     |
 | Success    | `201`, a `report`                   |
@@ -2063,7 +2063,7 @@ Goes to the repository's owners and admins, who are notified. Anyone who can rea
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -2105,7 +2105,7 @@ ratelimit: "write";r=119;t=60
 | ---------- | ----------------------- |
 | Safety     | `write`, safe to repeat |
 | Needs      | a token                 |
-| Scopes     | none                    |
+| Scopes     | `account:write`         |
 | Rate limit | `write` pool, 1 unit    |
 | Dry run    | `?dry_run=true`         |
 | Success    | `200`, a `report`       |
@@ -2132,7 +2132,7 @@ ratelimit: "write";r=119;t=60
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 

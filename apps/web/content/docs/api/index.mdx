@@ -6,12 +6,6 @@ description: Everything the web app does, over HTTP. Stable, fast, one shape for
 
 The cobalt API is plain HTTP and JSON at `https://api.cobaltforge.dev/v1`. The `cb` command line and the MCP server are clients of it, with the caller's own token, so they can do no more than the token allows. The web app is meant to be the third: no second, private API behind the screens.
 
-<Callout type="warn" title="Preview">
-  The API runs today on sample data, in memory, so every endpoint, header and
-  error in these docs is real and tested, but nothing you write is stored for
-  good. Real accounts, tokens and storage arrive with the hosted service.
-</Callout>
-
 ## Find the endpoints
 
 | Where                                                               | What it is                                                                                                                                          |
@@ -22,7 +16,7 @@ The cobalt API is plain HTTP and JSON at `https://api.cobaltforge.dev/v1`. The `
 
 ## Make a first call
 
-Run the app (`bun run dev`) and call it. The sample tokens work only on your own machine; see [Authentication](/docs/api/authentication#sample-tokens).
+Call it with a token from Settings. To try it without an account, run the app (`bun run dev`) and use the sample tokens, which work only on your own machine; see [Authentication](/docs/api/authentication#sample-tokens).
 
 ```bash
 export CB=http://localhost:3000/api/v1

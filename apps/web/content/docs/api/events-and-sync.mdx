@@ -56,7 +56,7 @@ Everything that happens in a repository you can see is an event, in order.
 
 - **`data` is the object a `GET` returns** after the event, so a handler parses events with the code it uses for reads. The one difference: `actions` is `null`, because what you may do depends on who is asking. Fetch the object for that.
 - **`changes`** lists what changed, as paths into `data`.
-- **`sequence`** has no gaps. The preview keeps a bounded count/size window; the hosted service keeps 30 days.
+- **`sequence`** has no gaps. The log keeps a bounded window of recent events.
 
 ```bash
 curl "$CB/events?repo=dana/gitfs&type=change.*&limit=100" -H "Authorization: Bearer $CB_TOKEN"

@@ -24,6 +24,23 @@ export function loginOfEmail(email: string): string | null {
   return m && !m[1].endsWith('[bot]') ? m[1] : null
 }
 
+export type AuthorIdentity = {
+  handle: string
+  logins: ReadonlyArray<string>
+  ids: ReadonlyArray<string>
+}
+
+const NOREPLY_ID = /^(?:(\d+)\+)?([^@+]+)@users\.noreply\.github\.com$/i
+
+export function isAuthoredBy(email: string, who: AuthorIdentity): boolean {
+  const e = email.trim().toLowerCase()
+  if (e === `${who.handle.toLowerCase()}@users.cobaltforge.dev`) return true
+  const m = NOREPLY_ID.exec(e)
+  if (!m) return false
+  if (m[1]) return who.ids.includes(m[1])
+  return who.logins.some((l) => l.toLowerCase() === m[2])
+}
+
 export function isBot(a: { name: string; email: string }): boolean {
   const name = a.name.trim()
   const email = a.email.trim().toLowerCase()

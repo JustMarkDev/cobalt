@@ -45,6 +45,7 @@ const write = {
   tags: ['issues'],
   params: repoParams,
   auth: 'required' as const,
+  scopes: ['issues:comment' as const],
   pool: 'write' as const,
   safety: 'write' as const,
   idempotent: true,

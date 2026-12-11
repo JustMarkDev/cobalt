@@ -1,4 +1,4 @@
-import { groupAuthors } from '../contributors'
+import { groupAuthors, isAuthoredBy } from '../contributors'
 import { GB, planLimits } from '../plans'
 import { apiError } from '../problem'
 import {
@@ -385,7 +385,7 @@ export abstract class DomainInsights extends DomainImports {
     const commitTimes: Array<number> = []
     for (const r of owned)
       for (const c of await this.history(r, 300))
-        if (c.author.email.toLowerCase() === `${me}@users.cobaltforge.dev`)
+        if (isAuthoredBy(c.author.email, { handle: me, logins: [], ids: [] }))
           commitTimes.push(Date.parse(c.date))
     const reviewTimes: Array<number> = []
     const openedTimes: Array<number> = []

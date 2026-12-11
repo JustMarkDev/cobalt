@@ -76,7 +76,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -84,12 +86,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -165,7 +170,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -173,12 +180,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -717,7 +727,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "destructive",
@@ -725,12 +737,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -831,7 +846,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -839,12 +856,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "invalid_state",
@@ -1491,7 +1511,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "destructive",
@@ -1499,11 +1521,14 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -1606,7 +1631,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -1614,11 +1641,14 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -2365,7 +2395,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -2373,12 +2405,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -2644,7 +2679,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -2652,12 +2689,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "invalid_state",
@@ -4758,7 +4798,7 @@
       "get": {
         "operationId": "events.list",
         "summary": "The event log, oldest first",
-        "description": "Everything that happened in repositories you can see. Pass the last `next_cursor` to continue. The preview keeps a bounded count/size window; the hosted service keeps 30 days. `type` takes a comma list; `change.*` matches every change event.",
+        "description": "Everything that happened in repositories you can see. Pass the last `next_cursor` to continue. The log keeps a bounded window of recent events. `type` takes a comma list; `change.*` matches every change event.",
         "tags": [
           "events"
         ],
@@ -6242,7 +6282,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -6250,11 +6292,14 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -6491,7 +6536,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -6499,11 +6546,14 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "payload_too_large",
@@ -6553,7 +6603,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -6561,11 +6613,14 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "rate_limited",
           "request_in_progress",
@@ -19640,7 +19695,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "repo:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -19648,12 +19705,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "repo:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "moved",
@@ -19773,7 +19833,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "repo:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -19781,12 +19843,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "repo:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "moved",
@@ -29405,7 +29470,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "issues:comment"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -29413,12 +29480,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "issues:comment"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "invalid_state",
@@ -29640,7 +29710,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "issues:comment"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -29648,12 +29720,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "issues:comment"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "invalid_state",
@@ -30796,7 +30871,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -30804,12 +30881,15 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "moved",
@@ -31068,7 +31148,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -31076,11 +31158,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "moved",
@@ -32412,7 +32497,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -32420,11 +32507,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "moved",
@@ -36676,7 +36766,7 @@
                   },
                   "scopes": {
                     "minItems": 1,
-                    "maxItems": 18,
+                    "maxItems": 19,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -36695,6 +36785,7 @@
                         "secrets:decrypt",
                         "webhooks:read",
                         "webhooks:write",
+                        "account:write",
                         "tokens:manage",
                         "runners:manage",
                         "runners:claim",
@@ -37305,7 +37396,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -37313,11 +37406,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -37434,7 +37530,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -37442,11 +37540,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -37660,7 +37761,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -37668,11 +37771,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "limit_reached",
@@ -37733,7 +37839,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -37741,12 +37849,15 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -37804,7 +37915,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -37812,12 +37925,15 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "forbidden",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -38310,7 +38426,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -38318,11 +38436,14 @@
         "x-cb-dry-run": false,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "payload_too_large",
@@ -38392,7 +38513,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -38400,11 +38523,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -38473,7 +38599,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -38481,11 +38609,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -38784,7 +38915,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -38792,11 +38925,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -38898,7 +39034,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -38906,11 +39044,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "not_found",
@@ -39147,7 +39288,9 @@
         },
         "security": [
           {
-            "bearer": []
+            "bearer": [
+              "account:write"
+            ]
           }
         ],
         "x-cb-safety": "write",
@@ -39155,11 +39298,14 @@
         "x-cb-dry-run": true,
         "x-cb-pool": "write",
         "x-cb-cost": 1,
-        "x-cb-scopes": [],
+        "x-cb-scopes": [
+          "account:write"
+        ],
         "x-cb-errors": [
           "backend_unavailable",
           "concurrency_limited",
           "idempotency_key_reused",
+          "insufficient_scope",
           "internal",
           "invalid_request",
           "limit_reached",
