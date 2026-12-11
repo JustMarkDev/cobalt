@@ -755,14 +755,16 @@ export function SiteHeader() {
         if (!e.currentTarget.contains(e.relatedTarget)) setProductOpen(false)
       }}
     >
-      <div aria-hidden="true" className="progressive-blur">
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-        <i />
-      </div>
+      {pathname !== '/api/openapi' && (
+        <div aria-hidden="true" className="progressive-blur">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
+      )}
       <div className="relative mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto] items-center gap-4 px-6 max-[359px]:gap-1 md:grid-cols-[1fr_auto_1fr]">
         <Logo className="justify-self-start" />
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">

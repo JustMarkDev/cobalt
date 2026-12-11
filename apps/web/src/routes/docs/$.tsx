@@ -13,27 +13,65 @@ import { docs, source } from '~/lib/source'
 import { baseOptions } from '~/lib/layout.shared'
 import { useMDXComponents } from '~/components/mdx'
 
+const DAY = 24 * 60 * 60 * 1000
+
 export const Route = createFileRoute('/docs/$')({
   head: () => ({ meta: [{ title: 'Docs · cobalt' }] }),
   component: Page,
+  staleTime: DAY,
+  preloadStaleTime: DAY,
+  gcTime: DAY,
   loader: async ({ params }) => {
     const slugs = params._splat?.split('/').filter(Boolean) ?? []
-    const data = await serverLoader({ data: slugs })
-    await docs.getPage(data.path)?.preload()
-    return data
+    const [path, pageTree] = await Promise.all([resolvePath(slugs), loadTree()])
+    await docs.getPage(path)?.preload()
+    return { path, pageTree }
   },
 })
 
-const serverLoader = createServerFn({ method: 'GET' })
+const pathFn = createServerFn({ method: 'GET' })
   .validator((slugs: Array<string>) => slugs)
-  .handler(async ({ data: slugs }) => {
+  .handler(({ data: slugs }) => {
     const page = source.getPage(slugs)
     if (!page) throw notFound()
-    return {
-      path: page.path,
-      pageTree: await source.serializePageTree(source.getPageTree()),
-    }
+    return page.path
   })
+
+const treeFn = createServerFn({ method: 'GET' }).handler(async () =>
+  source.serializePageTree(source.getPageTree()),
+)
+
+const paths = new Map<string, Promise<string>>()
+let tree: ReturnType<typeof treeFn> | null = null
+
+function resolvePath(slugs: Array<string>) {
+  const key = slugs.join('/')
+  let hit = paths.get(key)
+  if (!hit) {
+    hit = pathFn({ data: slugs })
+    paths.set(key, hit)
+    hit.catch(() => paths.delete(key))
+  }
+  return hit
+}
+
+function loadTree() {
+  tree ??= treeFn()
+  tree.catch(() => (tree = null))
+  return tree
+}
+
+function DocsSkeleton() {
+  return (
+    <DocsPage>
+      <div aria-hidden="true" className="flex flex-col gap-4">
+        <div className="h-9 w-2/5 rounded-md bg-muted" />
+        <div className="h-5 w-3/4 rounded-md bg-muted/60" />
+        <div className="mt-6 h-40 rounded-md bg-muted/40" />
+      </div>
+    </DocsPage>
+  )
+}
 
 function useDocsLandmarks(path: string) {
   React.useEffect(() => {
@@ -71,7 +109,9 @@ function Page() {
   const data = useFumadocsLoader(Route.useLoaderData())
   return (
     <DocsLayout {...baseOptions()} tree={data.pageTree}>
-      <Content path={data.path} />
+      <React.Suspense fallback={<DocsSkeleton />}>
+        <Content path={data.path} />
+      </React.Suspense>
     </DocsLayout>
   )
 }

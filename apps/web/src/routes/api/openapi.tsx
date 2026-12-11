@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ApiReference } from '~/components/api-reference'
+import { ApiReference, preloadApiReference } from '~/components/api-reference'
 
 export const Route = createFileRoute('/api/openapi')({
   head: () => ({
@@ -13,6 +13,10 @@ export const Route = createFileRoute('/api/openapi')({
     ],
   }),
   component: ApiReferencePage,
+  preloadStaleTime: 10 * 60_000,
+  loader: () => {
+    preloadApiReference()
+  },
 })
 
 function ApiReferencePage() {
