@@ -1,5 +1,5 @@
 {
-  "title": "Reference",
+  "title": "Config files",
   "pages": ["policy-file", "env-schema", "environment-variables"],
   "icon": "FileTextIcon"
 }

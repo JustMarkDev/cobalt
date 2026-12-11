@@ -6,13 +6,6 @@ description: Sign in applications, agents and the CLI with the authorization cod
 
 Applications that act for a person sign in with OAuth. The server implements the **OAuth 2.1 profile**: OAuth 2.0 ([RFC 6749](https://www.rfc-editor.org/rfc/rfc6749), [6750](https://www.rfc-editor.org/rfc/rfc6750)) with the practices that have since become mandatory. Any 2.0 client that does PKCE works. (OAuth 2.1 is still an IETF draft; this is the part of it that is settled.)
 
-<Callout type="warn" title="Preview">
-  The flows work and are tested. The consent page asks the app who is signed in,
-  and sends a signed-out visitor to sign in first. The accounts are real; the
-  repositories behind the API are still sample data, so a new account can read
-  the public samples and has none of its own.
-</Callout>
-
 ## What it refuses
 
 These are the rules, each covered by a test.

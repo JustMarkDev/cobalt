@@ -6,8 +6,8 @@ description: The repositories you can see, creating, changing, transferring and 
 
 {/* Generated from the API definitions by scripts/api-docs.ts. Do not edit by hand. */}
 
-<Callout type="warn" title="Preview">
-  Examples are real responses from the sample data the preview serves.
+<Callout type="info" title="Examples">
+  Examples are real responses from the sample data the API serves in tests.
 </Callout>
 
 ### `github.device.start`
@@ -1250,7 +1250,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.1.0.6.3.0-Fo5kJPZtZazuIpIR"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.1.0.6.3.0-I86TbnloGBubfnb9"
 ratelimit: "read";r=1196;t=60
 ```
 
@@ -1987,7 +1987,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/context" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.1.0.6.3.0-Fo5kJPZtZazuIpIR"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.1.0.6.3.0-I86TbnloGBubfnb9"
 ratelimit: "read";r=1195;t=60
 ```
 
@@ -2713,7 +2713,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/insights" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.ins22.19.8.2406.20764.1-x2r-PLMP2JjVQMfY"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.ins22.19.8.2406.20764.1-FzM-72Xj85nVaqy_"
 ratelimit: "heavy";r=115;t=60
 ```
 
@@ -2763,7 +2763,7 @@ ratelimit: "heavy";r=115;t=60
 | ---------- | ----------------------- |
 | Safety     | `write`, safe to repeat |
 | Needs      | a token                 |
-| Scopes     | none                    |
+| Scopes     | `repo:write`            |
 | Rate limit | `write` pool, 1 unit    |
 | Dry run    | `?dry_run=true`         |
 | Success    | `200`, a `repo`         |
@@ -2783,7 +2783,7 @@ ratelimit: "heavy";r=115;t=60
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -2864,7 +2864,7 @@ Until it expires, people without write access are held to the level: `existing_u
 | ---------- | ----------------------- |
 | Safety     | `write`, safe to repeat |
 | Needs      | a token                 |
-| Scopes     | none                    |
+| Scopes     | `repo:write`            |
 | Rate limit | `write` pool, 1 unit    |
 | Dry run    | `?dry_run=true`         |
 | Success    | `200`, a `repo`         |
@@ -2891,7 +2891,7 @@ Until it expires, people without write access are held to the level: `existing_u
 
 **Errors**
 
-[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
+[`backend_unavailable`](/docs/api/errors#backend_unavailable), [`concurrency_limited`](/docs/api/errors#concurrency_limited), [`forbidden`](/docs/api/errors#forbidden), [`idempotency_key_reused`](/docs/api/errors#idempotency_key_reused), [`insufficient_scope`](/docs/api/errors#insufficient_scope), [`invalid_request`](/docs/api/errors#invalid_request), [`moved`](/docs/api/errors#moved), [`not_found`](/docs/api/errors#not_found), [`payload_too_large`](/docs/api/errors#payload_too_large), [`request_in_progress`](/docs/api/errors#request_in_progress), [`token_expired`](/docs/api/errors#token_expired), [`token_invalid`](/docs/api/errors#token_invalid), [`token_revoked`](/docs/api/errors#token_revoked), [`unauthenticated`](/docs/api/errors#unauthenticated), [`unsupported_media_type`](/docs/api/errors#unsupported_media_type), [`unsupported_version`](/docs/api/errors#unsupported_version)
 
 **Example**
 
@@ -4028,7 +4028,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/releases?limit=1" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.r3.3.3-Tb4QhmGrNUWuxOLR"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.r3.3.3-R6vVblPgoIUmjzf8"
 ratelimit: "read";r=1133;t=60
 ```
 
@@ -4836,7 +4836,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/star" \
 
 ```http
 HTTP/1.1 200
-etag: W/"rep_01m3kkw4m0zvf3zfc9.2.22.7.5.1.dana-x2r-PLMP2JjVQMfY"
+etag: W/"rep_01m3kkw4m0zvf3zfc9.2.22.7.5.1.dana-FzM-72Xj85nVaqy_"
 ratelimit: "read";r=1153;t=60
 ```
 

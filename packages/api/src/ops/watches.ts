@@ -62,6 +62,7 @@ export const setWatch = defineOp({
   path: '/repos/{owner}/{repo}/watch',
   params: repoParams,
   auth: 'required',
+  scopes: ['account:write' as const],
   pool: 'write',
   safety: 'write',
   idempotent: true,

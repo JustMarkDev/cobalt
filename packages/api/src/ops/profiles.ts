@@ -47,6 +47,7 @@ export const putProfileDocument = defineOp({
   path: '/accounts/{handle}/profile.md',
   params,
   auth: 'required',
+  scopes: ['account:write' as const],
   pool: 'write',
   safety: 'write',
   idempotent: true,

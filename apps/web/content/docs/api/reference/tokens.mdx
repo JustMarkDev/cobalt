@@ -6,8 +6,8 @@ description: Create, list and revoke tokens, and see the applications you have a
 
 {/* Generated from the API definitions by scripts/api-docs.ts. Do not edit by hand. */}
 
-<Callout type="warn" title="Preview">
-  Examples are real responses from the sample data the preview serves.
+<Callout type="info" title="Examples">
+  Examples are real responses from the sample data the API serves in tests.
 </Callout>
 
 ### `authorizations.list`
@@ -141,7 +141,7 @@ curl "https://api.cobaltforge.dev/v1/tokens" \
 
 ```http
 HTTP/1.1 200
-etag: W/"YqfYkpUOcr_R8ubJ"
+etag: W/"x04JYI5hDsBiQ6Wt"
 ratelimit: "read";r=1171;t=60
 ```
 
@@ -155,7 +155,7 @@ ratelimit: "read";r=1171;t=60
       "name": "dana",
       "kind": "personal",
       "device": "Laptop",
-      "scopes": ["repo:read", "repo:write", "…and 14 more"],
+      "scopes": ["repo:read", "repo:write", "…and 15 more"],
       "repos": null,
       "paths": null,
       "prefix": "cbp_dana",
@@ -213,14 +213,14 @@ The response is the only time the secret is shown. A token can never have a scop
 
 **Request body**
 
-| Member            | Type                                                                                                                                                                                                                                                                                                                                              | Notes                                                                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`            | string (up to 100 characters, at least 1)                                                                                                                                                                                                                                                                                                         | Required.                                                                                                                                                       |
-| `scopes`          | array of `repo:read` or `repo:write` or `issues:read` or `issues:comment` or `issues:write` or `pulls:read` or `pulls:comment` or `pulls:write` or `pulls:merge` or `secrets:schema` or `secrets:write` or `secrets:decrypt` or `webhooks:read` or `webhooks:write` or `tokens:manage` or `runners:manage` or `runners:claim` or `runners:report` | Required.                                                                                                                                                       |
-| `expires_in_days` | `30` or `60` or `90` or `365`                                                                                                                                                                                                                                                                                                                     | Default `90`.                                                                                                                                                   |
-| `repos`           | array of string (pattern)                                                                                                                                                                                                                                                                                                                         | `owner/name`. Limits the token to these repositories                                                                                                            |
-| `paths`           | array of string (up to 200 characters, at least 1)                                                                                                                                                                                                                                                                                                | Globs such as `docs/**` or `*.sql`, as policy writes them. A change made with the token may touch nothing else. Only with `repos` naming exactly one repository |
-| `device`          | string (up to 80 characters, at least 1)                                                                                                                                                                                                                                                                                                          | The machine it is for, as you name it. Receipts and production confirmations show it; it is your label, not verified                                            |
+| Member            | Type                                                                                                                                                                                                                                                                                                                                                                 | Notes                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`            | string (up to 100 characters, at least 1)                                                                                                                                                                                                                                                                                                                            | Required.                                                                                                                                                       |
+| `scopes`          | array of `repo:read` or `repo:write` or `issues:read` or `issues:comment` or `issues:write` or `pulls:read` or `pulls:comment` or `pulls:write` or `pulls:merge` or `secrets:schema` or `secrets:write` or `secrets:decrypt` or `webhooks:read` or `webhooks:write` or `account:write` or `tokens:manage` or `runners:manage` or `runners:claim` or `runners:report` | Required.                                                                                                                                                       |
+| `expires_in_days` | `30` or `60` or `90` or `365`                                                                                                                                                                                                                                                                                                                                        | Default `90`.                                                                                                                                                   |
+| `repos`           | array of string (pattern)                                                                                                                                                                                                                                                                                                                                            | `owner/name`. Limits the token to these repositories                                                                                                            |
+| `paths`           | array of string (up to 200 characters, at least 1)                                                                                                                                                                                                                                                                                                                   | Globs such as `docs/**` or `*.sql`, as policy writes them. A change made with the token may touch nothing else. Only with `repos` naming exactly one repository |
+| `device`          | string (up to 80 characters, at least 1)                                                                                                                                                                                                                                                                                                                             | The machine it is for, as you name it. Receipts and production confirmations show it; it is your label, not verified                                            |
 
 **Errors**
 

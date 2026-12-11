@@ -6,8 +6,8 @@ description: The root, the OpenAPI document, every error and limit, who a token 
 
 {/* Generated from the API definitions by scripts/api-docs.ts. Do not edit by hand. */}
 
-<Callout type="warn" title="Preview">
-  Examples are real responses from the sample data the preview serves.
+<Callout type="info" title="Examples">
+  Examples are real responses from the sample data the API serves in tests.
 </Callout>
 
 ### `api.root`
@@ -94,7 +94,7 @@ curl "https://api.cobaltforge.dev/v1/auth/principal" \
 
 ```http
 HTTP/1.1 200
-etag: W/"oteodftLcafih36k"
+etag: W/"aKkaLWZ_HP9JFnbZ"
 ```
 
 ```json
@@ -104,7 +104,7 @@ etag: W/"oteodftLcafih36k"
   "login": "dana",
   "acting_as": "dana",
   "device": "Laptop",
-  "scopes": ["issues:comment", "issues:read", "…and 14 more"],
+  "scopes": ["account:write", "issues:comment", "…and 15 more"],
   "repos": null,
   "expires_at": "2027-11-07T10:00:00.000Z",
   "rate_multiplier": 1,
@@ -172,7 +172,7 @@ ratelimit: "read";r=1175;t=60
       "id": "change",
       "status": 200,
       "headers": {
-        "etag": "W/\"chg_01m6dqs9m0g7q74420.5.10.chg_01m6dqs9m0g7q74420.1.0-dIG50RG3nEYYhXZ0\"",
+        "etag": "W/\"chg_01m6dqs9m0g7q74420.5.10.chg_01m6dqs9m0g7q74420.1.0-XkzF7qCPDCRMFcms\"",
         "ratelimit": "\"read\";r=1174;t=60"
       },
       "body": {
@@ -397,7 +397,7 @@ curl "https://api.cobaltforge.dev/v1/openapi.json"
 
 ```http
 HTTP/1.1 200
-etag: W/"SczGN9N5pav_8KJv"
+etag: W/"O9bycX1kj9ARyb3R"
 ```
 
 ```json

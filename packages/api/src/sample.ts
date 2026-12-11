@@ -47,6 +47,7 @@ const all: Array<Scope> = [
   'secrets:decrypt',
   'webhooks:read',
   'webhooks:write',
+  'account:write',
   'tokens:manage',
   'runners:manage',
 ]
@@ -85,6 +86,7 @@ export function sampleTokenStore(
       'issues:comment',
       'secrets:schema',
       'webhooks:read',
+      'account:write',
     ],
   })
   add(sampleTokens.scoped, 'Claude Code on Laptop', {

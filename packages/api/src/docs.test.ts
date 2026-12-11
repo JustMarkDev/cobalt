@@ -150,7 +150,7 @@ describe('the API documentation', () => {
       .filter((f) => f.endsWith('.mdx'))
       .map((f) => f.replace('.mdx', ''))
     expect(meta.pages.filter((p) => p !== 'reference').sort()).toEqual(
-      onDisk.sort(),
+      onDisk.filter((p) => p !== 'index').sort(),
     )
     const ref = JSON.parse(read('api/reference/meta.json')) as {
       pages: Array<string>

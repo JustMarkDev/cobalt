@@ -4,9 +4,9 @@ title: Quickstart
 description: From a first call to a landed change, including the refusal you will meet on the way.
 ---
 
-<Callout type="warn" title="Preview">
+<Callout type="info" title="Local sample data">
   This runs against sample data on your own machine. Start the app with `bun run
-  dev`.
+  dev`. For your own account, sign in and use a token from Settings.
 </Callout>
 
 ```bash
@@ -28,6 +28,7 @@ cbcurl $CB/auth/principal
   "acting_as": "dana",
   "device": "Laptop",
   "scopes": [
+    "account:write",
     "issues:comment",
     "issues:read",
     "issues:write",
