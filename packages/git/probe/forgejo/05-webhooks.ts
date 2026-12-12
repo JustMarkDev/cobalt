@@ -58,15 +58,13 @@ export const forgejoWebhooks: Scenario = {
     await createRepo(f, orgA, org)
     await createRepo(f, orgB, org)
     for (const r of [before, after])
-      ctx.onCleanup(
-        `Forgejo ${r}`,
-        async () => void (await f.api('DELETE', `/repos/${USER}/${r}`)),
-      )
+      ctx.onCleanup(`Forgejo ${r}`, async () => {
+        await f.api('DELETE', `/repos/${USER}/${r}`)
+      })
     for (const r of [orgA, orgB])
-      ctx.onCleanup(
-        `Forgejo ${org}/${r}`,
-        async () => void (await f.api('DELETE', `/repos/${org}/${r}`)),
-      )
+      ctx.onCleanup(`Forgejo ${org}/${r}`, async () => {
+        await f.api('DELETE', `/repos/${org}/${r}`)
+      })
 
     const targets = [
       { owner: USER, repo: before },

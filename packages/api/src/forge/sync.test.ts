@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
 import { sampleTokens } from '../sample'
 import { clock, harness, onConvex } from '../testing'
-import { sampleGitlab, sampleGitlabFetch } from './sample'
+import { sampleGitlabFetch } from './sample'
 import { webhookSecret } from './vault'
 import type { FakeStores } from '@cobaltforge/git/fake'
 import type { ProviderSync } from './sync'
@@ -409,8 +409,6 @@ describe.skipIf(onConvex)('GitLab in generic mode', () => {
     const now = clock()
     let refreshes = 0
     const base = sampleGitlabFetch(now)
-    const gl = sampleGitlab(now)
-    void gl
     const h = harness({ now })
     const s = sync(h)
     const { createGitlab } = await import('./gitlab')
