@@ -150,6 +150,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "convex-test@0.0.76": "patches/convex-test@0.0.76.patch",
+  },
   "overrides": {
     "minimatch": "^11.0.5",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",

@@ -57,6 +57,6 @@
     }
   },
   "patchedDependencies": {
-    "convex-test@0.0.73": "patches/convex-test@0.0.73.patch"
+    "convex-test@0.0.76": "patches/convex-test@0.0.76.patch"
   }
 }
