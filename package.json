@@ -18,6 +18,7 @@
     "format": "vp fmt .",
     "lint": "vp lint",
     "test": "bun test",
+    "test:tear": "tear test packages/api/src/limiter.tear.ts --runs 200",
     "test:e2e": "bun run e2e/ardia/index.ts",
     "test:convex": "CB_DOMAIN=convex bun test --timeout 60000 packages/api",
     "prepare": "vp config"
@@ -34,8 +35,9 @@
     "jose": "^6.2.18"
   },
   "devDependencies": {
-    "@convex-dev/eslint-plugin": "^5.0.1",
+    "@anomaly/tear": "^0.3.1",
     "@cobaltforge/sdk": "workspace:*",
+    "@convex-dev/eslint-plugin": "^5.0.1",
     "@types/bun": "^1.4.5",
     "@typescript/native": "npm:typescript@^7.0.2",
     "convex-test": "^0.0.73",
