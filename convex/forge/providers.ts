@@ -31,15 +31,12 @@ const meta = v.object({
 
 function conn(c: Doc<'providerConnections'>) {
   const { _id, _creationTime, ...rest } = c
-  void _creationTime
   return { ...rest, id: _id as string }
 }
 
 async function remote(ctx: QueryCtx, r: Doc<'remoteRepos'>) {
   const repo = await ctx.db.get('repos', r.repoId)
-  const { _id, _creationTime, repoId, ...rest } = r
-  void _creationTime
-  void repoId
+  const { _id, _creationTime, repoId: _repoId, ...rest } = r
   return {
     ...rest,
     id: _id as string,
@@ -335,7 +332,6 @@ export const claimRemote = mutation({
     if (held) return out(await remote(ctx, held))
     const connectionId = r.connectionId ? connId(ctx, r.connectionId) : null
     const { repo: _full, ...fields } = r
-    void _full
     const id = await ctx.db.insert('remoteRepos', {
       ...fields,
       repoId: repo._id,
@@ -531,7 +527,6 @@ export const sweepDeliveries = mutation({
 
 function jobOf(j: Doc<'importJobs'>) {
   const { _id, _creationTime, connectionId, ...rest } = j
-  void _creationTime
   return {
     ...rest,
     id: _id as string,
@@ -541,7 +536,6 @@ function jobOf(j: Doc<'importJobs'>) {
 
 function itemOf(i: Doc<'importItems'>) {
   const { _id, _creationTime, jobId, ...rest } = i
-  void _creationTime
   return { ...rest, id: _id as string, jobId: jobId as string }
 }
 
@@ -743,13 +737,7 @@ export const auditOf = query({
       .withIndex('by_handle_and_at', (q) => q.eq('handle', a.handle))
       .order('desc')
       .take(Math.min(a.max, 200))
-    return out(
-      rows.map(({ _id, _creationTime, ...r }) => {
-        void _id
-        void _creationTime
-        return r
-      }),
-    )
+    return out(rows.map(({ _id, _creationTime, ...r }) => r))
   },
 })
 
@@ -857,9 +845,7 @@ const itemKind = v.union(
 async function actorOf(ctx: QueryCtx, id: Id<'externalActors'> | null) {
   const a = id && (await ctx.db.get('externalActors', id))
   if (!a) return null
-  const { _id, _creationTime, updated, ...rest } = a
-  void _creationTime
-  void updated
+  const { _id, _creationTime, updated: _updated, ...rest } = a
   return { ...rest, id: _id as string }
 }
 

@@ -3041,7 +3041,7 @@ export class ConvexDomain implements DomainPort {
   }
 
   syncMirror: Port['syncMirror'] = async (p, owner, name, mirror, dry) => {
-    const { full, x, m } = await this.mirrorOf(p, owner, name, mirror)
+    const { full, m } = await this.mirrorOf(p, owner, name, mirror)
     if (!dry) {
       const remote = await this.svc.providers?.store.remoteOfRepo(full)
       const store = await this.storeIdOf(full)
@@ -3055,7 +3055,6 @@ export class ConvexDomain implements DomainPort {
       m.state = 'syncing'
       m.detail = null
       await this.svc.extras.flush?.()
-      void x
     }
     return presentMirror(this.urls.api, full, { ...m, state: 'syncing' })
   }

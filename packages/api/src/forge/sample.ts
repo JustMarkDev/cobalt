@@ -7,7 +7,6 @@ import { TokenVault } from './vault'
 import type { Github } from '../github'
 import type { ForgeProvider, ProviderId, ProviderOAuth } from './types'
 
-const T = '2026-11-03T10:00:00Z'
 const person = (id: number, username: string, name: string) => ({
   id,
   username,
@@ -204,7 +203,6 @@ export function sampleProviders(
   } = {},
 ) {
   const gitlab = sampleGitlab(now)
-  void T
   return new ProviderSync({
     store: new MemoryProviderStore((full) => full),
     forges: {

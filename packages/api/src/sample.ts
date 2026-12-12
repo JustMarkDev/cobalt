@@ -1,4 +1,4 @@
-import { newId, seededId } from './ids'
+import { seededId } from './ids'
 import { change216 } from './sample-change'
 import { sampleReleases } from './sample-releases'
 import { samplePipelines } from './sample-pipelines'
@@ -1198,5 +1198,3 @@ export function seedBulk(
   }
   return repo
 }
-
-void newId

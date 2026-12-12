@@ -897,13 +897,12 @@ export abstract class DomainPipelines extends DomainReleases {
     owner: string,
     name: string,
     p: Principal,
-    subject: string,
+    _subject: string,
   ) {
     this.resolve(owner, name, p)
     const agent = [...this.runners.values()].some(
       (r) => r.account === owner && r.labels.includes('t3') && !r.disabled,
     )
-    void subject
     return { run: null, agent }
   }
 

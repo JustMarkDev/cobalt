@@ -504,12 +504,9 @@ export const listPeople = query({
     }> = []
     for await (const acc of ctx.db.query('accounts').withIndex('by_handle')) {
       if (acc.kind !== 'person') continue
-      if (
-        !(
-          (await prefsOf(ctx, acc.handle)).searchable ||
-          acc.handle === p?.handle
-        )
-      )
+      if (!(
+        (await prefsOf(ctx, acc.handle)).searchable || acc.handle === p?.handle
+      ))
         continue
       if (
         needle &&

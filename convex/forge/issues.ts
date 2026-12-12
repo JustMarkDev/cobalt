@@ -1109,8 +1109,7 @@ export const importLabels = mutation({
         )
           continue
         let used = false
-        for await (const i of issuesWith(ctx, repo, l.key)) {
-          void i
+        for await (const _ of issuesWith(ctx, repo, l.key)) {
           used = true
           break
         }

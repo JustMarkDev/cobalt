@@ -633,8 +633,6 @@ export class MemoryProviderStore implements ProviderStore {
     const had = this.itemRecs.get(k)
     if (had) {
       const { id: _id, repo: _repo, removed, ...was } = had
-      void _id
-      void _repo
       if (JSON.stringify(was) === JSON.stringify(item) && !removed) return null
       this.itemRecs.set(k, { ...item, id: had.id, repo, removed: null })
       return had.id
