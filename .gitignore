@@ -31,3 +31,5 @@ app.config.timestamp_*.js
 
 # Uploaded files in development (`packages/api/src/stores/blobs.ts`)
 .data/
+
+.tear-failures/
