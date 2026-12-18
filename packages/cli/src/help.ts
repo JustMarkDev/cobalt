@@ -1,5 +1,17 @@
 export const version = '0.2.0'
 
+/** The wordmark in a terminal. The o is a bullet (•), not a full disc (●):
+ * it keeps a gap on both sides, so c and b do not touch it. In colour the
+ * bullet is Brace's orange. */
+export function wordmark(color: boolean) {
+  return color ? 'c\x1b[1;38;2;255;90;31m•\x1b[0mbalt' : 'c•balt'
+}
+
+export const useColor = (flags: Record<string, string | boolean>) =>
+  process.stdout.isTTY === true &&
+  !process.env.NO_COLOR &&
+  flags['no-color'] !== true
+
 export const topHelp = `cb ${version}: the cobalt command line
 
 It never asks a question. Anything it cannot work out, it tells you to pass.
