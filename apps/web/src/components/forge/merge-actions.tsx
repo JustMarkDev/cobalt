@@ -163,7 +163,7 @@ export function MergeActions({
           ) : (
             <>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 disabled={busy}
                 onClick={() => void setMode('auto')}
@@ -172,13 +172,14 @@ export function MergeActions({
                 Land when ready
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 disabled={busy}
+                title={`${api.base} queue`}
                 onClick={() => void setMode('queue')}
               >
                 <QueueIcon className="size-4" />
-                Add to the {api.base} queue
+                Add to queue
               </Button>
             </>
           )}

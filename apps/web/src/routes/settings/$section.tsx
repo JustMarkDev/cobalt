@@ -119,20 +119,13 @@ function Settings() {
             <Accounts />
             <div className="mt-10 max-w-3xl space-y-3">
               <SectionLabel>Integrations</SectionLabel>
-              <p className="max-w-prose text-sm text-muted-foreground">
-                Connect a service once. Then turn it on for the repositories
-                that should use it, from each repository&apos;s settings.
-              </p>
               <IntegrationsPanel />
             </div>
           </>
         )}
         {current === 'agents' && (
           <div className="max-w-4xl">
-            <Header id="agents" title="Agents">
-              Machines, applications and tokens that can act as you. Agents use
-              the login of the machine they run on.
-            </Header>
+            <Header id="agents" title="Agents" />
             <MachinesPanel />
             <div className="mt-10">
               <AppsPanel />
@@ -141,31 +134,20 @@ function Settings() {
         )}
         {current === 'runners' && (
           <div className="max-w-4xl">
-            <Header id="runners" title="Runners">
-              Machines that run your pipeline jobs: a Mac mini under a desk, a
-              Linux build server, or a hosted provider. cobalt routes each job
-              to a runner whose labels cover its <code>runs-on</code>; the
-              machine runs it.
-            </Header>
+            <Header id="runners" title="Runners" />
             <RunnersPanel />
           </div>
         )}
         {current === 'preferences' && <Preferences />}
         {current === 'security' && (
           <>
-            <Header id="security" title="Security">
-              How you sign in, the keys that are yours, where you are signed in,
-              and a log of what changed.
-            </Header>
+            <Header id="security" title="Security" />
             <SecurityPanel />
           </>
         )}
         {current === 'plan' && (
           <>
-            <Header id="plan" title="Plan">
-              What your account is on, a copy of your data, and deleting the
-              account.
-            </Header>
+            <Header id="plan" title="Plan" />
             <PlanAndData />
           </>
         )}
@@ -304,9 +286,7 @@ function ProfileForm({ user }: { user: AuthUser }) {
     problem?.field === f ? problem.message : null
   return (
     <div className="max-w-2xl">
-      <Header id="profile" title="Profile">
-        What people see when they open your page.
-      </Header>
+      <Header id="profile" title="Profile" />
       <div className="space-y-6">
         <Card>
           <Field label="Full name" error={errorOf('name')}>
@@ -415,6 +395,10 @@ function Accounts() {
   const imports = useOpMaybe('imports.list', {}, !!me)?.data ?? []
   const connections = useOpMaybe('providers.list', {}, !!me)?.data ?? []
   const audit = useOpMaybe('providers.audit', {}, !!me)?.data ?? []
+  const soon = (id: string) =>
+    id !== 'github' &&
+    !links.some((l) => l.host === id) &&
+    !((id === 'gitlab' || id === 'codeberg') && liveProviders.has(id))
   const session = authClient.useSession().data
   const write = useWrite()
   const [dialog, setDialog] = React.useState<(typeof hosts)[number] | null>(
@@ -435,132 +419,131 @@ function Accounts() {
 
   return (
     <div className="max-w-3xl">
-      <Header id="connections" title="Connections">
-        Say who you are on other hosts, and bring projects from them. Where a
-        project came from stays private.
-      </Header>
-
-      <Card className="mb-6">
-        <div className="font-mono text-4xl font-semibold tracking-tighter tabular-nums">
-          {links.length}
-        </div>
-        <div className="text-sm text-muted-foreground">
-          linked {links.length === 1 ? 'account' : 'accounts'}. Contributions
-          from other hosts are counted once cobalt can sign in with them.
-        </div>
-      </Card>
+      <Header id="connections" title="Connections" />
 
       <div className="space-y-3">
-        {hosts.map((p) => {
-          const mine = links.filter((l) => l.host === p.id)
-          const linkGithub = () =>
-            void startGithubLink(write, '/settings/connections').then(
-              (e) => e && setError(e),
-            )
-          return (
-            <section
-              key={p.id}
-              className="surface rounded-2xl border bg-card p-5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card">
-                    <BrandLogo id={p.id} />
-                  </span>
-                  <div>
-                    <div className="font-semibold">{p.name}</div>
-                    <div className="text-sm text-muted-foreground">
-                      {p.blurb}
+        {hosts
+          .filter((p) => !soon(p.id))
+          .map((p) => {
+            const mine = links.filter((l) => l.host === p.id)
+            const linkGithub = () =>
+              void startGithubLink(write, '/settings/connections').then(
+                (e) => e && setError(e),
+              )
+            return (
+              <section
+                key={p.id}
+                className="surface rounded-2xl border bg-card p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card">
+                      <BrandLogo id={p.id} />
+                    </span>
+                    <div>
+                      <div className="font-semibold">{p.name}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {p.blurb}
+                      </div>
                     </div>
                   </div>
+                  {p.id === 'github' ? (
+                    <Button
+                      variant={mine.length ? 'outline' : 'default'}
+                      onClick={linkGithub}
+                    >
+                      {mine.length ? 'Link another' : 'Link'}
+                    </Button>
+                  ) : mine.length ? null : (p.id === 'gitlab' ||
+                      p.id === 'codeberg') &&
+                    liveProviders.has(p.id) ? (
+                    <ProviderControls
+                      provider={p.id}
+                      name={p.name}
+                      connection={connections.find((c) => c.provider === p.id)}
+                      onError={setError}
+                    />
+                  ) : (
+                    <Badge>Planned</Badge>
+                  )}
                 </div>
-                {p.id === 'github' ? (
-                  <Button
-                    variant={mine.length ? 'outline' : 'default'}
-                    onClick={linkGithub}
-                  >
-                    {mine.length ? 'Link another' : 'Link'}
-                  </Button>
-                ) : mine.length ? null : (p.id === 'gitlab' ||
-                    p.id === 'codeberg') &&
-                  liveProviders.has(p.id) ? (
-                  <ProviderControls
-                    provider={p.id}
-                    name={p.name}
-                    connection={connections.find((c) => c.provider === p.id)}
-                    onError={setError}
-                  />
-                ) : (
-                  <Badge>Planned</Badge>
-                )}
-              </div>
-              {mine.map((link) => {
-                const key = `${p.id}:${link.login}`
-                return (
-                  <div
-                    key={key}
-                    className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm"
-                  >
-                    <span className="flex items-center gap-2">
-                      <b className="font-mono">@{link.login}</b>
-                      {link.instance && (
-                        <span className="text-muted-foreground">
-                          on {link.instance}
-                        </span>
-                      )}
-                      {link.verified ? (
-                        <Chip tone="success">Verified</Chip>
-                      ) : (
-                        <Chip tone="warning">Not verified</Chip>
-                      )}
-                    </span>
-                    {confirm === key ? (
+                {mine.map((link) => {
+                  const key = `${p.id}:${link.login}`
+                  return (
+                    <div
+                      key={key}
+                      className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm"
+                    >
                       <span className="flex items-center gap-2">
-                        <span className="text-muted-foreground">
-                          Unlink @{link.login}?
+                        <b className="font-mono">@{link.login}</b>
+                        {link.instance && (
+                          <span className="text-muted-foreground">
+                            on {link.instance}
+                          </span>
+                        )}
+                        {link.verified ? (
+                          <Chip tone="success">Verified</Chip>
+                        ) : (
+                          <Chip tone="warning">Not verified</Chip>
+                        )}
+                      </span>
+                      {confirm === key ? (
+                        <span className="flex items-center gap-2">
+                          <span className="text-muted-foreground">
+                            Unlink @{link.login}?
+                          </span>
+                          <Button
+                            variant="danger"
+                            onClick={() =>
+                              void write('links.remove', {
+                                handle,
+                                host: p.id,
+                                login: link.login,
+                              }).then(() => setConfirm(null))
+                            }
+                          >
+                            Unlink
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={() => setConfirm(null)}
+                          >
+                            Cancel
+                          </Button>
                         </span>
+                      ) : (
                         <Button
-                          variant="danger"
-                          onClick={() =>
-                            void write('links.remove', {
-                              handle,
-                              host: p.id,
-                              login: link.login,
-                            }).then(() => setConfirm(null))
-                          }
+                          variant="ghost"
+                          className="text-muted-foreground"
+                          onClick={() => setConfirm(key)}
                         >
                           Unlink
                         </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => setConfirm(null)}
-                        >
-                          Cancel
-                        </Button>
-                      </span>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        className="text-muted-foreground"
-                        onClick={() => setConfirm(key)}
-                      >
-                        Unlink
-                      </Button>
-                    )}
-                  </div>
-                )
-              })}
-            </section>
-          )
-        })}
+                      )}
+                    </div>
+                  )
+                })}
+              </section>
+            )
+          })}
       </div>
+
+      {hosts.some((p) => soon(p.id)) && (
+        <p className="mt-3 flex flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground">
+          Soon
+          {hosts
+            .filter((p) => soon(p.id))
+            .map((p) => (
+              <span key={p.id} className="inline-flex items-center gap-1.5">
+                <BrandLogo id={p.id} className="size-4 opacity-70" />
+                {p.name}
+              </span>
+            ))}
+        </p>
+      )}
 
       <Card className="mt-6">
         <SectionLabel>Email</SectionLabel>
-        <p className="text-sm text-muted-foreground">
-          Commits written with it are credited to you. One address per account
-          for now.
-        </p>
         {session && (
           <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
             <span className="font-mono text-xs">{session.user.email}</span>
@@ -858,17 +841,7 @@ function Preferences() {
       )
   return (
     <div className="max-w-2xl">
-      <Header id="preferences" title="Preferences">
-        What your profile shows and what reaches you. How we handle your data is
-        in the{' '}
-        <Link
-          to="/privacy"
-          className="underline decoration-border underline-offset-4 hover:text-foreground"
-        >
-          privacy policy
-        </Link>
-        .
-      </Header>
+      <Header id="preferences" title="Preferences" />
       <Appearance />
       {error && <p className="mb-3 text-sm text-danger">{error}</p>}
       <div className="space-y-8">
@@ -918,10 +891,6 @@ function DownloadTarget() {
     <section className="mt-10 max-w-2xl space-y-3">
       <SectionLabel>Downloads</SectionLabel>
       <Card>
-        <p className="text-sm text-muted-foreground">
-          Every download button picks the file for the machine you are on, down
-          to the CPU. If we guess wrong, correct it here and we will remember.
-        </p>
         <TargetPicker />
       </Card>
     </section>

@@ -87,13 +87,7 @@ function WorkFor({ account }: { account: Account }) {
       </aside>
       <div ref={root} className="min-w-0 space-y-10">
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">Work</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              What waits on you first, then everything open that involves you,
-              then what happened.
-            </p>
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">Work</h1>
           <KeyHints />
         </header>
         <RepoInvitations />
@@ -186,7 +180,7 @@ function FilterBar({
         }
         className="w-48"
       >
-        <SelectItem value={ALL}>Changes and issues</SelectItem>
+        <SelectItem value={ALL}>All types</SelectItem>
         <SelectItem value="change">Changes</SelectItem>
         <SelectItem value="issue">Issues</SelectItem>
       </Select>
@@ -196,7 +190,7 @@ function FilterBar({
         onValueChange={(v) => onChange({ state: states.find((s) => s === v) })}
         className="w-36"
       >
-        <SelectItem value={ALL}>Open and draft</SelectItem>
+        <SelectItem value={ALL}>Open</SelectItem>
         {states.map((s) => (
           <SelectItem key={s} value={s}>
             {s[0].toUpperCase() + s.slice(1)}

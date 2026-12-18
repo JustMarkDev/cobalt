@@ -4,7 +4,7 @@ import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query
 import { ConvexQueryClient } from '@convex-dev/react-query'
 import { ConvexBetterAuthProvider } from '@convex-dev/better-auth/react'
 import { routeTree } from './routeTree.gen'
-import { ErrorPage } from '~/components/forge/not-found'
+import { ErrorPage, NotFoundPage } from '~/components/forge/not-found'
 import { sessionClient } from '~/lib/auth/client'
 
 class LiveQueryClient extends ConvexQueryClient {
@@ -56,7 +56,7 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreloadStaleTime: 0,
     defaultErrorComponent: ErrorPage,
-    defaultNotFoundComponent: () => <p>not found</p>,
+    defaultNotFoundComponent: () => <NotFoundPage />,
     Wrap: ({ children }) => (
       <ConvexBetterAuthProvider
         client={convexQueryClient.convexClient}

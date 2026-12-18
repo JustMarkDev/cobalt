@@ -11,33 +11,9 @@ import {
   hostTerms,
 } from '~/lib/change-sync'
 
-export function MirrorCard({
-  repo,
-  change,
-}: {
-  repo: Repo
-  change: ChangeItem
-}) {
+export function MirrorCard({ change }: { change: ChangeItem }) {
   const m = change.mirror
-  if (!m) {
-    return (
-      <Panel className="space-y-2 p-4 text-sm">
-        <h3 className="font-medium">Not mirrored</h3>
-        <p className="text-muted-foreground">
-          This change exists only on cobalt. Add a two-way mirror to open a pull
-          request for it on another host.
-        </p>
-        <Link
-          to="/$handle/$repo/$tab"
-          params={{ handle: repo.owner, repo: repo.name, tab: 'settings' }}
-          search={{ section: 'connections' }}
-          className="inline-block py-0.5 text-xs underline underline-offset-4"
-        >
-          Mirrors and sync
-        </Link>
-      </Panel>
-    )
-  }
+  if (!m) return null
   const terms = hostTerms[m.host]
   const fit = compatibility(m.host)
   const latest = change.patchSets.at(-1)
@@ -49,48 +25,66 @@ export function MirrorCard({
           <h3 className="font-medium">
             {hostName[m.host]} {terms.ref(m.number)}
           </h3>
-          <span className="ml-auto text-xs text-muted-foreground">
-            {m.origin === 'here'
-              ? 'Opened here'
-              : `Opened on ${hostName[m.host]}`}
-          </span>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Change #{change.id} is {terms.unit === 'merge request' ? 'a' : 'a'}{' '}
-          {terms.unit} here. Each patch set is a push to{' '}
-          <code className="font-mono">
-            {branchFor(Number(change.id), change.title)}
-          </code>
-          {latest && (
-            <>
-              , now at <code className="font-mono">{latest.tree}</code>
-            </>
-          )}
-          .
-        </p>
+        <code className="block truncate font-mono text-xs text-muted-foreground">
+          {branchFor(Number(change.id), change.title)}
+          {latest && ` · ${latest.tree}`}
+        </code>
       </div>
 
-      <Group
-        title="Travels both ways"
-        icon={<CheckIcon className="size-3.5 text-success" />}
-        rows={fit.syncs.map((f) => ({ id: f.id, label: f.label }))}
-      />
-      {fit.partial.length > 0 && (
-        <Group
-          title="Travels in part"
-          icon={<span className="size-1.5 rounded-full bg-warning" />}
-          rows={fit.partial.map((f) => ({
-            id: f.id,
-            label: f.label,
-            note: f.note,
-          }))}
-        />
-      )}
-      <Group
-        title={`Stays on cobalt`}
-        icon={<LockIcon className="size-3.5 text-muted-foreground" />}
-        rows={fit.native.map((f) => ({ id: f.id, label: f.label }))}
-      />
+      <details className="group px-4 py-3">
+        <summary className="flex cursor-pointer list-none items-center gap-3 text-xs text-muted-foreground tabular-nums marker:hidden [&::-webkit-details-marker]:hidden">
+          <span
+            className="inline-flex items-center gap-1"
+            title="Travels both ways"
+          >
+            <CheckIcon className="size-3.5 text-success" />
+            {fit.syncs.length}
+          </span>
+          {fit.partial.length > 0 && (
+            <span
+              className="inline-flex items-center gap-1"
+              title="Travels in part"
+            >
+              <span className="size-1.5 rounded-full bg-warning" />
+              {fit.partial.length}
+            </span>
+          )}
+          <span
+            className="inline-flex items-center gap-1"
+            title="Stays on cobalt"
+          >
+            <LockIcon className="size-3.5" />
+            {fit.native.length}
+          </span>
+          <span className="ml-auto transition-transform group-open:rotate-90">
+            ›
+          </span>
+        </summary>
+        <div className="mt-3 space-y-3">
+          <Group
+            title="Travels both ways"
+            icon={<CheckIcon className="size-3.5 text-success" />}
+            rows={fit.syncs.map((f) => ({ id: f.id, label: f.label }))}
+          />
+          {fit.partial.length > 0 && (
+            <Group
+              title="Travels in part"
+              icon={<span className="size-1.5 rounded-full bg-warning" />}
+              rows={fit.partial.map((f) => ({
+                id: f.id,
+                label: f.label,
+                note: f.note,
+              }))}
+            />
+          )}
+          <Group
+            title="Stays on cobalt"
+            icon={<LockIcon className="size-3.5 text-muted-foreground" />}
+            rows={fit.native.map((f) => ({ id: f.id, label: f.label }))}
+          />
+        </div>
+      </details>
     </Panel>
   )
 }
@@ -105,16 +99,12 @@ function Group({
   rows: Array<{ id: string; label: string; note?: string }>
 }) {
   return (
-    <details className="group px-4 py-3">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-medium text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+    <div>
+      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
         <span className="flex size-4 items-center justify-center">{icon}</span>
         {title}
-        <span className="tabular-nums">{rows.length}</span>
-        <span className="ml-auto transition-transform group-open:rotate-90">
-          ›
-        </span>
-      </summary>
-      <ul className="mt-2.5 space-y-2">
+      </p>
+      <ul className="mt-1.5 space-y-1.5 pl-6">
         {rows.map((r) => (
           <li key={r.id}>
             <div>{r.label}</div>
@@ -124,7 +114,7 @@ function Group({
           </li>
         ))}
       </ul>
-    </details>
+    </div>
   )
 }
 

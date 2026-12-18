@@ -3,11 +3,14 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import {
   CheckIcon,
   GitPullRequestIcon,
+  KeyboardIcon,
   PlusIcon,
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { EmptyState, Kbd } from './bits'
+import { EmptyState } from './bits'
+import { Actor } from './actor'
+import { Tip } from '~/components/ui/tooltip'
 import { Glyph, NeedRow, noteIcons, noteKinds } from './inbox'
 import { CopyField } from './repo-shell'
 import type { BadgeTone } from '~/components/ui/badge'
@@ -199,8 +202,8 @@ function ItemRow({ x }: { x: WorkItem }) {
         </Link>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>{x.repo}</span>
-          {x.author && <span>by {x.author}</span>}
-          <span>updated {timeAgo(x.updated_at)}</span>
+          {x.author && <Actor name={x.author} kind="human" className="gap-1" />}
+          <span>{timeAgo(x.updated_at)}</span>
           {x.labels.map((l) => (
             <span
               key={l}
@@ -211,19 +214,35 @@ function ItemRow({ x }: { x: WorkItem }) {
           ))}
         </span>
       </span>
-      <Badge tone={stateTones[x.state] ?? 'muted'} className="shrink-0">
-        {x.type === 'change' ? 'Change' : 'Issue'} · {x.state}
-      </Badge>
+      {x.state !== 'open' && (
+        <Badge tone={stateTones[x.state] ?? 'muted'} className="shrink-0">
+          {x.state}
+        </Badge>
+      )}
     </li>
   )
 }
 
+function grouped(items: Array<WorkItem>) {
+  const out: Array<{ x: WorkItem; ids: Array<string>; unread: boolean }> = []
+  for (const x of items) {
+    const last = out.at(-1)
+    if (last && last.x.title === x.title && last.x.path === x.path) {
+      last.ids.push(x.id)
+      last.unread ||= x.unread
+    } else out.push({ x, ids: [x.id], unread: x.unread })
+  }
+  return out
+}
+
 function NoteRow({
   x,
+  ids,
   selected,
   onSelect,
 }: {
   x: WorkItem
+  ids: Array<string>
   selected: boolean
   onSelect: (on: boolean) => void
 }) {
@@ -232,8 +251,11 @@ function NoteRow({
   const kind = x.kind as Notification['kind']
   const [error, setError] = React.useState<string | null>(null)
   const markRead = async () => {
-    const r = await write('notifications.read', { notification: x.id })
-    setError(r.error ? r.error.message : null)
+    const done = await Promise.all(
+      ids.map((id) => write('notifications.read', { notification: id })),
+    )
+    const failed = done.find((r) => r.error)
+    setError(failed?.error ? failed.error.message : null)
   }
   return (
     <li
@@ -249,7 +271,11 @@ function NoteRow({
         data-work-select
         className="relative z-10 mt-2.5 size-4 shrink-0 accent-brand disabled:opacity-30"
       />
-      <Glyph icon={noteIcons[kind]} unread={x.unread} />
+      <Glyph
+        icon={noteIcons[kind]}
+        unread={x.unread}
+        label={noteKinds[kind].label}
+      />
       <button
         type="button"
         data-work-primary
@@ -261,6 +287,11 @@ function NoteRow({
       >
         <span className={cn('block text-sm', x.unread && 'font-medium')}>
           {x.title}
+          {ids.length > 1 && (
+            <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">
+              ×{ids.length}
+            </span>
+          )}
         </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
           {x.repo ? `${x.repo}, ` : ''}
@@ -285,9 +316,6 @@ function NoteRow({
             <CheckIcon />
           </Button>
         )}
-        <Badge tone={noteKinds[kind].tone} className="max-sm:hidden">
-          {noteKinds[kind].label}
-        </Badge>
       </span>
     </li>
   )
@@ -308,12 +336,7 @@ export function NeedsSection({ filters }: { filters: WorkFilters }) {
             ))}
           </ul>
         )}
-        empty={
-          <EmptyState title="Nothing waits on you">
-            Reviews, failing builds, blocked changes, steps waiting on you and
-            mentions show up here.
-          </EmptyState>
-        }
+        empty={<EmptyState title="Nothing waits on you" />}
       />
     </section>
   )
@@ -338,12 +361,7 @@ export function EverythingSection({ filters }: { filters: WorkFilters }) {
             ))}
           </ul>
         )}
-        empty={
-          <EmptyState title="No open work">
-            Changes and issues you opened, are assigned to, or that live in your
-            accounts show up here.
-          </EmptyState>
-        }
+        empty={<EmptyState title="No open work" />}
       />
     </section>
   )
@@ -426,23 +444,21 @@ export function NotificationsSection({
         filters={noteFilters}
         render={(items) => (
           <ul className={list}>
-            {items.map((x) => (
+            {grouped(items).map((g) => (
               <NoteRow
-                key={x.id}
-                x={x}
-                selected={selected.has(x.id)}
-                onSelect={(on) => toggle(x.id, on)}
+                key={g.x.id}
+                x={{ ...g.x, unread: g.unread }}
+                ids={g.ids}
+                selected={g.ids.every((id) => selected.has(id))}
+                onSelect={(on) => g.ids.forEach((id) => toggle(id, on))}
               />
             ))}
           </ul>
         )}
         empty={
           <EmptyState
-            title={unreadOnly ? 'You are all caught up' : 'No notifications'}
-          >
-            Reviews of your changes, mentions, releases and finished imports
-            show up here.
-          </EmptyState>
+            title={unreadOnly ? 'All caught up' : 'No notifications'}
+          />
         }
       />
     </section>
@@ -500,10 +516,14 @@ export function useWorkKeys(root: React.RefObject<HTMLElement | null>) {
 
 export function KeyHints() {
   return (
-    <p className="text-xs text-muted-foreground max-md:hidden">
-      <Kbd>j</Kbd> <Kbd>k</Kbd> move, <Kbd>enter</Kbd> opens, <Kbd>x</Kbd>{' '}
-      selects a notification
-    </p>
+    <Tip label="j k move · enter opens · x selects">
+      <span
+        aria-label="Keyboard shortcuts: j and k move, enter opens, x selects a notification"
+        className="text-muted-foreground max-md:hidden"
+      >
+        <KeyboardIcon className="size-5" />
+      </span>
+    </Tip>
   )
 }
 
@@ -515,16 +535,12 @@ export function GettingStarted({
   const org = account.kind === 'organization'
   const steps: Array<{
     title: string
-    body: string
     action: React.ReactNode
   }> = [
     {
       title: org
         ? 'Create or import its first repository'
         : 'Create or import a repository',
-      body: org
-        ? `Repositories you create here belong to ${account.name}, not to you.`
-        : 'Start something new, or bring a project and its history from GitHub, GitLab, Codeberg or Gitea.',
       action: (
         <Button
           variant="brand"
@@ -538,7 +554,6 @@ export function GettingStarted({
     org
       ? {
           title: 'Invite your team',
-          body: 'People join with a role. Owners manage everything, admins manage people, members work in the repositories.',
           action: (
             <Button
               render={
@@ -555,7 +570,6 @@ export function GettingStarted({
         }
       : {
           title: 'Install the CLI',
-          body: 'One file, nothing else to install. It never asks a question and every command speaks JSON, so scripts and agents can use it.',
           action: (
             <CopyField value={installCommand('https://cobaltforge.dev')} />
           ),
@@ -563,12 +577,10 @@ export function GettingStarted({
     org
       ? {
           title: 'Act as it from the CLI',
-          body: 'One login, any account. Switch once and every cb command works as the organization.',
           action: <CopyField value={`cb account switch ${account.handle}`} />,
         }
       : {
           title: 'Teach your agents',
-          body: 'One command makes any coding agent fluent in cb, with scoped access and no secret values.',
           action: <CopyField value="cb skill install" />,
         },
   ]
@@ -586,9 +598,8 @@ export function GettingStarted({
             <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted font-mono text-xs text-muted-foreground">
               {i + 1}
             </span>
-            <div className="min-w-0 flex-1 basis-64 space-y-0.5">
-              <div className="text-sm font-medium">{step.title}</div>
-              <p className="text-sm text-muted-foreground">{step.body}</p>
+            <div className="min-w-0 flex-1 basis-64 text-sm font-medium">
+              {step.title}
             </div>
             <div className="w-full sm:w-80">{step.action}</div>
           </li>

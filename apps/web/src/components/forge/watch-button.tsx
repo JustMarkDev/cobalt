@@ -54,11 +54,13 @@ export function WatchButton({
   repo,
   subject,
   size,
+  iconOnly = false,
 }: {
   owner: string
   repo: string
   subject?: `issue:${number}` | `change:${number}`
   size?: 'sm'
+  iconOnly?: boolean
 }) {
   const { data: session } = authClient.useSession()
   const gate = useSignInGate()
@@ -81,14 +83,15 @@ export function WatchButton({
     if (r.error) setError(r.error.message)
   }
   const what = subject ? subject.split(':')[0] : 'repository'
+  const label = `Notifications for this ${what}: ${levels.find((l) => l.id === effective)?.label}`
   const button = (
     <Button
-      size={size}
+      size={iconOnly ? 'icon-sm' : size}
       disabled={busy || (Boolean(session) && !watch)}
-      aria-label={`Notifications for this ${what}: ${levels.find((l) => l.id === effective)?.label}`}
-      title={error ?? undefined}
+      aria-label={label}
+      title={error ?? (iconOnly ? label : undefined)}
     >
-      <Icon /> {short[effective]}
+      <Icon /> {!iconOnly && short[effective]}
     </Button>
   )
   if (!session) return React.cloneElement(button, { onClick: () => gate() })

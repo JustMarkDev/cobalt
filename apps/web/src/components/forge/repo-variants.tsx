@@ -133,12 +133,7 @@ function EmptyRepo({ repo }: { repo: Repo }) {
   const path = `${repo.owner}/${repo.name}`
   return (
     <div className="surface max-w-2xl space-y-4 rounded-2xl border bg-card p-6">
-      <div>
-        <h2 className="font-semibold">Nothing here yet</h2>
-        <p className="text-sm text-muted-foreground">
-          Push a commit and its files and history show up here.
-        </p>
-      </div>
+      <h2 className="font-semibold">Nothing here yet</h2>
       <CopyField
         value={`git remote add origin https://cobaltforge.dev/${path}.git`}
       />

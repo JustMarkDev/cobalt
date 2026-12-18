@@ -61,9 +61,7 @@ function NewRepo() {
   const navigate = Route.useNavigate()
   return (
     <div className="mx-auto max-w-3xl">
-      <PageTitle title="New repository">
-        Start something here, or bring a project and its history with you.
-      </PageTitle>
+      <PageTitle title="New repository" />
       <div className="mb-6">
         <Segmented
           label="How to start"
@@ -170,16 +168,12 @@ function Create({ owner, picker }: { owner: Owner; picker: React.ReactNode }) {
             aria-invalid={name !== '' && !valid}
             className={cn(field, 'h-9 font-mono')}
           />
-          <span
-            className={cn(
-              'block text-xs',
-              name && !valid ? 'text-danger' : 'text-muted-foreground',
-            )}
-          >
-            {name && !valid
-              ? 'Start with a letter or number; then letters, numbers, dots, dashes and underscores.'
-              : 'Short and memorable works best.'}
-          </span>
+          {name && !valid && (
+            <span className="block text-xs text-danger">
+              Start with a letter or number; then letters, numbers, dots, dashes
+              and underscores.
+            </span>
+          )}
         </label>
       </div>
       <label className="block space-y-2 text-sm">

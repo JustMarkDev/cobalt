@@ -12,7 +12,7 @@ A finding is a problem on a line of a change: severity, file, line, and what to 
 
 **Scanners plug in.** Run any scanner that writes SARIF (CodeQL, Semgrep, Bandit, gosec, ESLint, Trivy…) in a pipeline and send its output to `POST /v1/repos/{owner}/{repo}/changes/{number}/findings/sarif`. Each result on a file the change touches becomes a finding, with the tool and the rule, a severity from the rule's `security-severity` or the result's level, and the scanner's fix as a prompt for an agent. Results already open are not raised twice. There is no scanning engine of ours.
 
-**AI review.** A runner with the `reviewer` label reviews each new patch set with a local agent (`opencode`, or your `CB_REVIEW_COMMAND`), as a careful engineer and a security reviewer, and posts what it finds with its category and CWE. The finding is signed by the runner and carries how it got there, like any other.
+**AI review.** A runner with the `reviewer` label reviews each new patch set with a local agent: a T3 Code thread with structured output when `t3` is installed, else `opencode`, or your `CB_REVIEW_COMMAND` (`cb config set review.with t3|opencode` picks one), as a careful engineer and a security reviewer, and posts what it finds with its category and CWE. The finding is signed by the runner and carries how it got there, like any other.
 
 ## Signed commits
 

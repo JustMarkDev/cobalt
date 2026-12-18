@@ -77,7 +77,7 @@ function MyBlocks() {
   if (!me) return null
   return (
     <React.Suspense fallback={null}>
-      <BlocksPanel account={me.handle} who="you" />
+      <BlocksPanel account={me.handle} />
     </React.Suspense>
   )
 }
@@ -413,7 +413,6 @@ function TwoFactorSection() {
 function SshKeysSection() {
   const keys = useOp('ssh_keys.list', {}).data
   const write = useWrite()
-  const { data: session } = authClient.useSession()
   const [title, setTitle] = React.useState('')
   const [key, setKey] = React.useState('')
   const [adding, setAdding] = React.useState(false)
@@ -437,18 +436,9 @@ function SshKeysSection() {
     const r = await write('ssh_keys.delete', { id })
     setError(r.error?.message ?? null)
   }
-  const handle = session?.user.handle
   return (
     <section className="space-y-3">
       <SectionLabel>SSH and GPG keys</SectionLabel>
-      <p className="max-w-prose text-sm text-muted-foreground">
-        Your public keys, published at{' '}
-        <code className="text-foreground">
-          /v1/accounts/{handle ?? 'you'}/keys
-        </code>{' '}
-        so others can check that what you sign with them is yours. An SSH key
-        also lets git sign in over SSH.
-      </p>
       {keys.length > 0 ? (
         <Panel as="div" className="divide-y">
           {keys.map((k) => (
@@ -471,12 +461,7 @@ function SshKeysSection() {
           ))}
         </Panel>
       ) : (
-        !adding && (
-          <EmptyState title="No keys">
-            Add an SSH key to push over SSH and sign commits, or a GPG key to
-            sign them.
-          </EmptyState>
-        )
+        !adding && <EmptyState title="No keys" />
       )}
       {adding ? (
         <Panel as="div" className="p-5">
@@ -592,10 +577,6 @@ function SessionsSection() {
   return (
     <section className="space-y-3">
       <SectionLabel>Sessions</SectionLabel>
-      <p className="max-w-prose text-sm text-muted-foreground">
-        Browsers signed in to your account. Machines and tokens for agents are
-        under Agents.
-      </p>
       {list.isPending ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : list.isError ? (
@@ -685,9 +666,7 @@ function SecurityLog() {
       ) : pages.isError ? (
         <Problem>{pages.error.message}</Problem>
       ) : all.length === 0 ? (
-        <EmptyState title="Nothing yet">
-          Sign-ins, password and two-factor changes and SSH keys show up here.
-        </EmptyState>
+        <EmptyState title="Nothing yet" />
       ) : (
         <Panel as="div" className="divide-y">
           {all.map((e) => (

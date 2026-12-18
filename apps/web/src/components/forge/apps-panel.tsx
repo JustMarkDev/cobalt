@@ -25,11 +25,6 @@ export function AppsPanel() {
   return (
     <section className="space-y-3">
       <SectionLabel>Your OAuth applications</SectionLabel>
-      <p className="max-w-prose text-sm text-muted-foreground">
-        For a service of yours that people sign in to with their account here.
-        It sends them to the address below with its client id and PKCE; they
-        approve the scopes it asks for, under your name.
-      </p>
       {apps.length > 0 && (
         <Panel as="div" className="divide-y">
           {apps.map((a) => (

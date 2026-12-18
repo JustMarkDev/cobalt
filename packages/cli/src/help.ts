@@ -166,8 +166,9 @@ export const groupHelp: Record<string, string> = {
   One runner serves every repository of the account. Two labels make it your
   agent too:
     t3        the Hand off button opens a T3 Code thread on this machine
-    reviewer  each new change or patch set gets an AI review: opencode (or
-              CB_REVIEW_COMMAND) reads the diff and posts findings
+    reviewer  each new change or patch set gets an AI review in T3 Code
+              (structured findings, a thread you can open), else opencode,
+              or CB_REVIEW_COMMAND; cb config set review.with picks one
   Example: cb runner register my-mac --labels ubuntu-latest,self-hosted,t3,reviewer
 `,
   handoff: `cb handoff <issue|change|run:N|conflicts:N>   (--to t3|boat)
@@ -175,6 +176,11 @@ export const groupHelp: Record<string, string> = {
   Builds the prompt from the issue or change and prints the command that hands
   it to the orchestrator. cobalt runs no agent: the orchestrator starts
   one under your login, and its writes come back with a receipt.
+
+  --start                  start the T3 Code thread now
+  --provider, --model      the T3 Code agent (default: handoff.provider, handoff.model)
+  --effort                 reasoning effort for that agent (default: handoff.effort)
+  Example: cb handoff 42 --start --provider codex --model gpt-5.5 --effort high
 `,
   profile: `cb profile <command> [handle]
 

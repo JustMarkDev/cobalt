@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
 import {
   ArrowClockwiseIcon,
   ChatCircleIcon,
@@ -19,7 +20,6 @@ import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import type { BadgeTone } from '~/components/ui/badge'
 import type { InboxItem, Notification } from '@cobaltforge/sdk'
 import { BrandLogo } from '~/components/brand'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { op, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
@@ -85,13 +85,20 @@ export const noteKinds: Record<
 export function Glyph({
   icon: I,
   unread,
+  className,
+  label,
 }: {
   icon: PhosphorIcon
   unread?: boolean
+  className?: string
+  label?: string
 }) {
   return (
-    <span className="relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
-      <I className="size-4 text-muted-foreground" />
+    <span
+      title={label}
+      className="relative mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-muted"
+    >
+      <I className={cn('size-4 text-muted-foreground', className)} />
       {unread && (
         <span className="absolute -top-px -right-px size-2.5 rounded-full bg-brand ring-2 ring-card">
           <span className="sr-only">Unread</span>
@@ -297,6 +304,13 @@ function HandOffState({
   )
 }
 
+const glyphTone: Partial<Record<BadgeTone, string>> = {
+  danger: 'text-danger',
+  warning: 'text-warning',
+  merged: 'text-merged',
+  info: 'text-info',
+}
+
 export function NeedRow({ x }: { x: InboxItem }) {
   const s = severities[x.severity]
   const quick = useQuick(x)
@@ -306,18 +320,15 @@ export function NeedRow({ x }: { x: InboxItem }) {
       data-work-row
       className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 focus-within:bg-muted/40"
     >
-      <Glyph icon={needIcons[x.kind]} />
+      <Glyph
+        icon={needIcons[x.kind]}
+        label={s.label}
+        className={glyphTone[s.tone]}
+      />
       <span className="min-w-0 flex-1 basis-48">
-        <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={s.tone}>{s.label}</Badge>
-          <span className="min-w-0 text-sm font-medium break-words">
-            {x.title}
-          </span>
-        </span>
-        <span className="mt-1 block text-xs text-muted-foreground">
-          {x.note}
-        </span>
+        <span className="block text-sm font-medium break-words">{x.title}</span>
         <span className="mt-0.5 block text-xs text-muted-foreground">
+          {x.note && !x.note.endsWith(' opened it.') && `${x.note} · `}
           {x.repo ? `${x.repo}, ` : ''}
           {timeAgo(x.created_at)}
         </span>

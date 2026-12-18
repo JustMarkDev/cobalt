@@ -1,10 +1,19 @@
 import * as React from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRightIcon, CloudIcon, DesktopIcon } from '@phosphor-icons/react'
+import {
+  CheckIcon,
+  CloudIcon,
+  PaperPlaneTiltIcon,
+  QuestionIcon,
+  RobotIcon,
+  TerminalIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
 import { cn } from 'cn'
 import { CopyField } from './repo-shell'
 import { Modal } from './bits'
 import { Button } from '~/components/ui/button'
+import { Tip } from '~/components/ui/tooltip'
 import { useWrite } from '~/lib/forge'
 
 type Subject = {
@@ -16,22 +25,22 @@ type Subject = {
 const targets = [
   {
     id: 't3',
-    icon: DesktopIcon,
+    logo: '/logos/t3code.png',
     name: 'T3 Code',
-    body: 'On your machine, with the agents and subscriptions you already use. Opens a thread in a new worktree.',
+    tip: 'Your machine, a new worktree',
   },
   {
     id: 'boat',
-    icon: CloudIcon,
+    logo: null,
     name: 'boat.dev',
-    body: 'A fresh cloud machine for this task, signed in as you, removed when it ends.',
+    tip: 'A fresh cloud machine',
   },
 ] as const
 
 export function HandOff({
   subject,
   repo,
-  label = 'Hand off',
+  label = 'Assign to agent',
 }: {
   subject: Subject
   repo: string
@@ -65,112 +74,100 @@ export function HandOff({
   return (
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-        <ArrowUpRightIcon className="size-4" />
+        <RobotIcon className="size-4" />
         {label}
       </Button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        wide
-        title={
-          subject.kind === 'run' ? 'Hand off this failure' : 'Hand this off'
-        }
+        title={label}
         description={`${subject.ref} ${subject.title}`}
       >
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2">
           {targets.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={target === t.id}
-              onClick={() => setTarget(t.id)}
-              className={cn(
-                'space-y-1 rounded-lg border p-3 text-left text-sm focus-ring',
-                target === t.id
-                  ? 'raised border-foreground/60 bg-card'
-                  : 'hover:bg-muted',
-              )}
-            >
-              <t.icon className="size-4" />
-              <div className="font-medium">{t.name}</div>
-              <div className="text-xs text-muted-foreground">{t.body}</div>
-            </button>
+            <Tip key={t.id} label={t.tip}>
+              <button
+                type="button"
+                aria-pressed={target === t.id}
+                onClick={() => setTarget(t.id)}
+                className={cn(
+                  'flex items-center gap-2 rounded-lg border p-3 text-left text-sm font-medium focus-ring',
+                  target === t.id
+                    ? 'raised border-foreground/60 bg-card'
+                    : 'hover:bg-muted',
+                )}
+              >
+                {t.logo ? (
+                  <img src={t.logo} alt="" className="size-5 rounded-xs" />
+                ) : (
+                  <CloudIcon className="size-5" />
+                )}
+                {t.name}
+              </button>
+            </Tip>
           ))}
         </div>
 
-        {target === 't3' && (
-          <div className="space-y-2 rounded-lg border p-3 text-sm">
-            {sent.state === 'sent' ? (
-              sent.agent ? (
-                <p>
-                  Sent. Your agent opens the T3 Code thread on its machine
-                  {sent.run ? ` (pipeline run #${sent.run})` : ''}.
+        {target === 't3' ? (
+          <div className="space-y-3">
+            {sent.state === 'sent' && !sent.agent && (
+              <div className="space-y-2 text-sm">
+                <p className="flex items-center gap-1.5 text-warning">
+                  <WarningIcon className="size-4" />
+                  No agent online
                 </p>
-              ) : (
-                <p>
-                  Queued, but no agent takes hand-offs yet. Once, on the machine
-                  with T3 Code:{' '}
-                  <code className="font-mono text-xs">
-                    cb runner register my-mac --labels t3,reviewer &&
-                    CB_RUNNER_TOKEN=… cb runner start
-                  </code>
-                  . It takes this one when it starts, and every later one for
-                  all your repositories.
-                </p>
-              )
-            ) : sent.state === 'failed' ? (
-              <p className="text-danger">{sent.message}</p>
-            ) : (
-              <p className="text-muted-foreground">
-                Your agent (cb runner start, labelled t3) opens the thread for
-                you. Nothing to copy.
-              </p>
+                <CopyField
+                  value="cb runner register my-mac --labels t3,reviewer && cb runner start"
+                  prefix="$"
+                />
+              </div>
             )}
-            <Button
-              variant="brand"
-              disabled={sent.state === 'sending' || sent.state === 'sent'}
-              onClick={send}
-            >
-              {sent.state === 'sending'
-                ? 'Sending'
-                : sent.state === 'sent'
-                  ? 'Sent'
-                  : 'Send to T3 Code'}
-            </Button>
-          </div>
-        )}
-
-        <div className="space-y-2">
-          {target !== 't3' && <CopyField value={command} prefix="$" />}
-          {target === 't3' && (
+            {sent.state === 'failed' && (
+              <p className="text-sm text-danger">{sent.message}</p>
+            )}
+            <div className="flex items-center gap-2">
+              <Button
+                variant="brand"
+                disabled={sent.state === 'sending' || sent.state === 'sent'}
+                onClick={send}
+              >
+                {sent.state === 'sent' ? (
+                  <CheckIcon className="size-4" />
+                ) : (
+                  <PaperPlaneTiltIcon className="size-4" />
+                )}
+                {sent.state === 'sent' ? 'Sent' : 'Send'}
+              </Button>
+              {sent.state === 'sent' && sent.run !== null && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  run #{sent.run}
+                </span>
+              )}
+              <span className="flex-1" />
+              <Tip label="How hand-off works">
+                <Link
+                  to="/docs/$"
+                  params={{ _splat: 'cli/agents' }}
+                  aria-label="How hand-off works"
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <QuestionIcon className="size-4" />
+                </Link>
+              </Tip>
+            </div>
             <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer">Or run it yourself</summary>
+              <summary className="inline-flex cursor-pointer items-center gap-1.5">
+                <TerminalIcon className="size-3.5" />
+                CLI
+              </summary>
               <div className="mt-2">
                 <CopyField value={`${command} --start`} prefix="$" />
               </div>
             </details>
-          )}
-          <p className="text-xs text-muted-foreground">
-            Run it where you are signed in. It sends the{' '}
-            {subject.kind === 'run' ? 'failing log, the ' : ''}
-            {subject.kind} text and the variable names, never a value. The agent
-            works under your login, opens a draft change, and every write
-            carries its receipt: this machine, the tool and the model.{' '}
-            <Link
-              to="/docs/$"
-              params={{ _splat: 'cli/agents' }}
-              className="underline underline-offset-4"
-            >
-              How hand-off works
-            </Link>
-          </p>
-        </div>
-
-        <div className="flex justify-end">
-          <Button variant="brand" onClick={() => setOpen(false)}>
-            Done
-          </Button>
-        </div>
+          </div>
+        ) : (
+          <CopyField value={command} prefix="$" />
+        )}
       </Modal>
     </>
   )

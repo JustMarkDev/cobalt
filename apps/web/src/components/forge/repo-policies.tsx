@@ -321,24 +321,28 @@ export function PoliciesPage({ repo }: { repo: Repo }) {
             <section className="space-y-3">
               <SectionLabel>Dry run results</SectionLabel>
               <Panel className="divide-y overflow-hidden">
-                {dryRun.map((d) => (
-                  <div
-                    key={`${d.rule}-${d.change}`}
-                    className="flex gap-3 px-4 py-3 text-sm"
-                  >
-                    <Chip tone="warning">would block</Chip>
-                    <div className="min-w-0">
-                      <div className="font-medium">
-                        {d.title}{' '}
-                        <span className="font-mono text-xs text-muted-foreground">
-                          #{d.change}
-                        </span>
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {d.rule}: {d.why}
-                      </div>
-                    </div>
-                  </div>
+                {byReason(dryRun).map(([why, list]) => (
+                  <details key={why} className="group px-4 py-3 text-sm">
+                    <summary className="flex cursor-pointer list-none items-start gap-3 marker:hidden [&::-webkit-details-marker]:hidden">
+                      <Chip tone="warning">{list.length}</Chip>
+                      <span className="min-w-0 flex-1 text-muted-foreground">
+                        {why}
+                      </span>
+                      <span className="transition-transform group-open:rotate-90">
+                        ›
+                      </span>
+                    </summary>
+                    <ul className="mt-2 space-y-1 pl-12">
+                      {list.map((d) => (
+                        <li key={d.change} className="truncate">
+                          <span className="font-mono text-xs text-muted-foreground">
+                            #{d.change}
+                          </span>{' '}
+                          {d.title}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 ))}
                 {dryRun.length === 0 && (
                   <p className="px-4 py-6 text-center text-sm text-muted-foreground">
@@ -914,4 +918,13 @@ function WriteRule({
       </div>
     </Modal>
   )
+}
+
+function byReason<T extends { rule: string; why: string }>(rows: Array<T>) {
+  const groups = new Map<string, Array<T>>()
+  for (const d of rows) {
+    const k = `${d.rule}: ${d.why}`
+    groups.set(k, [...(groups.get(k) ?? []), d])
+  }
+  return [...groups]
 }

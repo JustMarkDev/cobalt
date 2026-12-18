@@ -58,20 +58,30 @@ function sameAsVersion(release: Release, name?: string) {
     !t ||
     t === v ||
     t === v.replace(/^v/, '') ||
+    t.endsWith(` ${v}`) ||
+    t.endsWith(` ${v.replace(/^v/, '')}`) ||
     (name !== undefined && t === `${name} ${v}`.toLowerCase())
   )
 }
 
-export function ReleaseNotes({ release }: { release: Release }) {
+export function ReleaseNotes({
+  release,
+  heading = true,
+}: {
+  release: Release
+  heading?: boolean
+}) {
   return (
     <div className="space-y-5 text-sm">
-      <div>
-        <h3 className="text-lg font-semibold tracking-tight">
-          {release.version}
-          {!sameAsVersion(release) && `: ${release.title}`}
-        </h3>
-        <p className="text-xs text-muted-foreground">{release.date}</p>
-      </div>
+      {heading && (
+        <div>
+          <h3 className="text-lg font-semibold tracking-tight">
+            {release.version}
+            {!sameAsVersion(release) && `: ${release.title}`}
+          </h3>
+          <p className="text-xs text-muted-foreground">{release.date}</p>
+        </div>
+      )}
       {release.body ? (
         <MarkdownBody source={release.body} compact />
       ) : (
@@ -202,6 +212,9 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
     repo.releases.at(0)
   const count = (c: Channel) =>
     repo.releases.filter((r) => r.channel === c).length
+  const channels = new Set(repo.releases.map((r) => r.channel)).size
+  const mixedSigning =
+    repo.releases.some((r) => r.signed) && repo.releases.some((r) => !r.signed)
 
   const pinned = release !== undefined && release !== latest
   const installs = useInstalls(repo)
@@ -211,11 +224,7 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
     return (
       <>
         <Panel className="space-y-3 p-10 text-center">
-          <p className="font-medium">{repo.name} has no releases yet.</p>
-          <p className="text-sm text-muted-foreground">
-            A release gives people a version to download, with notes and signed
-            files for each platform.
-          </p>
+          <p className="font-medium">No releases yet</p>
           {canPublish && (
             <div className="flex justify-center">
               <PublishRelease repo={repo} />
@@ -413,7 +422,7 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
           <section id="changelog" className="scroll-mt-header space-y-3">
             <SectionLabel>Changelog</SectionLabel>
             <Panel className="p-5">
-              <ReleaseNotes release={release} />
+              <ReleaseNotes release={release} heading={false} />
             </Panel>
           </section>
           <section id="files" className="scroll-mt-header space-y-3">
@@ -493,7 +502,7 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
           <section id="history" className="scroll-mt-header space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <SectionLabel>Version history</SectionLabel>
-              {repo.releases.length > 1 && (
+              {channels > 1 && (
                 <Segmented
                   label="Show channel"
                   value={filter}
@@ -510,11 +519,6 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                 />
               )}
             </div>
-            <p className="max-w-[65ch] text-sm text-muted-foreground">
-              Every release, newest first. Pick one to see its downloads and
-              changelog, or to install an older version if the latest breaks
-              something for you.
-            </p>
             <Panel className="divide-y overflow-hidden">
               {repo.releases
                 .filter((r) => filter === 'all' || r.channel === filter)
@@ -543,7 +547,9 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                       {r.version}
                     </span>
                     <span className="flex shrink-0 items-center gap-1.5">
-                      <Chip tone={channelChip[r.channel]}>{r.channel}</Chip>
+                      {channels > 1 && (
+                        <Chip tone={channelChip[r.channel]}>{r.channel}</Chip>
+                      )}
                       {r === latest && <Chip tone="brand">Latest</Chip>}
                       {r.draft && <Chip tone="warning">Draft</Chip>}
                       {r.prerelease && r.channel === 'stable' && (
@@ -551,19 +557,16 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                       )}
                       {r.immutable && <Chip>Immutable</Chip>}
                       {r.withdrawn && <Chip tone="danger">Withdrawn</Chip>}
-                      {!r.signed && <Chip>Unsigned</Chip>}
+                      {!r.signed && mixedSigning && <Chip>Unsigned</Chip>}
                     </span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {r.title}
+                      {sameAsVersion(r) ? '' : r.title}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {r.date}
                     </span>
                     <span className="w-16 text-right text-xs tabular-nums">
                       {compact(totalDownloads(r))}
-                    </span>
-                    <span className="w-16 text-right text-xs text-muted-foreground">
-                      {r === release ? 'Viewing' : ''}
                     </span>
                   </button>
                 ))}
