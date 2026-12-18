@@ -30,20 +30,26 @@ import { useTarget } from '~/lib/platform'
 import { authClient } from '~/lib/auth/client'
 import { SUPPORT_EMAIL, socials } from '~/lib/site'
 import { siDiscord, siGithub, siX, siYoutube } from '~/components/social-icons'
-import { BrandMark } from '~/components/brand-mark'
+import { Wordmark } from '~/components/brace'
 import { SETUP_PROMPT } from '~/lib/setup-prompt'
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  variant = 'brace',
+  className,
+}: {
+  variant?: 'brace' | 'disc'
+  className?: string
+}) {
   return (
     <Link
       to="/"
+      aria-label="cobalt, home"
       className={cn(
-        '-my-2 inline-flex items-center gap-2.5 py-2 text-[17px] font-bold tracking-[-0.02em]',
+        '-my-2 inline-flex items-center py-2 text-[22px]',
         className,
       )}
     >
-      <BrandMark className="h-6 w-5" />
-      <span>cobalt</span>
+      <Wordmark variant={variant} follow={variant === 'brace'} />
     </Link>
   )
 }
@@ -945,7 +951,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 px-6 pt-16 pb-12 text-[15px] sm:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="col-span-2 space-y-4 sm:col-span-1">
           <div className="pb-1">
-            <Logo />
+            <Logo variant="disc" />
           </div>
           <p className="max-w-xs text-muted-foreground">
             Git hosting. Agent native.
@@ -1036,9 +1042,9 @@ export function SiteFooter() {
       </div>
       <div
         aria-hidden="true"
-        className="pointer-events-none bg-linear-to-b from-foreground/[0.1] to-foreground/[0.035] bg-clip-text pt-[0.25em] pb-[0.2em] text-center text-[clamp(56px,17.5vw,250px)] leading-[0.8] font-extrabold tracking-[-0.045em] text-transparent select-none"
+        className="pointer-events-none flex justify-center pt-[0.25em] pb-[0.2em] text-[clamp(48px,15vw,220px)] leading-[0.8] text-foreground/[0.07] select-none"
       >
-        cobalt
+        <Wordmark variant="disc" />
       </div>
     </footer>
   )
