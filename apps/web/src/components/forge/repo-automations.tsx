@@ -16,10 +16,7 @@ export function AutomationsPage({ repo }: { repo: Repo }) {
       <div className="mb-6 space-y-1">
         <h2 className="text-lg font-semibold tracking-tight">Automations</h2>
         <p className="max-w-[60ch] text-sm text-muted-foreground">
-          What starts a workflow when something happens, from{' '}
-          <code>{t.path}/*.yml</code> on the default branch. Edit those files in
-          a change; they are read when it lands. At most 20 triggers, at most 3
-          runs for one event, and no trigger on a pipeline event.
+          <code>{t.path}/*.yml</code>
         </p>
       </div>
       {t.errors.length > 0 && (

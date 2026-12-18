@@ -21,11 +21,6 @@ export function MachinesPanel() {
     <div className="space-y-8">
       <section className="space-y-3">
         <SectionLabel>Machines</SectionLabel>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Sign a machine in once. Agents you run on it work under your login,
-          read the secrets your team can read, and every write they make names
-          the machine, the tool and the model.
-        </p>
         <CopyField value="cb auth login" prefix="$" />
         {machines.length ? (
           <Panel as="div" className="divide-y">
@@ -69,11 +64,6 @@ export function MachinesPanel() {
 
       <section className="space-y-3">
         <SectionLabel>Tokens</SectionLabel>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          For a machine that cannot open a browser, or to give an agent less
-          than you have: fewer scopes, fewer repositories. Make one with{' '}
-          <code className="text-foreground">cb</code> or the API.
-        </p>
         {tokens.length ? (
           <Panel as="div" className="divide-y">
             {tokens.map((t) => (

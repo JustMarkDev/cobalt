@@ -52,20 +52,18 @@ export function ReleaseControls({
         {release.draft ? (
           <span className="mr-auto">
             <b className="font-medium">Draft.</b>{' '}
-            <span className="text-muted-foreground">
-              Only people who can write here see it; nobody was told.
-            </span>
+            <span className="text-muted-foreground">Only writers see it.</span>
           </span>
         ) : release.immutable ? (
-          <span className="mr-auto inline-flex items-center gap-1.5 text-muted-foreground">
+          <span
+            className="mr-auto inline-flex items-center gap-1.5 text-muted-foreground"
+            title="Its notes and files never change. It can only be withdrawn."
+          >
             <LockSimpleIcon className="size-4" />
-            Immutable: its notes and files never change. It can only be
-            withdrawn.
+            Immutable
           </span>
         ) : (
-          <span className="mr-auto text-muted-foreground">
-            You can edit or delete this release.
-          </span>
+          <span className="mr-auto" />
         )}
         {release.draft && (
           <Button

@@ -320,14 +320,13 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
         </p>
       )}
       {(Object.keys(groups) as Array<IntegrationGroup>).map((g) => {
-        const rows = visible.filter((i) => i.group === g)
-        if (rows.length === 0) return null
+        const all = visible.filter((i) => i.group === g)
+        if (all.length === 0) return null
+        const rows = all.filter((i) => i.status !== 'planned')
+        const later = all.filter((i) => i.status === 'planned')
         return (
           <section key={g} className="space-y-2">
-            <div>
-              <h2 className="text-sm font-medium">{groups[g].title}</h2>
-              <p className="text-sm text-muted-foreground">{groups[g].blurb}</p>
-            </div>
+            <h2 className="text-sm font-medium">{groups[g].title}</h2>
             <ul className="divide-y surface overflow-hidden rounded-2xl border bg-card">
               {rows.map((i) => {
                 const isOn = connected.has(i.id)
@@ -376,6 +375,20 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
                   </li>
                 )
               })}
+              {later.length > 0 && (
+                <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-xs text-muted-foreground">
+                  Soon
+                  {later.map((i) => (
+                    <span
+                      key={i.id}
+                      title={i.tagline}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      {nameOf(i)}
+                    </span>
+                  ))}
+                </li>
+              )}
             </ul>
           </section>
         )

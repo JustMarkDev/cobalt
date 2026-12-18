@@ -266,7 +266,7 @@ export function OrgSettings({
       ) : section === 'blocked' ? (
         role === 'owner' || role === 'admin' ? (
           <React.Suspense fallback={null}>
-            <BlocksPanel account={org.handle} who={org.name} />
+            <BlocksPanel account={org.handle} />
           </React.Suspense>
         ) : (
           <p className="text-sm text-muted-foreground">

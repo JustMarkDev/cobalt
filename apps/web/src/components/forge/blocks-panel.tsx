@@ -6,14 +6,7 @@ import { useOp, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
 /** People an account has blocked, and blocking one more. */
-export function BlocksPanel({
-  account,
-  who,
-}: {
-  account: string
-  /** "you" or the organization's name, for the explanation */
-  who: string
-}) {
+export function BlocksPanel({ account }: { account: string }) {
   const list = useOp('blocks.list', { account }).data
   const write = useWrite()
   const [handle, setHandle] = React.useState('')
@@ -25,11 +18,6 @@ export function BlocksPanel({
   return (
     <section className="space-y-3">
       <SectionLabel>Blocked people</SectionLabel>
-      <p className="text-sm text-muted-foreground">
-        Someone blocked by {who} cannot open issues or changes, comment, review
-        or react in {who === 'you' ? 'your' : 'its'} repositories. They can
-        still read public ones.
-      </p>
       <form
         className="flex max-w-md gap-2"
         onSubmit={(e) => {

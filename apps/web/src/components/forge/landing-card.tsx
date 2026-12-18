@@ -49,13 +49,11 @@ export function useLandingOperation(
 export function LandingCard({
   at,
   landed,
-  sha,
   operation,
   op,
 }: {
   at: { owner: string; repo: string; number: string }
   landed: boolean
-  sha: string
   operation: string | null
   op: ReturnType<typeof useLandingOperation>['op']
 }) {
@@ -88,7 +86,8 @@ export function LandingCard({
           },
         ],
   )
-  const policy = l.blockers.filter((b) => !b.id.startsWith('landing:'))
+  if (!steps.length && !l.verification && !l.landing.fresh_approvals)
+    return null
   return (
     <Panel className="space-y-3 p-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -115,45 +114,19 @@ export function LandingCard({
                 : 'verifies after landing'}
           </Chip>
         )}
-        <span className="ml-auto">
-          {landed ? (
-            <Chip tone="merged">landed</Chip>
-          ) : l.landable ? (
-            <Chip tone="success">ready</Chip>
-          ) : (
-            <Chip tone="warning">{l.blockers.length} in the way</Chip>
-          )}
-        </span>
       </div>
-      <ol className="space-y-2">
-        <Step
-          label="Policy"
-          state={
-            landed || !policy.length
-              ? 'pass'
-              : policy.some((b) => b.state === 'fail')
-                ? 'fail'
-                : 'pending'
-          }
-          detail={
-            landed || !policy.length
-              ? 'Every requirement holds.'
-              : policy.map((b) => b.detail).join(' ')
-          }
-        />
-        {steps.map((s) => (
-          <Step key={s.key} label={s.label} state={s.state} detail={s.detail} />
-        ))}
-        <Step
-          label={landed ? 'Landed' : 'Lands'}
-          state={landed ? 'pass' : 'pending'}
-          detail={
-            landed
-              ? `As ${sha.slice(0, 7)}, tree ${l.tree}.`
-              : `Tree ${l.tree}, patch set ${l.patch_set}.`
-          }
-        />
-      </ol>
+      {steps.length > 0 && (
+        <ol className="space-y-2">
+          {steps.map((s) => (
+            <Step
+              key={s.key}
+              label={s.label}
+              state={s.state}
+              detail={s.detail}
+            />
+          ))}
+        </ol>
+      )}
     </Panel>
   )
 }
@@ -168,11 +141,13 @@ function Step({
   detail: string
 }) {
   return (
-    <li className="flex gap-2">
+    <li className="flex gap-2" title={state === 'pass' ? detail : undefined}>
       <StateIcon state={state} />
       <div className="min-w-0">
         <p className="font-medium">{label}</p>
-        <p className="text-xs text-muted-foreground">{detail}</p>
+        {state !== 'pass' && (
+          <p className="text-xs text-muted-foreground">{detail}</p>
+        )}
       </div>
     </li>
   )

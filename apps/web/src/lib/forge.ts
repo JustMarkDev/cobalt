@@ -148,10 +148,27 @@ const STALE = 15_000
 
 type Out<TId extends OperationId> = Operations[TId]['output']
 
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+const convexData = (e: unknown) => {
+  const m =
+    e instanceof Error
+      ? /ConvexError: (\{[^\n]*?\})(?=\s|$)/.exec(e.message)
+      : null
+  return m ? parsed(m[1]) : null
+}
+
 export function refusalOf(
   e: unknown,
 ): (Refusal & { from?: string; to?: string }) | null {
-  const data = (e as { data?: unknown } | null)?.data
+  const raw = (e as { data?: unknown } | null)?.data
+  const data = typeof raw === 'string' ? parsed(raw) : (raw ?? convexData(e))
   if (data && typeof data === 'object' && 'code' in data && 'detail' in data) {
     const d = data as {
       code: string

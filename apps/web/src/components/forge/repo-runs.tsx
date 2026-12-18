@@ -115,10 +115,7 @@ function RunList({ repo }: { repo: Repo }) {
   if (list.length === 0)
     return (
       <EmptyState title="No pipelines yet">
-        Add a workflow file under{' '}
-        <code className="font-mono text-xs">.github/workflows/</code> to run
-        something on every push or change. Its runs, with the full log of each
-        step, appear here.
+        <code className="font-mono text-xs">.github/workflows/</code>
         <span className="mt-4 flex justify-center">
           <RunWorkflow repo={repo} />
         </span>

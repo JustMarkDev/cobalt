@@ -105,7 +105,7 @@ function General({ repo }: { repo: Repo }) {
         </Field>
         <Field
           label="Install commands"
-          hint="One per line, such as brew install you/tap/app. Left empty, the commands in the README are shown, if it has any."
+          hint="One per line. Empty: taken from the README."
         >
           <Textarea
             value={install}
@@ -118,10 +118,7 @@ function General({ repo }: { repo: Repo }) {
             }}
           />
         </Field>
-        <Field
-          label="Topics"
-          hint="What the project is about, separated by commas. Lowercase letters, digits and dashes; up to 20. People find them on Discover."
-        >
+        <Field label="Topics" hint="Comma-separated, up to 20.">
           <Input
             value={topics}
             placeholder="fuse, object-storage, rust"
@@ -177,9 +174,7 @@ function General({ repo }: { repo: Repo }) {
       <div className="space-y-3 border-t pt-6">
         <h3 className="text-sm font-medium text-danger">Danger zone</h3>
         <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-          <span className="text-muted-foreground">
-            Give this project to another account you manage, or delete it.
-          </span>
+          <span />
           <div className="flex gap-2">
             <Button
               onClick={() => {
@@ -735,35 +730,35 @@ function Contributions({ repo }: { repo: Repo }) {
         checked={shown.auto_land}
         onChange={(on) => save({ auto_land: on })}
         label="Land changes when everything is green"
-        hint="Checks pass, no open high finding, the policy is met: it lands under your account, with no button to press. Never a draft, a stacked change, or one that touches CI, policies or the env schema."
+        hint="No button to press. Never drafts, stacks, or changes to CI and policies."
       />
 
       <SwitchRow
         checked={shown.queue_speculation}
         onChange={(on) => save({ queue_speculation: on })}
         label="Test queued changes together"
-        hint="The first four changes in a queue are each merged with the branch and every change ahead of them, on a branch cobalt/queue/<number>. Your CI runs there and reports its checks on that commit. The first lands once they pass; one that fails with everything ahead passing leaves the queue at once; those behind a change that leaves are merged again without it."
+        hint="The first four run CI on cobalt/queue/<number>, merged with everything ahead."
       />
 
       <SwitchRow
         checked={shown.delete_branch_on_land}
         onChange={(on) => save({ delete_branch_on_land: on })}
         label="Delete a branch once its change lands"
-        hint="The change keeps its patch sets and diff. A branch from a fork is never touched, and a branch stays while another open change is on it or builds on it."
+        hint="Fork branches and branches others build on are kept."
       />
 
       <SwitchRow
         checked={shown.immutable_releases}
         onChange={(on) => save({ immutable_releases: on })}
         label="Make releases immutable"
-        hint="A release published from now on keeps its notes, files and tag for good: it can be withdrawn, with a reason, but not edited or deleted. Drafts can still change until they are published. Releases already out stay as they are."
+        hint="Published releases can be withdrawn, not edited or deleted."
       />
 
       <SwitchRow
         checked={shown.dependency_lookups}
         onChange={(on) => save({ dependency_lookups: on })}
         label="Look up dependency advisories"
-        hint="The names and versions of public packages in the lockfiles are sent to osv.dev, the open advisory database, to find known vulnerabilities. Packages from another registry, git or a path are never sent. Off: dependencies are still listed, with nothing known about them, and a policy that asks about advisories holds changes back."
+        hint="Public package names and versions are sent to osv.dev."
       />
 
       {shown.upstream?.host === 'github' ? (
@@ -771,13 +766,13 @@ function Contributions({ repo }: { repo: Repo }) {
           checked={shown.github_bot_writes}
           onChange={(on) => save({ github_bot_writes: on })}
           label="Let people without a GitHub account write"
-          hint="This repository is mirrored to GitHub. On (the default): the cobalt app posts issues, comments and changes for people with no linked GitHub account, with their cobalt name in the text. Off: they need their own linked GitHub account first. People who linked one always post as themselves, and commits always keep their author."
+          hint="The cobalt app posts for them, with their name in the text."
         />
       ) : null}
 
       <ListEditor
         label="Declined models"
-        hint="Changes declared with one of these models are turned away. The model is what the tool says it used; this stops tools that report honestly."
+        hint="Changes from these models are turned away."
         placeholder="Claude Haiku 5.5"
         items={shown.declined_models}
         onChange={(declined_models) => save({ declined_models })}
@@ -785,7 +780,7 @@ function Contributions({ repo }: { repo: Repo }) {
 
       <ListEditor
         label="Vouched"
-        hint="People you trust. Their changes are listed first. They go through the same checks as everyone."
+        hint="Listed first. Same checks as everyone."
         placeholder="handle"
         items={shown.vouched}
         onChange={(vouched) => save({ vouched })}
@@ -931,8 +926,7 @@ function Denounced({
       <div className="text-sm">
         <h3 className="font-medium">Denounced</h3>
         <p className="text-muted-foreground">
-          Accounts that may not open changes or issues here. They are told why,
-          so say it plainly.
+          Blocked from opening changes or issues. They see the reason.
         </p>
       </div>
       {items.length > 0 && (
@@ -999,12 +993,7 @@ function CodeownersPanel({ repo }: { repo: Repo }) {
   const c = useOp('codeowners.get', { owner: repo.owner, repo: repo.name })
   return (
     <div>
-      <Title title="Code owners">
-        Read from <code>.github/CODEOWNERS</code>, <code>CODEOWNERS</code> or{' '}
-        <code>docs/CODEOWNERS</code> on the default branch. A change touching
-        owned files asks their owners to review it; the <code>codeowners</code>{' '}
-        rule above decides whether it waits for them.
-      </Title>
+      <Title title="Code owners" />
       {!c.path ? (
         <p className="text-sm text-muted-foreground">
           No CODEOWNERS file on {repo.defaultBranch}.
@@ -1096,11 +1085,7 @@ export function RepoSettings({
           {current === 'workflow' && (
             <Stack>
               <div>
-                <Title title="Contributions">
-                  What this repository takes, whose changes come first, and
-                  whether a change can land by itself. The same checks hold for
-                  every account.
-                </Title>
+                <Title title="Contributions" />
                 <Contributions repo={repo} />
               </div>
               <AutomationsPage repo={repo} />
@@ -1109,16 +1094,11 @@ export function RepoSettings({
           {current === 'connections' && (
             <Stack>
               <div>
-                <Title title="Mirrors and sync">
-                  Keep copies of this repository on other hosts, without making
-                  them depend on each other.
-                </Title>
+                <Title title="Mirrors and sync" />
                 <Mirrors repo={repo} />
               </div>
               <div>
                 <Title title="Integrations">
-                  Services this repository uses. Connect a service once in your
-                  account settings; turn it on here.{' '}
                   <Link
                     to="/settings/$section"
                     params={{ section: 'connections' }}
@@ -1131,8 +1111,6 @@ export function RepoSettings({
               </div>
               <div>
                 <Title title="Webhooks">
-                  Events posted to your servers as they happen, signed so you
-                  can tell they came from here.{' '}
                   <Link
                     to="/docs/$"
                     params={{ _splat: 'api/webhooks' }}
@@ -1149,14 +1127,7 @@ export function RepoSettings({
             <Stack>
               <SecretsPage repo={repo} />
               <div>
-                <Title title="Deployment environments">
-                  A pipeline job with{' '}
-                  <code className="font-mono">environment:</code> gets that
-                  environment&apos;s values. Name reviewers and a job waits for
-                  one of them to approve it before a runner takes it; name
-                  branches and it runs only from those. Production values reach
-                  a job only once production has reviewers.
-                </Title>
+                <Title title="Deployment environments" />
                 <EnvironmentsPanel repo={repo} />
               </div>
             </Stack>

@@ -56,6 +56,7 @@ import type * as forge_search from "../forge/search.js";
 import type * as forge_secretAlerts from "../forge/secretAlerts.js";
 import type * as forge_security from "../forge/security.js";
 import type * as forge_sourceFiles from "../forge/sourceFiles.js";
+import type * as forge_speculation from "../forge/speculation.js";
 import type * as forge_stackLanding from "../forge/stackLanding.js";
 import type * as forge_sync from "../forge/sync.js";
 import type * as forge_teams from "../forge/teams.js";
@@ -165,6 +166,7 @@ declare const fullApi: ApiFromModules<{
   "forge/secretAlerts": typeof forge_secretAlerts;
   "forge/security": typeof forge_security;
   "forge/sourceFiles": typeof forge_sourceFiles;
+  "forge/speculation": typeof forge_speculation;
   "forge/stackLanding": typeof forge_stackLanding;
   "forge/sync": typeof forge_sync;
   "forge/teams": typeof forge_teams;

@@ -3,6 +3,7 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import type { RepoPage } from '~/components/forge/repo-shell'
 import { RequireAuth } from '~/components/forge/auth'
 import { RepoFrame } from '~/components/forge/repo-shell'
+import { ErrorPage, NotFoundPage } from '~/components/forge/not-found'
 import type { Repo } from '~/lib/model/data'
 import { ForgeRefused, loadOp, useOp } from '~/lib/forge'
 import { toRelease, toRepo } from '~/lib/repo'
@@ -145,6 +146,8 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
         })
       }),
   component: RepoTab,
+  notFoundComponent: () => <NotFoundPage />,
+  errorComponent: ErrorPage,
 })
 
 function RepoTab() {

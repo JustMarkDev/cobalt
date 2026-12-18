@@ -180,12 +180,7 @@ function EntityResults({ q, tab }: { q: string; tab: EntityTab }) {
     return <p className="text-sm text-muted-foreground">Searching…</p>
   if (pages.isError) return <ErrorState error={pages.error} />
   const all = pages.data.pages.flatMap((p) => p.data)
-  if (all.length === 0)
-    return (
-      <EmptyState title={`Nothing found for “${q}”`}>
-        Try fewer words, or another tab. Only what you can read is searched.
-      </EmptyState>
-    )
+  if (all.length === 0) return <EmptyState title={`Nothing found for “${q}”`} />
   const Icon =
     tab === 'repos'
       ? PackageIcon

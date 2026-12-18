@@ -437,9 +437,7 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
           })
         }}
       >
-        <h3 className="text-sm font-medium">
-          Review patch set {api.head.patch_set}
-        </h3>
+        <h3 className="text-sm font-medium">Review</h3>
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">Verdict</legend>
           {verdicts.map(([id, label]) => {
@@ -481,16 +479,13 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
             setSent(null)
           }}
         />
-        <p className="text-xs text-muted-foreground">
-          Line comments go in Discussion, or on a line in Code.
-        </p>
         <ErrorLine error={error} />
         {sent && (
           <p role="status" className="text-sm text-success">
             {sent}
           </p>
         )}
-        <Button type="submit" size="sm" variant="brand" disabled={busy}>
+        <Button type="submit" size="sm" disabled={busy}>
           {busy ? 'Sending…' : 'Submit review'}
         </Button>
       </form>
