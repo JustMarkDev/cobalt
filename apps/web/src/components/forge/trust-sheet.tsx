@@ -36,10 +36,12 @@ export function TrustSheet({ repo }: { repo: Repo }) {
           ...s,
           trust: true as const,
         })}
-        className={buttonVariants({ variant: 'outline' })}
+        className={buttonVariants({ variant: 'outline', size: 'icon' })}
         aria-haspopup="dialog"
+        aria-label="Trust"
+        title="Trust"
       >
-        <ShieldCheckIcon /> Trust
+        <ShieldCheckIcon />
       </Link>
       <Modal
         open={open}

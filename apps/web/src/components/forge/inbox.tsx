@@ -50,15 +50,6 @@ const needIcons: Record<InboxItem['kind'], PhosphorIcon> = {
   mention: ChatCircleIcon,
 }
 
-const actions: Record<InboxItem['action'], string> = {
-  open: 'Open',
-  review: 'Review',
-  fix: 'Open',
-  retry: 'See the run',
-  resume: 'Open',
-  answer: 'Answer',
-}
-
 export const noteIcons: Record<Notification['kind'], PhosphorIcon> = {
   handoff: HandIcon,
   review: GitMergeIcon,
@@ -326,7 +317,13 @@ export function NeedRow({ x }: { x: InboxItem }) {
         className={glyphTone[s.tone]}
       />
       <span className="min-w-0 flex-1 basis-48">
-        <span className="block text-sm font-medium break-words">{x.title}</span>
+        <Link
+          to={x.path}
+          data-work-primary
+          className="block text-sm font-medium break-words focus-ring-inset hover:underline hover:underline-offset-4"
+        >
+          {x.title}
+        </Link>
         <span className="mt-0.5 block text-xs text-muted-foreground">
           {x.note && !x.note.endsWith(' opened it.') && `${x.note} · `}
           {x.repo ? `${x.repo}, ` : ''}
@@ -349,14 +346,6 @@ export function NeedRow({ x }: { x: InboxItem }) {
               : 'Fix with T3 Code'}
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="outline"
-          render={<Link to={x.path} data-work-primary />}
-          nativeButton={false}
-        >
-          {actions[x.action]}
-        </Button>
       </span>
     </li>
   )

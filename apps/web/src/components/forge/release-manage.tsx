@@ -1,10 +1,19 @@
 import * as React from 'react'
-import { LockSimpleIcon, TagIcon } from '@phosphor-icons/react'
-import { Panel } from './bits'
+import {
+  ArrowCounterClockwiseIcon,
+  DotsThreeIcon,
+  LockSimpleIcon,
+  NotePencilIcon,
+  ProhibitIcon,
+  TagIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+import { Chip, Panel } from './bits'
 import { PublishRelease } from './release-publish'
 import type { Release, Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
+import { Dropdown, MenuItem, MenuSeparator } from '~/components/ui/menu'
 import { Textarea, field } from '~/components/ui/input'
 import { useOpMaybe, useWrite } from '~/lib/forge'
 
@@ -47,23 +56,17 @@ export function ReleaseControls({
   }
 
   return (
-    <Panel className="mb-6 space-y-3 p-4">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {release.draft ? (
-          <span className="mr-auto">
-            <b className="font-medium">Draft.</b>{' '}
-            <span className="text-muted-foreground">Only writers see it.</span>
-          </span>
-        ) : release.immutable ? (
+    <>
+      <div className="flex items-center gap-2 text-sm">
+        {release.draft && <Chip tone="warning">Draft</Chip>}
+        {release.immutable && !release.draft && (
           <span
-            className="mr-auto inline-flex items-center gap-1.5 text-muted-foreground"
+            className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
             title="Its notes and files never change. It can only be withdrawn."
           >
             <LockSimpleIcon className="size-4" />
             Immutable
           </span>
-        ) : (
-          <span className="mr-auto" />
         )}
         {release.draft && (
           <Button
@@ -79,42 +82,54 @@ export function ReleaseControls({
             Publish
           </Button>
         )}
-        {!release.immutable && (
-          <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
-        )}
-        {!release.draft &&
-          (release.withdrawn ? (
+        <Dropdown
+          trigger={
             <Button
-              size="sm"
-              variant="outline"
+              size="icon-sm"
+              aria-label={`Manage ${release.version}`}
+              title={`Manage ${release.version}`}
               disabled={busy}
-              onClick={() =>
-                void act(() =>
-                  write('releases.update', {
-                    ...at,
-                    body: { withdrawn: null },
-                  }),
-                )
-              }
             >
-              Put it back
+              <DotsThreeIcon weight="bold" />
             </Button>
-          ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setWithdrawing(true)}
-            >
-              Withdraw
-            </Button>
-          ))}
-        {!release.immutable && (
-          <Button size="sm" variant="ghost" onClick={() => setDeleting(true)}>
-            Delete
-          </Button>
-        )}
+          }
+        >
+          {!release.immutable && (
+            <MenuItem onClick={() => setEditing(true)}>
+              <NotePencilIcon /> Edit
+            </MenuItem>
+          )}
+          {!release.draft &&
+            (release.withdrawn ? (
+              <MenuItem
+                onClick={() =>
+                  void act(() =>
+                    write('releases.update', {
+                      ...at,
+                      body: { withdrawn: null },
+                    }),
+                  )
+                }
+              >
+                <ArrowCounterClockwiseIcon /> Put it back
+              </MenuItem>
+            ) : (
+              <MenuItem onClick={() => setWithdrawing(true)}>
+                <ProhibitIcon /> Withdraw
+              </MenuItem>
+            ))}
+          {!release.immutable && (
+            <>
+              <MenuSeparator />
+              <MenuItem
+                className="text-danger [&_svg]:text-danger"
+                onClick={() => setDeleting(true)}
+              >
+                <TrashIcon /> Delete
+              </MenuItem>
+            </>
+          )}
+        </Dropdown>
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -196,7 +211,7 @@ export function ReleaseControls({
           </Button>
         </div>
       </Modal>
-    </Panel>
+    </>
   )
 }
 

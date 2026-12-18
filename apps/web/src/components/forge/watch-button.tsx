@@ -86,7 +86,7 @@ export function WatchButton({
   const label = `Notifications for this ${what}: ${levels.find((l) => l.id === effective)?.label}`
   const button = (
     <Button
-      size={iconOnly ? 'icon-sm' : size}
+      size={iconOnly ? (size === 'sm' ? 'icon-sm' : 'icon') : size}
       disabled={busy || (Boolean(session) && !watch)}
       aria-label={label}
       title={error ?? (iconOnly ? label : undefined)}

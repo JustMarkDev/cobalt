@@ -64,6 +64,14 @@ function sameAsVersion(release: Release, name?: string) {
   )
 }
 
+function withoutTitle(body: string, version: string) {
+  const v = version.replace(/^v/, '')
+  const [first = '', ...rest] = body.trimStart().split('\n')
+  return /^#{1,3}\s/.test(first) && first.includes(v)
+    ? rest.join('\n').trimStart()
+    : body
+}
+
 export function ReleaseNotes({
   release,
   heading = true,
@@ -83,7 +91,12 @@ export function ReleaseNotes({
         </div>
       )}
       {release.body ? (
-        <MarkdownBody source={release.body} compact />
+        <MarkdownBody
+          source={
+            heading ? release.body : withoutTitle(release.body, release.version)
+          }
+          compact
+        />
       ) : (
         (
           [
@@ -274,11 +287,6 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
         </nav>
 
         <div className="min-w-0 space-y-12">
-          {canPublish && (
-            <div className="!mb-0">
-              <ReleaseControls repo={repo} release={release} />
-            </div>
-          )}
           <section id="download" className="scroll-mt-header">
             <Panel className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3">
@@ -332,6 +340,9 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                     <Chip tone="warning">Unsigned build</Chip>
                   )}
                   {canPublish && <PublishRelease repo={repo} />}
+                  {canPublish && (
+                    <ReleaseControls repo={repo} release={release} />
+                  )}
                 </div>
               </div>
               <ReleaseNotice
@@ -343,9 +354,6 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
                 <div>
                   <div className="flex flex-wrap items-center gap-2 font-mono text-sm text-muted-foreground">
                     {release.date}
-                    <Chip tone={channelChip[release.channel]}>
-                      {release.channel}
-                    </Chip>
                     {release === latest && <Chip tone="brand">Latest</Chip>}
                   </div>
                   <div className="mt-1 text-3xl font-semibold tracking-tighter">

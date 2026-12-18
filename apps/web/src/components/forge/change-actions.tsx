@@ -3,6 +3,9 @@ import { useNavigate } from '@tanstack/react-router'
 import {
   ArrowCounterClockwiseIcon,
   CheckIcon,
+  DotsThreeIcon,
+  LockSimpleIcon,
+  LockSimpleOpenIcon,
   NotePencilIcon,
   XCircleIcon,
 } from '@phosphor-icons/react'
@@ -11,6 +14,7 @@ import { Panel } from './bits'
 import type { Change } from '@cobaltforge/sdk'
 import type { Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
+import { Dropdown, MenuItem, MenuSeparator } from '~/components/ui/menu'
 import { Field, Input, Textarea } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
 import { manages, useAccounts, useMe } from '~/lib/auth/accounts'
@@ -313,6 +317,8 @@ export function EditChange({
 }
 
 /** Mark ready, abandon and restore, each shown only when the API allows it. */
+const LOCK_REASONS = ['off-topic', 'too heated', 'resolved', 'spam'] as const
+
 export function LifecycleButtons({
   at,
   api,
@@ -323,9 +329,17 @@ export function LifecycleButtons({
   onEdit: (() => void) | null
 }) {
   const write = useWrite()
+  const perm = useOpMaybe('repos.permission', {
+    owner: at.owner,
+    repo: at.repo,
+  })
   const [busy, setBusy] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const a = api.actions
+  const done = (r: { error: { message: string } | null }) => {
+    setBusy(null)
+    setError(r.error?.message ?? null)
+  }
   const go = (
     id: 'changes.mark_ready' | 'changes.abandon' | 'changes.restore',
     confirm?: string,
@@ -333,19 +347,14 @@ export function LifecycleButtons({
     if (confirm && !window.confirm(confirm)) return
     setBusy(id)
     setError(null)
-    void write(id, at).then((r) => {
-      setBusy(null)
-      if (r.error) setError(r.error.message)
-    })
+    void write(id, at).then(done)
   }
+  const admin = Boolean(perm?.admin)
+  const locked = api.locked !== null
+  const any = onEdit || admin || a?.abandon.allowed || a?.restore.allowed
   return (
     <div className="flex flex-col items-end gap-1.5">
       <div className="flex flex-wrap justify-end gap-2">
-        {onEdit && (
-          <Button size="sm" variant="outline" onClick={onEdit}>
-            <NotePencilIcon /> Edit
-          </Button>
-        )}
         {a?.mark_ready.allowed && (
           <Button
             size="sm"
@@ -356,30 +365,67 @@ export function LifecycleButtons({
             <CheckIcon /> Mark ready
           </Button>
         )}
-        {a?.abandon.allowed && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy !== null}
-            onClick={() =>
-              go(
-                'changes.abandon',
-                `Close #${api.number} without landing it? You can restore it later.`,
-              )
+        {any && (
+          <Dropdown
+            trigger={
+              <Button
+                size="icon-sm"
+                aria-label="More actions"
+                title="More actions"
+                disabled={busy !== null}
+              >
+                <DotsThreeIcon weight="bold" />
+              </Button>
             }
           >
-            <XCircleIcon /> Close
-          </Button>
-        )}
-        {a?.restore.allowed && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy !== null}
-            onClick={() => go('changes.restore')}
-          >
-            <ArrowCounterClockwiseIcon /> Reopen
-          </Button>
+            {onEdit && (
+              <MenuItem onClick={onEdit}>
+                <NotePencilIcon /> Edit
+              </MenuItem>
+            )}
+            {admin &&
+              (locked ? (
+                <MenuItem
+                  onClick={() => void write('changes.unlock', at).then(done)}
+                >
+                  <LockSimpleOpenIcon /> Unlock
+                </MenuItem>
+              ) : (
+                LOCK_REASONS.map((reason) => (
+                  <MenuItem
+                    key={reason}
+                    onClick={() =>
+                      void write('changes.lock', {
+                        ...at,
+                        body: { reason },
+                      }).then(done)
+                    }
+                  >
+                    <LockSimpleIcon /> Lock as {reason}
+                  </MenuItem>
+                ))
+              ))}
+            {(a?.abandon.allowed || a?.restore.allowed) &&
+              (onEdit || admin) && <MenuSeparator />}
+            {a?.abandon.allowed && (
+              <MenuItem
+                className="text-danger [&_svg]:text-danger"
+                onClick={() =>
+                  go(
+                    'changes.abandon',
+                    `Close #${api.number} without landing it? You can restore it later.`,
+                  )
+                }
+              >
+                <XCircleIcon /> Close change
+              </MenuItem>
+            )}
+            {a?.restore.allowed && (
+              <MenuItem onClick={() => go('changes.restore')}>
+                <ArrowCounterClockwiseIcon /> Reopen
+              </MenuItem>
+            )}
+          </Dropdown>
         )}
       </div>
       <ErrorLine error={error} />

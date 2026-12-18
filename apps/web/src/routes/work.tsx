@@ -86,32 +86,36 @@ function WorkFor({ account }: { account: Account }) {
         <RepoBrowser health={health} className="hidden border-t pt-5 md:flex" />
       </aside>
       <div ref={root} className="min-w-0 space-y-10">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Work</h1>
-          <KeyHints />
-        </header>
-        <RepoInvitations />
-        <FilterBar filters={filters} onChange={set} />
-        <SavedViews
-          scope="work"
-          current={{
-            repo: filters.repo ?? '',
-            type: filters.type ?? '',
-            state: filters.state ?? '',
-            author: filters.author ?? '',
-            label: filters.label ?? '',
-          }}
-          onApply={(q) =>
-            set({
-              repo: q.repo || undefined,
-              type:
-                q.type === 'change' || q.type === 'issue' ? q.type : undefined,
-              state: states.find((s) => s === q.state),
-              author: q.author || undefined,
-              label: q.label || undefined,
-            })
-          }
-        />
+        <div className="space-y-4">
+          <header className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight">Work</h1>
+            <KeyHints />
+          </header>
+          <RepoInvitations />
+          <FilterBar filters={filters} onChange={set} />
+          <SavedViews
+            scope="work"
+            current={{
+              repo: filters.repo ?? '',
+              type: filters.type ?? '',
+              state: filters.state ?? '',
+              author: filters.author ?? '',
+              label: filters.label ?? '',
+            }}
+            onApply={(q) =>
+              set({
+                repo: q.repo || undefined,
+                type:
+                  q.type === 'change' || q.type === 'issue'
+                    ? q.type
+                    : undefined,
+                state: states.find((s) => s === q.state),
+                author: q.author || undefined,
+                label: q.label || undefined,
+              })
+            }
+          />
+        </div>
         <React.Suspense fallback={null}>
           <NeedsSection filters={{ repo: filters.repo, type: filters.type }} />
         </React.Suspense>
@@ -203,6 +207,10 @@ function FilterBar({
         placeholder="Author"
         defaultValue={filters.author ?? ''}
         key={`a-${filters.author ?? ''}`}
+        onBlur={(e) => {
+          if (e.currentTarget.value !== (filters.author ?? ''))
+            e.currentTarget.form?.requestSubmit()
+        }}
         className={cn(field, 'h-9 w-28 shrink-0')}
       />
       <input
@@ -211,11 +219,13 @@ function FilterBar({
         placeholder="Label"
         defaultValue={filters.label ?? ''}
         key={`l-${filters.label ?? ''}`}
+        onBlur={(e) => {
+          if (e.currentTarget.value !== (filters.label ?? ''))
+            e.currentTarget.form?.requestSubmit()
+        }}
         className={cn(field, 'h-9 w-28 shrink-0')}
       />
-      <Button type="submit" variant="outline">
-        Apply
-      </Button>
+      <button type="submit" hidden />
       {active && (
         <Button
           type="button"

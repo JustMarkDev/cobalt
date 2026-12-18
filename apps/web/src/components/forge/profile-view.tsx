@@ -112,7 +112,6 @@ export function ProfileView({
   const bio = data?.account.bio ?? profile?.bio ?? ''
   const now = data?.account.now
   const followers = profile?.followers ?? 0
-  const contributions = profile?.contributions.total ?? 0
 
   const listed = useOpMaybe('repos.list', { owner: handle, limit: 100 })
   // Scrolled to once what it names has loaded.
@@ -305,13 +304,8 @@ export function ProfileView({
               </div>
             </Block>
           )}
-          <dl className="grid grid-cols-2 gap-6 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-6 sm:grid-cols-3">
             {[
-              [
-                'Contributions',
-                contributions.toLocaleString('en'),
-                'past year',
-              ],
               ['Releases', String(releases), 'shipped'],
               ['Downloads', compact(downloads), 'all time'],
               [
@@ -338,8 +332,8 @@ export function ProfileView({
             title="Contributions"
             note={
               profile?.contributions.private
-                ? `Past 26 weeks, some of them in private repositories`
-                : 'Past 26 weeks: commits, reviews, changes, issues and releases'
+                ? 'Past 26 weeks, some private'
+                : 'Past 26 weeks'
             }
           >
             <div className="surface rounded-2xl border bg-card p-4">
@@ -358,7 +352,7 @@ export function ProfileView({
           </Block>
 
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
-            <Block title="What they work on">
+            <Block title="By type">
               <RankedBars data={charts.shape} />
             </Block>
             <Block title="Languages">
