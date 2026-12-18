@@ -337,7 +337,10 @@ export function expireWait(
   for (const other of r.jobs) {
     if (!pipelineDone(other.status)) other.status = 'canceled'
     for (const x of other.steps)
-      if (!pipelineDone(x.status)) x.status = 'canceled'
+      if (!pipelineDone(x.status)) {
+        x.status = 'canceled'
+        if ('wait' in x) (x as { wait?: unknown }).wait = null
+      }
   }
   r.status = 'failure'
   r.finished = at

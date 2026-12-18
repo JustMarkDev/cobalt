@@ -18,6 +18,7 @@
     "format": "vp fmt .",
     "lint": "vp lint",
     "test": "bun test",
+    "formal": "bun scripts/formal.ts",
     "test:e2e": "bun run e2e/ardia/index.ts",
     "test:convex": "CB_DOMAIN=convex bun test --timeout 60000 packages/api",
     "prepare": "vp config"
@@ -41,6 +42,7 @@
     "convex-test": "^0.0.76",
     "oxfmt": "0.81.0",
     "railway": "^3.20.3",
+    "tla": "0.0.22",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
     "vite-plus": "1.9.0"
@@ -57,6 +59,7 @@
     }
   },
   "patchedDependencies": {
-    "convex-test@0.0.76": "patches/convex-test@0.0.76.patch"
+    "convex-test@0.0.76": "patches/convex-test@0.0.76.patch",
+    "tla@0.0.22": "patches/tla@0.0.22.patch"
   }
 }
