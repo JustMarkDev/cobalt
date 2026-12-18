@@ -46,7 +46,7 @@ import { ActorMark } from './actor'
 import { BrandLogo } from '~/components/brand'
 import { Tip } from '~/components/ui/tooltip'
 import { WatchButton } from './watch-button'
-import { LockButton, LockedBanner, ReactionBar } from './reactions'
+import { LockedBanner, ReactionBar } from './reactions'
 import { idleLanding, landingReducer, landingView } from '~/lib/landing-state'
 import { statusRows } from '~/lib/change-status'
 import {
@@ -909,13 +909,8 @@ function ChangeDetail({
                 owner={repo.owner}
                 repo={repo.name}
                 subject={`change:${api.number}`}
+                size="sm"
                 iconOnly
-              />
-              <LockButton
-                at={{ owner: repo.owner, repo: repo.name }}
-                kind="change"
-                number={api.number}
-                locked={api.locked !== null}
               />
               <LifecycleButtons
                 at={at}

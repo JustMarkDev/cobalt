@@ -30,10 +30,12 @@ export function ActivitySheet({ repo }: { repo: Repo }) {
           ...s,
           activity: true as const,
         })}
-        className={buttonVariants({ variant: 'outline' })}
+        className={buttonVariants({ variant: 'outline', size: 'icon' })}
         aria-haspopup="dialog"
+        aria-label="Activity"
+        title="Activity"
       >
-        <ChartLineIcon /> Activity
+        <ChartLineIcon />
       </Link>
       <Modal
         open={open}

@@ -157,7 +157,7 @@ export function RepoHeader({
         <div className="flex flex-wrap items-center gap-2">
           <ActivitySheet repo={repo} />
           <TrustSheet repo={repo} />
-          <WatchButton owner={repo.owner} repo={repo.name} />
+          <WatchButton owner={repo.owner} repo={repo.name} iconOnly />
           <ForkButton repo={repo} />
           <Button
             aria-pressed={starred}

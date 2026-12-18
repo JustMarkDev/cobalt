@@ -702,17 +702,6 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <WatchButton
-              owner={repo.owner}
-              repo={repo.name}
-              subject={`issue:${issue.number}`}
-            />
-            <LockButton
-              at={{ owner: repo.owner, repo: repo.name }}
-              kind="issue"
-              number={issue.number}
-              locked={issue.locked !== null}
-            />
             {issue.state === 'open' && (
               <HandOff
                 repo={slugOf(repo)}
@@ -723,6 +712,19 @@ function IssueDetail({ repo, n }: { repo: Repo; n: number }) {
                 }}
               />
             )}
+            <WatchButton
+              owner={repo.owner}
+              repo={repo.name}
+              subject={`issue:${issue.number}`}
+              size="sm"
+              iconOnly
+            />
+            <LockButton
+              at={{ owner: repo.owner, repo: repo.name }}
+              kind="issue"
+              number={issue.number}
+              locked={issue.locked !== null}
+            />
           </div>
         </div>
         <LockedBanner locked={issue.locked} />

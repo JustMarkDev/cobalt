@@ -230,7 +230,7 @@ function MyProfileMd() {
   const me = useMe()
   if (!me) return null
   return (
-    <div className="mt-10 max-w-3xl">
+    <div className="mt-10 max-w-2xl">
       <React.Suspense fallback={null}>
         <ProfileMdEditor handle={me.handle} />
       </React.Suspense>
@@ -349,16 +349,11 @@ function ProfileForm({ user }: { user: AuthUser }) {
             </span>
           </Field>
         </Card>
-        <div className="flex items-center justify-end gap-3">
-          {saved && <span className="text-sm text-success">Saved</span>}
-          <Button
-            variant="brand"
-            size="lg"
-            disabled={saving}
-            onClick={() => void save()}
-          >
+        <div className="flex items-center gap-3">
+          <Button variant="brand" disabled={saving} onClick={() => void save()}>
             {saving ? 'Saving' : 'Save profile'}
           </Button>
+          {saved && <span className="text-sm text-success">Saved</span>}
         </div>
       </div>
     </div>

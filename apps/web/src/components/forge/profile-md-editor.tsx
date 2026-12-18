@@ -93,9 +93,7 @@ export function ProfileMdEditor({ handle }: { handle: string }) {
         <div className="space-y-0.5">
           <SectionLabel>profile.md</SectionLabel>
           <p className="text-sm text-muted-foreground">
-            Your public page, as a file: frontmatter for name, bio, status,
-            links, pinned and show_achievements; markdown for the rest. Also{' '}
-            <code className="font-mono text-xs">cb profile edit</code>.
+            <code className="font-mono text-xs">cb profile edit</code>
           </p>
         </div>
         <Segmented

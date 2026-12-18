@@ -148,7 +148,7 @@ export function MergeActions({
       {am ? <AutoMergeState at={at} api={api} /> : null}
 
       {canWrite && open && !stacked && (
-        <div className="flex flex-wrap gap-2">
+        <div className="-ml-3 flex flex-wrap gap-1">
           {am ? (
             <Button
               variant="outline"
