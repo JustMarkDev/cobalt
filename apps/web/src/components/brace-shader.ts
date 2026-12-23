@@ -3,11 +3,9 @@
  * which can melt into a puddle and pull itself back together. The face is
  * not drawn here: it stays an SVG laid over the canvas.
  *
- * Coordinates match the SVG of `Brace`: viewBox -95 -100 190 200, y down,
- * the ball centred at 0,0 with a radius of 50. Loaded only by the landing
- * page, on its own chunk. */
-
-const VIEW = { x: -95, y: -100, w: 190, h: 200 }
+ * Coordinates match the SVG face: y down, the ball centred at 0,0 with a
+ * radius of 50. Each draw says which part of that plane the canvas shows.
+ * Loaded only by the landing page, on its own chunk. */
 
 const vertex = `#version 300 es
 void main() {
@@ -111,13 +109,11 @@ void main() {
   vec2 mid = uView.xy + uView.zw * 0.5;
   vec2 f = gl_FragCoord.xy - uRes * 0.5;
   vec2 p = mid + vec2(f.x, -f.y) * px;
-  vec2 uv = gl_FragCoord.xy / uRes;
-  float edge = smoothstep(0.0, 0.18, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
   float d = scene(p);
   float heat = clamp(uTemp - 1.0, 0.0, 1.0);
 
   // A soft glow around her, stronger the hotter she is.
-  float glow = exp(-max(d, 0.0) / 16.0) * (0.06 + 0.22 * heat) * smoothstep(0.0, 1.0, uTemp) * edge;
+  float glow = exp(-max(d, 0.0) / 16.0) * (0.06 + 0.22 * heat) * smoothstep(0.0, 1.0, uTemp);
   vec4 outside = vec4(vec3(1.0, 0.353, 0.122) * glow, glow);
 
   float a = clamp(0.5 - d / px, 0.0, 1.0);
@@ -151,7 +147,12 @@ void main() {
   color.rgb += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * color.a;
 }`
 
-export type BraceUniforms = { time: number; temp: number; melt: number }
+export type BraceUniforms = {
+  time: number
+  temp: number
+  melt: number
+  view: { x: number; y: number; w: number; h: number }
+}
 
 export type BraceRenderer = {
   draw: (u: BraceUniforms) => void
@@ -195,14 +196,17 @@ export function createBraceRenderer(
   const time = at('uTime')
   const temp = at('uTemp')
   const melt = at('uMelt')
-  gl.uniform4f(at('uView'), VIEW.x, VIEW.y, VIEW.w, VIEW.h)
+  const view = at('uView')
   gl.clearColor(0, 0, 0, 0)
 
   return {
     resize(width, height) {
-      // Drawn at two pixels per CSS pixel at least: the browser scales it
-      // down, which smooths edges and highlights.
-      const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3)
+      // Two pixels per CSS pixel smooth the edges; a big window gets fewer,
+      // so a full screen of molten metal stays cheap to draw.
+      const dpr = Math.min(
+        2,
+        Math.sqrt(3_000_000 / Math.max(1, width * height)),
+      )
       canvas.width = Math.max(1, Math.round(width * dpr))
       canvas.height = Math.max(1, Math.round(height * dpr))
       gl.viewport(0, 0, canvas.width, canvas.height)
@@ -212,6 +216,7 @@ export function createBraceRenderer(
       gl.uniform1f(time, u.time)
       gl.uniform1f(temp, u.temp)
       gl.uniform1f(melt, u.melt)
+      gl.uniform4f(view, u.view.x, u.view.y, u.view.w, u.view.h)
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     },
