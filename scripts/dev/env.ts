@@ -28,9 +28,9 @@ export function devEnv() {
     ...parse(join(root, 'apps/web/.env.local')),
   }
   const deployment = env.CONVEX_DEPLOYMENT ?? ''
-  if (!deployment.startsWith('dev:'))
+  if (!/^(dev|local):/.test(deployment))
     throw new Error(
-      `CONVEX_DEPLOYMENT is "${deployment}": these scripts only run against a dev: deployment.`,
+      `CONVEX_DEPLOYMENT is "${deployment}": these scripts only run against a dev: or local: deployment.`,
     )
   const convexUrl = env.CONVEX_URL ?? env.VITE_CONVEX_URL
   if (!convexUrl || !env.API_JWT_PRIVATE_KEY)
