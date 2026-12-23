@@ -213,11 +213,14 @@ export function createApi(options: ApiOptions) {
     if (limitStore instanceof MemoryLimitStore) limitStore.sweep(now())
     if (idem instanceof MemoryIdempotencyStore) idem.sweep()
     options.tokens.sweep?.(now())
+  }, 5 * 60_000)
+  sweeper.unref()
+  const storeSweeper = setInterval(() => {
     void Promise.resolve(options.oauth?.sweepNow()).catch(() => {})
     void Promise.resolve(domain.svc.uploads.sweepNow()).catch(() => {})
     void Promise.resolve(domain.sweepOperations()).catch(() => {})
-  }, 5 * 60_000)
-  sweeper.unref()
+  }, 60 * 60_000)
+  storeSweeper.unref()
   const domain = options.domain
   const policyHeaders: Record<string, string> = {}
   // The multiple of the base limits a login gets from its plans, kept a minute
@@ -1401,6 +1404,7 @@ export function createApi(options: ApiOptions) {
     events: options.events,
     dispose: () => {
       clearInterval(sweeper)
+      clearInterval(storeSweeper)
       return runtime.dispose()
     },
     errorCatalog,

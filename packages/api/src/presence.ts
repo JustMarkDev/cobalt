@@ -1,1 +1,1 @@
-export const PRESENCE_INTERVAL = 20_000
+export const PRESENCE_INTERVAL = 60_000

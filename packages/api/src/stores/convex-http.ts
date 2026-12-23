@@ -11,6 +11,7 @@ export type ApiSigner = {
 }
 
 const TTL = 60
+const SUBSCRIPTION_TTL = 60 * 60
 type Key = Awaited<ReturnType<typeof importJWK>>
 
 export type ConvexHttpCall = ConvexCall & {
@@ -18,15 +19,20 @@ export type ConvexHttpCall = ConvexCall & {
     who: Parameters<ConvexCall>[3],
     fresh?: boolean,
   ) => Promise<string | null>
+  subscriptionToken: (fresh?: boolean) => Promise<string | null>
 }
 
 export function convexHttpCall(url: string, signer: ApiSigner): ConvexHttpCall {
   let key: Promise<Key> | undefined
   const minted = new Map<string, { jwt: string; until: number }>()
-  const sign = async (who: Parameters<ConvexCall>[3], fresh = false) => {
+  const sign = async (
+    who: Parameters<ConvexCall>[3],
+    fresh = false,
+    ttl = TTL,
+  ) => {
     if (who === null) return null
     const claims = claimsOf(who)
-    const cacheKey = JSON.stringify(claims)
+    const cacheKey = JSON.stringify([claims, ttl])
     const at = Math.floor(Date.now() / 1000)
     const have = minted.get(cacheKey)
     if (!fresh && have && have.until - 15 > at) return have.jwt
@@ -38,10 +44,10 @@ export function convexHttpCall(url: string, signer: ApiSigner): ConvexHttpCall {
       .setAudience('convex-forge')
       .setSubject(subject)
       .setIssuedAt(at)
-      .setExpirationTime(at + TTL)
+      .setExpirationTime(at + ttl)
       .sign(await key)
     if (minted.size > 10_000) minted.clear()
-    minted.set(cacheKey, { jwt, until: at + TTL })
+    minted.set(cacheKey, { jwt, until: at + ttl })
     return jwt
   }
   const call: ConvexCall = async (kind, name, args, who) => {
@@ -53,5 +59,10 @@ export function convexHttpCall(url: string, signer: ApiSigner): ConvexHttpCall {
     if (kind === 'mutation') return await client.mutation(ref, args as never)
     return await client.action(ref, args as never)
   }
-  return Object.assign(call, { token: sign })
+  return Object.assign(call, {
+    token: (who: Parameters<ConvexCall>[3], fresh?: boolean) =>
+      sign(who, fresh),
+    subscriptionToken: (fresh?: boolean) =>
+      sign('system', fresh, SUBSCRIPTION_TTL),
+  })
 }

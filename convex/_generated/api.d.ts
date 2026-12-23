@@ -90,6 +90,7 @@ import type * as lib_input from "../lib/input.js";
 import type * as lib_issues from "../lib/issues.js";
 import type * as lib_mail from "../lib/mail.js";
 import type * as lib_mailTemplate from "../lib/mailTemplate.js";
+import type * as lib_openChanges from "../lib/openChanges.js";
 import type * as lib_orgPolicy from "../lib/orgPolicy.js";
 import type * as lib_paginate from "../lib/paginate.js";
 import type * as lib_pierre from "../lib/pierre.js";
@@ -200,6 +201,7 @@ declare const fullApi: ApiFromModules<{
   "lib/issues": typeof lib_issues;
   "lib/mail": typeof lib_mail;
   "lib/mailTemplate": typeof lib_mailTemplate;
+  "lib/openChanges": typeof lib_openChanges;
   "lib/orgPolicy": typeof lib_orgPolicy;
   "lib/paginate": typeof lib_paginate;
   "lib/pierre": typeof lib_pierre;

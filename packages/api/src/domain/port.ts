@@ -1574,7 +1574,7 @@ export interface DomainPort {
     },
   ) => Promise<void>
   /** System: repositories never indexed or asked for again. */
-  codeIndexPending: (limit: number) => Promise<Array<string>>
+  codeIndexPending: (limit: number, wanted?: boolean) => Promise<Array<string>>
   getCodeIndex: (
     owner: string,
     name: string,

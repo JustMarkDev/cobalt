@@ -13,6 +13,7 @@ import { fail, out } from '../lib/errors'
 import { limitsOf, planOf } from '../lib/plan'
 import { GB, planLimits } from '@cobaltforge/api/plans'
 import { counters } from '../lib/events'
+import { changesIn } from '../lib/openChanges'
 import { presentRepo } from '../lib/present'
 import { countsOf } from './health'
 import type { Doc, Id } from '../_generated/dataModel'
@@ -209,11 +210,8 @@ export async function reviewsAndAssigned(ctx: QueryCtx, p: Actor) {
   for (const r of await reachable(ctx, me)) {
     let hidden: Set<number> | undefined
     if (await canWrite(ctx, r, p))
-      for (const c of await ctx.db
-        .query('changes')
-        .withIndex('by_repoId_and_number', (q) => q.eq('repoId', r._id))
-        .take(5000)) {
-        if (c.state !== 'open' || c.author.handle === me) continue
+      for (const c of await changesIn(ctx, r._id, ['open'])) {
+        if (c.author.handle === me) continue
         const reviews = (
           await ctx.db
             .query('changeParts')
@@ -272,10 +270,7 @@ export const dashboardFacts = query({
     const ownedFacts = []
     for (const r of owned) {
       const runs = await pipelines(ctx, r)
-      const changes = await ctx.db
-        .query('changes')
-        .withIndex('by_repoId_and_number', (q) => q.eq('repoId', r._id))
-        .take(5000)
+      const changes = await changesIn(ctx, r._id, ['open', 'draft'])
       const shown = await presentRepo(ctx, r, a.at)
       let size = 0
       for (const rel of await ctx.db
@@ -298,36 +293,34 @@ export const dashboardFacts = query({
         runs,
         agentChanges: (
           await Promise.all(
-            changes
-              .filter((c) => c.state === 'open' || c.state === 'draft')
-              .map(async (c) => {
-                const parts = await ctx.db
-                  .query('changeParts')
-                  .withIndex('by_changeId_and_kind_and_seq', (q) =>
-                    q.eq('changeId', c._id).eq('kind', 'patchSet'),
-                  )
-                  .take(500)
-                const last = parts.at(-1)
-                const via = last
-                  ? ((
-                      JSON.parse(last.json) as {
-                        via?: {
-                          machine: string | null
-                          tool: string | null
-                          model: string | null
-                        }
+            changes.map(async (c) => {
+              const parts = await ctx.db
+                .query('changeParts')
+                .withIndex('by_changeId_and_kind_and_seq', (q) =>
+                  q.eq('changeId', c._id).eq('kind', 'patchSet'),
+                )
+                .take(500)
+              const last = parts.at(-1)
+              const via = last
+                ? ((
+                    JSON.parse(last.json) as {
+                      via?: {
+                        machine: string | null
+                        tool: string | null
+                        model: string | null
                       }
-                    ).via ?? null)
-                  : null
-                return {
-                  number: c.number,
-                  title: c.title,
-                  state: c.state,
-                  author: c.author.handle,
-                  patchSets: parts.length,
-                  via,
-                }
-              }),
+                    }
+                  ).via ?? null)
+                : null
+              return {
+                number: c.number,
+                title: c.title,
+                state: c.state,
+                author: c.author.handle,
+                patchSets: parts.length,
+                via,
+              }
+            }),
           )
         ).filter((c) => !!c.via?.model),
       })

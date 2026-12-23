@@ -378,6 +378,7 @@ export const patchRemote = mutation({
       ...(importedAt === undefined
         ? {}
         : { importedAt: importedAt ?? undefined }),
+      ...(a.patch.state === 'gone' ? { itemsDue: undefined } : {}),
     })
     if (a.patch.meta) await mirrorMeta(ctx, r.repoId, a.patch.meta)
     return out(null)
@@ -878,24 +879,91 @@ async function itemOut(ctx: QueryCtx, repo: string, i: Doc<'remoteItems'>) {
   }
 }
 
+const DUE_SCAN = 200
+
 export const itemsDue = query({
   args: { now: v.number(), max: v.number() },
   returns: v.string(),
   handler: async (ctx, a) => {
     await system(ctx)
-    const rs = await ctx.db
+    const live = []
+    let read = 0
+    for await (const r of ctx.db
       .query('remoteRepos')
       .withIndex('by_itemsDue', (q) =>
         q.gte('itemsDue', 0).lte('itemsDue', a.now),
-      )
-      .take(Math.min(a.max, 50))
-    // A link whose repository was deleted has nothing to sync.
-    const live = (
-      await Promise.all(
-        rs.filter((r) => r.state !== 'gone').map((r) => remote(ctx, r)),
-      )
-    ).filter((r) => r.repo !== '')
+      )) {
+      if (live.length >= Math.min(a.max, 50) || ++read > DUE_SCAN) break
+      // A link whose repository was deleted has nothing to sync.
+      if (r.state === 'gone') continue
+      const linked = await remote(ctx, r)
+      if (linked.repo !== '') live.push(linked)
+    }
     return out(live)
+  },
+})
+
+async function importDue(ctx: QueryCtx) {
+  let at: number | null = null
+  for (const state of ['queued', 'running'] as const)
+    for (const i of await ctx.db
+      .query('importItems')
+      .withIndex('by_state_and_lease', (q) => q.eq('state', state))
+      .take(DUE_SCAN)) {
+      if (at !== null && i.lease >= at) break
+      const parent = await ctx.db.get('importJobs', i.jobId)
+      if (parent?.state !== 'running') continue
+      at = i.lease
+      break
+    }
+  return at
+}
+
+async function remoteDue(ctx: QueryCtx) {
+  for (const r of await ctx.db
+    .query('remoteRepos')
+    .withIndex('by_itemsDue', (q) => q.gte('itemsDue', 0))
+    .take(DUE_SCAN))
+    if (r.state !== 'gone' && (await ctx.db.get('repos', r.repoId)))
+      return r.itemsDue ?? null
+  return null
+}
+
+export const nextDue = query({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    await system(ctx)
+    const imports = await importDue(ctx)
+    const remotes = await remoteDue(ctx)
+    const leases: Record<string, number | null> = {}
+    for (const kind of ['provider', 'git', 'blob', 'lfs'] as const)
+      leases[kind] =
+        (
+          await ctx.db
+            .query('sweeps')
+            .withIndex('by_kind_and_lease', (q) => q.eq('kind', kind))
+            .first()
+        )?.lease ?? null
+    const unmeasured = await ctx.db
+      .query('repoSizes')
+      .withIndex('by_stale_and_measured', (q) => q.eq('stale', true))
+      .first()
+    const unindexed = await ctx.db
+      .query('codeIndexes')
+      .withIndex('by_wanted', (q) => q.eq('wanted', true))
+      .first()
+    return out({
+      items:
+        imports === null
+          ? remotes
+          : remotes === null
+            ? imports
+            : Math.min(imports, remotes),
+      ...leases,
+      measure: unmeasured !== null,
+      index: unindexed !== null,
+    })
   },
 })
 

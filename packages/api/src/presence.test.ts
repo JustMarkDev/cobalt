@@ -15,7 +15,7 @@ describe('everyone can see who else is looking', () => {
       object: 'presence',
       kind: 'change',
       number: 216,
-      interval: 20,
+      interval: 60,
       viewers: [],
     })
     await h.call('PUT', C, {
@@ -63,7 +63,7 @@ describe('everyone can see who else is looking', () => {
         .map((v: { actor: { handle: string } }) => v.actor.handle)
         .sort(),
     ).toEqual(['dana', 'hollis'])
-    now.advance(51_000)
+    now.advance(151_000)
     const later = await h.call('GET', C)
     expect(later.json.viewers).toEqual([])
   })

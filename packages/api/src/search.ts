@@ -310,6 +310,37 @@ export class SearchIndex {
     this.record(before, doc)
   }
 
+  dropRepo(full: string) {
+    for (const n of (this.byRepo.get(full) ?? []).slice()) {
+      const doc = this.slots[n]
+      if (!doc) continue
+      for (const t of termsOf(doc)) this.unlink(t, n)
+      this.unlinkRepo(full, n)
+      this.slots[n] = null
+      this.numberOf.delete(doc.key)
+      this.live--
+      this.record(doc, null)
+    }
+  }
+
+  putRepo(before: string, repo: SearchDoc) {
+    if (!this.built) return
+    if (before !== repo.repo)
+      for (const n of (this.byRepo.get(before) ?? []).slice()) {
+        const doc = this.slots[n]
+        if (!doc || doc.type === 'repo') continue
+        this.upsert({
+          ...doc,
+          repo: repo.repo,
+          url:
+            doc.type === 'change'
+              ? `${repo.url}/changes/${doc.number}`
+              : `${repo.url}/issues/${doc.number}`,
+        })
+      }
+    this.upsert(repo)
+  }
+
   private unlink(term: string, n: number) {
     const list = this.terms.get(term)
     if (!list) return

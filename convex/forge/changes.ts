@@ -39,6 +39,8 @@ import {
   reserveNumber,
   viaOf,
 } from '../lib/events'
+import { CHANGE_STATES, changesIn, mergeOrdered } from '../lib/openChanges'
+import type { ChangeState } from '../lib/openChanges'
 import { keysetPage } from '../lib/paginate'
 import { changeBlame } from '@cobaltforge/api/provenance'
 import { lineCounts } from '@cobaltforge/api/lines'
@@ -491,61 +493,118 @@ export const list = query({
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, q.owner, q.name, p)
     const hidden = await hiddenChangeNumbers(ctx, repo, p)
-    const states = q.state && q.state !== 'all' ? q.state.split(',') : null
+    const asked = q.state && q.state !== 'all' ? q.state.split(',') : null
     const everything = q.state === 'all'
+    const states = CHANGE_STATES.filter((x) =>
+      asked ? asked.includes(x) : isOpen(x),
+    )
     const order = q.desc ? 'desc' : 'asc'
     const byNumber = q.sort === 'number'
+    const sign = q.desc ? -1 : 1
+    const merged = (
+      of: (state: ChangeState) => AsyncIterable<Doc<'changes'>>,
+    ) =>
+      mergeOrdered(
+        states.map(of),
+        (x, y) =>
+          sign *
+          (byNumber
+            ? x.number - y.number
+            : x.updated - y.updated || (x.publicId < y.publicId ? -1 : 1)),
+      )
     const page = await keysetPage<Doc<'changes'>>(
       byNumber
         ? {
             sameKey: () => (async function* () {})(),
             beyond: (key) =>
-              ctx.db
-                .query('changes')
-                .withIndex('by_repoId_and_number', (x) =>
-                  key === null
-                    ? x.eq('repoId', repo._id)
-                    : q.desc
-                      ? x.eq('repoId', repo._id).lt('number', key as number)
-                      : x.eq('repoId', repo._id).gt('number', key as number),
-                )
-                .order(order),
+              everything
+                ? ctx.db
+                    .query('changes')
+                    .withIndex('by_repoId_and_number', (x) => {
+                      const at = x.eq('repoId', repo._id)
+                      if (key === null) return at
+                      return q.desc
+                        ? at.lt('number', key as number)
+                        : at.gt('number', key as number)
+                    })
+                    .order(order)
+                : merged((state) =>
+                    ctx.db
+                      .query('changes')
+                      .withIndex('by_repoId_and_state_and_number', (x) => {
+                        const at = x.eq('repoId', repo._id).eq('state', state)
+                        if (key === null) return at
+                        return q.desc
+                          ? at.lt('number', key as number)
+                          : at.gt('number', key as number)
+                      })
+                      .order(order),
+                  ),
           }
         : {
             sameKey: (key, id) =>
-              ctx.db
-                .query('changes')
-                .withIndex('by_repoId_and_updated_and_publicId', (x) =>
-                  q.desc
-                    ? x
+              everything
+                ? ctx.db
+                    .query('changes')
+                    .withIndex('by_repoId_and_updated_and_publicId', (x) => {
+                      const at = x
                         .eq('repoId', repo._id)
                         .eq('updated', key as number)
-                        .lt('publicId', id)
-                    : x
-                        .eq('repoId', repo._id)
-                        .eq('updated', key as number)
-                        .gt('publicId', id),
-                )
-                .order(order),
+                      return q.desc
+                        ? at.lt('publicId', id)
+                        : at.gt('publicId', id)
+                    })
+                    .order(order)
+                : merged((state) =>
+                    ctx.db
+                      .query('changes')
+                      .withIndex(
+                        'by_repoId_and_state_and_updated_and_publicId',
+                        (x) => {
+                          const at = x
+                            .eq('repoId', repo._id)
+                            .eq('state', state)
+                            .eq('updated', key as number)
+                          return q.desc
+                            ? at.lt('publicId', id)
+                            : at.gt('publicId', id)
+                        },
+                      )
+                      .order(order),
+                  ),
             beyond: (key) =>
-              ctx.db
-                .query('changes')
-                .withIndex('by_repoId_and_updated_and_publicId', (x) =>
-                  key === null
-                    ? x.eq('repoId', repo._id)
-                    : q.desc
-                      ? x.eq('repoId', repo._id).lt('updated', key as number)
-                      : x.eq('repoId', repo._id).gt('updated', key as number),
-                )
-                .order(order),
+              everything
+                ? ctx.db
+                    .query('changes')
+                    .withIndex('by_repoId_and_updated_and_publicId', (x) => {
+                      const at = x.eq('repoId', repo._id)
+                      if (key === null) return at
+                      return q.desc
+                        ? at.lt('updated', key as number)
+                        : at.gt('updated', key as number)
+                    })
+                    .order(order)
+                : merged((state) =>
+                    ctx.db
+                      .query('changes')
+                      .withIndex(
+                        'by_repoId_and_state_and_updated_and_publicId',
+                        (x) => {
+                          const at = x.eq('repoId', repo._id).eq('state', state)
+                          if (key === null) return at
+                          return q.desc
+                            ? at.lt('updated', key as number)
+                            : at.gt('updated', key as number)
+                        },
+                      )
+                      .order(order),
+                  ),
           },
       (c) => (byNumber ? c.number : c.updated),
       {
         after: q.after,
         limit: q.limit,
         match: (c) =>
-          (everything ||
-            (states ? states.includes(c.state) : isOpen(c.state))) &&
           (!q.author || c.author.handle === q.author) &&
           (!q.branch || c.branch === q.branch) &&
           !hidden.has(c.number) &&
@@ -3440,14 +3499,8 @@ async function branchToDelete(
       .take(50)
     if (stack.some((x) => open(x) && x.base === c.branch)) return null
   }
-  const recent = await ctx.db
-    .query('changes')
-    .withIndex('by_repoId_and_updated_and_publicId', (q) =>
-      q.eq('repoId', repo._id),
-    )
-    .order('desc')
-    .take(300)
-  if (recent.some((x) => open(x) && x.base === c.branch)) return null
+  const others = await changesIn(ctx, repo._id, ['open', 'draft'])
+  if (others.some((x) => x.base === c.branch)) return null
   return c.branch
 }
 

@@ -35,6 +35,7 @@ import { healthAreas, reportFrom } from '../health'
 import type { HealthReader } from '../health'
 import { hiddenEvent, parseEvent } from '../events'
 import type { StoredEvent } from '../events'
+import { repoSearchDoc } from '../search'
 import type { SearchDoc } from '../search'
 import { presentMirror } from '../mirror'
 import {
@@ -199,10 +200,31 @@ export class ConvexDomain implements DomainPort {
     this.svc.search.reset()
   }
 
-  private async reindex<T>(done: Promise<T>, dry?: boolean) {
-    const r = await done
-    if (!dry) await this.refreshSearch()
-    return r
+  private indexRepo(
+    before: string,
+    r: {
+      id: string
+      owner: string
+      name: string
+      description: string
+      visibility: string
+      updated_at: string
+      url: string
+    },
+  ) {
+    this.svc.search.putRepo(
+      before,
+      repoSearchDoc({ ...r, updated: Date.parse(r.updated_at) }, r.url),
+    )
+  }
+
+  private async indexItem(repo: string, number: number) {
+    const doc = await this.q<SearchDoc | null>(
+      'search:item',
+      { repo, number },
+      'system',
+    )
+    if (doc) this.svc.search.upsertIfBuilt(doc)
   }
 
   async sweepOperations() {
@@ -217,29 +239,17 @@ export class ConvexDomain implements DomainPort {
   knowPerson: Port['knowPerson'] = (handle, name) =>
     this.m('accounts:knowPerson', { handle, name }, 'system')
   updateAccount: Port['updateAccount'] = (handle, p, body, ifMatch, dry) =>
-    this.reindex(
-      this.m('accounts:update', { handle, ...body, ifMatch, dry }, p),
-      dry,
-    )
+    this.m('accounts:update', { handle, ...body, ifMatch, dry }, p)
   createOrganization: Port['createOrganization'] = (p, input, dry) =>
-    this.reindex(
-      this.m('accounts:createOrganization', { ...input, dry }, p),
-      dry,
-    )
+    this.m('accounts:createOrganization', { ...input, dry }, p)
   listMembers: Port['listMembers'] = (handle, p) =>
     this.q('accounts:listMembers', { handle }, p)
   membersVersion: Port['membersVersion'] = (handle, p) =>
     this.q('accounts:membersVersion', { handle }, p)
   setMember: Port['setMember'] = (handle, login, role, p, dry) =>
-    this.reindex(
-      this.m('accounts:setMember', { handle, login, role, dry }, p),
-      dry,
-    )
+    this.m('accounts:setMember', { handle, login, role, dry }, p)
   removeMember: Port['removeMember'] = (handle, login, p, dry) =>
-    this.reindex(
-      this.m('accounts:removeMember', { handle, login, dry }, p),
-      dry,
-    )
+    this.m('accounts:removeMember', { handle, login, dry }, p)
   listInvitations: Port['listInvitations'] = (handle, p) =>
     this.q('accounts:listInvitations', { handle, at: this.now() }, p)
   invite: Port['invite'] = (handle, p, input, dry) =>
@@ -247,7 +257,7 @@ export class ConvexDomain implements DomainPort {
   revokeInvitation: Port['revokeInvitation'] = (handle, id, p, dry) =>
     this.m('accounts:revokeInvitation', { handle, id, dry }, p)
   acceptInvitation: Port['acceptInvitation'] = (secret, p, dry) =>
-    this.reindex(this.m('accounts:acceptInvitation', { secret, dry }, p), dry)
+    this.m('accounts:acceptInvitation', { secret, dry }, p)
 
   canActAs: Port['canActAs'] = (login, account) =>
     this.q('repos:canActAs', { login, account }, 'system')
@@ -380,7 +390,7 @@ export class ConvexDomain implements DomainPort {
       }
     if (r.created) {
       this.svc.git.setRepo?.(r.repo.full_name, r.repo.id)
-      await this.refreshSearch()
+      this.indexRepo(r.repo.full_name, r.repo)
     }
     return r
   }
@@ -442,8 +452,8 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
   }
-  codeIndexPending: Port['codeIndexPending'] = (limit) =>
-    this.q('code:pending', { limit }, 'system')
+  codeIndexPending: Port['codeIndexPending'] = (limit, wanted) =>
+    this.q('code:pending', { limit, wanted }, 'system')
   getCodeIndex: Port['getCodeIndex'] = (owner, name, p) =>
     this.q('code:get', { owner, name }, p)
   wantCodeIndex: Port['wantCodeIndex'] = (owner, name, p, dry) =>
@@ -574,8 +584,10 @@ export class ConvexDomain implements DomainPort {
       { owner, name, body, ifMatch, dry },
       p,
     )
-    if (!dry) this.moved(before, r.full_name)
-    if (!dry) await this.refreshSearch()
+    if (!dry) {
+      this.moved(before, r.full_name)
+      this.indexRepo(before, r)
+    }
     return r
   }
   transferRepo: Port['transferRepo'] = async (owner, name, p, body, dry) => {
@@ -592,8 +604,10 @@ export class ConvexDomain implements DomainPort {
       },
       p,
     )
-    if (!dry) this.moved(before, r.full_name)
-    if (!dry) await this.refreshSearch()
+    if (!dry) {
+      this.moved(before, r.full_name)
+      this.indexRepo(before, r)
+    }
     return r
   }
   deleteRepo: Port['deleteRepo'] = async (owner, name, p, confirm, dry) => {
@@ -609,7 +623,7 @@ export class ConvexDomain implements DomainPort {
       this.svc.git.dropRepo?.(r.full)
       this.svc.hooks.dropRepo(r.full)
       this.svc.extras.drop(r.full)
-      await this.refreshSearch()
+      this.svc.search.dropRepo(r.full)
     }
     return r
   }
@@ -2849,7 +2863,17 @@ export class ConvexDomain implements DomainPort {
                 : kind === 'labels'
                   ? 'issues:importLabels'
                   : 'releases:importRelease'
-        return this.m<string>(fn, { repo: full, ...rest }, 'system')
+        const outcome = await this.m<string>(
+          fn,
+          { repo: full, ...rest },
+          'system',
+        )
+        if (
+          (item.kind === 'pull' || item.kind === 'issue') &&
+          (outcome === 'created' || outcome === 'updated')
+        )
+          await this.indexItem(full, item.number)
+        return outcome
       },
     }
   }
@@ -3120,10 +3144,7 @@ export class ConvexDomain implements DomainPort {
   getAccountPrefs: Port['getAccountPrefs'] = (p) =>
     this.q('people:getPrefs', {}, p)
   updateAccountPrefs: Port['updateAccountPrefs'] = (p, body) =>
-    this.reindex(
-      this.m('people:updatePrefs', { body: JSON.stringify(body) }, p),
-      false,
-    )
+    this.m('people:updatePrefs', { body: JSON.stringify(body) }, p)
   orgSecurity: Port['orgSecurity'] = (handle, p) =>
     this.q('orgSecurity:get', { handle }, p)
   setOrgSecurity: Port['setOrgSecurity'] = (handle, p, requireTwoFactor, dry) =>
@@ -3649,14 +3670,11 @@ export class ConvexDomain implements DomainPort {
   updateTeam: Port['updateTeam'] = (org, slug, p, body, ifMatch, dry) =>
     this.m('teams:update', { org, slug, ...body, ifMatch, dry }, p)
   deleteTeam: Port['deleteTeam'] = (org, slug, p, dry) =>
-    this.reindex(this.m('teams:remove', { org, slug, dry }, p), dry)
+    this.m('teams:remove', { org, slug, dry }, p)
   setTeamMember: Port['setTeamMember'] = (org, slug, login, p, dry) =>
-    this.reindex(this.m('teams:setMember', { org, slug, login, dry }, p), dry)
+    this.m('teams:setMember', { org, slug, login, dry }, p)
   removeTeamMember: Port['removeTeamMember'] = (org, slug, login, p, dry) =>
-    this.reindex(
-      this.m('teams:removeMember', { org, slug, login, dry }, p),
-      dry,
-    )
+    this.m('teams:removeMember', { org, slug, login, dry }, p)
   setTeamRepo: Port['setTeamRepo'] = (
     org,
     slug,
@@ -3665,16 +3683,9 @@ export class ConvexDomain implements DomainPort {
     permission,
     p,
     dry,
-  ) =>
-    this.reindex(
-      this.m('teams:setRepo', { org, slug, owner, name, permission, dry }, p),
-      dry,
-    )
+  ) => this.m('teams:setRepo', { org, slug, owner, name, permission, dry }, p)
   removeTeamRepo: Port['removeTeamRepo'] = (org, slug, owner, name, p, dry) =>
-    this.reindex(
-      this.m('teams:removeRepo', { org, slug, owner, name, dry }, p),
-      dry,
-    )
+    this.m('teams:removeRepo', { org, slug, owner, name, dry }, p)
 }
 
 const statsOf = (
