@@ -3,6 +3,7 @@ import { hashToken } from '../auth'
 import { apiRateOf } from '../plans'
 import { newId, randomSource, seededId } from '../ids'
 import { apiError } from '../problem'
+import { withNameAndBio } from '../profile-md'
 import type { Principal } from '../auth'
 import type { z } from 'zod'
 import type * as S from '../schemas'
@@ -27,7 +28,7 @@ export abstract class DomainAccounts extends DomainEvents {
     }
   }
 
-  private editable(handle: string, p: Principal): AccountRec {
+  protected editable(handle: string, p: Principal): AccountRec {
     const a = this.accounts.get(handle)
     if (!a) throw apiError('not_found', `No account ${handle}.`)
     if (p.repos)
@@ -87,6 +88,15 @@ export abstract class DomainAccounts extends DomainEvents {
     if (dry) return this.presentAccount({ ...a, ...next }, p)
     a.name = next.name
     a.bio = next.bio
+    // The file is the source of truth: keep it saying the same.
+    const last = a.profile?.at(-1)
+    if (last)
+      a.profile!.push({
+        version: last.version + 1,
+        source: withNameAndBio(last.source, next),
+        by: p.handle,
+        at: this.now(),
+      })
     this.touch(a)
     this.svc.search.reset()
     return this.presentAccount(a, p)

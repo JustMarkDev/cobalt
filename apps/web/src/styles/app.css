@@ -718,6 +718,15 @@ header[data-open] {
     transition: none;
   }
 }
+/* Reduced motion chosen on this device, whatever the system says. */
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  transition-duration: 0s !important;
+  animation-duration: 0s !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
 
 @utility pop {
   transition:
@@ -808,6 +817,124 @@ header[data-open] {
   }
   to {
     transform: translateX(100%);
+  }
+}
+
+/* Brace, the mascot: blinking, breathing in her sleep, a halo that pulses
+   when she is white hot, steam when she has had enough. */
+.brace-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brace-blink 4.6s infinite;
+}
+.brace-breathe {
+  animation: brace-breathe 3.2s ease-in-out infinite;
+}
+.brace-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brace-pulse 1s ease-in-out infinite;
+}
+.brace-steam {
+  animation: brace-steam 1s ease-out infinite;
+}
+@keyframes brace-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+@keyframes brace-breathe {
+  50% {
+    transform: scale(1.025, 0.975) translateY(1px);
+  }
+}
+@keyframes brace-pulse {
+  50% {
+    transform: scale(1.18);
+    opacity: 0.7;
+  }
+}
+@keyframes brace-steam {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  40% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+/* Her eyes follow the pointer (--look, set by useFollow); faces cross-fade;
+   z's rise while she sleeps. */
+.brace-look {
+  transform: var(--look, none);
+  transition: transform 0.18s ease-out;
+}
+.brace-face-in,
+.brace-face-out {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.brace-face-in {
+  animation: brace-face-in var(--brace-swap, 0.22s) ease-out both;
+}
+.brace-face-out {
+  animation: brace-face-out var(--brace-swap, 0.22s) ease-in both;
+}
+.brace-zzz text {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: brace-z 3.3s ease-out infinite;
+}
+@keyframes brace-face-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes brace-face-out {
+  to {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}
+@keyframes brace-z {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.5) rotate(-8deg);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(16px, -40px) scale(1.15) rotate(10deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brace-blink,
+  .brace-breathe,
+  .brace-pulse,
+  .brace-steam,
+  .brace-face-in,
+  .brace-face-out {
+    animation: none;
+  }
+  .brace-look {
+    transition: none;
+  }
+  .brace-zzz text {
+    animation: none;
+    opacity: 0.85;
   }
 }
 

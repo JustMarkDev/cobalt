@@ -269,10 +269,7 @@ async function run(
   return out
 }
 
-const place = await fetch('https://api.github.com/zen', { headers: ua }).then(
-  (r) => r.headers.get('x-github-request-id') ?? '',
-)
-void place
+await fetch('https://api.github.com/zen', { headers: ua })
 const results = [
   ...(want('GitHub') ? await run('GitHub', github) : []),
   ...(want('git.cafe') ? await run('git.cafe', cafe) : []),

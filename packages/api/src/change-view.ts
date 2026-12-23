@@ -1,3 +1,10 @@
+import { kindOf, trustRequirements } from './quality'
+import type { LockRec } from './reactions'
+import { presentLock } from './reactions'
+import { firstTimeRequirement } from './first-time'
+import { codeownersRequirement, ownedFiles } from './codeowners'
+import { touchedFiles } from './paths'
+import type { StoredCodeowners } from './codeowners'
 import type { z } from 'zod'
 import type * as S from './schemas'
 import { globMatcher } from './glob'
@@ -30,12 +37,25 @@ export type PolicyState = 'met' | 'blocked' | 'pending'
 type Change = {
   id: string
   number: number
+  autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
+  queueLeft?: { reason: string; at: number } | null
+  landFailed?: { reason: string; at: number } | null
   title: string
   description: string
   state: 'draft' | 'open' | 'landed' | 'abandoned'
   author: ActorRec
   base: string
   branch: string
+  /** A change from a fork: its `owner/name` and its branch there. */
+  headRepoName?: string
+  headBranch?: string
+  /** From a fork, by someone new here when it was opened. */
+  firstTime?: boolean
+  /** Who approved its runs, when they had to wait. */
+  runsApprovedBy?: string
+  /** People asked to review it: the code owners of what it touches. */
+  requested?: Array<ActorRec>
+  locked?: LockRec
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>
@@ -93,6 +113,8 @@ export type PolicyConfig = {
   customRules?: ReadonlyArray<CustomRuleRec>
   landing?: Landing
   isMaintainer: (handle: string) => boolean
+  /** The repository's CODEOWNERS, as last read: input to the codeowners rule. */
+  codeowners?: Pick<StoredCodeowners, 'rules' | 'teams'> | null
   now: number
 }
 
@@ -193,6 +215,18 @@ export function evaluateRules(
     blocking: open.map((f) => f.id),
   })
   out.push(reviewedRequirement(approvals, objections))
+  const first = firstTimeRequirement(c)
+  if (first) out.push(first)
+  if (cfg.codeowners) {
+    const stored = cfg.codeowners
+    const owners = codeownersRequirement(
+      ownedFiles(stored.rules, touchedFiles(head)),
+      approvals,
+      (t) => stored.teams[t] ?? [],
+    )
+    if (owners) out.push(owners)
+  }
+  out.push(...trustRequirements(cfg.landing?.trust, c.checks, head.tree))
   const lines = Object.values(head.files).reduce((n, f) => n + f.add + f.del, 0)
   for (const r of cfg.customRules ?? [])
     out.push(customRequirement(r, c, assume, approvals, lines))
@@ -412,7 +446,9 @@ export function presentChange(a: {
     state: c.state,
     author: presentActor(c.author),
     base: c.base,
-    branch: c.branch,
+    branch: c.headBranch ?? c.branch,
+    head_repo: c.headRepoName ?? null,
+    locked: presentLock(c.locked),
     patch_set_count: c.patchSets.length,
     head: {
       patch_set: head.n,
@@ -431,12 +467,23 @@ export function presentChange(a: {
     stats: { files: Object.keys(head.files).length, additions, deletions },
     checks: checksSummary(c),
     policy: { state: policyState(a.reqs), blocking: unmetCount(a.reqs) },
-    reviewers: a.reviews.map((r) => ({
-      actor: presentActor(r.actor),
-      state: r.state,
-      patch_set: r.patchSet,
-      carries_to_head: r.carries,
-    })),
+    reviewers: [
+      ...a.reviews.map((r) => ({
+        actor: presentActor(r.actor),
+        state: r.state,
+        patch_set: r.patchSet,
+        carries_to_head: r.carries,
+      })),
+      // Asked, and not answered yet.
+      ...(c.requested ?? [])
+        .filter((x) => !a.reviews.some((r) => r.actor.handle === x.handle))
+        .map((x) => ({
+          actor: presentActor(x),
+          state: 'pending' as const,
+          patch_set: null,
+          carries_to_head: false,
+        })),
+    ],
     mirrors: c.mirrors,
     labels: c.labels,
     evidence_count: c.evidence?.length ?? 0,
@@ -447,6 +494,19 @@ export function presentChange(a: {
       ? c.checks.map((k) => presentCheck(k))
       : null,
     actions: a.actions,
+    auto_merge: c.autoMerge
+      ? {
+          mode: c.autoMerge.mode,
+          by: c.autoMerge.by,
+          since: iso(c.autoMerge.at),
+        }
+      : null,
+    left_queue: c.queueLeft
+      ? { reason: c.queueLeft.reason, at: iso(c.queueLeft.at) }
+      : null,
+    land_failed: c.landFailed
+      ? { reason: c.landFailed.reason, at: iso(c.landFailed.at) }
+      : null,
     landed_at: c.landed ? iso(c.landed) : null,
     created_at: iso(c.created),
     updated_at: iso(c.updated),
@@ -476,6 +536,9 @@ export function presentFinding(
     suggestion: f.suggestion ?? null,
     prompt: f.prompt ?? null,
     via: f.via ?? null,
+    category: f.category ?? null,
+    rule: f.rule ?? null,
+    tool: f.tool ?? null,
     created_at: iso(f.created),
   }
 }
@@ -490,6 +553,16 @@ export function presentCheck(k: CheckRec): z.infer<typeof S.CheckRun> {
     tree: k.tree,
     details_url: k.detailsUrl,
     cases: k.cases ?? null,
+    kind: kindOf(k),
+    coverage: k.quality?.coverage ?? null,
+    proof: k.quality?.proof
+      ? {
+          tool: k.quality.proof.tool,
+          properties: k.quality.proof.properties ?? null,
+          proved: k.quality.proof.proved ?? null,
+          evidence: k.quality.proof.evidence ?? null,
+        }
+      : null,
     created_at: iso(k.created),
     updated_at: iso(k.updated),
   }

@@ -1,3 +1,5 @@
+import type { StoredCodeowners } from '@cobaltforge/api/codeowners'
+import type { LockRec } from '@cobaltforge/api/reactions'
 import { v } from 'convex/values'
 import { seesChange } from './accessRules'
 import {
@@ -171,6 +173,21 @@ export async function hydrate(
     author: doc.author,
     base: doc.base,
     branch: doc.branch,
+    ...(doc.headRepoId
+      ? {
+          headRepo: doc.headRepoId,
+          headRepoName: doc.headRepoName,
+          headBranch: doc.headBranch,
+          ...(doc.firstTime ? { firstTime: true } : {}),
+          ...(doc.runsApprovedBy ? { runsApprovedBy: doc.runsApprovedBy } : {}),
+        }
+      : {}),
+    ...(doc.requested?.length ? { requested: doc.requested } : {}),
+    ...(doc.signed ? { signed: true } : {}),
+    ...(doc.autoMerge ? { autoMerge: doc.autoMerge } : {}),
+    ...(doc.queueLeft ? { queueLeft: doc.queueLeft } : {}),
+    ...(doc.landFailed ? { landFailed: doc.landFailed } : {}),
+    ...(doc.locked ? { locked: doc.locked as LockRec } : {}),
     patchSets: lists.patchSet as Array<PatchSetRec>,
     reviews: lists.review as Array<ReviewRec>,
     findings: lists.finding as Array<FindingRec>,
@@ -275,6 +292,29 @@ function changeFields(rec: ChangeRec) {
     author: rec.author,
     base: rec.base,
     branch: rec.branch,
+    ...(rec.headRepo
+      ? {
+          headRepoId: rec.headRepo as Id<'repos'>,
+          headRepoName: rec.headRepoName,
+          headBranch: rec.headBranch,
+          firstTime: rec.firstTime,
+          runsApprovedBy: rec.runsApprovedBy,
+        }
+      : {}),
+    ...(rec.requested?.length ? { requested: rec.requested } : {}),
+    locked: rec.locked,
+    autoMerge: rec.autoMerge ?? undefined,
+    queueLeft: rec.queueLeft ?? undefined,
+    landFailed: rec.landFailed ?? undefined,
+    // Indexed while it waits its turn.
+    ...(rec.autoMerge?.mode === 'queue' &&
+    (rec.state === 'open' || rec.state === 'draft')
+      ? { queueBase: rec.base, queueAt: rec.autoMerge.at }
+      : { queueBase: undefined, queueAt: undefined }),
+    autoBase:
+      rec.autoMerge?.mode === 'auto' && rec.state === 'open'
+        ? rec.base
+        : undefined,
     stackId: rec.stackId,
     labels: rec.labels,
     mirrors: rec.mirrors,
@@ -394,6 +434,9 @@ export class ChangeView {
       exceptions: this.policy.exceptions.filter((e) => !isOrgRule(e.rule)),
       landing: this.policy.landing,
       isMaintainer: (h) => maintainers.has(h),
+      codeowners: this.policy.doc?.codeowners
+        ? (JSON.parse(this.policy.doc.codeowners) as StoredCodeowners)
+        : null,
       now: this.now,
     })
   }

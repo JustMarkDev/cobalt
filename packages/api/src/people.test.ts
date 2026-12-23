@@ -24,7 +24,7 @@ describe('follows', () => {
 
   test('not yourself, from any of your logins', async () => {
     const h = harness()
-    for (const token of [sampleTokens.dana, sampleTokens.issuesOnly])
+    for (const token of [sampleTokens.dana, sampleTokens.limited])
       expect(
         (await h.call('PUT', '/user/following/dana', { token })).status,
       ).toBe(400)

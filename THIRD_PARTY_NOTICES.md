@@ -26,16 +26,20 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | -------------------------------- | --------------- | ------------ |
 | @base-ui/react                   | yes             | MIT          |
 | @convex-dev/better-auth          | yes             | Apache-2.0   |
+| @convex-dev/migrations           | yes             | Apache-2.0   |
 | @convex-dev/presence             | yes             | Apache-2.0   |
 | @convex-dev/react-query          | yes             | Apache-2.0   |
+| @env-spec/parser                 | yes             | MIT          |
 | @fontsource-variable/geist-mono  | yes             | OFL-1.1      |
 | @fontsource-variable/inter-tight | yes             | OFL-1.1      |
-| @heroicons/react                 | yes             | MIT          |
 | @modelcontextprotocol/server     | yes             | Apache-2.0   |
+| @nightmail/sdk                   | yes             | MIT          |
 | @noble/hashes                    | yes             | MIT          |
+| @phosphor-icons/react            | yes             | MIT          |
 | @pierre/diffs                    | yes             | apache-2.0   |
-| @pierre/storage                  | yes             | MIT          |
+| @pierre/sdk                      | yes             | Apache-2.0   |
 | @pierre/trees                    | yes             | apache-2.0   |
+| @scalar/api-reference-react      | yes             | MIT          |
 | @tanstack/react-query            | yes             | MIT          |
 | @tanstack/react-router           | yes             | MIT          |
 | @tanstack/react-router-ssr-query | yes             | MIT          |
@@ -52,11 +56,16 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | fumadocs-mdx                     | yes             | MIT          |
 | fumadocs-ui                      | yes             | MIT          |
 | jose                             | yes             | MIT          |
+| libsodium-wrappers               | yes             | ISC          |
 | motion                           | yes             | MIT          |
 | react                            | yes             | MIT          |
 | react-dom                        | yes             | MIT          |
 | react-markdown                   | yes             | MIT          |
+| rehype-raw                       | yes             | MIT          |
+| rehype-sanitize                  | yes             | MIT          |
 | remark-gfm                       | yes             | MIT          |
+| uqr                              | yes             | MIT          |
+| varlock                          | yes             | MIT          |
 | yaml                             | yes             | ISC          |
 | zod                              | yes             | MIT          |
 | @anthropic-ai/sdk                | build only      | Apache-2.0   |
@@ -66,6 +75,7 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | @types/bun                       | build only      | MIT          |
 | @types/d3-scale                  | build only      | MIT          |
 | @types/d3-shape                  | build only      | MIT          |
+| @types/libsodium-wrappers        | build only      | MIT          |
 | @types/mdx                       | build only      | MIT          |
 | @types/react                     | build only      | MIT          |
 | @types/react-dom                 | build only      | MIT          |
@@ -73,6 +83,7 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | @vitejs/plugin-react             | build only      | MIT          |
 | convex-test                      | build only      | Apache-2.0   |
 | oxfmt                            | build only      | MIT          |
+| railway                          | build only      | MIT          |
 | simple-icons                     | build only      | CC0-1.0      |
 | tailwindcss                      | build only      | MIT          |
 | typescript                       | build only      | Apache-2.0   |

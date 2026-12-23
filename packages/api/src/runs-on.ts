@@ -1,12 +1,43 @@
 import { runsOnOf } from './workflow'
+import { isWorkflowFile, planNamed } from './actions'
+import type { Planned } from './actions'
 import type { DomainPort } from './domain/port'
+import type { PipelineRunRec } from './domain/records'
 
+/** The workflow files of a repository at a commit, at most 30. */
+async function workflowFiles(d: DomainPort, full: string, sha: string) {
+  const listed = await d.svc.git
+    .files(full, sha)
+    .catch(() => ({ paths: [] as Array<string> }))
+  const files: Record<string, string> = {}
+  for (const path of listed.paths.filter(isWorkflowFile).slice(0, 30)) {
+    const bytes = await d.svc.git.blob(full, path, sha).catch(() => null)
+    if (bytes) files[path] = new TextDecoder().decode(bytes)
+  }
+  return files
+}
+
+/**
+ * Runs started by an event read their workflow file at their commit before
+ * a runner takes them: runs-on labels, and for a workflow that never ran,
+ * its jobs.
+ */
 export async function settleRunsOn(d: DomainPort) {
   const pending = await d.pendingRunsOn()
   for (const p of pending) {
+    const full = `${p.owner}/${p.name}`
+    if (p.plan) {
+      const plan = planNamed(await workflowFiles(d, full, p.sha), p.workflow, {
+        branch: p.branch,
+        sha: p.sha,
+        trigger: 'event',
+      })
+      await d.setRunsOn(p.owner, p.name, p.number, null, plan)
+      continue
+    }
     let text: string | null = null
     try {
-      const bytes = await d.svc.git.blob(`${p.owner}/${p.name}`, p.file, p.sha)
+      const bytes = await d.svc.git.blob(full, p.file, p.sha)
       text = bytes ? new TextDecoder().decode(bytes) : null
     } catch {
       text = null
@@ -24,21 +55,30 @@ export async function settleRunsOn(d: DomainPort) {
 }
 
 export function applyRunsOn(
-  r: {
-    runsOnPending?: boolean
-    runsOnFrom?: number
-    file: string
-    sha: string
-    jobs: Array<{ name: string; runsOn?: Array<string> }>
-    annotations: Array<{
-      level: 'error' | 'warn'
-      text: string
-      job: string
-      step: string
-    }>
-  },
+  r: PipelineRunRec,
   read: { jobs: Record<string, Array<string>>; warnings: Array<string> } | null,
+  plan: Planned | null,
+  now: number,
 ) {
+  if (r.planPending) {
+    if (plan) {
+      r.file = plan.file
+      r.jobs = plan.jobs
+      r.annotations.push(...plan.annotations)
+    } else {
+      r.status = 'failure'
+      r.finished = now
+      r.annotations.push({
+        level: 'error',
+        text: `No workflow named ${r.workflow} in .github/workflows at ${r.sha.slice(0, 7)}.`,
+        job: '',
+        step: '',
+      })
+    }
+    r.planPending = false
+    r.runsOnPending = false
+    return
+  }
   if (read) {
     for (const j of r.jobs) j.runsOn = read.jobs[j.name] ?? []
     for (const w of read.warnings)

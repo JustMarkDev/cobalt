@@ -14,6 +14,8 @@ const PUBLIC: Record<string, string> = {
   'forge/accounts.ts:version': 'A cache tag for an account page.',
   'forge/accounts.ts:listMembers': 'Organization members are public.',
   'forge/accounts.ts:membersVersion': 'A cache tag for the member list.',
+  'forge/security.ts:publicKeys':
+    'SSH public keys are public, as on other forges.',
 }
 
 function publicFunctions() {
@@ -105,5 +107,45 @@ describe('an anonymous caller', () => {
       ['forge/insights:statusFacts', {}],
     ] as const)
       await expect(q(name, args)).rejects.toThrow()
+  })
+})
+
+describe('what Convex bundles', () => {
+  // Convex functions run outside Node: no module they import, however far
+  // down, may import a Node built-in (type-only imports are erased).
+  test('no Node built-in is imported, directly or through the API package', () => {
+    const convex = new URL('../../../convex/', import.meta.url).pathname
+    const api = new URL('./', import.meta.url).pathname
+    const valueImports = (src: string) =>
+      [
+        ...src.matchAll(/^import\s+(?!type\b)[^'"]*?from\s+['"]([^'"]+)['"]/gm),
+      ].map((m) => m[1])
+    const seen = new Set<string>()
+    const bad: Array<string> = []
+    const visit = (file: string, from: string) => {
+      if (seen.has(file)) return
+      seen.add(file)
+      let src: string
+      try {
+        src = readFileSync(file, 'utf8')
+      } catch {
+        return
+      }
+      for (const spec of valueImports(src)) {
+        if (spec.startsWith('node:')) bad.push(`${from} → ${file}: ${spec}`)
+        else if (spec.startsWith('@cobaltforge/api/'))
+          visit(`${api}${spec.slice('@cobaltforge/api/'.length)}.ts`, file)
+        else if (spec.startsWith('.') && file.startsWith(api))
+          visit(new URL(`${spec}.ts`, `file://${file}`).pathname, file)
+      }
+    }
+    for (const f of new Bun.Glob('**/*.ts').scanSync(convex)) {
+      if (f.startsWith('_generated/') || f.includes('.test.')) continue
+      const src = readFileSync(`${convex}${f}`, 'utf8')
+      // Files that run in Node say so.
+      if (/^['"]use node['"]/m.test(src)) continue
+      visit(`${convex}${f}`, f)
+    }
+    expect(bad).toEqual([])
   })
 })

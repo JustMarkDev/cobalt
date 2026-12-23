@@ -8,6 +8,7 @@ const READS = new Set([
   'getCommitDiff',
   'blame',
   'compare',
+  'listRefs',
 ])
 const MAX_RETRIES = 3
 

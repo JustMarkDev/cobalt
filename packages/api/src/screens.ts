@@ -111,6 +111,15 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
       state: i.state ?? 'open',
       label: i.label,
       author: i.author,
+      ...(i.assignee ? { assignee: i.assignee } : {}),
+      ...(i.milestone === undefined
+        ? {}
+        : {
+            milestone:
+              i.milestone === 'none' ? ('none' as const) : Number(i.milestone),
+          }),
+      ...(i.parent === undefined ? {} : { parent: Number(i.parent) }),
+      ...(i.sort === 'oldest' ? { sort: 'oldest' as const } : {}),
       after: c.after,
       limit: c.limit,
     }),
@@ -121,6 +130,10 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
       i.state ?? 'open',
       i.label,
       i.author,
+      i.assignee,
+      i.milestone === undefined ? undefined : String(i.milestone),
+      i.sort === 'oldest' ? 'oldest' : undefined,
+      i.parent === undefined ? undefined : String(i.parent),
     ],
   },
   'issues.get': {
@@ -223,10 +236,8 @@ const reads: { [Id in OperationId]?: Read<Id> } = {
     fn: api.forge.policy.get,
     args: (i, c) => ({ ...repo(i), at: c.at }),
   },
-  'changes.landability': {
-    fn: api.forge.changes.landability,
-    args: (i, c) => ({ ...repo(i), ref: i.number, at: c.at }),
-  },
+  // changes.landability is read through the API: the secrets rule reads the
+  // diff from git, which a live query cannot.
   'releases.list': {
     fn: api.forge.releases.list,
     args: (i, c) => ({

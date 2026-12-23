@@ -41,6 +41,7 @@ export function toChangeItem(
   return {
     id: String(c.number),
     title: c.title,
+    ...(c.head_repo ? { fromRepo: c.head_repo } : {}),
     author: { name: c.author.handle, kind: 'human', via: c.head.via },
     state: c.state === 'abandoned' ? 'abandoned' : c.state,
     stack: c.stack ? { index: c.stack.position, of: c.stack.size } : undefined,
@@ -89,6 +90,9 @@ export function toFinding(f: ApiFinding, humans: Set<string>): Finding {
         }
       : undefined,
     prompt: f.prompt ?? undefined,
+    category: f.category ?? undefined,
+    rule: f.rule ?? undefined,
+    tool: f.tool ?? undefined,
   }
 }
 
@@ -168,7 +172,7 @@ export function timelineOf(
       kind: 'opened',
       who: c.author.handle,
       actor: 'human',
-      what: `opened this change from ${c.branch}`,
+      what: `opened this change from ${c.head_repo ? `${c.head_repo}:` : ''}${c.branch}`,
       hoursAgo: ago(c.created_at, now),
     },
   ]

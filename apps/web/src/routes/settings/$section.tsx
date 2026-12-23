@@ -1,15 +1,20 @@
+import { setMotionChoice, setThemeChoice, useAppearance } from '~/lib/theme'
+import { Seg } from '~/components/forge/bits'
 import * as React from 'react'
-import { Link, createFileRoute, notFound } from '@tanstack/react-router'
+import {
+  Link,
+  createFileRoute,
+  notFound,
+  redirect,
+} from '@tanstack/react-router'
 import { Dialog } from '@base-ui/react/dialog'
 import {
-  BellIcon,
   CpuIcon,
   CreditCardIcon,
-  DownloadSimpleIcon,
   HardDrivesIcon,
   LinkIcon,
-  PuzzlePieceIcon,
-  ShieldCheckIcon,
+  LockIcon,
+  SlidersHorizontalIcon,
   UserIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
@@ -24,6 +29,7 @@ import { TargetPicker } from '~/components/forge/download-button'
 import { MachinesPanel } from '~/components/forge/machines-panel'
 import { RunnersPanel } from '~/components/forge/runners-panel'
 import { PlanAndData } from '~/components/forge/account-data'
+import { SecurityPanel } from '~/components/forge/security-panel'
 import { IntegrationsPanel } from '~/components/forge/integrations-panel'
 import { Toggle } from '~/components/forge/repo-pages'
 import { Button } from '~/components/ui/button'
@@ -32,23 +38,42 @@ import { authClient } from '~/lib/auth/client'
 import { startGithubLink } from '~/lib/github-link'
 import { startProviderLink } from '~/lib/provider-link'
 import { liveProviders } from '~/components/forge/provider-picker'
+import { ProfileMdEditor } from '~/components/forge/profile-md-editor'
+import { AppsPanel } from '~/components/forge/apps-panel'
 
 const sections = [
   ['profile', 'Profile', UserIcon],
-  ['accounts', 'Linked accounts', LinkIcon],
-  ['integrations', 'Integrations', PuzzlePieceIcon],
-  ['agents', 'Machines and tokens', CpuIcon],
+  ['connections', 'Connections', LinkIcon],
+  ['agents', 'Agents', CpuIcon],
   ['runners', 'Runners', HardDrivesIcon],
-  ['privacy', 'Privacy', ShieldCheckIcon],
-  ['downloads', 'Downloads', DownloadSimpleIcon],
-  ['notifications', 'Notifications', BellIcon],
-  ['plan', 'Plan and data', CreditCardIcon],
+  ['preferences', 'Preferences', SlidersHorizontalIcon],
+  ['security', 'Security', LockIcon],
+  ['plan', 'Plan', CreditCardIcon],
 ] as const
 
 type SectionId = (typeof sections)[number][0]
 
+/** Sections that were merged into others. Old links land in the new place. */
+const moved: Partial<Record<string, SectionId>> = {
+  accounts: 'connections',
+  integrations: 'connections',
+  privacy: 'preferences',
+  notifications: 'preferences',
+  downloads: 'profile',
+}
+
 export const Route = createFileRoute('/settings/$section')({
   head: () => ({ meta: [{ title: 'Settings · cobalt' }] }),
+  beforeLoad: ({ params, search }) => {
+    const to = moved[params.section]
+    if (to)
+      throw redirect({
+        to: '/settings/$section',
+        params: { section: to },
+        search,
+        replace: true,
+      })
+  },
   component: () => (
     <RequireAuth>
       <Settings />
@@ -82,46 +107,47 @@ function Settings() {
         ))}
       </nav>
       <div className="min-w-0">
-        {current === 'profile' && <ProfileSettings />}
-        {current === 'accounts' && <Accounts />}
-        {current === 'integrations' && (
-          <div className="max-w-3xl">
-            <Header id="integrations" title="Integrations">
-              Connect a service once. Then turn it on for the repositories that
-              should use it, from each repository&apos;s settings.
-            </Header>
-            <IntegrationsPanel />
-          </div>
+        {current === 'profile' && (
+          <>
+            <ProfileSettings />
+            <MyProfileMd />
+            <DownloadTarget />
+          </>
+        )}
+        {current === 'connections' && (
+          <>
+            <Accounts />
+            <div className="mt-10 max-w-3xl space-y-3">
+              <SectionLabel>Integrations</SectionLabel>
+              <IntegrationsPanel />
+            </div>
+          </>
         )}
         {current === 'agents' && (
           <div className="max-w-4xl">
-            <Header id="agents" title="Machines and tokens">
-              Everything that can act as you. Agents use the login of the
-              machine they run on.
-            </Header>
+            <Header id="agents" title="Agents" />
             <MachinesPanel />
+            <div className="mt-10">
+              <AppsPanel />
+            </div>
           </div>
         )}
         {current === 'runners' && (
           <div className="max-w-4xl">
-            <Header id="runners" title="Runners">
-              Machines that run your pipeline jobs: a Mac mini under a desk, a
-              Linux build server, or a hosted provider. cobalt routes each job
-              to a runner whose labels cover its <code>runs-on</code>; the
-              machine runs it.
-            </Header>
+            <Header id="runners" title="Runners" />
             <RunnersPanel />
           </div>
         )}
-        {current === 'privacy' && <Privacy />}
-        {current === 'downloads' && <Downloads />}
-        {current === 'notifications' && <Notifications />}
+        {current === 'preferences' && <Preferences />}
+        {current === 'security' && (
+          <>
+            <Header id="security" title="Security" />
+            <SecurityPanel />
+          </>
+        )}
         {current === 'plan' && (
           <>
-            <Header id="plan" title="Plan and data">
-              What your account is on, a copy of your data, and deleting the
-              account.
-            </Header>
+            <Header id="plan" title="Plan" />
             <PlanAndData />
           </>
         )}
@@ -200,14 +226,23 @@ function Field({
 
 const input = cn(field, 'h-9 disabled:opacity-60')
 
+function MyProfileMd() {
+  const me = useMe()
+  if (!me) return null
+  return (
+    <div className="mt-10 max-w-2xl">
+      <React.Suspense fallback={null}>
+        <ProfileMdEditor handle={me.handle} />
+      </React.Suspense>
+    </div>
+  )
+}
+
 function ProfileSettings() {
   const { data: session } = authClient.useSession()
   const handle = session?.user.handle ?? ''
-  const account = useOpMaybe('accounts.get', { handle }, !!handle)
-  if (!session || account === undefined) return null
-  return (
-    <ProfileForm key={handle} user={session.user} bio={account?.bio ?? ''} />
-  )
+  if (!session) return null
+  return <ProfileForm key={handle} user={session.user} />
 }
 
 type Problem = { field: 'name' | 'email' | 'handle' | 'bio'; message: string }
@@ -218,21 +253,19 @@ const problemField: Record<string, Problem['field']> = {
   ADDRESS_TAKEN: 'handle',
 }
 
-function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
-  const write = useWrite()
+function ProfileForm({ user }: { user: AuthUser }) {
   const [saved, setSaved] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [name, setName] = React.useState(user.name)
   const [email, setEmail] = React.useState(user.email)
   const [address, setAddress] = React.useState(user.handle)
-  const [bio, setBio] = React.useState(savedBio)
   const [problem, setProblem] = React.useState<Problem | null>(null)
   const emailChanged = email.trim().toLowerCase() !== user.email
 
   const save = async () => {
     setSaving(true)
     setProblem(null)
-    const { data, error } = await authClient.updateUser({
+    const { error } = await authClient.updateUser({
       name,
       email,
       handle: address,
@@ -245,17 +278,6 @@ function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
       })
       return
     }
-    if (bio.trim() !== savedBio) {
-      const r = await write('accounts.update', {
-        handle: data?.user.handle ?? address,
-        body: { bio: bio.trim() },
-      })
-      if (r.error) {
-        setSaving(false)
-        setProblem({ field: 'bio', message: r.error.message })
-        return
-      }
-    }
     setSaving(false)
     setSaved(true)
   }
@@ -264,9 +286,7 @@ function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
     problem?.field === f ? problem.message : null
   return (
     <div className="max-w-2xl">
-      <Header id="profile" title="Profile">
-        What people see when they open your page.
-      </Header>
+      <Header id="profile" title="Profile" />
       <div className="space-y-6">
         <Card>
           <Field label="Full name" error={errorOf('name')}>
@@ -328,29 +348,12 @@ function ProfileForm({ user, bio: savedBio }: { user: AuthUser; bio: string }) {
               />
             </span>
           </Field>
-          <Field label="Bio" error={errorOf('bio')}>
-            <textarea
-              value={bio}
-              maxLength={300}
-              rows={2}
-              onChange={(e) => {
-                setBio(e.target.value)
-                touch()
-              }}
-              className={cn(field, 'block resize-none py-2')}
-            />
-          </Field>
         </Card>
-        <div className="flex items-center justify-end gap-3">
-          {saved && <span className="text-sm text-success">Saved</span>}
-          <Button
-            variant="brand"
-            size="lg"
-            disabled={saving}
-            onClick={() => void save()}
-          >
+        <div className="flex items-center gap-3">
+          <Button variant="brand" disabled={saving} onClick={() => void save()}>
             {saving ? 'Saving' : 'Save profile'}
           </Button>
+          {saved && <span className="text-sm text-success">Saved</span>}
         </div>
       </div>
     </div>
@@ -387,6 +390,10 @@ function Accounts() {
   const imports = useOpMaybe('imports.list', {}, !!me)?.data ?? []
   const connections = useOpMaybe('providers.list', {}, !!me)?.data ?? []
   const audit = useOpMaybe('providers.audit', {}, !!me)?.data ?? []
+  const soon = (id: string) =>
+    id !== 'github' &&
+    !links.some((l) => l.host === id) &&
+    !((id === 'gitlab' || id === 'codeberg') && liveProviders.has(id))
   const session = authClient.useSession().data
   const write = useWrite()
   const [dialog, setDialog] = React.useState<(typeof hosts)[number] | null>(
@@ -407,132 +414,131 @@ function Accounts() {
 
   return (
     <div className="max-w-3xl">
-      <Header id="accounts" title="Linked accounts">
-        Say who you are on other hosts, and bring projects from them. Where a
-        project came from stays private.
-      </Header>
-
-      <Card className="mb-6">
-        <div className="font-mono text-4xl font-semibold tracking-tighter tabular-nums">
-          {links.length}
-        </div>
-        <div className="text-sm text-muted-foreground">
-          linked {links.length === 1 ? 'account' : 'accounts'}. Contributions
-          from other hosts are counted once cobalt can sign in with them.
-        </div>
-      </Card>
+      <Header id="connections" title="Connections" />
 
       <div className="space-y-3">
-        {hosts.map((p) => {
-          const mine = links.filter((l) => l.host === p.id)
-          const linkGithub = () =>
-            void startGithubLink(write, '/settings/accounts').then(
-              (e) => e && setError(e),
-            )
-          return (
-            <section
-              key={p.id}
-              className="surface rounded-2xl border bg-card p-5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card">
-                    <BrandLogo id={p.id} />
-                  </span>
-                  <div>
-                    <div className="font-semibold">{p.name}</div>
-                    <div className="text-sm text-muted-foreground">
-                      {p.blurb}
+        {hosts
+          .filter((p) => !soon(p.id))
+          .map((p) => {
+            const mine = links.filter((l) => l.host === p.id)
+            const linkGithub = () =>
+              void startGithubLink(write, '/settings/connections').then(
+                (e) => e && setError(e),
+              )
+            return (
+              <section
+                key={p.id}
+                className="surface rounded-2xl border bg-card p-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card">
+                      <BrandLogo id={p.id} />
+                    </span>
+                    <div>
+                      <div className="font-semibold">{p.name}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {p.blurb}
+                      </div>
                     </div>
                   </div>
+                  {p.id === 'github' ? (
+                    <Button
+                      variant={mine.length ? 'outline' : 'default'}
+                      onClick={linkGithub}
+                    >
+                      {mine.length ? 'Link another' : 'Link'}
+                    </Button>
+                  ) : mine.length ? null : (p.id === 'gitlab' ||
+                      p.id === 'codeberg') &&
+                    liveProviders.has(p.id) ? (
+                    <ProviderControls
+                      provider={p.id}
+                      name={p.name}
+                      connection={connections.find((c) => c.provider === p.id)}
+                      onError={setError}
+                    />
+                  ) : (
+                    <Badge>Planned</Badge>
+                  )}
                 </div>
-                {p.id === 'github' ? (
-                  <Button
-                    variant={mine.length ? 'outline' : 'default'}
-                    onClick={linkGithub}
-                  >
-                    {mine.length ? 'Link another' : 'Link'}
-                  </Button>
-                ) : mine.length ? null : (p.id === 'gitlab' ||
-                    p.id === 'codeberg') &&
-                  liveProviders.has(p.id) ? (
-                  <ProviderControls
-                    provider={p.id}
-                    name={p.name}
-                    connection={connections.find((c) => c.provider === p.id)}
-                    onError={setError}
-                  />
-                ) : (
-                  <Badge>Planned</Badge>
-                )}
-              </div>
-              {mine.map((link) => {
-                const key = `${p.id}:${link.login}`
-                return (
-                  <div
-                    key={key}
-                    className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm"
-                  >
-                    <span className="flex items-center gap-2">
-                      <b className="font-mono">@{link.login}</b>
-                      {link.instance && (
-                        <span className="text-muted-foreground">
-                          on {link.instance}
-                        </span>
-                      )}
-                      {link.verified ? (
-                        <Chip tone="success">Verified</Chip>
-                      ) : (
-                        <Chip tone="warning">Not verified</Chip>
-                      )}
-                    </span>
-                    {confirm === key ? (
+                {mine.map((link) => {
+                  const key = `${p.id}:${link.login}`
+                  return (
+                    <div
+                      key={key}
+                      className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-sm"
+                    >
                       <span className="flex items-center gap-2">
-                        <span className="text-muted-foreground">
-                          Unlink @{link.login}?
+                        <b className="font-mono">@{link.login}</b>
+                        {link.instance && (
+                          <span className="text-muted-foreground">
+                            on {link.instance}
+                          </span>
+                        )}
+                        {link.verified ? (
+                          <Chip tone="success">Verified</Chip>
+                        ) : (
+                          <Chip tone="warning">Not verified</Chip>
+                        )}
+                      </span>
+                      {confirm === key ? (
+                        <span className="flex items-center gap-2">
+                          <span className="text-muted-foreground">
+                            Unlink @{link.login}?
+                          </span>
+                          <Button
+                            variant="danger"
+                            onClick={() =>
+                              void write('links.remove', {
+                                handle,
+                                host: p.id,
+                                login: link.login,
+                              }).then(() => setConfirm(null))
+                            }
+                          >
+                            Unlink
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={() => setConfirm(null)}
+                          >
+                            Cancel
+                          </Button>
                         </span>
+                      ) : (
                         <Button
-                          variant="danger"
-                          onClick={() =>
-                            void write('links.remove', {
-                              handle,
-                              host: p.id,
-                              login: link.login,
-                            }).then(() => setConfirm(null))
-                          }
+                          variant="ghost"
+                          className="text-muted-foreground"
+                          onClick={() => setConfirm(key)}
                         >
                           Unlink
                         </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => setConfirm(null)}
-                        >
-                          Cancel
-                        </Button>
-                      </span>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        className="text-muted-foreground"
-                        onClick={() => setConfirm(key)}
-                      >
-                        Unlink
-                      </Button>
-                    )}
-                  </div>
-                )
-              })}
-            </section>
-          )
-        })}
+                      )}
+                    </div>
+                  )
+                })}
+              </section>
+            )
+          })}
       </div>
+
+      {hosts.some((p) => soon(p.id)) && (
+        <p className="mt-3 flex flex-wrap items-center gap-3 px-1 text-xs text-muted-foreground">
+          Soon
+          {hosts
+            .filter((p) => soon(p.id))
+            .map((p) => (
+              <span key={p.id} className="inline-flex items-center gap-1.5">
+                <BrandLogo id={p.id} className="size-4 opacity-70" />
+                {p.name}
+              </span>
+            ))}
+        </p>
+      )}
 
       <Card className="mt-6">
         <SectionLabel>Email</SectionLabel>
-        <p className="text-sm text-muted-foreground">
-          Commits written with it are credited to you. One address per account
-          for now.
-        </p>
         {session && (
           <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
             <span className="font-mono text-xs">{session.user.email}</span>
@@ -717,7 +723,7 @@ function ProviderControls({
   const write = useWrite()
   const [confirm, setConfirm] = React.useState(false)
   const connect = () =>
-    void startProviderLink(write, provider, '/settings/accounts').then(
+    void startProviderLink(write, provider, '/settings/connections').then(
       (e) => e && onError(e),
     )
   if (!connection) return <Button onClick={connect}>Connect</Button>
@@ -773,135 +779,116 @@ function ProviderControls({
   )
 }
 
-function Privacy() {
+function Appearance() {
+  const { theme, motion } = useAppearance()
+  return (
+    <section className="mb-8 space-y-4 rounded-2xl border p-4">
+      <div>
+        <h3 className="font-medium">Appearance</h3>
+        <p className="text-sm text-muted-foreground">
+          On this device. The system&apos;s setting is followed unless you
+          choose here.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="w-20 text-sm">Theme</span>
+        <Seg
+          value={theme}
+          onChange={setThemeChoice}
+          options={[
+            ['system', 'System'],
+            ['light', 'Light'],
+            ['dark', 'Dark'],
+          ]}
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="w-20 text-sm">Motion</span>
+        <Seg
+          value={motion}
+          onChange={setMotionChoice}
+          options={[
+            ['system', 'System'],
+            ['reduce', 'Reduced'],
+          ]}
+        />
+      </div>
+    </section>
+  )
+}
+
+function Preferences() {
   const prefs = useOp('preferences.get', {})
   const write = useWrite()
   const [error, setError] = React.useState('')
-  const state = {
-    combined: prefs.combined_total,
-    privateTotals: prefs.private_totals,
-    searchable: prefs.searchable,
-    activity: prefs.show_activity,
-    agents: prefs.show_agents,
-  }
-  const column = {
-    combined: 'combined_total',
-    privateTotals: 'private_totals',
-    searchable: 'searchable',
-    activity: 'show_activity',
-    agents: 'show_agents',
-  } as const
-  const set = (k: keyof typeof state) => (v: boolean) =>
-    void write('preferences.update', { body: { [column[k]]: v } }).then((r) =>
-      setError(r.error?.message ?? ''),
-    )
+  const set =
+    (
+      k:
+        | 'combined_total'
+        | 'private_totals'
+        | 'searchable'
+        | 'show_activity'
+        | 'show_agents',
+    ) =>
+    (v: boolean) =>
+      void write('preferences.update', { body: { [k]: v } }).then((r) =>
+        setError(r.error?.message ?? ''),
+      )
   return (
     <div className="max-w-2xl">
-      <Header id="privacy" title="Privacy">
-        You decide what your profile shows. Linked accounts stay linked quietly.
-        How we handle your data is in the{' '}
-        <Link
-          to="/privacy"
-          className="underline decoration-border underline-offset-4 hover:text-foreground"
-        >
-          privacy policy
-        </Link>
-        .
-      </Header>
+      <Header id="preferences" title="Preferences" />
+      <Appearance />
       {error && <p className="mb-3 text-sm text-danger">{error}</p>}
-      <div className="space-y-6">
-        <Card>
-          <Toggle
-            label="Show one combined contribution total"
-            hint="Merges everything you linked into a single number and graph."
-            checked={state.combined}
-            onChange={set('combined')}
-          />
-          <Toggle
-            label="Include private contribution totals"
-            hint="Counts only. Titles and repositories are never exposed."
-            checked={state.privateTotals}
-            onChange={set('privateTotals')}
-          />
-          <Toggle
-            label="Show recent activity"
-            hint="Pushes, releases and reviews on public projects."
-            checked={state.activity}
-            onChange={set('activity')}
-          />
-          <Toggle
-            label="Show how I work with agents"
-            hint="The share of recent commits that were agent-assisted, and which agents. Only counts changes a person reviewed."
-            checked={state.agents}
-            onChange={set('agents')}
-          />
-          <Toggle
-            label="Let people find me by name"
-            hint="Appears in search and on the People tab of Discover."
-            checked={state.searchable}
-            onChange={set('searchable')}
-          />
-        </Card>
-        <Card>
-          <SectionLabel>Where projects came from</SectionLabel>
-          <fieldset className="space-y-2 text-sm">
-            {(
-              [
-                ['me', 'Only me', true],
-                ['team', 'People I invite to a project', false],
-                ['public', 'Everyone', false],
-              ] as const
-            ).map(([id, label, on]) => (
-              <label
-                key={id}
-                className={cn(
-                  'flex items-center gap-3 rounded-lg border p-3',
-                  !on && 'opacity-50',
-                )}
-              >
-                <input
-                  type="radio"
-                  name="origin"
-                  checked={on}
-                  disabled={!on}
-                  readOnly
-                />
-                {label}
-              </label>
-            ))}
-          </fieldset>
-          <p className="text-sm text-muted-foreground">
-            cobalt is its own home for your work, so imported projects look like
-            any other project. Their origin is never shown on Discover or on a
-            project page.
-          </p>
-        </Card>
-        <Card>
-          <SectionLabel>Your data</SectionLabel>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline">Export everything</Button>
-            <Button variant="danger">Delete account</Button>
-          </div>
-        </Card>
+      <div className="space-y-8">
+        <section className="space-y-3">
+          <SectionLabel>Profile</SectionLabel>
+          <Card>
+            <Toggle
+              label="Show one combined contribution total"
+              hint="Merges everything you linked into a single number and graph."
+              checked={prefs.combined_total}
+              onChange={set('combined_total')}
+            />
+            <Toggle
+              label="Include private contribution totals"
+              hint="Counts only. Titles and repositories are never exposed."
+              checked={prefs.private_totals}
+              onChange={set('private_totals')}
+            />
+            <Toggle
+              label="Show recent activity"
+              hint="Pushes, releases and reviews on public projects."
+              checked={prefs.show_activity}
+              onChange={set('show_activity')}
+            />
+            <Toggle
+              label="Show how I work with agents"
+              hint="The share of recent commits that were agent-assisted, and which agents. Only counts changes a person reviewed."
+              checked={prefs.show_agents}
+              onChange={set('show_agents')}
+            />
+            <Toggle
+              label="Let people find me by name"
+              hint="Appears in search and on the People tab of Discover."
+              checked={prefs.searchable}
+              onChange={set('searchable')}
+            />
+          </Card>
+        </section>
+        <Notifications />
       </div>
     </div>
   )
 }
 
-function Downloads() {
+function DownloadTarget() {
   return (
-    <div className="max-w-2xl">
-      <Header id="downloads" title="Downloads">
-        The theme follows your device, so there is nothing to set for it.
-      </Header>
+    <section className="mt-10 max-w-2xl space-y-3">
+      <SectionLabel>Downloads</SectionLabel>
       <Card>
-        <p className="text-sm text-muted-foreground">
-          Every download button picks the file for the machine you are on, down
-          to the CPU. If we guess wrong, correct it here and we will remember.
-        </p>
         <TargetPicker />
       </Card>
-    </div>
+    </section>
   )
 }
 
@@ -914,11 +901,13 @@ function Notifications() {
       (r) => setError(r.error?.message ?? ''),
     )
   return (
-    <div className="max-w-2xl">
-      <Header id="notifications" title="Notifications">
-        Choose what reaches your inbox and your email.
-      </Header>
-      {error && <p className="mb-3 text-sm text-danger">{error}</p>}
+    <section className="space-y-3">
+      <SectionLabel>Notifications</SectionLabel>
+      <p className="text-sm text-muted-foreground">
+        What reaches your work queue. Watch a repository, issue or change to
+        hear more or less about it.
+      </p>
+      {error && <p className="text-sm text-danger">{error}</p>}
       <Card>
         <Toggle
           label="Pipeline steps waiting on you"
@@ -955,13 +944,7 @@ function Notifications() {
           checked={s.import}
           onChange={set('import')}
         />
-        <Toggle
-          label="Weekly digest by email"
-          hint="One email on Mondays with what changed. Saved now; the email starts when sending does."
-          checked={s.digest}
-          onChange={set('digest')}
-        />
       </Card>
-    </div>
+    </section>
   )
 }

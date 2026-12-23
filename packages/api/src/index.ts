@@ -15,7 +15,7 @@ import { gitOps } from './ops/git'
 import { teamOps } from './ops/teams'
 import { timelineOps } from './ops/timelines'
 import { presenceOps } from './ops/presence'
-import { getFakeGitRepo } from '@cobaltforge/git/fake'
+import { fakeGitStore } from '@cobaltforge/git/fake'
 import { StoreGit } from './git'
 import { ExtrasStore } from './extras'
 import { SearchIndex } from './search'
@@ -30,6 +30,24 @@ import { releaseOps } from './ops/releases'
 import { pipelineOps, triggerOps } from './ops/pipelines'
 import { runnerOps } from './ops/runners'
 import { inboxOps } from './ops/inbox'
+import { workOps } from './ops/work'
+import { fileOps } from './ops/files'
+import { watchOps } from './ops/watches'
+import { securityOps } from './ops/security'
+import { forkOps } from './ops/forks'
+import { reactionOps } from './ops/reactions'
+import { moderationOps } from './ops/moderation'
+import { profileOps } from './ops/profiles'
+import { codeOps } from './ops/code'
+import { secretOps } from './ops/secret-alerts'
+import { dependencyOps } from './ops/dependencies'
+import { mergingOps } from './ops/merging'
+import { viewOps } from './ops/views'
+import { appOps } from './ops/apps'
+import { collaboratorOps } from './ops/collaborators'
+import { orgSecurityOps } from './ops/org-security'
+import { appClients } from './oauth-apps'
+import { deployOps } from './ops/deploy'
 import { accessOps } from './ops/access'
 import { policyRuleOps } from './ops/policy-rules'
 import { integrationOps } from './ops/integrations'
@@ -86,6 +104,23 @@ export const operations: ReadonlyArray<Op> = [
   ...accountOps,
   ...notificationOps,
   ...inboxOps,
+  ...workOps,
+  ...fileOps,
+  ...watchOps,
+  ...securityOps,
+  ...forkOps,
+  ...reactionOps,
+  ...moderationOps,
+  ...profileOps,
+  ...codeOps,
+  ...secretOps,
+  ...dependencyOps,
+  ...mergingOps,
+  ...viewOps,
+  ...appOps,
+  ...collaboratorOps,
+  ...orgSecurityOps,
+  ...deployOps,
   ...releaseOps,
   ...pipelineOps,
   ...triggerOps,
@@ -156,7 +191,7 @@ export function createSampleApi(
   ).then(
     (box) => box ?? (overrides.ephemeralSecrets ? SecretBox.ephemeral() : null),
   )
-  domain.svc.git = overrides.git ?? new StoreGit(getFakeGitRepo)
+  domain.svc.git = overrides.git ?? new StoreGit(fakeGitStore())
   domain.svc.github =
     overrides.github === undefined ? sampleGithub({ now }) : overrides.github
   domain.svc.mail = overrides.mail ?? mailerFromEnv()
@@ -192,6 +227,7 @@ export function createSampleApi(
   const oauth = new OAuthServer({
     auth: tokens,
     state: (port as { oauthState?: OAuthState }).oauthState,
+    apps: appClients(port),
     issuer,
     apiBase: urls.api,
     resources: { api: urls.api, mcp: `${urls.html}/mcp` },

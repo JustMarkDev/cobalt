@@ -7,10 +7,18 @@ import { useIsDark } from '~/lib/theme'
  * Scalar builds its index and sends "Try it" requests from the browser, so the
  * renderer is loaded on the client and never in the server bundle.
  */
+const loadScalar = () => import('@scalar/api-reference-react')
+
 const ScalarReference = React.lazy(async () => {
-  const { ApiReferenceReact } = await import('@scalar/api-reference-react')
+  const { ApiReferenceReact } = await loadScalar()
   return { default: ApiReferenceReact }
 })
+
+export function preloadApiReference() {
+  if (typeof window === 'undefined') return
+  void loadScalar()
+  void fetch('/api/v1/openapi.json', { priority: 'low' }).catch(() => undefined)
+}
 
 function configuration(dark: boolean): AnyApiReferenceConfiguration {
   return {
@@ -94,7 +102,7 @@ function configuration(dark: boolean): AnyApiReferenceConfiguration {
 
 function Loading() {
   return (
-    <div className="flex min-h-[60vh] items-center justify-center text-sm text-muted-foreground">
+    <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center text-sm text-muted-foreground">
       Loading the API reference…
     </div>
   )

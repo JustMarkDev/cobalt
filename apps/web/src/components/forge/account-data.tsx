@@ -159,7 +159,7 @@ export function Billing({ account }: { account?: string }) {
         disabled={busy}
         onClick={() => void open()}
       >
-        {busy ? 'Opening…' : 'Manage billing'}
+        {busy ? 'Opening…' : 'Invoices and billing'}
       </Button>
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>

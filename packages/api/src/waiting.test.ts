@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   canMove,
   expireWait,
+  jobWait,
   pipelineDone,
   pipelineLifecycle,
   pipelineStepLifecycle,
@@ -86,6 +87,36 @@ describe('the moves', () => {
     expect(resumeStep(r, 1, 1, 'success', 5)).toBeNull()
     expect(r.status).toBe('running')
     expect(expireWait(r, 1, 1, 10, 20)).toBe(false)
+  })
+
+  test('a wait that expires clears the waits of the jobs it cancels', () => {
+    const w = {
+      kind: 'person' as const,
+      reason: 'r',
+      target: null,
+      expires: 10,
+    }
+    const run = {
+      number: 4,
+      status: 'running',
+      finished: null as number | null,
+      jobs: [1, 2].map(() => ({
+        status: 'running',
+        duration: 0,
+        steps: [
+          { status: 'running', duration: 0, wait: null as typeof w | null },
+          { status: 'queued', duration: 0, wait: null as typeof w | null },
+        ],
+      })),
+    }
+    expect(waitStep(run, 1, 1, w)).toBeNull()
+    expect(waitStep(run, 2, 1, w)).toBeNull()
+    expect(run.status).toBe('waiting')
+    expect(expireWait(run, 1, 1, 10, 20)).toBe(true)
+    expect(run.jobs[1].status).toBe('canceled')
+    expect(run.jobs[1].steps[0].status).toBe('canceled')
+    expect(run.jobs[1].steps[0].wait).toBeNull()
+    expect(jobWait(run.jobs[1])).toBeNull()
   })
 })
 

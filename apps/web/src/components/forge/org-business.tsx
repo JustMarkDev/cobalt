@@ -403,6 +403,8 @@ function NewRule({ handle }: { handle: string }) {
 const actionText: Record<string, string> = {
   'organization.created': 'created the organization',
   'organization.updated': 'changed the organization',
+  'organization.two_factor_required': 'required a second factor in',
+  'organization.two_factor_optional': 'stopped requiring a second factor in',
   'member.added': 'added a member',
   'member.role_changed': 'changed the role of',
   'member.removed': 'removed a member',

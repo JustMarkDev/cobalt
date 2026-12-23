@@ -93,6 +93,8 @@ export type World = {
       customRules: string
       exceptions: string
     } | null
+    /** The trigger file the repository runs, as JSON, when it has one. */
+    triggers?: string
     counters: {
       nextNumber: number
       seq: number

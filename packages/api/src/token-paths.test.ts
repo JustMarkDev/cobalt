@@ -1,9 +1,30 @@
 import { describe, expect, test } from 'bun:test'
 import { principalOf } from './auth'
 import { outsidePaths } from './paths'
-import { harness } from './testing'
+import { gitWith, harness } from './testing'
 
 const R = '/repos/dana/gitfs'
+
+/** A real branch off main that adds one file, as git would have it. */
+async function branchWith(
+  h: ReturnType<typeof harness>,
+  branch: string,
+  path: string,
+) {
+  const base = (await h.call('GET', `${R}/git/commits?ref=main&limit=1`)).json
+    .data[0].sha as string
+  const r = await h.call('POST', `${R}/files`, {
+    body: {
+      path,
+      content: 'fn main() {}\n',
+      message: `Add ${path}`,
+      branch,
+      from: 'main',
+      base_sha: base,
+    },
+  })
+  expect(r.status).toBe(201)
+}
 
 async function pathToken(h: ReturnType<typeof harness>, paths: Array<string>) {
   const r = await h.call('POST', '/tokens', {
@@ -66,7 +87,9 @@ describe('tokens with paths', () => {
   })
 
   test('a change inside the paths is made; one outside is refused', async () => {
-    const h = harness()
+    const h = harness({ git: gitWith({}) })
+    await branchWith(h, 'inside-paths', 'src/inside.rs')
+    await branchWith(h, 'outside-paths', 'src/outside.rs')
     const src = await pathToken(h, ['src/**'])
     const ok = await h.call('POST', `${R}/changes`, {
       token: src.secret,
@@ -80,8 +103,8 @@ describe('tokens with paths', () => {
     })
     expect(no.status).toBe(403)
     expect(no.json.code).toBe('forbidden')
-    expect(no.json.detail).toContain('src/outside_paths.rs')
-    expect(no.json.hint).toContain('src/outside_paths.rs')
+    expect(no.json.detail).toContain('src/outside.rs')
+    expect(no.json.hint).toContain('src/outside.rs')
     const list = (await h.call('GET', `${R}/changes?limit=50&state=all`)).json
     expect(
       list.data.some((c: any) => c.title === 'Changes from outside-paths'),

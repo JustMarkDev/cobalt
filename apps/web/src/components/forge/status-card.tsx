@@ -37,7 +37,7 @@ export function StatusCard({
   note,
   onLand,
   onGoto,
-  landedText = 'Landed. Children were rebased.',
+  landedText = 'Landed',
 }: {
   items: Array<StatusItem>
   landing: 'idle' | 'landing' | 'landed'
@@ -58,16 +58,19 @@ export function StatusCard({
               type="button"
               disabled={!i.goto || !onGoto}
               onClick={() => i.goto && onGoto?.(i.goto)}
-              className="flex w-full items-start gap-3 rounded-lg px-3 py-3 text-left enabled:hover:bg-muted/60"
+              title={i.state === 'pass' ? i.detail : undefined}
+              className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left enabled:hover:bg-muted/60"
             >
               <span className="mt-0.5">
                 <StateIcon state={i.state} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{i.label}</span>
-                <span className="block text-sm text-muted-foreground">
-                  {i.detail}
-                </span>
+                {i.state !== 'pass' && (
+                  <span className="block text-sm text-muted-foreground">
+                    {i.detail}
+                  </span>
+                )}
               </span>
             </button>
           </li>
@@ -91,9 +94,11 @@ export function StatusCard({
               <GitMergeIcon />
               {landing === 'landing' ? 'Landing' : `Land #${changeId}`}
             </Button>
-            <p className="px-1 text-center text-xs text-muted-foreground">
-              {note}
-            </p>
+            {!canLand && note && (
+              <p className="px-1 text-center text-xs text-muted-foreground">
+                {note}
+              </p>
+            )}
           </>
         )}
       </div>

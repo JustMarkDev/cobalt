@@ -1,5 +1,6 @@
 import { v } from 'convex/values'
 import { internalMutation, mutation } from './_generated/server'
+import { noteChange } from './lib/achievements'
 import { system } from './lib/actor'
 import { out } from './lib/errors'
 import type { World } from '@cobaltforge/api/world'
@@ -77,6 +78,7 @@ export async function load(ctx: MutationCtx, w: World) {
       policy,
       pipelines,
       releases,
+      triggers: _triggers,
       ...fields
     } = r
     let ownerId = accountIds.get(r.owner)
@@ -125,11 +127,30 @@ export async function load(ctx: MutationCtx, w: World) {
       rec.evidence ??= []
       rec.comments ??= []
       await insertChange(ctx, repoDoc, rec)
+      // Badges come from facts: note what this change shows as it arrives.
+      await noteChange(ctx, repoDoc, rec)
     }
     for (const json of releases)
       await insertRelease(ctx, id, JSON.parse(json) as Release)
     for (const json of [...pipelines].reverse())
       await insertRun(ctx, repoDoc, JSON.parse(json) as PipelineRun)
+    if (r.triggers) {
+      const t = JSON.parse(r.triggers) as {
+        files: Record<string, string>
+        sha: string
+        set: unknown
+        errors: unknown
+        rev: number
+      }
+      await ctx.db.insert('repoTriggers', {
+        repoId: id,
+        sourceText: JSON.stringify(t.files),
+        sourceSha: t.sha,
+        triggersJson: JSON.stringify(t.set),
+        errors: JSON.stringify(t.errors),
+        rev: t.rev,
+      })
+    }
     if (policy)
       await ctx.db.insert('repoPolicy', {
         repoId: id,

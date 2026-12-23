@@ -37,14 +37,18 @@ const job = (name: string, label: string, step: string) => ({
   ],
 })
 
-/** Hand `subject` (an issue or change number, or run:N) to T3 Code. */
+/** Hand `subject` (an issue or change number, run:N or conflicts:N) to T3 Code. */
 export function handoffPlan(a: {
   subject: string
   title: string
   branch: string
   sha: string
 }): Planned {
-  const ref = a.subject.startsWith('run:') ? a.subject : `#${a.subject}`
+  const ref = a.subject.startsWith('run:')
+    ? a.subject
+    : a.subject.startsWith('conflicts:')
+      ? `the conflicts of #${a.subject.slice('conflicts:'.length)}`
+      : `#${a.subject}`
   return {
     workflow: `Hand off ${ref} to T3 Code`,
     file: `${AGENT_PREFIX}handoff/${encodeURIComponent(a.subject)}/t3`,

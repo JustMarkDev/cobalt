@@ -65,7 +65,7 @@ async function needConnection(
     c
       ? `${names[host]} refused the stored token of ${c.login}: connect it again.`
       : `Connect ${names[host]} first. It is done once, in the browser.`,
-    `Open ${site}/settings/accounts and choose Connect next to ${names[host]}, then run this again.`,
+    `Open ${site}/settings/connections and choose Connect next to ${names[host]}, then run this again.`,
     exit.needsHuman,
   )
 }

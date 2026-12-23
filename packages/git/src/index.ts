@@ -13,6 +13,8 @@ export type {
   ListCommitsOptions,
   ListFilesOptions,
   MergeOptions,
+  Ref,
+  Refs,
 } from './types'
 export { GitNotConfigured } from './pierre'
 export type { SharedTier } from './cached'

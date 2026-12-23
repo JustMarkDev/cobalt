@@ -1,8 +1,13 @@
 import { createClient } from '@convex-dev/better-auth'
+import { bumpAccess } from './lib/acl'
 import { convex } from '@convex-dev/better-auth/plugins'
-import { APIError, createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api'
+import type { BetterAuthPlugin } from 'better-auth'
 import { betterAuth } from 'better-auth/minimal'
 import { username } from 'better-auth/plugins/username'
+import { twoFactor } from 'better-auth/plugins/two-factor'
+import { logByAuthId } from './forge/security'
+import type { SecurityAction } from '@cobaltforge/api/ssh-keys'
 import { components, internal } from './_generated/api'
 import { sendMail } from './lib/mail'
 import { renderMail } from './lib/mailTemplate'
@@ -47,6 +52,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
           version: 1,
           aclRev: 0,
         })
+        await logByAuthId(ctx, user._id, 'account_created', {})
       },
       onUpdate: async (ctx, user, before) => {
         const account = await ctx.db
@@ -54,6 +60,27 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
           .withIndex('by_authId', (q) => q.eq('authId', user._id))
           .unique()
         if (!account) return
+        if (
+          Boolean(user.twoFactorEnabled) !== Boolean(before.twoFactorEnabled)
+        ) {
+          await ctx.db.patch('accounts', account._id, {
+            twoFactor: Boolean(user.twoFactorEnabled),
+          })
+          await bumpAccess(ctx)
+        }
+        if (Boolean(user.twoFactorEnabled) !== Boolean(before.twoFactorEnabled))
+          await logByAuthId(
+            ctx,
+            user._id,
+            user.twoFactorEnabled
+              ? 'two_factor_enabled'
+              : 'two_factor_disabled',
+            {},
+          )
+        if (user.email !== before.email)
+          await logByAuthId(ctx, user._id, 'email_changed', {
+            detail: `${before.email} to ${user.email}`,
+          })
         if (user.name !== before.name)
           await ctx.db.patch('accounts', account._id, { name: user.name })
         if (!user.username || user.username === before.username) return
@@ -132,6 +159,106 @@ async function throttle(
     })
 }
 
+const REVOKES: Partial<Record<string, SecurityAction>> = {
+  '/change-password': 'password_changed',
+  '/revoke-session': 'session_revoked',
+  '/revoke-sessions': 'sessions_revoked',
+  '/revoke-other-sessions': 'sessions_revoked',
+  '/two-factor/generate-backup-codes': 'recovery_codes_regenerated',
+}
+
+const SIGN_IN = new Set(['/sign-in/email', '/sign-in/username'])
+
+/**
+ * Writes the security log. A plugin, placed after two-factor, so a sign-in
+ * that still waits for its code (the two-factor hook drops its session) is
+ * not logged as one. A new session made for someone already signed in (on
+ * turning two-factor on, or changing the password) is not a sign-in.
+ */
+const securityLog = (ctx: GenericCtx<DataModel>) =>
+  ({
+    id: 'cobalt-security-log',
+    hooks: {
+      after: [
+        {
+          matcher: () => true,
+          handler: createAuthMiddleware(async (actx) => {
+            if (!('runMutation' in ctx)) return
+            const ua = actx.headers?.get('user-agent') ?? null
+            const ip =
+              actx.headers?.get('cf-connecting-ip') ??
+              actx.headers?.get('x-forwarded-for')?.split(',')[0]?.trim() ??
+              null
+            const record = (
+              authId: string,
+              action: SecurityAction,
+              more: {
+                ip?: string | null
+                userAgent?: string | null
+                detail?: string | null
+              } = {},
+            ) =>
+              ctx.runMutation(internal.forge.security.record, {
+                authId,
+                action,
+                ip: more.ip ?? ip,
+                userAgent: more.userAgent ?? ua,
+                detail: more.detail ?? null,
+              })
+            const failed = isAPIError(actx.context.returned)
+            const fresh = actx.context.newSession
+            if (
+              fresh &&
+              !failed &&
+              !actx.context.session &&
+              actx.path !== '/get-session' &&
+              new Date(fresh.session.createdAt).getTime() > Date.now() - 60_000
+            )
+              await record(fresh.user.id, 'signed_in', {
+                ip: fresh.session.ipAddress ?? ip,
+                userAgent: fresh.session.userAgent ?? ua,
+                detail: actx.path.startsWith('/two-factor/')
+                  ? 'with a two-factor code'
+                  : actx.path.startsWith('/callback/')
+                    ? `with ${actx.params?.id ?? 'a linked account'}`
+                    : null,
+              })
+            const me = actx.context.session?.user.id
+            const action = REVOKES[actx.path]
+            if (action && me && !failed) await record(me, action)
+            if (SIGN_IN.has(actx.path) && failed) {
+              const body = actx.body as
+                | { email?: unknown; username?: unknown }
+                | undefined
+              const who =
+                typeof body?.email === 'string'
+                  ? (
+                      await actx.context.internalAdapter.findUserByEmail(
+                        body.email.trim().toLowerCase(),
+                      )
+                    )?.user
+                  : typeof body?.username === 'string'
+                    ? await actx.context.adapter.findOne<{ id: string }>({
+                        model: 'user',
+                        where: [
+                          {
+                            field: 'username',
+                            value: body.username.trim().toLowerCase(),
+                          },
+                        ],
+                      })
+                    : null
+              if (who)
+                await record(who.id, 'sign_in_failed', {
+                  detail: 'wrong password',
+                })
+            }
+          }),
+        },
+      ],
+    },
+  }) satisfies BetterAuthPlugin
+
 export const createAuth = (ctx: GenericCtx<DataModel>) => {
   const siteUrl = env.SITE_URL
   const secret = env.BETTER_AUTH_SECRET
@@ -201,6 +328,16 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
     },
     emailAndPassword: {
       enabled: true,
+      onPasswordReset: async ({ user }) => {
+        if ('runMutation' in ctx)
+          await ctx.runMutation(internal.forge.security.record, {
+            authId: user.id,
+            action: 'password_reset',
+            ip: null,
+            userAgent: null,
+            detail: 'with an emailed link',
+          })
+      },
       requireEmailVerification: false,
       sendResetPassword: ({ user, url }) =>
         mail(user.email, 'Reset your cobalt password', {
@@ -218,6 +355,8 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
         usernameValidator: (value) =>
           isValidHandle(value) && !RESERVED_HANDLES.has(value),
       }),
+      twoFactor({ issuer: 'cobalt' }),
+      securityLog(ctx),
       convex({ authConfig }),
     ],
   })

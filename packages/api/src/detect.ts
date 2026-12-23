@@ -57,6 +57,15 @@ const LANGUAGES: Record<string, string> = {
   tf: 'HCL',
 }
 
+/** The language a file is written in, by its extension, or null. */
+export function languageOf(path: string): string | null {
+  const ext = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase()
+  return (
+    (ext && LANGUAGES[ext]) ||
+    (/(^|\/)Dockerfile$/.test(path) ? 'Dockerfile' : null)
+  )
+}
+
 /** Folders that hold other people's code or build output, not the project's. */
 const VENDORED =
   /(^|\/)(node_modules|vendor|third_party|dist|build|target|out|\.next|coverage)\//

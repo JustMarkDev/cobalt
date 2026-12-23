@@ -5,6 +5,27 @@ import { clock, harness, withRunsOn } from './testing'
 const R = '/repos/dana/gitfs'
 
 describe('runners', () => {
+  test('a workflow started on a branch runs that branch’s newest commit', async () => {
+    const h = harness()
+    const tip = (await h.call('GET', `${R}/git/commits?limit=1`)).json.data[0]
+      .sha as string
+    const put = await h.call('POST', `${R}/files`, {
+      body: {
+        path: 'notes.md',
+        content: 'On a branch.\n',
+        message: 'A note on a branch',
+        branch: 'notes',
+        from: 'main',
+        base_sha: tip,
+      },
+    })
+    expect(put.status).toBe(201)
+    const run = await h.call('POST', `${R}/pipelines`, {
+      body: { workflow: 'build', branch: 'notes' },
+    })
+    expect(run.json).toMatchObject({ branch: 'notes', sha: put.json.sha })
+  })
+
   test('start a workflow, claim its job, report every step', async () => {
     const h = harness()
     const run = await h.call('POST', `${R}/pipelines`, {

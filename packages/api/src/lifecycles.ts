@@ -337,7 +337,10 @@ export function expireWait(
   for (const other of r.jobs) {
     if (!pipelineDone(other.status)) other.status = 'canceled'
     for (const x of other.steps)
-      if (!pipelineDone(x.status)) x.status = 'canceled'
+      if (!pipelineDone(x.status)) {
+        x.status = 'canceled'
+        if ('wait' in x) (x as { wait?: unknown }).wait = null
+      }
   }
   r.status = 'failure'
   r.finished = at
@@ -430,3 +433,13 @@ export const grantLifecycle = machine<GrantState>('grant', {
   active: ['revoked'],
   revoked: [],
 })
+
+/** A new change's title: the one given, else its commit's subject, else its branch. */
+export function changeTitle(
+  title: string | undefined,
+  message: string | undefined,
+  branch: string,
+): string {
+  const subject = message?.split('\n')[0]?.trim()
+  return title?.trim() || subject || `Changes from ${branch}`
+}

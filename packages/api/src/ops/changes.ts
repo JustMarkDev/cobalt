@@ -1,5 +1,9 @@
 import { settleRunsOn } from '../runs-on'
-import { tryAutoLand } from '../auto-land'
+import { CATEGORIES, readSarif } from '../sarif'
+import { CHECK_KINDS, PROOF_TOOLS, qualityOfReport } from '../quality'
+import { assertGitRequirements } from '../push-protection'
+import { noteSignedLanding } from '../signatures'
+import { advanceQueue, tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { bodies } from '../bodies'
@@ -13,10 +17,15 @@ import {
   expandSchema,
   fp,
   listOf,
+  mayInteract,
   pageShape,
   repoParams,
   repoTopic,
 } from './common'
+import { ApiError, apiError } from '../problem'
+import { refreshCodeowners } from '../codeowners-read'
+import type { DomainPort } from '../domain/port'
+import type { Principal } from '../auth'
 
 const write = {
   auth: 'required' as const,
@@ -149,12 +158,81 @@ export const getChange = defineOp({
     }),
 })
 
+/**
+ * Where a change from a fork lives in this repository: its commits are copied
+ * here, to a branch named after the fork, so reviews, checks and landing work
+ * as for any change. The fork's own branch is never touched.
+ */
+async function forkBranch(
+  d: DomainPort,
+  at: { owner: string; repo: string },
+  p: Principal | null,
+  headRepo: string,
+  branch: string,
+  dry: boolean,
+) {
+  const [fo = '', fn = ''] = headRepo.split('/')
+  const [base, fork] = await Promise.all([
+    d.getRepo(at.owner, at.repo, p),
+    d.getRepo(fo, fn, p),
+  ])
+  if (fork.id === base.id)
+    throw apiError(
+      'invalid_request',
+      'head_repo is this repository; leave it out.',
+      {
+        errors: [
+          {
+            pointer: '/body/head_repo',
+            code: 'same_repo',
+            message: 'Leave it out for a branch here.',
+          },
+        ],
+      },
+    )
+  const [mine, theirs] = await Promise.all([
+    d.networkOf(fo, fn, p),
+    d.networkOf(at.owner, at.repo, p),
+  ])
+  if (mine !== theirs)
+    throw apiError(
+      'invalid_request',
+      `${fork.full_name} is not a fork of ${base.full_name}.`,
+      {
+        errors: [
+          {
+            pointer: '/body/head_repo',
+            code: 'not_a_fork',
+            message: 'Name a fork in the same network.',
+          },
+        ],
+      },
+    )
+  // Only someone who can push to the fork proposes its branches.
+  await d.repoAccess(fo, fn, p, 'write')
+  const git = d.svc.git
+  if (!git.head || !git.syncBranch)
+    throw apiError(
+      'backend_unavailable',
+      'Changes from forks need git storage, which is not set up here.',
+    )
+  const sha = await git.head(fork.full_name, branch).catch(() => null)
+  if (!sha)
+    throw apiError('not_found', `${fork.full_name} has no branch ${branch}.`)
+  const mirror = `fork/${fork.id}/${branch}`
+  if (!dry) {
+    const old = await git.head(base.full_name, mirror).catch(() => null)
+    await git.syncBranch(fork.full_name, base.full_name, mirror, old, sha)
+  }
+  return { fork: fork.full_name, mirror, sha }
+}
+
 export const createChange = defineOp({
   ...write,
   id: 'changes.create',
   summary: 'Create a change from a branch',
   description:
-    'Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged.',
+    'Naturally idempotent: asking again for a branch that already has an open change adds a patch set, or returns the same change when the branch did not move. `Cb-Outcome` says which: created, patch_set_added or unchanged. With `head_repo`, the branch is in a fork: its commits are copied here, reading this repository is enough, and the fork\u2019s branch is never changed or deleted. Pipeline jobs are never given secret values, so a change from a fork cannot reach this repository\u2019s secrets.',
   tags: ['changes'],
   method: 'POST',
   path: '/repos/{owner}/{repo}/changes',
@@ -163,6 +241,13 @@ export const createChange = defineOp({
   idempotent: true,
   body: z.strictObject({
     branch: z.string().min(1),
+    head_repo: z
+      .string()
+      .regex(/^[^/\s]+\/[^/\s]+$/)
+      .optional()
+      .describe(
+        'A fork of this repository (`owner/name`) that `branch` is in. You need to be able to push to the fork, and to read this repository',
+      ),
     base: z.string().optional(),
     title: z.string().max(300).optional(),
     description: z.string().max(65536).optional(),
@@ -197,12 +282,56 @@ export const createChange = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      const r = yield* run((d) =>
-        d.createChange(ctx.params.owner, ctx.params.repo, ctx.principal, {
-          ...ctx.body,
-          dry_run: ctx.dryRun,
-        }),
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
       )
+      const { head_repo, ...body } = ctx.body
+      if (body.branch.startsWith('cobalt/queue/'))
+        return yield* Effect.fail(
+          apiError(
+            'invalid_request',
+            `${body.branch} is where the merge queue tests changes together; open a change from your own branch.`,
+          ),
+        )
+      const r = yield* run(async (d) => {
+        // Its owners are asked from CODEOWNERS as the default branch has it.
+        await refreshCodeowners(
+          d,
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.principal,
+        ).catch(() => null)
+        if (!head_repo)
+          return d.createChange(
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.principal,
+            {
+              ...body,
+              dry_run: ctx.dryRun,
+            },
+          )
+        const from = await forkBranch(
+          d,
+          ctx.params,
+          ctx.principal,
+          head_repo,
+          body.branch,
+          ctx.dryRun,
+        )
+        return d.createChange(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.principal,
+          {
+            ...body,
+            branch: from.mirror,
+            sha: from.sha,
+            fromFork: { repo: from.fork, branch: body.branch },
+            dry_run: ctx.dryRun,
+          },
+        )
+      })
       return reply(r.change, {
         status: r.outcome === 'created' ? 201 : 200,
         headers: {
@@ -210,6 +339,35 @@ export const createChange = defineOp({
           ...(r.outcome === 'created' ? { location: r.change.url } : {}),
         },
       })
+    }),
+})
+
+export const approveRuns = defineOp({
+  ...write,
+  id: 'changes.approve_runs',
+  summary: "Let a first-time contributor's change run its pipelines",
+  description:
+    "A change from a fork by someone with no write access and no landed change here waits before its pipelines run, under the `fork-first-time` rule (on by default; turn it off in the repository's rules). Someone with write access approves once; the runs that waited start, and later patch sets run without asking. Written to the audit log.",
+  tags: ['changes'],
+  method: 'POST',
+  path: '/repos/{owner}/{repo}/changes/{number}/runs/approve',
+  params: changeParams,
+  scopes: ['pulls:write'],
+  idempotent: true,
+  response: S.Change,
+  errors: ['not_found', 'forbidden', 'invalid_state', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run((d) =>
+        d.approveRuns(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.number,
+          ctx.principal!,
+          ctx.dryRun,
+        ),
+      )
     }),
 })
 
@@ -481,6 +639,9 @@ export const createReview = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const r = yield* run(async (d) => {
         const out = await d.review(
           ctx.params.owner,
@@ -537,6 +698,111 @@ export const listFindings = defineOp({
     }),
 })
 
+export const importSarif = defineOp({
+  ...write,
+  id: 'findings.import_sarif',
+  summary: "Turn a scanner's SARIF into findings",
+  description:
+    'Any scanner that writes SARIF 2.1.0 (CodeQL, Semgrep, Bandit, gosec, ESLint, Trivy and more), run in a pipeline or anywhere: each result in a file the change touches becomes a finding on its newest patch set, with the tool, the rule (a CWE when the rule names one), a severity (`security-severity` 7 and up, or level `error`, is high; 4 and up, or `warning`, medium; the rest low) and the fix the scanner describes as a prompt. Security rules get the category `security`. A result already open on the same file, line and rule is not raised again. An open high finding holds the change back, like any other. At most 200 results.',
+  tags: ['changes'],
+  method: 'POST',
+  path: '/repos/{owner}/{repo}/changes/{number}/findings/sarif',
+  params: changeParams,
+  scopes: ['pulls:comment'],
+  idempotent: false,
+  body: z.strictObject({
+    sarif: z
+      .record(z.string(), z.unknown())
+      .describe('The SARIF log, as the scanner wrote it'),
+  }),
+  response: S.SarifImport,
+  status: 201,
+  errors: [
+    'not_found',
+    'forbidden',
+    'invalid_state',
+    'invalid_request',
+    'moved',
+  ],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const out = yield* run(async (d) => {
+        const { owner, repo, number } = ctx.params
+        const scan = readSarif(ctx.body.sarif)
+        const skipped = scan.skipped.map((reason) => ({
+          file: null as string | null,
+          line: null as number | null,
+          reason,
+        }))
+        const open = (
+          await d.listFindings(owner, repo, number, ctx.principal, 'open')
+        ).map((f) => `${f.file}\u0000${f.line}\u0000${f.rule ?? f.title}`)
+        const seen = new Set(open)
+        const raised = []
+        for (const f of scan.findings.slice(0, 200)) {
+          const key = `${f.file}\u0000${f.line}\u0000${f.rule ?? f.title}`
+          if (seen.has(key)) {
+            skipped.push({
+              file: f.file,
+              line: f.line,
+              reason: 'Already open.',
+            })
+            continue
+          }
+          try {
+            raised.push(
+              await d.raiseFinding(
+                owner,
+                repo,
+                number,
+                ctx.principal,
+                {
+                  severity: f.severity,
+                  file: f.file,
+                  line: f.line,
+                  title: f.title,
+                  body: f.body,
+                  ...(f.prompt ? { prompt: f.prompt } : {}),
+                  category: f.category,
+                  ...(f.rule ? { rule: f.rule } : {}),
+                  tool: f.tool,
+                },
+                ctx.dryRun,
+              ),
+            )
+            seen.add(key)
+          } catch (e) {
+            const code = (e as { code?: string }).code
+            if (code !== 'invalid_request') throw e
+            skipped.push({
+              file: f.file,
+              line: f.line,
+              reason: 'Not a file this change touches.',
+            })
+          }
+        }
+        return {
+          object: 'sarif_import' as const,
+          raised,
+          skipped: [
+            ...skipped,
+            ...(scan.findings.length > 200
+              ? [
+                  {
+                    file: null,
+                    line: null,
+                    reason: `${scan.findings.length - 200} more results were not read: at most 200.`,
+                  },
+                ]
+              : []),
+          ],
+        }
+      })
+      return reply(out, { status: ctx.dryRun ? 200 : 201 })
+    }),
+})
+
 const findingParams = changeParams.extend({
   finding: z
     .string()
@@ -570,6 +836,9 @@ export const raiseFinding = defineOp({
       })
       .optional(),
     prompt: z.string().max(10000).optional(),
+    category: z.enum(CATEGORIES).optional(),
+    rule: z.string().trim().min(1).max(200).optional(),
+    tool: z.string().trim().min(1).max(100).optional(),
   }),
   response: S.Finding,
   status: 201,
@@ -726,6 +995,33 @@ export const reportCheck = defineOp({
       .max(5000)
       .optional()
       .describe('Test results case by case, to show beside the check'),
+    kind: z
+      .enum(CHECK_KINDS)
+      .optional()
+      .describe(
+        'What it checks. Left out, it is read from the key and name. `trust.require` in the policy file counts checks by kind',
+      ),
+    coverage: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe('Percent of lines covered (kind coverage)'),
+    proof: z
+      .strictObject({
+        tool: z.enum(PROOF_TOOLS),
+        properties: z.number().int().min(0).optional(),
+        proved: z.number().int().min(0).optional(),
+        evidence: z
+          .string()
+          .regex(/^upl_[0-9a-z]+$/)
+          .optional()
+          .describe('An evidence upload with the proof log or certificate'),
+      })
+      .optional()
+      .describe(
+        'For kind proof: the prover and what it proved. No proof is checked here; the prover ran in your pipeline',
+      ),
   }),
   response: S.CheckRun,
   status: 201,
@@ -734,12 +1030,14 @@ export const reportCheck = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const r = yield* run(async (d) => {
+        const { kind, coverage, proof, ...rest } = ctx.body
+        const quality = qualityOfReport({ kind, coverage, proof })
         const out = await d.reportCheck(
           ctx.params.owner,
           ctx.params.repo,
           ctx.params.number,
           ctx.principal,
-          ctx.body,
+          { ...rest, ...(quality ? { quality } : {}) },
           ctx.dryRun,
         )
         if (!ctx.dryRun)
@@ -851,6 +1149,7 @@ export const landChange = defineOp({
     'not_found',
     'forbidden',
     'stale_head',
+    'stale_base',
     'policy_blocked',
     'parent_not_landed',
     'invalid_state',
@@ -859,17 +1158,44 @@ export const landChange = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      const out = yield* run((d) =>
-        d.land(
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.params.number,
-          ctx.principal,
-          ctx.body,
-          ctx.dryRun,
-        ),
-      )
+      const out = yield* run(async (d) => {
+        const attempt = async () => {
+          const seq = await assertGitRequirements(
+            d,
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.params.number,
+            ctx.principal,
+          )
+          return d.land(
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.params.number,
+            ctx.principal,
+            ctx.body,
+            ctx.dryRun,
+            seq,
+          )
+        }
+        return attempt().catch((e: unknown) => {
+          if (e instanceof ApiError && e.code === 'stale_base') return attempt()
+          throw e
+        })
+      })
+      if (!ctx.dryRun && !('operation' in out))
+        yield* run((d) =>
+          noteSignedLanding(d, `${ctx.params.owner}/${ctx.params.repo}`, {
+            number: out.number,
+            base: out.base,
+            sha: out.head.sha,
+          }),
+        )
       if (!ctx.dryRun) yield* run((d) => settleRunsOn(d))
+      // Landed by hand: the queue of its base moves on.
+      if (!ctx.dryRun && !('operation' in out))
+        yield* run((d) =>
+          advanceQueue(d, ctx.params.owner, ctx.params.repo, ctx.params.number),
+        )
       if (!('operation' in out)) return out
       return reply(out.operation, {
         status: 202,
@@ -969,6 +1295,16 @@ export const landStack = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run(async (d) => {
+        for (const n of Object.keys(ctx.body.expected_trees))
+          await assertGitRequirements(
+            d,
+            ctx.params.owner,
+            ctx.params.repo,
+            n,
+            ctx.principal,
+          )
+      })
       const op = yield* run((d) =>
         d.landStack(
           ctx.params.owner,
@@ -1053,10 +1389,13 @@ export const createReviewComment = defineOp({
   body: bodies['change_comments.create'],
   response: S.ChangeComment,
   status: 201,
-  errors: ['not_found', 'moved'],
+  errors: ['forbidden', 'not_found', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
+      yield* run((d) =>
+        mayInteract(d, ctx.params.owner, ctx.params.repo, ctx.principal),
+      )
       const c = yield* run((d) =>
         d.createReviewComment(
           ctx.params.owner,
@@ -1299,6 +1638,7 @@ export const putSeen = defineOp({
 })
 
 export const changeOps = [
+  approveRuns,
   getGuide,
   putGuide,
   getSeen,
@@ -1320,6 +1660,7 @@ export const changeOps = [
   deleteReviewComment,
   listFindings,
   raiseFinding,
+  importSarif,
   resolveFinding,
   dismissFinding,
   listChecks,

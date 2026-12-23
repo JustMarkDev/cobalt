@@ -166,8 +166,8 @@ export function AboutPanel({
     (c) => newest - Date.parse(c.last_commit_at) < MONTH,
   ).length
   const insights = {
-    to: '/$handle/$repo/$tab',
-    params: { handle: repo.owner, repo: repo.name, tab: 'insights' },
+    to: '.',
+    search: (s: Record<string, unknown>) => ({ ...s, activity: true as const }),
   } as const
   return (
     <aside className="surface flex min-w-0 flex-col divide-y overflow-hidden rounded-2xl border bg-card text-sm">
@@ -189,88 +189,114 @@ export function AboutPanel({
         </Section>
       )}
 
-      <Section title="Details">
-        <ul className="space-y-2">
-          {release && (
-            <li className="flex items-center gap-2.5">
-              <RocketLaunchIcon className="size-4 shrink-0 text-muted-foreground" />
-              <Link
-                to="/$handle/$repo/$tab"
-                params={{
-                  handle: repo.owner,
-                  repo: repo.name,
-                  tab: 'releases',
-                }}
-                className="font-medium hover:underline"
+      {(repo.description ||
+        release ||
+        repo.license ||
+        repo.website ||
+        repo.docs ||
+        repo.topics?.length ||
+        Object.values(community).some(Boolean)) && (
+        <Section title="Details">
+          {repo.description && (
+            <p className="text-sm text-muted-foreground">{repo.description}</p>
+          )}
+          {!!repo.topics?.length && (
+            <ul aria-label="Topics" className="flex flex-wrap gap-1.5">
+              {repo.topics.map((t) => (
+                <li key={t}>
+                  <Link
+                    to="/discover"
+                    search={{ topic: t }}
+                    className="inline-flex h-6 items-center rounded-full bg-brand/10 px-2.5 text-xs font-medium text-brand focus-ring hover:bg-brand/20"
+                  >
+                    {t}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ul className="space-y-2 empty:hidden">
+            {release && (
+              <li className="flex items-center gap-2.5">
+                <RocketLaunchIcon className="size-4 shrink-0 text-muted-foreground" />
+                <Link
+                  to="/$handle/$repo/$tab"
+                  params={{
+                    handle: repo.owner,
+                    repo: repo.name,
+                    tab: 'releases',
+                  }}
+                  className="font-medium hover:underline"
+                >
+                  {release.version}
+                </Link>
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {release.date}
+                </span>
+              </li>
+            )}
+            {repo.license && (
+              <li className="flex items-center gap-2.5">
+                <ScalesIcon className="size-4 shrink-0 text-muted-foreground" />
+                <button
+                  type="button"
+                  onClick={onOpenLicense}
+                  className="font-medium hover:underline"
+                >
+                  {repo.license}
+                </button>
+                <span className="ml-auto text-xs text-muted-foreground">
+                  license
+                </span>
+              </li>
+            )}
+          </ul>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs empty:hidden">
+            {repo.website && (
+              <ExternalLink href={repo.website} icon={GlobeIcon}>
+                Website
+              </ExternalLink>
+            )}
+            {repo.docs && (
+              <ExternalLink href={repo.docs} icon={BookOpenIcon}>
+                Docs
+              </ExternalLink>
+            )}
+            {community.contributing && (
+              <FileLink
+                repo={repo}
+                path={community.contributing}
+                icon={UsersThreeIcon}
               >
-                {release.version}
-              </Link>
-              <span className="ml-auto text-xs text-muted-foreground">
-                {release.date}
-              </span>
-            </li>
-          )}
-          {repo.license && (
-            <li className="flex items-center gap-2.5">
-              <ScalesIcon className="size-4 shrink-0 text-muted-foreground" />
-              <button
-                type="button"
-                onClick={onOpenLicense}
-                className="font-medium hover:underline"
+                Contributing
+              </FileLink>
+            )}
+            {community.conduct && (
+              <FileLink repo={repo} path={community.conduct} icon={HeartIcon}>
+                Code of conduct
+              </FileLink>
+            )}
+            {community.security && (
+              <FileLink
+                repo={repo}
+                path={community.security}
+                icon={ShieldCheckIcon}
               >
-                {repo.license}
-              </button>
-              <span className="ml-auto text-xs text-muted-foreground">
-                license
-              </span>
-            </li>
-          )}
-        </ul>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 border-t pt-2.5 text-xs">
-          {repo.website && (
-            <ExternalLink href={repo.website} icon={GlobeIcon}>
-              Website
-            </ExternalLink>
-          )}
-          {repo.docs && (
-            <ExternalLink href={repo.docs} icon={BookOpenIcon}>
-              Docs
-            </ExternalLink>
-          )}
-          {community.contributing && (
-            <FileLink
-              repo={repo}
-              path={community.contributing}
-              icon={UsersThreeIcon}
-            >
-              Contributing
-            </FileLink>
-          )}
-          {community.conduct && (
-            <FileLink repo={repo} path={community.conduct} icon={HeartIcon}>
-              Code of conduct
-            </FileLink>
-          )}
-          {community.security && (
-            <FileLink
-              repo={repo}
-              path={community.security}
-              icon={ShieldCheckIcon}
-            >
-              Security policy
-            </FileLink>
-          )}
-          {community.changelog && (
-            <FileLink
-              repo={repo}
-              path={community.changelog}
-              icon={FileTextIcon}
-            >
-              Changelog
-            </FileLink>
-          )}
-        </ul>
-      </Section>
+                Security policy
+              </FileLink>
+            )}
+            {community.changelog && (
+              <FileLink
+                repo={repo}
+                path={community.changelog}
+                icon={FileTextIcon}
+              >
+                Changelog
+              </FileLink>
+            )}
+          </ul>
+        </Section>
+      )}
 
       {contributors.length > 0 && (
         <Section

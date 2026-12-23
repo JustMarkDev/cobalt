@@ -112,7 +112,7 @@ export async function signIn(
   const scope =
     typeof flags.scope === 'string'
       ? flags.scope
-      : 'repo:read repo:write issues:read issues:write issues:comment pulls:read pulls:write pulls:comment pulls:merge secrets:schema secrets:write secrets:decrypt'
+      : 'repo:read repo:write issues:read issues:write issues:comment pulls:read pulls:write pulls:comment pulls:merge secrets:schema secrets:write secrets:decrypt account:write'
   const device =
     typeof flags.device === 'string'
       ? flags.device

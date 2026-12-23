@@ -29,6 +29,31 @@ export async function roleIn(
       q.eq('organizationId', orgId).eq('personId', person._id),
     )
     .unique()
+  if (!m) return null
+  // An organization that requires a second factor leaves out admins and
+  // members without one; owners keep access so they can always fix it.
+  if (m.role !== 'owner' && !person.twoFactor) {
+    const doc =
+      typeof org === 'string' ? await ctx.db.get('accounts', org) : org
+    if (doc?.requireTwoFactor) return null
+  }
+  return m.role
+}
+
+/** Someone's role whatever the second-factor rule says, to manage members. */
+export async function listedRoleIn(
+  ctx: Ctx,
+  org: Id<'accounts'>,
+  handle: string,
+): Promise<Role | null> {
+  const person = await accountByHandle(ctx, handle)
+  if (!person) return null
+  const m = await ctx.db
+    .query('memberships')
+    .withIndex('by_organizationId_and_personId', (q) =>
+      q.eq('organizationId', org).eq('personId', person._id),
+    )
+    .unique()
   return m?.role ?? null
 }
 
@@ -48,6 +73,11 @@ export async function teamLevel(
     .query('teamMembers')
     .withIndex('by_handle', (q) => q.eq('handle', handle))
     .take(200)
+  if (memberships.length) {
+    const org = await ctx.db.get('accounts', repo.ownerId)
+    if (org?.requireTwoFactor && (await roleIn(ctx, org, handle)) === null)
+      return null
+  }
   let level: 'read' | 'write' | null = null
   for (const m of memberships) {
     const g = await ctx.db

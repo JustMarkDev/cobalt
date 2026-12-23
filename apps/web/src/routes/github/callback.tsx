@@ -86,7 +86,7 @@ function Callback() {
             variant="brand"
             size="lg"
             onClick={() =>
-              void startGithubLink(write, '/settings/accounts').then(
+              void startGithubLink(write, '/settings/connections').then(
                 (e) => e && setError(e),
               )
             }
@@ -112,7 +112,7 @@ function Picker({ signed }: { signed: Signed }) {
   const [error, setError] = React.useState<string | null>(null)
   const install = React.useCallback(
     () =>
-      void startGithubLink(write, signed.returnTo ?? '/settings/accounts', {
+      void startGithubLink(write, signed.returnTo ?? '/settings/connections', {
         install: true,
       }).then((e) => e && setError(e)),
     [signed.returnTo, write],

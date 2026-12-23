@@ -99,5 +99,5 @@ The app's data is in Convex: `convex-api.ts` builds the API on `ConvexDomain`
 when the deployment and the API's signing key are set (see the README's
 "Running on Convex"). `MemoryDomain` is the sample the CLI, the docs examples
 and the fast test suite run on; `bun run test:convex` runs the same suite on
-Convex. Git still comes from the local store until code.storage is connected,
-and uploaded files from a folder or a bucket.
+Convex. Git comes from code.storage on the hosted service and from the local
+store in a local run, and uploaded files from a folder or a bucket.

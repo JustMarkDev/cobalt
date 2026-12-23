@@ -1,3 +1,4 @@
+import type { FieldProblem } from '../errors'
 import { CbError, createClient } from '@cobaltforge/sdk'
 import { personPrincipal } from '@cobaltforge/api/auth'
 import { Context, Effect, Layer } from 'effect'
@@ -89,6 +90,9 @@ export const failureOf = (id: string, cause: unknown) => {
     message: cause.message,
     hint: cause.hint,
     status: cause.status,
+    ...(Array.isArray(cause.problem.errors)
+      ? { errors: cause.problem.errors as Array<FieldProblem> }
+      : {}),
   })
 }
 

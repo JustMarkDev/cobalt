@@ -8,6 +8,7 @@
     "triggers",
     "runners",
     "access-rules",
+    "trust",
     "secrets",
     "agent-secrets",
     "agents"

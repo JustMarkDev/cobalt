@@ -100,7 +100,12 @@ const ours = (id: Product) => id === 'us' && 'bg-brand/[0.07]'
 export function CompareTable() {
   return (
     <div className="surface lit-edge overflow-hidden rounded-2xl border bg-card">
-      <div className="scroll-fade-x overflow-x-auto">
+      <div
+        role="region"
+        aria-label="Comparison with other code hosts"
+        tabIndex={0}
+        className="scroll-fade-x overflow-x-auto focus-ring"
+      >
         <table className="w-full min-w-[38rem] sm:min-w-[52rem] text-sm">
           <caption className="sr-only">
             How cobalt compares with other code hosts, feature by feature.

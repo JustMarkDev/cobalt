@@ -3,6 +3,9 @@ import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { afterOf, fp, listOf, pageShape, repoParams } from './common'
+import { apiError } from '../problem'
+import { notesFromChanges } from '../release-rules'
+import type { CursorPosition } from '../cursor'
 
 const channel = z.enum(['stable', 'beta', 'nightly'])
 const tagParams = repoParams.extend({
@@ -107,6 +110,16 @@ export const createRelease = defineOp({
       .string()
       .regex(/^[0-9a-f]{7,40}$/)
       .optional(),
+    draft: z
+      .boolean()
+      .optional()
+      .describe('Keep it unpublished: only people who can write see it'),
+    prerelease: z
+      .boolean()
+      .optional()
+      .describe(
+        'Mark it not for everyone yet; by default any channel but stable is',
+      ),
     assets: z
       .array(
         z.strictObject({
@@ -168,7 +181,7 @@ export const updateRelease = defineOp({
   id: 'releases.update',
   summary: 'Edit or withdraw a release',
   description:
-    'A reason in `withdrawn` pulls it: it stays listed with the reason, and its files stop downloading. `null` puts it back.',
+    'A reason in `withdrawn` pulls it: it stays listed with the reason, and its files stop downloading. `null` puts it back. `draft: false` publishes a draft: it is dated now and the people who starred the repository are told. An immutable release takes only `withdrawn`; anything else is `invalid_state`.',
   method: 'PATCH',
   path: '/repos/{owner}/{repo}/releases/{tag}',
   idempotent: true,
@@ -178,9 +191,11 @@ export const updateRelease = defineOp({
     title: z.string().min(1).max(200).optional(),
     notes: notes.optional(),
     withdrawn: z.string().min(1).max(500).nullable().optional(),
+    draft: z.literal(false).optional().describe('Publish a draft'),
+    prerelease: z.boolean().optional(),
   }),
   response: S.Release,
-  errors: ['not_found', 'forbidden', 'moved'],
+  errors: ['not_found', 'forbidden', 'invalid_state', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
@@ -194,6 +209,107 @@ export const updateRelease = defineOp({
           ctx.dryRun,
         ),
       )
+    }),
+})
+
+export const deleteRelease = defineOp({
+  ...writeOp,
+  id: 'releases.delete',
+  summary: 'Delete a release',
+  description:
+    'A draft, or a release that is not immutable, goes with its files and their counts. An immutable release cannot be deleted: withdraw it instead. The tag stays in git.',
+  method: 'DELETE',
+  path: '/repos/{owner}/{repo}/releases/{tag}',
+  idempotent: true,
+  dryRun: true,
+  params: tagParams,
+  response: z.null(),
+  status: 204,
+  errors: ['not_found', 'forbidden', 'invalid_state', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      yield* run((d) =>
+        d.deleteRelease(
+          ctx.params.owner,
+          ctx.params.repo,
+          ctx.params.tag,
+          ctx.principal,
+          ctx.dryRun,
+        ),
+      )
+      return reply(null, { status: 204 })
+    }),
+})
+
+export const generateNotes = defineOp({
+  tags: ['releases'],
+  auth: 'optional',
+  scopes: ['repo:read'],
+  pool: 'read',
+  safety: 'read',
+  idempotent: true,
+  id: 'releases.notes',
+  summary: 'Notes from what landed since the last release',
+  description:
+    'What a release would say, written from the changes that landed after the newest published release (or `since`, a tag): a title starting with feat or add, or a feature label, is added; fix or a bug label is fixed; the rest changed. Each line names its change. Nothing is published; send them with `releases.create` as they are or edited.',
+  method: 'GET',
+  path: '/repos/{owner}/{repo}/release-notes',
+  params: repoParams,
+  query: z.strictObject({
+    since: z
+      .string()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe('Start after this release'),
+  }),
+  response: S.ReleaseNotesDraft,
+  errors: ['not_found', 'moved'],
+  handler: (ctx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      return yield* run(async (d) => {
+        const { owner, repo } = ctx.params
+        const releases = await d.listReleases(owner, repo, ctx.principal, {
+          after: null,
+          limit: 200,
+        })
+        const published = releases.items.filter((r) => !r.draft)
+        const prev = ctx.query.since
+          ? published.find((r) => r.tag === ctx.query.since)
+          : published[0]
+        if (ctx.query.since && !prev)
+          throw apiError('not_found', `No release ${ctx.query.since}.`)
+        const since = prev ? Date.parse(prev.published_at) : null
+        const landed: Array<Parameters<typeof notesFromChanges>[0][number]> = []
+        let after: CursorPosition | null = null
+        for (let i = 0; i < 10; i++) {
+          const page = await d.listChanges(owner, repo, ctx.principal, {
+            state: 'landed',
+            sort: 'updated_at',
+            desc: true,
+            expand: [],
+            after,
+            limit: 100,
+          })
+          // List items are serialized lazily: read them as JSON.
+          landed.push(
+            ...(JSON.parse(JSON.stringify(page.items)) as Array<
+              Parameters<typeof notesFromChanges>[0][number]
+            >),
+          )
+          if (!page.next) break
+          after = page.next
+        }
+        const made = notesFromChanges(landed, since)
+        return {
+          object: 'release_notes' as const,
+          since: prev?.tag ?? null,
+          notes: made.notes,
+          changes: made.changes,
+        }
+      })
     }),
 })
 
@@ -233,5 +349,7 @@ export const releaseOps = [
   getRelease,
   createRelease,
   updateRelease,
+  deleteRelease,
+  generateNotes,
   downloadAsset,
 ]

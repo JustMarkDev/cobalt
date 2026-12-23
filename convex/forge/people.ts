@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { DAY, presentProfile } from '@cobaltforge/api/profile'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
-import { actorOf, signedIn } from '../lib/actor'
+import { actorOf, signedIn, system } from '../lib/actor'
 import {
   accountByHandle,
   canRead,
@@ -316,6 +316,24 @@ export const profileRepos = query({
   },
 })
 
+export const authorIdentity = query({
+  args: { handle: v.string() },
+  returns: v.string(),
+  handler: async (ctx, { handle }) => {
+    await system(ctx)
+    const rows = await ctx.db
+      .query('providerConnections')
+      .withIndex('by_handle_and_provider_and_instance', (q) =>
+        q.eq('handle', handle).eq('provider', 'github'),
+      )
+      .take(10)
+    return out({
+      logins: rows.map((r) => r.login),
+      ids: rows.map((r) => r.externalId),
+    })
+  },
+})
+
 type Push = { repo: string; at: number; title: string }
 
 export const profile = query({
@@ -486,12 +504,9 @@ export const listPeople = query({
     }> = []
     for await (const acc of ctx.db.query('accounts').withIndex('by_handle')) {
       if (acc.kind !== 'person') continue
-      if (
-        !(
-          (await prefsOf(ctx, acc.handle)).searchable ||
-          acc.handle === p?.handle
-        )
-      )
+      if (!(
+        (await prefsOf(ctx, acc.handle)).searchable || acc.handle === p?.handle
+      ))
         continue
       if (
         needle &&

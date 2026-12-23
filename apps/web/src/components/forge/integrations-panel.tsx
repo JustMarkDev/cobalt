@@ -1,6 +1,5 @@
 import * as React from 'react'
 import {
-  CaretDownIcon,
   CheckCircleIcon,
   HardDriveIcon,
   MagnifyingGlassIcon,
@@ -15,7 +14,6 @@ import { Button } from '~/components/ui/button'
 import { Field, Input } from '~/components/ui/input'
 import { Switch } from '~/components/ui/switch'
 import { StateTabs } from '~/components/ui/tabs'
-import { Select, SelectItem } from '~/components/ui/select'
 import { catalog, groups, sortIntegrations } from '~/lib/model/hub'
 import { useOpMaybe, useWrite } from '~/lib/forge'
 import { useMe } from '~/lib/auth/accounts'
@@ -45,83 +43,6 @@ function Logo({ i, muted }: { i: Integration; muted?: boolean }) {
 
 function Planned() {
   return <Badge>Planned</Badge>
-}
-
-function RepoSettings({ group }: { group: IntegrationGroup }) {
-  if (group === 'review')
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="A high-severity finding">
-          <Select defaultValue="block">
-            <SelectItem value="block">Blocks landing until handled</SelectItem>
-            <SelectItem value="warn">Warns, never blocks</SelectItem>
-          </Select>
-        </Field>
-        <Field label="Review">
-          <Select defaultValue="all">
-            <SelectItem value="all">Every change</SelectItem>
-            <SelectItem value="ready">Only when marked ready</SelectItem>
-            <SelectItem value="mention">Only when mentioned</SelectItem>
-          </Select>
-        </Field>
-      </div>
-    )
-  if (group === 'runners')
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field
-          label="Runs jobs labelled"
-          hint="Workflows that ask for this label run here."
-        >
-          <Input className="font-mono text-xs" />
-        </Field>
-        <Field label="Concurrent jobs">
-          <Input type="number" min={1} />
-        </Field>
-      </div>
-    )
-  if (group === 'environments')
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Access an agent gets">
-          <Select defaultValue="supervised">
-            <SelectItem value="read">Read only</SelectItem>
-            <SelectItem value="supervised">
-              Supervised: you approve actions
-            </SelectItem>
-            <SelectItem value="full">Full access</SelectItem>
-          </Select>
-        </Field>
-        <Field label="Spending limit per task">
-          <Input inputMode="decimal" />
-        </Field>
-      </div>
-    )
-  if (group === 'secrets')
-    return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Schema file">
-          <Input className="font-mono text-xs" />
-        </Field>
-        <Field label="Check on">
-          <Select defaultValue="push">
-            <SelectItem value="push">Every push</SelectItem>
-            <SelectItem value="change">Every change</SelectItem>
-          </Select>
-        </Field>
-      </div>
-    )
-  return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <Field label="Move issues when">
-        <Select defaultValue="land">
-          <SelectItem value="land">A change lands</SelectItem>
-          <SelectItem value="open">A change opens</SelectItem>
-          <SelectItem value="never">Never</SelectItem>
-        </Select>
-      </Field>
-    </div>
-  )
 }
 
 function ConnectDialog({
@@ -271,7 +192,6 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
   const [query, setQuery] = React.useState('')
   const [connecting, setConnecting] = React.useState<Integration | null>(null)
   const [picker, setPicker] = React.useState(false)
-  const [open, setOpen] = React.useState<string | null>(null)
 
   const visible = sortIntegrations(
     catalog.filter(
@@ -309,33 +229,12 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
                       {groups[i.group].repoHint}
                     </p>
                   </div>
-                  {on.has(i.id) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-expanded={open === i.id}
-                      onClick={() => setOpen(open === i.id ? null : i.id)}
-                    >
-                      Settings
-                      <CaretDownIcon
-                        className={cn(
-                          'size-3.5 transition-transform',
-                          open === i.id && 'rotate-180',
-                        )}
-                      />
-                    </Button>
-                  )}
                   <Switch
                     checked={on.has(i.id)}
                     onCheckedChange={(v) => setEnabled(i.id, v)}
                     aria-label={`Use ${nameOf(i)} in this repository`}
                   />
                 </div>
-                {open === i.id && on.has(i.id) && (
-                  <div className="mt-4 border-t pt-4">
-                    <RepoSettings group={i.group} />
-                  </div>
-                )}
               </li>
             ))}
           </ul>
@@ -421,14 +320,13 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
         </p>
       )}
       {(Object.keys(groups) as Array<IntegrationGroup>).map((g) => {
-        const rows = visible.filter((i) => i.group === g)
-        if (rows.length === 0) return null
+        const all = visible.filter((i) => i.group === g)
+        if (all.length === 0) return null
+        const rows = all.filter((i) => i.status !== 'planned')
+        const later = all.filter((i) => i.status === 'planned')
         return (
           <section key={g} className="space-y-2">
-            <div>
-              <h2 className="text-sm font-medium">{groups[g].title}</h2>
-              <p className="text-sm text-muted-foreground">{groups[g].blurb}</p>
-            </div>
+            <h2 className="text-sm font-medium">{groups[g].title}</h2>
             <ul className="divide-y surface overflow-hidden rounded-2xl border bg-card">
               {rows.map((i) => {
                 const isOn = connected.has(i.id)
@@ -477,6 +375,20 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
                   </li>
                 )
               })}
+              {later.length > 0 && (
+                <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-xs text-muted-foreground">
+                  Soon
+                  {later.map((i) => (
+                    <span
+                      key={i.id}
+                      title={i.tagline}
+                      className="inline-flex items-center gap-1.5"
+                    >
+                      {nameOf(i)}
+                    </span>
+                  ))}
+                </li>
+              )}
             </ul>
           </section>
         )

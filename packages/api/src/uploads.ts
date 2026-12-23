@@ -98,6 +98,8 @@ export class MemoryBlobStore implements BlobStore {
   private total = 0
   constructor(readonly capacity = 256 << 20) {}
   put(id: string, bytes: Uint8Array) {
+    // The same keys the folder store takes.
+    if (!/^[a-z]+_[0-9a-z]+$/.test(id)) throw new Error('bad blob id')
     this.total += bytes.byteLength - (this.blobs.get(id)?.byteLength ?? 0)
     this.blobs.set(id, bytes)
   }

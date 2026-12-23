@@ -158,10 +158,10 @@ function Privacy() {
             <b>You decide what your profile shows</b> in{' '}
             <Link
               to="/settings/$section"
-              params={{ section: 'privacy' }}
+              params={{ section: 'preferences' }}
               className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
             >
-              Settings, Privacy
+              Settings, Preferences
             </Link>
             : a combined contribution total, private contributions as counts
             only (titles and repositories are never shown), recent activity, how
@@ -205,9 +205,9 @@ function Privacy() {
             new pushes and never deletes anything by itself.
           </li>
           <li>
-            <b>Download your data.</b> In Settings, Plan and data, one click
-            gives you a file with your profile, preferences, organizations,
-            follows and the list of your repositories.
+            <b>Download your data.</b> In Settings, Plan, one click gives you a
+            file with your profile, preferences, organizations, follows and the
+            list of your repositories.
           </li>
           <li>
             <b>Delete your account.</b> From the same page, by typing your

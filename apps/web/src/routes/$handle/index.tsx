@@ -34,12 +34,7 @@ function Profile() {
   return (
     <ProfileView
       handle={handle}
-      tab={tab}
-      tabLink={(id) => ({
-        to: '/$handle',
-        params: { handle },
-        search: id === 'overview' ? {} : { tab: id },
-      })}
+      section={tab === 'overview' ? undefined : tab}
     />
   )
 }

@@ -73,4 +73,4 @@ The store answers these itself, so an agent or a CI job never needs a clone to a
 - History follows a cursor through the newest 1,000 commits. A new commit at the head does not move your place.
 - Reading a repository you cannot see answers `404`, never `403`.
 
-The preview serves these from the sample repositories `dana/gitfs` and `dana/tinyqueue`. Repositories created through the API have no history yet and answer `404`; pushing is not part of the API.
+A repository created through the API is empty and answers `404` for refs, commits and files until the first push. Push with git over HTTPS; the API reads what you pushed.

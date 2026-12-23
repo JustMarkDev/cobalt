@@ -1,3 +1,4 @@
+import type { LockRec } from '@cobaltforge/api/reactions'
 import type {
   ActorRec,
   CheckRec,
@@ -46,6 +47,11 @@ export type EvidenceRec = {
 export type ChangeRec = {
   id: string
   number: number
+  /** Lands by itself once it can, or in turn in its base's queue. */
+  autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
+  /** Why it was last taken out of the queue. */
+  queueLeft?: { reason: string; at: number } | null
+  landFailed?: { reason: string; at: number } | null
   title: string
   description: string
   state: ChangeState
@@ -53,6 +59,14 @@ export type ChangeRec = {
   author: ActorRec
   base: string
   branch: string
+  /** A change from a fork: the fork's id, `owner/name` and its branch there. */
+  headRepo?: string
+  headRepoName?: string
+  headBranch?: string
+  firstTime?: boolean
+  runsApprovedBy?: string
+  requested?: Array<ActorRec>
+  locked?: LockRec
   patchSets: Array<PatchSetRec>
   reviews: Array<ReviewRec>
   findings: Array<FindingRec>

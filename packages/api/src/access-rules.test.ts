@@ -1,8 +1,29 @@
 import { describe, expect, test } from 'bun:test'
 import { sampleTokens } from './sample'
-import { asPerson, harness } from './testing'
+import { asPerson, gitWith, harness } from './testing'
 
 const R = '/repos/dana/gitfs'
+
+/** A real branch off main that adds one file, as git would have it. */
+async function branchWith(
+  h: ReturnType<typeof harness>,
+  branch: string,
+  path: string,
+) {
+  const base = (await h.call('GET', `${R}/git/commits?ref=main&limit=1`)).json
+    .data[0].sha as string
+  const r = await h.call('POST', `${R}/files`, {
+    body: {
+      path,
+      content: 'fn main() {}\n',
+      message: `Add ${path}`,
+      branch,
+      from: 'main',
+      base_sha: base,
+    },
+  })
+  expect(r.status).toBe(201)
+}
 
 async function rule(
   h: ReturnType<typeof harness>,
@@ -161,7 +182,8 @@ describe('a private path', () => {
   })
 
   test('someone who does not read it cannot change it', async () => {
-    const h = harness()
+    const h = harness({ git: gitWith({}) })
+    await branchWith(h, 'touch-src', 'src/touch.rs')
     await rule(h, 'src', {
       kind: 'path',
       patterns: ['src/**'],

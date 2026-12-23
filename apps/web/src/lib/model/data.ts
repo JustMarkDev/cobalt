@@ -55,6 +55,11 @@ export type Release = {
   assets: Array<Asset>
   commit?: string
   withdrawn?: string
+  /** Not published yet; only people who can write see it. */
+  draft?: boolean
+  prerelease?: boolean
+  /** It can only be withdrawn. */
+  immutable?: boolean
 }
 
 export type Repo = {
@@ -62,12 +67,18 @@ export type Repo = {
   name: string
   description: string
   visibility?: 'public' | 'private'
+  /** The branch that is shown when no other is asked for */
+  defaultBranch: string
   category: Category
   language: string
   languages: Array<[string, number]>
   stars: number
   starsToday: number
   forks: number
+  /** Forked from another repository */
+  fork?: boolean
+  /** `owner/name` it was forked from, when that is public */
+  parent?: string | null
   license: string
   updated: string
   source: Source
@@ -76,6 +87,10 @@ export type Repo = {
   install?: string
   website?: string
   docs?: string
+  /** What the project is about, for Discover */
+  topics?: Array<string>
+  /** Who may interact, while a limit holds */
+  interactionLimit?: { level: string; expiresAt: string; by: string } | null
 }
 
 export const categories = [
@@ -107,7 +122,9 @@ export function compact(n: number) {
 }
 
 export function latestStable(repo: Repo) {
-  return repo.releases.find((r) => r.channel === 'stable')
+  return repo.releases.find(
+    (r) => r.channel === 'stable' && !r.draft && !r.prerelease,
+  )
 }
 
 export function totalDownloads(release: Release) {

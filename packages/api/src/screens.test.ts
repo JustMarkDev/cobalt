@@ -164,6 +164,12 @@ describe('a screen reads what the API answers', () => {
     await same('dana', 'issues.list', { ...at, state: 'closed', limit: 100 })
     await same(null, 'issues.list', { ...at, state: 'all' })
     const number = open.data[0].number
+    const none = await same('dana', 'issues.list', {
+      ...at,
+      parent: number,
+      state: 'all',
+    })
+    expect(none.data).toEqual([])
     await same('dana', 'issues.get', { ...at, number })
     await same('dana', 'issues.get', { ...at, number: 99_999 })
     await same('dana', 'comments.list', { ...at, number, limit: 200 })
@@ -193,7 +199,6 @@ describe('a screen reads what the API answers', () => {
     await same('dana', 'patch_sets.list', { ...at, number })
     await same('dana', 'change_comments.list', { ...at, number })
     await same('dana', 'changes.seen.get', { ...at, number })
-    await same('dana', 'changes.landability', { ...at, number })
     await same('dana', 'changes.presence.get', { ...at, number })
     await same('dana', 'issues.presence.get', { ...at, number: 4 })
     await same('dana', 'changes.guide.get', { ...at, number })

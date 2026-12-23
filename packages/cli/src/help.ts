@@ -1,5 +1,17 @@
 export const version = '0.2.0'
 
+/** The wordmark in a terminal. The o is a bullet (•), not a full disc (●):
+ * it keeps a gap on both sides, so c and b do not touch it. In colour the
+ * bullet is Brace's orange. */
+export function wordmark(color: boolean) {
+  return color ? 'c\x1b[1;38;2;255;90;31m•\x1b[0mbalt' : 'c•balt'
+}
+
+export const useColor = (flags: Record<string, string | boolean>) =>
+  process.stdout.isTTY === true &&
+  !process.env.NO_COLOR &&
+  flags['no-color'] !== true
+
 export const topHelp = `cb ${version}: the cobalt command line
 
 It never asks a question. Anything it cannot work out, it tells you to pass.
@@ -19,6 +31,7 @@ Commands
   context   everything an agent needs, no secret values
   config    list, get, set, path
   account   list, current, switch (one login, any account)
+  profile   view, edit, history (your profile.md)
   commands  every command as JSON (for agents)
   skill     print or install the agent skill that teaches cb
   mcp       serve the MCP server over stdio
@@ -56,6 +69,10 @@ export const groupHelp: Record<string, string> = {
                           --set '{"summary":…,"order":[{"path","why","risk"}]}'
   ready [number]          a draft is ready for review (and can land)
   land [number]           land exactly the tree it just read, if policy allows
+  conflicts [number]      what conflicts with its base
+                          --write puts the files here with conflict markers
+  resolve [number]        send the files conflicts --write put here, fixed;
+                          they become the next patch set
   checkout <number>       print the git command to switch to its branch
 `,
   repo: `cb repo <command>
@@ -161,15 +178,34 @@ export const groupHelp: Record<string, string> = {
   One runner serves every repository of the account. Two labels make it your
   agent too:
     t3        the Hand off button opens a T3 Code thread on this machine
-    reviewer  each new change or patch set gets an AI review: opencode (or
-              CB_REVIEW_COMMAND) reads the diff and posts findings
+    reviewer  each new change or patch set gets an AI review in T3 Code
+              (structured findings, a thread you can open), else opencode,
+              or CB_REVIEW_COMMAND; cb config set review.with picks one
   Example: cb runner register my-mac --labels ubuntu-latest,self-hosted,t3,reviewer
 `,
-  handoff: `cb handoff <issue|change|run:N>   (--to t3|boat)
+  handoff: `cb handoff <issue|change|run:N|conflicts:N>   (--to t3|boat)
 
   Builds the prompt from the issue or change and prints the command that hands
   it to the orchestrator. cobalt runs no agent: the orchestrator starts
   one under your login, and its writes come back with a receipt.
+
+  --start                  start the T3 Code thread now
+  --provider, --model      the T3 Code agent (default: handoff.provider, handoff.model)
+  --effort                 reasoning effort for that agent (default: handoff.effort)
+  Example: cb handoff 42 --start --provider codex --model gpt-5.5 --effort high
+`,
+  profile: `cb profile <command> [handle]
+
+  view [handle]           print a profile.md (default: yours)
+  edit [handle]           open yours in $EDITOR, then save it
+                          --file path  save this file instead (- reads stdin)
+                          -n  check it, save nothing
+  history [handle]        every version written, newest first
+
+  The file is YAML frontmatter (name, bio, status, links, pinned,
+  show_achievements) and markdown. A file with problems is not saved: each
+  problem is printed with its place, such as /frontmatter/links/2/url.
+  An organization's: cb profile edit northwind (owners and admins).
 `,
   account: `cb account <command>
 

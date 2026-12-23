@@ -5,6 +5,7 @@
 import { parse } from 'yaml'
 import { globMatcher } from './glob'
 import { newId } from './ids'
+import { environmentOf } from './deployments'
 import type { PipelineRunRec } from './domain/records'
 
 export const WORKFLOWS_DIR = '.github/workflows'
@@ -157,6 +158,48 @@ export function takesPush(
   return { yes, note }
 }
 
+/** A workflow file's name: its `name:`, else the file name. */
+export function workflowName(file: string, doc: Obj) {
+  return typeof doc.name === 'string' && doc.name
+    ? doc.name
+    : (file.split('/').pop() ?? file).replace(/\.ya?ml$/, '')
+}
+
+function readWorkflow(text: string): Obj | null {
+  try {
+    const doc: unknown = parse(text)
+    return isObj(doc) ? doc : null
+  } catch {
+    return null
+  }
+}
+
+function planOne(
+  file: string,
+  doc: Obj,
+  files: Record<string, string>,
+  at: { branch: string; sha: string; trigger: Planned['trigger'] },
+  annotations: Planned['annotations'],
+): Planned | null {
+  const jobs = planJobs(isObj(doc.jobs) ? doc.jobs : {}, {
+    files,
+    prefix: '',
+    needs: [],
+    annotations,
+    depth: 0,
+  })
+  if (!jobs.length) return null
+  return {
+    workflow: workflowName(file, doc),
+    file,
+    branch: at.branch,
+    sha: at.sha,
+    trigger: at.trigger,
+    jobs,
+    annotations,
+  }
+}
+
 /**
  * The runs a push starts: one per workflow file whose `on:` takes it, each
  * job with its steps and runs-on labels, queued for a runner.
@@ -171,13 +214,8 @@ export function planPush(
     a.localeCompare(b),
   )) {
     if (!isWorkflowFile(file)) continue
-    let doc: unknown
-    try {
-      doc = parse(text)
-    } catch {
-      continue
-    }
-    if (!isObj(doc)) continue
+    const doc = readWorkflow(text)
+    if (!doc) continue
     // `on` reads as `true` in YAML 1.1; the yaml package keeps it as "on".
     const on = doc.on ?? (doc as Record<string, unknown>)['true']
     const takes = takesPush(on, push.ref)
@@ -185,28 +223,43 @@ export function planPush(
     const annotations: Planned['annotations'] = []
     if (takes.note)
       annotations.push({ level: 'warn', text: takes.note, job: '', step: '' })
-    const jobs = planJobs(isObj(doc.jobs) ? doc.jobs : {}, {
-      files,
-      prefix: '',
-      needs: [],
-      annotations,
-      depth: 0,
-    })
-    if (!jobs.length) continue
-    out.push({
-      workflow:
-        typeof doc.name === 'string' && doc.name
-          ? doc.name
-          : (file.split('/').pop() ?? file).replace(/\.ya?ml$/, ''),
+    const p = planOne(
       file,
-      branch,
-      sha: push.sha,
-      trigger: push.ref.startsWith('refs/tags/') ? 'tag' : 'push',
-      jobs,
+      doc,
+      files,
+      {
+        branch,
+        sha: push.sha,
+        trigger: push.ref.startsWith('refs/tags/') ? 'tag' : 'push',
+      },
       annotations,
-    })
+    )
+    if (p) out.push(p)
   }
   return out
+}
+
+/**
+ * One workflow, named by its `name:` or its file name, planned at a commit
+ * whatever its `on:` says: a trigger asked for it. Null when no workflow file
+ * has that name or it has no jobs.
+ */
+export function planNamed(
+  files: Record<string, string>,
+  workflow: string,
+  at: { branch: string; sha: string; trigger: Planned['trigger'] },
+): Planned | null {
+  for (const [file, text] of Object.entries(files).sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
+    if (!isWorkflowFile(file)) continue
+    const doc = readWorkflow(text)
+    if (!doc) continue
+    const base = (file.split('/').pop() ?? file).replace(/\.ya?ml$/, '')
+    if (workflowName(file, doc) !== workflow && base !== workflow) continue
+    return planOne(file, doc, files, at, [])
+  }
+  return null
 }
 
 /** A reusable workflow a job calls, as the runner and the planner find it. */
@@ -283,6 +336,14 @@ function planJobs(
       jobs.push(...inner)
       continue
     }
+    const env = environmentOf(raw.environment)
+    if (env && 'unknown' in env)
+      o.annotations.push({
+        level: 'warn',
+        text: `Job ${base} names the environment ${env.unknown}; cobalt has development, preview and production (staging means preview, prod production), so it runs without one and gets no values.`,
+        job: base,
+        step: '',
+      })
     for (const m of matrixOf(raw)) {
       const name = jobName(base, m)
       const labels = (strings(raw['runs-on']) ?? []).map((l) =>
@@ -319,6 +380,7 @@ function planJobs(
         ...(needs.length ? { needs } : {}),
         runnerId: null,
         lease: null,
+        ...(env && 'env' in env ? { environment: env.env } : {}),
         steps,
       })
     }

@@ -3,6 +3,13 @@ import { findChange, hydrate } from '../lib/changes'
 import { v } from 'convex/values'
 import { newId } from '@cobaltforge/api/ids'
 import { mentions } from '@cobaltforge/api/references'
+import {
+  effectiveLevel,
+  reaches,
+  subjectOf,
+  watchNotice,
+} from '@cobaltforge/api/watching'
+import type { WatchLevel } from '@cobaltforge/api/watching'
 import { internalMutation, query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { bodyOf } from '../lib/input'
@@ -110,6 +117,33 @@ type Event = {
   data: Record<string, unknown> | null
 }
 
+/** Someone named by handle, as they would read with their own session. */
+const personActor = (who: string): Actor => ({
+  handle: who,
+  actingAs: who,
+  via: { machine: null, tool: null, model: null },
+  session: false,
+  scopes: new Set(),
+  repos: null,
+  tokenId: null,
+  system: false,
+})
+
+export async function watchLevel(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  handle: string,
+  subject: string,
+): Promise<WatchLevel | null> {
+  const row = await ctx.db
+    .query('watches')
+    .withIndex('by_handle_and_repoId_and_subject', (q) =>
+      q.eq('handle', handle).eq('repoId', repo._id).eq('subject', subject),
+    )
+    .unique()
+  return row?.level ?? null
+}
+
 export async function fanOutEvent(ctx: MutationCtx, e: Event) {
   if (!e.repo) return
   const full = e.repo
@@ -124,141 +158,203 @@ export async function fanOutEvent(ctx: MutationCtx, e: Event) {
     thread?: Array<string>
   }
   let mayKnow: ((who: string) => Promise<boolean>) | null = null
-  if (n !== null && !e.type.startsWith('issue.') && e.repo_id) {
-    const repo = await repoByPublicId(ctx, e.repo_id)
-    const rules = repo ? await loadRules(ctx, repo) : []
-    const doc =
-      repo && rules.length ? await findChange(ctx, repo, String(n)) : null
-    if (repo && doc) {
-      const { rec } = await hydrate(ctx, doc)
-      mayKnow = (who) =>
-        seesChange(
-          ctx,
-          repo,
-          rec,
-          {
-            handle: who,
-            actingAs: who,
-            via: { machine: null, tool: null, model: null },
-            session: false,
-            scopes: new Set(),
-            repos: null,
-            tokenId: null,
-            system: false,
-          },
-          rules,
+  const here = e.repo_id ? await repoByPublicId(ctx, e.repo_id) : null
+  const subj = subjectOf(e.type, n, d)
+  const levelOf = async (who: string) =>
+    here
+      ? effectiveLevel(
+          await watchLevel(ctx, here, who, ''),
+          subj ? await watchLevel(ctx, here, who, subj) : null,
         )
+      : 'participating'
+  const told = new Set<string>()
+  await participants()
+  if (here) await toWatchers()
+  async function toWatchers() {
+    const repo = here!
+    const notice = watchNotice({
+      type: e.type,
+      by,
+      full,
+      number: n,
+      title: d.title,
+      issue: d.issue,
+      issueTitle: d.issue
+        ? (
+            await ctx.db
+              .query('issues')
+              .withIndex('by_repoId_and_number', (q) =>
+                q.eq('repoId', repo._id).eq('number', d.issue!),
+              )
+              .unique()
+          )?.title
+        : undefined,
+    })
+    if (!notice) return
+    const rows = [
+      ...(await ctx.db
+        .query('watches')
+        .withIndex('by_repoId_and_subject_and_level', (q) =>
+          q.eq('repoId', repo._id).eq('subject', '').eq('level', 'all'),
+        )
+        .take(1000)),
+      ...(subj
+        ? await ctx.db
+            .query('watches')
+            .withIndex('by_repoId_and_subject_and_level', (q) =>
+              q.eq('repoId', repo._id).eq('subject', subj).eq('level', 'all'),
+            )
+            .take(1000)
+        : []),
+    ]
+    for (const w of rows) {
+      if (w.handle === by || told.has(w.handle)) continue
+      told.add(w.handle)
+      if ((await levelOf(w.handle)) !== 'all') continue
+      if (!(await canRead(ctx, repo, personActor(w.handle)))) continue
+      if (mayKnow && !(await mayKnow(w.handle))) continue
+      await notify(ctx, w.handle, { ...notice, repo: full })
     }
   }
-  const tell = async (
-    who: string | undefined,
-    kind: string,
-    title: string,
-    path: string,
-  ) => {
-    if (!who || who === by) return
-    if (mayKnow && !(await mayKnow(who))) return
-    await notify(ctx, who, { kind, title, repo: full, path })
-  }
-  const type = e.type
-  if (type === 'issue.created' || type === 'issue.updated') {
-    if (
-      !d.assignees ||
-      (type === 'issue.updated' && !e.changes.includes('assignees'))
-    )
-      return
-    for (const a of d.assignees)
-      await tell(
-        a.handle,
-        'issue',
-        `${by} assigned you #${n} ${d.title ?? ''}`.trim(),
-        `/${full}/issues?n=${n}`,
-      )
-    return
-  }
-  if (type === 'issue.commented') {
-    const repo = e.repo_id ? await repoByPublicId(ctx, e.repo_id) : null
-    const issue = repo
-      ? await ctx.db
-          .query('issues')
-          .withIndex('by_repoId_and_number', (q) =>
-            q.eq('repoId', repo._id).eq('number', d.issue ?? -1),
+  async function participants() {
+    if (n !== null && !e.type.startsWith('issue.') && e.repo_id) {
+      const repo = await repoByPublicId(ctx, e.repo_id)
+      const rules = repo ? await loadRules(ctx, repo) : []
+      const doc =
+        repo && rules.length ? await findChange(ctx, repo, String(n)) : null
+      if (repo && doc) {
+        const { rec } = await hydrate(ctx, doc)
+        mayKnow = (who) =>
+          seesChange(
+            ctx,
+            repo,
+            rec,
+            {
+              handle: who,
+              actingAs: who,
+              via: { machine: null, tool: null, model: null },
+              session: false,
+              scopes: new Set(),
+              repos: null,
+              tokenId: null,
+              system: false,
+            },
+            rules,
           )
-          .unique()
-      : null
-    for (const h of mentions(d.body ?? ''))
-      await tell(
-        h,
-        'mention',
-        `${by} mentioned you on #${d.issue} ${issue?.title ?? ''}`.trim(),
-        `/${full}/issues?n=${d.issue}`,
-      )
-    return
-  }
-  const author = d.author?.handle
-  const where = `/${full}/changes?n=${n}`
-  const addressed = (e.data as { addressed?: unknown } | null)?.addressed
-  if (Array.isArray(addressed)) {
-    for (const x of addressed as Array<{ author: string; patch_set: number }>)
-      await tell(
-        x.author,
-        'review',
-        `${by} addressed your comment on #${n} in patch set ${x.patch_set}`,
-        where,
-      )
-    if (type === 'change.comment_addressed') return
-  }
-  if (type === 'change.commented') {
-    const told = new Set<string>()
-    for (const h of mentions(d.body ?? '')) {
-      told.add(h)
-      await tell(
-        h,
-        'mention',
-        `${by} mentioned you on #${n} ${d.title ?? ''}`.trim(),
-        where,
-      )
+      }
     }
-    for (const h of [author, ...(d.thread ?? [])])
-      if (h && !told.has(h)) {
-        told.add(h)
+    const tell = async (
+      who: string | undefined,
+      kind: string,
+      title: string,
+      path: string,
+    ) => {
+      if (!who || who === by) return
+      if (mayKnow && !(await mayKnow(who))) return
+      told.add(who)
+      if (!reaches(await levelOf(who), kind)) return
+      await notify(ctx, who, { kind, title, repo: full, path })
+    }
+    const type = e.type
+    if (type === 'issue.created' || type === 'issue.updated') {
+      if (
+        !d.assignees ||
+        (type === 'issue.updated' && !e.changes.includes('assignees'))
+      )
+        return
+      for (const a of d.assignees)
+        await tell(
+          a.handle,
+          'issue',
+          `${by} assigned you #${n} ${d.title ?? ''}`.trim(),
+          `/${full}/issues?n=${n}`,
+        )
+      return
+    }
+    if (type === 'issue.commented') {
+      const repo = e.repo_id ? await repoByPublicId(ctx, e.repo_id) : null
+      const issue = repo
+        ? await ctx.db
+            .query('issues')
+            .withIndex('by_repoId_and_number', (q) =>
+              q.eq('repoId', repo._id).eq('number', d.issue ?? -1),
+            )
+            .unique()
+        : null
+      for (const h of mentions(d.body ?? ''))
         await tell(
           h,
+          'mention',
+          `${by} mentioned you on #${d.issue} ${issue?.title ?? ''}`.trim(),
+          `/${full}/issues?n=${d.issue}`,
+        )
+      return
+    }
+    const author = d.author?.handle
+    const where = `/${full}/changes?n=${n}`
+    const addressed = (e.data as { addressed?: unknown } | null)?.addressed
+    if (Array.isArray(addressed)) {
+      for (const x of addressed as Array<{ author: string; patch_set: number }>)
+        await tell(
+          x.author,
           'review',
-          `${by} commented on #${n} ${d.title ?? ''}`.trim(),
+          `${by} addressed your comment on #${n} in patch set ${x.patch_set}`,
+          where,
+        )
+      if (type === 'change.comment_addressed') return
+    }
+    if (type === 'change.commented') {
+      const heard = new Set<string>()
+      for (const h of mentions(d.body ?? '')) {
+        heard.add(h)
+        await tell(
+          h,
+          'mention',
+          `${by} mentioned you on #${n} ${d.title ?? ''}`.trim(),
           where,
         )
       }
-    return
+      for (const h of [author, ...(d.thread ?? [])])
+        if (h && !heard.has(h)) {
+          heard.add(h)
+          await tell(
+            h,
+            'review',
+            `${by} commented on #${n} ${d.title ?? ''}`.trim(),
+            where,
+          )
+        }
+      return
+    }
+    if (type === 'finding.raised')
+      await tell(
+        author,
+        'review',
+        `${by} raised a finding on #${n} ${d.title ?? ''}`.trim(),
+        where,
+      )
+    if (type === 'change.reviewed')
+      await tell(
+        author,
+        'review',
+        `${by} reviewed #${n} ${d.title ?? ''}`.trim(),
+        where,
+      )
+    if (type === 'ci.failed')
+      await tell(
+        author,
+        'ci',
+        `Checks failed on #${n} ${d.title ?? ''}`.trim(),
+        where,
+      )
+    if (type === 'change.landed')
+      await tell(
+        author,
+        'review',
+        `${by} landed #${n} ${d.title ?? ''}`.trim(),
+        where,
+      )
   }
-  if (type === 'finding.raised')
-    await tell(
-      author,
-      'review',
-      `${by} raised a finding on #${n} ${d.title ?? ''}`.trim(),
-      where,
-    )
-  if (type === 'change.reviewed')
-    await tell(
-      author,
-      'review',
-      `${by} reviewed #${n} ${d.title ?? ''}`.trim(),
-      where,
-    )
-  if (type === 'ci.failed')
-    await tell(
-      author,
-      'ci',
-      `Checks failed on #${n} ${d.title ?? ''}`.trim(),
-      where,
-    )
-  if (type === 'change.landed')
-    await tell(
-      author,
-      'review',
-      `${by} landed #${n} ${d.title ?? ''}`.trim(),
-      where,
-    )
 }
 
 export const deliver = internalMutation({

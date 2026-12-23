@@ -38,7 +38,7 @@ function SignUp() {
 
   React.useEffect(() => {
     if (!isPending && session && !submitted.current)
-      router.history.push(redirect ?? '/dashboard')
+      router.history.push(redirect ?? '/work')
   }, [isPending, session, router, redirect])
 
   const errors = {

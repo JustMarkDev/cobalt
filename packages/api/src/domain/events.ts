@@ -1,3 +1,4 @@
+import { startsRuns } from '../triggers'
 import { receiptFor } from '../receipt'
 import { contributionRefusal } from '../via'
 import { apiError } from '../problem'
@@ -74,7 +75,7 @@ export abstract class DomainEvents extends DomainPresent {
     extra?: Record<string, unknown>,
   ) {
     repo.changeRev++
-    return this.emit(
+    const event = this.emit(
       repo,
       type,
       by,
@@ -82,5 +83,15 @@ export abstract class DomainEvents extends DomainPresent {
       changes,
       { ...this.presentChange(repo, c, 'event'), ...extra },
     )
+    if (startsRuns(type, changes)) this.changeTriggers(repo, c, event, repo.rev)
+    return event
   }
+
+  /** What a new or updated change starts: its repository's triggers. */
+  protected changeTriggers(
+    _repo: RepoRec,
+    _c: ChangeRec,
+    _event: ReturnType<DomainEvents['emit']>,
+    _sequence: number,
+  ) {}
 }

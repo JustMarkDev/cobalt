@@ -98,11 +98,11 @@ What to take from it:
 - **The same object is smaller.** A GitHub pull request is 22.7 KB; our change is 1.8 KB, an issue is 331 bytes against 4.2 KB, and `Accept: text/markdown` is 589 bytes.
 - **GitHub's search took 933 ms** for a page of 50.
 
-These are public, popular repositories on services that run a CDN or caches in front of them, read anonymously or with a token. Our figures in the next section are a model of a service that does not exist yet. Compare them as "what each one does for a request", not as a ranking.
+These are public, popular repositories on services that run a CDN or caches in front of them, read anonymously or with a token. Our figures in the next section come from sample data in memory, not from the hosted service. Compare them as "what each one does for a request", not as a ranking.
 
 ## Over a network: what we expect on Railway
 
-The hosted service has not been built, so this section is a simulation. `bun scripts/api-network.ts` runs the same server behind a TCP proxy that delays every chunk by half a round trip each way, and times one client doing one request after another. Two things are modelled, not measured, and the numbers move if the assumptions do:
+The hosted service keeps data in Convex and git in code.storage, and this section has not been measured against it: it is a simulation. `bun scripts/api-network.ts` runs the same server behind a TCP proxy that delays every chunk by half a round trip each way, and times one client doing one request after another. Two things are modelled, not measured, and the numbers move if the assumptions do:
 
 1. **Distance.** The proxy adds the round trip on a kept-alive connection. A new connection also pays a TCP round trip and a TLS round trip before the first byte (2 × RTT, computed, without the CPU cost of TLS). With HTTP/2 or a kept-alive connection a client pays that once. The proxy itself adds a millisecond or three, so read each cell as ±4 ms.
 2. **The database.** Today everything is in memory. Once the data is in Convex, a request that misses our caches asks it. We assume **15 ms per round trip** to the database from the API process (Convex and the API in the same region; measure it before relying on it). A read served from the body cache, or answered with a `304`, never leaves the node and pays nothing. A list, a search or a start-up bundle is one query. A write is two (read, then commit).
@@ -172,8 +172,8 @@ The API process holds no state that correctness depends on. The pieces that must
 
 Concurrency per login is a per-node guard. It limits one client opening hundreds of connections, and it is the only limit that is not shared.
 
-## Scaling the preview honestly
+## Scaling honestly
 
-One process on one core does tens of thousands of cached reads a second. The hosted service will be bound by its database and the git store, not by this layer. That is the point of the numbers above: the API should not be where time goes.
+One process on one core does tens of thousands of cached reads a second. The hosted service is bound by its database and the git store, not by this layer. That is the point of the numbers above: the API should not be where time goes.
 
 What is not measured: several API nodes sharing the Convex stores (the stores are built and tested, but nothing has driven them from more than one process under load), the event log, tokens and OAuth state across nodes (still in memory), and anything over hours.

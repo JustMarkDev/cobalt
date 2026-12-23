@@ -9,6 +9,10 @@ export const defaults = {
   account: '',
   output: 'auto',
   'handoff.to': 't3',
+  'handoff.provider': '',
+  'handoff.model': '',
+  'handoff.effort': '',
+  'review.with': 'auto',
   'change.base': 'main',
   'change.draft': 'false',
 } as const

@@ -10,8 +10,7 @@ type ItemProps = {
   children: React.ReactNode
 }
 
-function SelectItem(props: ItemProps): null {
-  void props
+function SelectItem(_props: ItemProps): null {
   return null
 }
 

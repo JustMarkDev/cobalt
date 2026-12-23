@@ -7,7 +7,14 @@ import { internal } from '../_generated/api'
 import { internalMutation, query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { actorOf, signedIn, system } from '../lib/actor'
-import { accessStamp, repoByKey, resolve } from '../lib/access'
+import { accessStamp, canWrite, repoByKey, resolve } from '../lib/access'
+import {
+  deleteRefusal,
+  editRefusal,
+  presentFlags,
+} from '@cobaltforge/api/release-rules'
+import type { ReleaseFlags } from '@cobaltforge/api/release-rules'
+import type { Actor } from '../lib/actor'
 import { assertPushAllowed } from '../lib/plan'
 import { fail, finish, out } from '../lib/errors'
 import { actorFor, emit, externalActorFor } from '../lib/events'
@@ -45,7 +52,7 @@ export type Release = {
   author: ActorRef
   published: number
   version: number
-}
+} & ReleaseFlags
 
 async function counted(ctx: QueryCtx, id: Id<'releases'>, asset: string) {
   let n = 0
@@ -92,18 +99,27 @@ function present(repo: Doc<'repos'>, r: Release) {
     downloads: r.assets.reduce((n, a) => n + a.downloads, 0),
     author: actorOut(r.author),
     published_at: iso(r.published),
+    ...presentFlags(r),
     version: r.version,
   }
 }
 
-async function releaseOf(ctx: QueryCtx, repo: Doc<'repos'>, tag: string) {
+async function releaseOf(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  tag: string,
+  viewer?: Actor | null,
+) {
   const doc = await ctx.db
     .query('releases')
     .withIndex('by_repoId_and_tag', (q) =>
       q.eq('repoId', repo._id).eq('tag', tag),
     )
     .unique()
-  if (!doc)
+  if (
+    !doc ||
+    (doc.draft && viewer !== undefined && !(await canWrite(ctx, repo, viewer)))
+  )
     fail('not_found', `No release ${tag} in ${repo.owner}/${repo.name}.`)
   return doc
 }
@@ -121,6 +137,7 @@ export async function insertRelease(
     published: r.published,
     json: JSON.stringify(r),
     version: r.version,
+    ...(r.draft ? { draft: true } : {}),
   })
 }
 
@@ -137,14 +154,18 @@ export const list = query({
   },
   returns: v.string(),
   handler: async (ctx, q) => {
-    const repo = await resolve(ctx, q.owner, q.name, await actorOf(ctx))
+    const viewer = await actorOf(ctx)
+    const repo = await resolve(ctx, q.owner, q.name, viewer)
+    const drafts = await canWrite(ctx, repo, viewer)
     const all = (
       await ctx.db
         .query('releases')
         .withIndex('by_repoId_and_published', (x) => x.eq('repoId', repo._id))
         .order('desc')
         .take(2000)
-    ).filter((r) => !q.channel || r.channel === q.channel)
+    ).filter(
+      (r) => (!q.channel || r.channel === q.channel) && (drafts || !r.draft),
+    )
     let start = 0
     if (q.after) {
       const k = all.findIndex((r) => r.publicId === q.after!.id)
@@ -194,9 +215,10 @@ export const get = query({
   args: { owner: v.string(), name: v.string(), tag: v.string() },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
+    const viewer = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, viewer)
     return out(
-      present(repo, await load(ctx, await releaseOf(ctx, repo, a.tag))),
+      present(repo, await load(ctx, await releaseOf(ctx, repo, a.tag, viewer))),
     )
   },
 })
@@ -225,6 +247,8 @@ export const create = mutation({
     notes: v.optional(notes),
     signed: v.optional(v.boolean()),
     commit: v.optional(v.string()),
+    draft: v.optional(v.boolean()),
+    prerelease: v.optional(v.boolean()),
     assets: v.array(asset),
     dry: v.optional(v.boolean()),
   },
@@ -277,9 +301,30 @@ export const create = mutation({
       author: by,
       published: at,
       version: 1,
+      ...(a.draft ? { draft: true } : {}),
+      ...(a.prerelease !== undefined ? { prerelease: a.prerelease } : {}),
+      ...(!a.draft && repo.immutableReleases ? { immutable: true } : {}),
     }
     await insertRelease(ctx, repo._id, r)
     const shown = present(repo, r)
+    if (!r.draft) await announce(ctx, repo, r, by, shown)
+    return finish(a.dry, {
+      release: shown,
+      outcome: 'created',
+      repo: `${repo.owner}/${repo.name}`,
+      repoId: repo.publicId,
+    })
+  },
+})
+
+async function announce(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  r: Release,
+  by: ActorRef,
+  shown: ReturnType<typeof present>,
+) {
+  {
     await emit(
       ctx,
       repo,
@@ -296,14 +341,8 @@ export const create = mutation({
         title: `${repo.name} ${r.tag} is out: ${r.title}`,
         after: null,
       })
-    return finish(a.dry, {
-      release: shown,
-      outcome: 'created',
-      repo: `${repo.owner}/${repo.name}`,
-      repoId: repo.publicId,
-    })
-  },
-})
+  }
+}
 
 export const tellStargazers = internalMutation({
   args: {
@@ -349,6 +388,8 @@ export const update = mutation({
     title: v.optional(v.string()),
     notes: v.optional(notes),
     withdrawn: v.optional(v.union(v.null(), v.string())),
+    draft: v.optional(v.boolean()),
+    prerelease: v.optional(v.boolean()),
     fields: v.array(v.string()),
     dry: v.optional(v.boolean()),
   },
@@ -358,8 +399,19 @@ export const update = mutation({
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
     const doc = await releaseOf(ctx, repo, a.tag)
     const stored = JSON.parse(doc.json) as Release
+    const refused = editRefusal(stored, a)
+    if (refused) fail('invalid_state', refused)
+    const publishing = stored.draft === true && a.draft === false
     const next: Release = {
       ...stored,
+      ...(a.prerelease !== undefined ? { prerelease: a.prerelease } : {}),
+      ...(publishing
+        ? {
+            draft: false,
+            published: Date.now(),
+            ...(repo.immutableReleases ? { immutable: true } : {}),
+          }
+        : {}),
       title: a.title ?? stored.title,
       notes: {
         ...stored.notes,
@@ -375,11 +427,19 @@ export const update = mutation({
     await ctx.db.patch('releases', doc._id, {
       json: JSON.stringify(next),
       version: doc.version + 1,
+      published: next.published,
+      draft: next.draft ? true : undefined,
     })
     const shown = present(
       repo,
       await load(ctx, (await ctx.db.get('releases', doc._id))!),
     )
+    const by = await actorFor(ctx, p.handle)
+    if (publishing) {
+      await announce(ctx, repo, next, by, shown)
+      return finish(a.dry, shown)
+    }
+    if (next.draft) return finish(a.dry, shown)
     await emit(
       ctx,
       repo,
@@ -393,6 +453,43 @@ export const update = mutation({
   },
 })
 
+export const remove = mutation({
+  args: {
+    owner: v.string(),
+    name: v.string(),
+    tag: v.string(),
+    dry: v.optional(v.boolean()),
+  },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    const p = await signedIn(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p, 'write')
+    const doc = await releaseOf(ctx, repo, a.tag)
+    const r = await load(ctx, doc)
+    const refused = deleteRefusal(r)
+    if (refused) fail('invalid_state', refused)
+    for (const s of await ctx.db
+      .query('downloads')
+      .withIndex('by_releaseId_and_asset_and_shard', (q) =>
+        q.eq('releaseId', doc._id),
+      )
+      .take(1000))
+      await ctx.db.delete('downloads', s._id)
+    await ctx.db.delete('releases', doc._id)
+    if (!r.draft)
+      await emit(
+        ctx,
+        repo,
+        'release.deleted',
+        await actorFor(ctx, p.handle),
+        { object: 'release', id: r.id, number: null },
+        ['releases'],
+        present(repo, r),
+      )
+    return finish(a.dry, null)
+  },
+})
+
 export const download = mutation({
   args: {
     owner: v.string(),
@@ -402,8 +499,9 @@ export const download = mutation({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
-    const doc = await releaseOf(ctx, repo, a.tag)
+    const viewer = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, viewer)
+    const doc = await releaseOf(ctx, repo, a.tag, viewer)
     const r = await load(ctx, doc)
     const x = r.assets.find((y) => y.name === a.asset)
     if (!x) fail('not_found', `No file ${a.asset} in ${a.tag}.`)

@@ -1,4 +1,4 @@
-import { newId, seededId } from './ids'
+import { seededId } from './ids'
 import { change216 } from './sample-change'
 import { sampleReleases } from './sample-releases'
 import { samplePipelines } from './sample-pipelines'
@@ -47,6 +47,7 @@ const all: Array<Scope> = [
   'secrets:decrypt',
   'webhooks:read',
   'webhooks:write',
+  'account:write',
   'tokens:manage',
   'runners:manage',
 ]
@@ -85,6 +86,7 @@ export function sampleTokenStore(
       'issues:comment',
       'secrets:schema',
       'webhooks:read',
+      'account:write',
     ],
   })
   add(sampleTokens.scoped, 'Claude Code on Laptop', {
@@ -1196,5 +1198,3 @@ export function seedBulk(
   }
   return repo
 }
-
-void newId

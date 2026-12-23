@@ -1,18 +1,35 @@
 import * as React from 'react'
 import { shownHandle } from '~/lib/shown-handle'
-import { useSuspenseQueries, useSuspenseQuery } from '@tanstack/react-query'
+import {
+  useQueryClient,
+  useSuspenseQueries,
+  useSuspenseQuery,
+} from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { MultiFileDiff } from '@pierre/diffs/react'
 import { FileTree, useFileTree } from '@pierre/trees/react'
 import {
+  ArrowLeftIcon,
+  CheckCircleIcon,
   CheckIcon,
-  CopyIcon,
   CpuIcon,
-  MagnifyingGlassIcon,
   NotePencilIcon,
+  RobotIcon,
+  SealCheckIcon,
+  ShieldWarningIcon,
+  StackIcon,
+  XCircleIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { Chip, EmptyState, Panel, ReceiptNote, Seg, Tile } from './bits'
+import { Chip, EmptyState, Panel, Seg } from './bits'
+import {
+  EditChange,
+  FirstTimeBanner,
+  LifecycleButtons,
+  NewChangeForm,
+  ReviewForm,
+  canEditChange,
+} from './change-actions'
 import { MirrorCard, StackCard } from './change-mirror'
 import { MarkdownBody } from './markdown'
 import { EditingProvider, useEditorFactory } from './diff-editing'
@@ -21,8 +38,17 @@ import { ChangeDiscussion } from './change-comments'
 import { EvidenceSection, TestReport } from './evidence'
 import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
+import { TrustCard } from './trust-card'
+import { MergeActions } from './merge-actions'
+import { useCanWrite } from './file-editor'
 import { HandOff } from './hand-off'
+import { ActorMark } from './actor'
+import { BrandLogo } from '~/components/brand'
+import { Tip } from '~/components/ui/tooltip'
+import { WatchButton } from './watch-button'
+import { LockedBanner, ReactionBar } from './reactions'
 import { idleLanding, landingReducer, landingView } from '~/lib/landing-state'
+import { statusRows } from '~/lib/change-status'
 import {
   LandingCard,
   rememberLanding,
@@ -61,7 +87,7 @@ import {
 import { applySuggestion, canApply, lineOf } from '~/lib/suggestions'
 
 function AuthorMark({ author }: { author: Author }) {
-  return <Tile name={author.name} round className="size-6 text-xs" />
+  return <ActorMark name={author.name} kind={author.kind} via={author.via} />
 }
 
 function ReviewerMark({ r }: { r: ChangeItem['reviewers'][number] }) {
@@ -73,20 +99,10 @@ function ReviewerMark({ r }: { r: ChangeItem['reviewers'][number] }) {
         : 'bg-muted-foreground/40'
   return (
     <span
-      title={`${r.name}, ${r.state}`}
+      title={`${shownHandle(r.name)}, ${r.state}`}
       className="relative inline-flex shrink-0"
     >
-      {r.kind === 'human' ? (
-        <Tile name={r.name} round className="size-6 text-xs" />
-      ) : (
-        <span className="flex size-6 items-center justify-center rounded-full bg-muted">
-          {r.kind === 'agent' ? (
-            <CpuIcon className="size-3.5" />
-          ) : (
-            <MagnifyingGlassIcon className="size-3.5" />
-          )}
-        </span>
-      )}
+      <ActorMark name={r.name} kind={r.kind} tip={false} />
       <span
         className={cn(
           'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-[var(--row-bg,var(--card))]',
@@ -98,7 +114,7 @@ function ReviewerMark({ r }: { r: ChangeItem['reviewers'][number] }) {
 }
 
 function standing(c: ChangeItem) {
-  if (c.state === 'landed') return { tone: 'merged', text: 'Landed' } as const
+  if (c.state === 'landed') return null
   if (c.stack && c.stack.index > 1)
     return { tone: 'muted', text: 'Waits for parent' } as const
   if (c.ci === 'fail') return { tone: 'danger', text: 'Blocked: CI' } as const
@@ -111,7 +127,7 @@ function standing(c: ChangeItem) {
     } as const
   if (c.reviewers.some((r) => r.state === 'changes'))
     return { tone: 'warning', text: 'Changes requested' } as const
-  return { tone: 'success', text: 'Ready to land' } as const
+  return null
 }
 
 function Row({
@@ -124,7 +140,6 @@ function Row({
   vouched: boolean
 }) {
   const s = standing(c)
-  const latest = c.patchSets.at(-1)
   return (
     <li className="relative">
       <Link
@@ -138,34 +153,40 @@ function Row({
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{c.title}</span>
             {c.state === 'draft' && <Chip>Draft</Chip>}
+            {c.fromRepo && <Chip tone="info">from {c.fromRepo}</Chip>}
             {c.mirror && (
-              <Chip>
-                {hostName[c.mirror.host]}
-                {/* An import keeps the number: no need to say it twice. */}
-                {c.mirror.number !== Number(c.id) &&
-                  ` ${hostTerms[c.mirror.host].ref(c.mirror.number)}`}
-              </Chip>
+              <Tip
+                label={`${hostName[c.mirror.host]} ${hostTerms[c.mirror.host].ref(c.mirror.number)}`}
+              >
+                <span className="inline-flex">
+                  <BrandLogo
+                    id={c.mirror.host}
+                    className="size-3.5 opacity-60"
+                  />
+                </span>
+              </Tip>
             )}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="font-mono">#{c.id}</span>
             {c.stack && (
-              <span>
-                {c.stack.index} of {c.stack.of} in the stack
+              <span className="inline-flex items-center gap-1">
+                <StackIcon className="size-3.5" />
+                {c.stack.index}/{c.stack.of}
               </span>
             )}
-            <span className="inline-flex items-center gap-1">
+            <span className="inline-flex items-center gap-1.5">
               <AuthorMark author={c.author} />
               {shownHandle(c.author.name)}
-              {vouched && <Chip tone="info">vouched</Chip>}
-              <ReceiptNote via={c.author.via} className="hidden sm:inline" />
+              {vouched && (
+                <Tip label="Vouched">
+                  <SealCheckIcon className="size-3.5 text-info" />
+                </Tip>
+              )}
             </span>
             <span>{c.when}</span>
           </div>
         </div>
-        <span className="font-mono text-xs text-muted-foreground">
-          PS{latest?.n}
-        </span>
         <span className="font-mono text-xs">
           <span className="text-success">+{c.additions}</span>{' '}
           <span className="text-danger">-{c.deletions}</span>
@@ -175,16 +196,18 @@ function Row({
             <ReviewerMark key={r.name} r={r} />
           ))}
         </span>
-        <Chip tone={s.tone}>{s.text}</Chip>
+        {s && <Chip tone={s.tone}>{s.text}</Chip>}
       </Link>
     </li>
   )
 }
 
 function ChangeList({ repo }: { repo: Repo }) {
-  const [filter, setFilter] = React.useState<'open' | 'draft' | 'landed'>(
-    'open',
-  )
+  const [filter, setFilter] = React.useState<
+    'open' | 'draft' | 'landed' | 'abandoned'
+  >('open')
+  const [creating, setCreating] = React.useState(false)
+  const me = useMe()
   const show = (c: ChangeItem) =>
     filter === 'open' ? c.state === 'open' : c.state === filter
   const all = useOp('changes.list', {
@@ -205,17 +228,29 @@ function ChangeList({ repo }: { repo: Repo }) {
     ...shown.filter((c) => firstGroups.has(groupOf(c))),
     ...shown.filter((c) => !firstGroups.has(groupOf(c))),
   ]
+  const form = creating && (
+    <React.Suspense fallback={null}>
+      <NewChangeForm repo={repo} onCancel={() => setCreating(false)} />
+    </React.Suspense>
+  )
+  const newButton = me && !creating && (
+    <Button size="sm" variant="brand" onClick={() => setCreating(true)}>
+      New change
+    </Button>
+  )
   if (all.length === 0)
     return (
-      <EmptyState title="No changes yet">
-        Push a branch and run{' '}
-        <code className="font-mono text-xs">cb change create</code> to open one.
-        With a two-way mirror, a pull request opened on another host shows up
-        here as a change too.
-      </EmptyState>
+      <div className="space-y-5">
+        {form}
+        <EmptyState title="No changes yet">
+          <code className="font-mono text-xs">cb change create</code>
+          {newButton && <div className="mt-4">{newButton}</div>}
+        </EmptyState>
+      </div>
     )
   return (
     <div className="space-y-5">
+      {form}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Seg
           value={filter}
@@ -224,22 +259,22 @@ function ChangeList({ repo }: { repo: Repo }) {
             ['open', 'Open'],
             ['draft', 'Drafts'],
             ['landed', 'Landed'],
+            ['abandoned', 'Closed'],
           ]}
         />
-        <p className="text-sm text-muted-foreground">
-          One page per change tells you if it can land, and why not.
-        </p>
+        {newButton}
       </div>
+      {filter === 'open' && <QueueStrip repo={repo} />}
       <Panel className="overflow-hidden">
         <ul className="divide-y">
           {rows.map((c, i) => (
             <React.Fragment key={c.id}>
               {c.stack && !rows.slice(0, i).some((r) => r.stack) && (
                 <li className="bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                  <b className="font-medium text-foreground">
-                    Stack of {c.stack.of}
-                  </b>{' '}
-                  · lands in order, bottom first
+                  <span className="inline-flex items-center gap-1.5">
+                    <StackIcon className="size-3.5" />
+                    {c.stack.of}
+                  </span>
                 </li>
               )}
               <Row c={c} repo={repo} vouched={vouched.has(c.author.name)} />
@@ -256,6 +291,67 @@ function ChangeList({ repo }: { repo: Repo }) {
   )
 }
 
+const togetherTone = {
+  pass: 'success',
+  fail: 'danger',
+  conflict: 'danger',
+  pending: 'muted',
+  untestable: 'warning',
+} as const
+
+const togetherLabel = {
+  pass: 'passed together',
+  fail: 'failed together',
+  conflict: 'conflicts ahead',
+  pending: 'testing together',
+  untestable: 'not testable together',
+} as const
+
+/** What waits in the default branch's queue, in order, when anything does. */
+function QueueStrip({ repo }: { repo: Repo }) {
+  const branch = useOp('repos.get', {
+    owner: repo.owner,
+    repo: repo.name,
+  }).default_branch
+  const q = useOpMaybe('queues.get', {
+    owner: repo.owner,
+    repo: repo.name,
+    base: branch,
+  })
+  if (!q?.data.length) return null
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="font-medium">Queue for {branch}:</span>
+      {q.data.map((e, i) => (
+        <React.Fragment key={e.change}>
+          {i > 0 && <span className="text-muted-foreground">then</span>}
+          <Link
+            to="/$handle/$repo/changes/$n"
+            params={{
+              handle: repo.owner,
+              repo: repo.name,
+              n: String(e.change),
+            }}
+            className="underline-offset-4 hover:underline"
+          >
+            #{e.change} {e.title}
+          </Link>
+          {e.policy !== 'met' && (
+            <Chip tone={e.policy === 'blocked' ? 'danger' : 'muted'}>
+              {e.policy === 'blocked' ? 'blocked' : 'waiting'}
+            </Chip>
+          )}
+          {e.together && (
+            <Chip tone={togetherTone[e.together.state]}>
+              {togetherLabel[e.together.state]}
+            </Chip>
+          )}
+        </React.Fragment>
+      ))}
+    </p>
+  )
+}
+
 type FindingState =
   | { s: 'open' }
   | { s: 'sending' }
@@ -263,8 +359,6 @@ type FindingState =
   | { s: 'dismissed'; reason: string }
   | { s: 'resolved' }
   | { s: 'applied'; ps?: number }
-
-const sevTone = { high: 'danger', medium: 'warning', low: 'muted' } as const
 
 function SuggestedChange({ f }: { f: Finding }) {
   const s = f.suggestion
@@ -292,36 +386,6 @@ function SuggestedChange({ f }: { f: Finding }) {
         ))}
       </pre>
     </div>
-  )
-}
-
-function CopyPrompt({ prompt }: { prompt: string }) {
-  const [copied, setCopied] = React.useState(false)
-  return (
-    <details className="well group rounded-xl border bg-background">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-1.5 text-xs text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
-        <CpuIcon className="size-3.5" />
-        Prompt for an agent
-        <span className="ml-auto transition-transform group-open:rotate-90">
-          ›
-        </span>
-      </summary>
-      <div className="space-y-2 border-t px-3 py-2">
-        <p className="text-xs leading-relaxed">{prompt}</p>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            void navigator.clipboard.writeText(prompt)
-            setCopied(true)
-            setTimeout(() => setCopied(false), 1500)
-          }}
-        >
-          {copied ? <CheckIcon /> : <CopyIcon />}
-          {copied ? 'Copied' : 'Copy prompt'}
-        </Button>
-      </div>
-    </details>
   )
 }
 
@@ -356,25 +420,36 @@ function FindingCard({
         closed && 'opacity-70',
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 text-xs">
-        {f.kind === 'human' ? (
-          <Tile name={f.by} round className="size-6 text-xs" />
-        ) : (
-          <span className="flex size-5 items-center justify-center rounded-full bg-muted">
-            <MagnifyingGlassIcon className="size-3" />
-          </span>
+      <div className="flex items-start gap-2">
+        <Tip
+          label={[f.severity, f.category, f.rule].filter(Boolean).join(' · ')}
+        >
+          <span
+            className={cn(
+              'mt-1.5 size-2 shrink-0 rounded-full',
+              f.severity === 'high'
+                ? 'bg-danger'
+                : f.severity === 'medium'
+                  ? 'bg-warning'
+                  : 'bg-muted-foreground/50',
+            )}
+          />
+        </Tip>
+        <div className="min-w-0 flex-1 font-medium">{f.title}</div>
+        {f.category === 'security' && (
+          <Tip label="Security">
+            <ShieldWarningIcon className="mt-0.5 size-4 shrink-0 text-danger" />
+          </Tip>
         )}
-        <span className="font-medium">{f.by}</span>
-        {f.kind === 'reviewer' && <Chip tone="info">Reviewer</Chip>}
-        <Chip tone={sevTone[f.severity]}>{f.severity}</Chip>
-        <span className="ml-auto font-mono text-muted-foreground">{f.id}</span>
+        <ActorMark
+          name={f.by}
+          kind={f.kind === 'human' ? 'human' : 'reviewer'}
+          via={f.tool ? { tool: f.tool, model: null, machine: null } : null}
+          className="size-5"
+        />
       </div>
-      <div className="font-medium">{f.title}</div>
-      <p className="text-muted-foreground">{f.body}</p>
+      {f.body && <p className="text-muted-foreground">{f.body}</p>}
       {(st.s === 'open' || st.s === 'sending') && <SuggestedChange f={f} />}
-      {(st.s === 'open' || st.s === 'sending') && f.prompt && (
-        <CopyPrompt prompt={f.prompt} />
-      )}
       {st.s === 'applied' && (
         <Chip tone={st.ps ? 'success' : 'warning'}>
           <CheckIcon className="size-3" />
@@ -384,10 +459,7 @@ function FindingCard({
         </Chip>
       )}
       {st.s === 'open' && f.suggestion && !applicable && (
-        <p className="text-xs text-muted-foreground">
-          The code this points at has changed, so the suggestion no longer fits.
-          Send it to an agent instead.
-        </p>
+        <Chip tone="muted">Outdated</Chip>
       )}
       {st.s === 'fixed' && (
         <Chip tone="success">
@@ -397,7 +469,12 @@ function FindingCard({
       )}
       {st.s === 'dismissed' && <Chip>Dismissed: {st.reason}</Chip>}
       {st.s === 'resolved' && <Chip tone="success">Resolved</Chip>}
-      {st.s === 'sending' && <Chip tone="warning">Agent is writing a fix</Chip>}
+      {st.s === 'sending' && (
+        <Chip tone="warning">
+          <CpuIcon className="size-3" />
+          Working
+        </Chip>
+      )}
       {st.s === 'open' && !dismissing && (
         <div className="flex flex-wrap gap-2">
           {f.suggestion && (
@@ -408,7 +485,7 @@ function FindingCard({
               onClick={onApply}
             >
               <CheckIcon className="size-3.5" />
-              Accept suggestion
+              Accept
             </Button>
           )}
           {f.kind === 'reviewer' && (
@@ -417,21 +494,32 @@ function FindingCard({
               variant={f.suggestion ? 'outline' : 'brand'}
               onClick={onSend}
             >
-              <CpuIcon className="size-3.5" />
-              Copy fix for an agent
+              <RobotIcon className="size-3.5" />
+              Fix with agent
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={onResolve}>
-            Resolve
-          </Button>
-          {f.kind === 'reviewer' && (
+          <span className="flex-1" />
+          <Tip label="Resolve">
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => setDismissing(true)}
+              aria-label="Resolve"
+              onClick={onResolve}
             >
-              Dismiss
+              <CheckCircleIcon className="size-4" />
             </Button>
+          </Tip>
+          {f.kind === 'reviewer' && (
+            <Tip label="Dismiss">
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label="Dismiss"
+                onClick={() => setDismissing(true)}
+              >
+                <XCircleIcon className="size-4" />
+              </Button>
+            </Tip>
           )}
         </div>
       )}
@@ -449,7 +537,7 @@ function FindingCard({
             <SelectItem>Reviewer is wrong</SelectItem>
           </Select>
           <Button size="sm" variant="outline" onClick={() => onDismiss(reason)}>
-            Dismiss with reason
+            Dismiss
           </Button>
           <Button
             size="sm"
@@ -552,6 +640,8 @@ function ChangeDetail({
   const saved = history.versions
   const working: FileVersions = { ...saved[latest - 1], ...draft }
   const [tab, setTab] = React.useState<Tab>('summary')
+  const [editing, setEditing] = React.useState(false)
+  const canEdit = canEditChange(api)
   const [ps, setPs] = React.useState(latest)
   const [compare, setCompare] = React.useState(false)
   const me = useMe()
@@ -565,7 +655,6 @@ function ChangeDetail({
   const [state, setState] =
     React.useState<Record<string, FindingState>>(initial)
   const [error, setError] = React.useState('')
-  const ci = change.ci
   const [ask, dispatch] = React.useReducer(landingReducer, idleLanding)
   const followed = useLandingOperation(at, ask)
   const [events, setEvents] = React.useState<Array<TimelineEvent>>([])
@@ -591,30 +680,39 @@ function ChangeDetail({
     .map((r) => ({ name: r.actor.handle }))
   const parentWaiting = Boolean(change.stack && change.stack.index > 1)
 
+  const landability = useOpMaybe('changes.landability', at)
+  const canWrite = useCanWrite(repo)
+  // Landability reads git, so it comes from the API, not live. The change
+  // itself is live: when its head, reviews or checks move, read it again.
+  const client = useQueryClient()
+  const moved = JSON.stringify([
+    api.head.sha,
+    api.state,
+    api.reviewers.map((r) => [r.actor.handle, r.state, r.carries_to_head]),
+    (api.check_runs ?? []).map((k) => [k.key, k.state, k.tree]),
+  ])
+  React.useEffect(() => {
+    void client.invalidateQueries({
+      queryKey: ['cb', 'changes.landability', at],
+    })
+    // `at` is rebuilt each render; the number and repository are in `moved`'s change.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [moved, client])
   const items: Array<StatusItem> = [
-    {
-      id: 'checks',
-      label:
-        ci === 'pass'
-          ? 'Checks passed'
-          : ci === 'fail'
-            ? 'Checks failed'
-            : 'Checks are running',
-      detail: `ci/test on tree ${patchSets.at(-1)?.tree ?? ''}, the tree that will land`,
-      state: ci,
-    },
-    {
-      id: 'approval',
-      label:
-        approved.length > 0
-          ? `Approved by ${approved.map((a) => a.name).join(', ')}`
-          : 'Needs one approval',
-      detail:
-        approved.length > 0
-          ? 'Counts for the newest patch set.'
-          : 'From a maintainer of this repository.',
-      state: approved.length > 0 ? 'pass' : 'pending',
-    },
+    ...(landability
+      ? statusRows(
+          landability,
+          approved.map((a) => a.name),
+        )
+      : [
+          {
+            id: 'loading',
+            label: 'Reading what this change needs',
+            detail:
+              'The rules of this repository, checked on the newest patch set.',
+            state: 'pending' as const,
+          },
+        ]),
     {
       id: 'findings',
       label: highOpen.length
@@ -688,7 +786,7 @@ function ChangeDetail({
           who: 'you',
           actor: 'human',
           what: `copied the fix for ${id}`,
-          detail: 'Paste it into your agent; its patch set comes back here.',
+          detail: 'Copied. Paste it into your agent.',
           hoursAgo: 0,
         }),
       () => setError('Could not copy to the clipboard.'),
@@ -752,11 +850,22 @@ function ChangeDetail({
         <Link
           to="/$handle/$repo/$tab"
           params={{ handle: repo.owner, repo: repo.name, tab: 'changes' }}
-          className="text-sm text-muted-foreground hover:text-foreground"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
-          All changes
+          <ArrowLeftIcon className="size-3.5" />
+          Changes
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        {editing && (
+          <Panel className="p-4">
+            <EditChange at={at} api={api} onDone={() => setEditing(false)} />
+          </Panel>
+        )}
+        <div
+          className={cn(
+            'flex flex-wrap items-start justify-between gap-4',
+            editing && 'hidden',
+          )}
+        >
           <div className="min-w-0">
             <h2 className="text-2xl font-semibold tracking-tight">
               {change.title}
@@ -767,30 +876,55 @@ function ChangeDetail({
                 <span className="text-foreground">
                   {shownHandle(change.author.name)}
                 </span>
-                <ReceiptNote via={change.author.via} />
               </span>
               <span>{change.when}</span>
               <span className="font-mono text-xs">#{change.id}</span>
               <span className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">
-                {api.base} ← {api.branch}
+                {api.base} ←{' '}
+                {api.head_repo ? `${api.head_repo}:${api.branch}` : api.branch}
               </span>
               {change.stack && (
-                <span>
-                  {change.stack.index} of {change.stack.of} in a stack
+                <span className="inline-flex items-center gap-1">
+                  <StackIcon className="size-3.5" />
+                  {change.stack.index}/{change.stack.of}
                 </span>
               )}
+              <ReactionBar
+                at={{ owner: repo.owner, repo: repo.name }}
+                subject={`change:${api.number}`}
+              />
             </div>
           </div>
           <div className="flex flex-col items-end gap-2">
-            <HandOff
-              repo={slugOf(repo)}
-              subject={{ kind: 'change', ref: change.id, title: change.title }}
-              label="Hand off"
-            />
+            <div className="flex flex-wrap justify-end gap-2">
+              <HandOff
+                repo={slugOf(repo)}
+                subject={{
+                  kind: 'change',
+                  ref: change.id,
+                  title: change.title,
+                }}
+              />
+              <WatchButton
+                owner={repo.owner}
+                repo={repo.name}
+                subject={`change:${api.number}`}
+                size="sm"
+                iconOnly
+              />
+              <LifecycleButtons
+                at={at}
+                api={api}
+                onEdit={canEdit ? () => setEditing(true) : null}
+              />
+            </div>
             <Viewers viewers={viewers} />
           </div>
         </div>
       </div>
+
+      <FirstTimeBanner at={at} />
+      <LockedBanner locked={api.locked} />
 
       <StateTabs
         label="Change"
@@ -852,6 +986,16 @@ function ChangeDetail({
             {(landing.message ?? error) && (
               <p className="text-sm text-danger">{landing.message ?? error}</p>
             )}
+            <MergeActions
+              at={at}
+              api={api}
+              canWrite={canWrite}
+              conflicted={
+                landability?.requirements.some(
+                  (r) => r.id === 'mergeable' && r.state === 'fail',
+                ) ?? false
+              }
+            />
             <StackCard repo={repo} change={change} all={stack} />
             <section className="space-y-2">
               <h3 className="text-sm font-medium">Description</h3>
@@ -865,31 +1009,19 @@ function ChangeDetail({
                 <p className="text-sm text-muted-foreground">No description.</p>
               )}
             </section>
-            {media.length > 0 ? (
-              <EvidenceSection items={media} />
-            ) : (
-              <section className="space-y-2">
-                <h3 className="text-sm font-medium">
-                  What changed, to look at
-                </h3>
-                <p className="rounded-2xl border border-dashed px-4 py-5 text-sm text-muted-foreground">
-                  No images or recordings yet. An agent or a test can attach a
-                  before and after, or add them to the description.
-                </p>
-              </section>
-            )}
+            {media.length > 0 && <EvidenceSection items={media} />}
             {testRun && <TestReport run={testRun} />}
           </div>
 
           <aside className="space-y-3">
+            <ReviewForm at={at} api={api} />
             <LandingCard
               at={at}
               landed={landing.phase === 'landed'}
-              sha={api.head.sha}
               {...followed}
             />
-            <h3 className="text-sm font-medium">On other hosts</h3>
-            <MirrorCard repo={repo} change={change} />
+            <TrustCard at={at} api={api} />
+            <MirrorCard change={change} />
           </aside>
         </div>
       )}

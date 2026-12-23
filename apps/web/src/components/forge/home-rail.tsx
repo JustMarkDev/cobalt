@@ -8,10 +8,16 @@ import {
 import { cn } from 'cn'
 import { AccountTile } from './organization'
 import type { Account } from '~/lib/auth/accounts'
-import type { Health } from '~/lib/model/dashboard'
 import { Button } from '~/components/ui/button'
 import { useAccounts } from '~/lib/auth/accounts'
 import { useOp } from '~/lib/forge'
+
+export type Health = {
+  checks: 'passing' | 'failing'
+  openChanges: number
+  openIssues: number
+  updated: string
+}
 
 /** Who you are acting as, with the way to your public page. */
 export function RailTop({ account }: { account: Account }) {
@@ -33,13 +39,7 @@ export function RailTop({ account }: { account: Account }) {
         aria-label={org ? 'Public page' : 'Public profile'}
         title={org ? 'Public page' : 'Public profile'}
         nativeButton={false}
-        render={
-          org ? (
-            <Link to="/$handle" params={{ handle: account.handle }} />
-          ) : (
-            <Link to="/dashboard" search={{ view: 'profile' }} />
-          )
-        }
+        render={<Link to="/$handle" params={{ handle: account.handle }} />}
       >
         <UserCircleIcon />
       </Button>

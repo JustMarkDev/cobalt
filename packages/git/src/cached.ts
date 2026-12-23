@@ -213,7 +213,25 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
     wrap(id: string, repo: GitRepo): GitRepo {
       const merge = repo.merge?.bind(repo)
       const commitFiles = repo.commitFiles?.bind(repo)
+      const deleteBranch = repo.deleteBranch?.bind(repo)
+      const resetBranch = repo.resetBranch?.bind(repo)
       return {
+        ...(resetBranch
+          ? {
+              resetBranch: async (o) => {
+                await resetBranch(o)
+                invalidate(id)
+              },
+            }
+          : {}),
+        ...(deleteBranch
+          ? {
+              deleteBranch: async (o) => {
+                await deleteBranch(o)
+                invalidate(id)
+              },
+            }
+          : {}),
         ...(commitFiles
           ? {
               commitFiles: async (o) => {
@@ -262,6 +280,12 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
               }),
           )
         },
+        ...(repo.listRefs
+          ? {
+              listRefs: () =>
+                data(id, 'listRefs', {}, false, () => repo.listRefs!()),
+            }
+          : {}),
         getCommit: (o) =>
           data(id, 'getCommit', { sha: o.sha }, FULL_SHA.test(o.sha), () =>
             repo.getCommit(o),

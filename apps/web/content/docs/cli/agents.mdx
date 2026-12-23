@@ -17,9 +17,12 @@ Every agent on the machine uses this login. Set `CB_MODEL` (and `CB_TOOL`, if th
 ```bash
 cb handoff 216            # to T3 Code, on this machine
 cb handoff 4 --to boat    # to boat.dev, in the cloud
+cb handoff conflicts:216  # resolve what #216 conflicts on
 ```
 
 It builds the prompt from the issue or change (names and structure, never a secret value) and prints the command that hands it to the orchestrator. cobalt starts no agent itself. Set the default with `cb config set handoff.to boat`.
+
+For `conflicts:N` the agent gets the conflicting files and what the change is for, and resolves them with `cb change conflicts N --write` and `cb change resolve N`. The web's **Let your agent resolve it** sends the same. A change set to land (auto-merge or the queue) that conflicts is handed to the agent of whoever set it by itself, once per head, when that account has a runner labelled `t3`.
 
 The MCP server has the same as `hand_off`.
 

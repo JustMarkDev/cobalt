@@ -1,7 +1,14 @@
 #!/usr/bin/env bun
 import { has, parse } from './args'
 import { CbError, exit, fail, wantsJson } from './output'
-import { completions, groupHelp, topHelp, version } from './help'
+import {
+  completions,
+  groupHelp,
+  topHelp,
+  useColor,
+  version,
+  wordmark,
+} from './help'
 import { account } from './commands/account'
 import { handoff } from './commands/handoff'
 import { auth } from './commands/auth'
@@ -16,6 +23,7 @@ import { mirror } from './commands/mirror'
 import { pipeline } from './commands/pipeline'
 import { runner } from './commands/runner'
 import { policy } from './commands/policy'
+import { profile } from './commands/profile'
 import { repo } from './commands/repo'
 import { commandsList, skill } from './commands/skill'
 import { upgrade } from './commands/upgrade'
@@ -39,6 +47,7 @@ const commands: Record<string, Command> = {
   context,
   config,
   account,
+  profile,
   auth,
   upgrade,
   skill,
@@ -94,7 +103,7 @@ export async function run(
       return exit.ok
     }
     if (name === undefined || (name === 'help' && rest.length === 0)) {
-      ctx.out(topHelp)
+      ctx.out(`${wordmark(useColor(flags))}\n\n${topHelp}`)
       return exit.ok
     }
     if (name === 'completion') {

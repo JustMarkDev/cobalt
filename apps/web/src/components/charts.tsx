@@ -21,12 +21,13 @@ const short = new Intl.NumberFormat('en', {
 const tickFormat = (top: number) => (n: number) =>
   top >= 10_000 ? short.format(n) : full.format(n)
 
-function yAxis(values: Array<number>) {
+function yAxis(values: Array<number>, whole = false) {
   const max = Math.max(0, ...values)
   const scale = scaleLinear()
-    .domain([0, max || 1])
+    .domain([0, whole ? Math.max(max, 4) : max || 1])
     .nice(4)
-  const ticks = scale.ticks(4)
+  // Counts are whole: no 0.2 of a download.
+  const ticks = scale.ticks(4).filter((t) => !whole || Number.isInteger(t))
   const top = scale.domain()[1]
   return { ticks, top, format: tickFormat(top) }
 }
@@ -177,17 +178,23 @@ export function TrendChart({
   data,
   unit = '',
   axes = true,
+  whole = false,
   className,
 }: {
   data: Array<Point>
   unit?: string
   axes?: boolean
+  /** Counts: whole ticks only. */
+  whole?: boolean
   className?: string
 }) {
   const n = data.length
   const { index, bind } = useHover(n, false)
   if (n === 0) return <Empty className={className} />
-  const { ticks, top, format } = yAxis(data.map((d) => d.value))
+  const { ticks, top, format } = yAxis(
+    data.map((d) => d.value),
+    whole,
+  )
   const x = (i: number) => (n === 1 ? 50 : (i / (n - 1)) * 100)
   const y = (v: number) => 100 - (v / top) * 100
   const pts = data.map((d, i) => [x(i), y(d.value)] as [number, number])

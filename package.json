@@ -19,6 +19,7 @@
     "lint": "vp lint",
     "test": "bun test",
     "test:tear": "tear test packages/api/src/limiter.tear.ts --runs 200",
+    "formal": "bun scripts/formal.ts",
     "test:e2e": "bun run e2e/ardia/index.ts",
     "test:convex": "CB_DOMAIN=convex bun test --timeout 60000 packages/api",
     "prepare": "vp config"
@@ -27,28 +28,29 @@
     "@cobaltforge/api": "workspace:*",
     "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/migrations": "^0.3.9",
-    "@convex-dev/presence": "^0.4.0",
+    "@convex-dev/presence": "^0.4.1",
     "@nightmail/sdk": "^0.5.0",
     "@noble/hashes": "^2.4.0",
-    "better-auth": "~1.7.27",
-    "convex": "^1.51.0",
-    "jose": "^6.2.18"
+    "better-auth": "~1.7.29",
+    "convex": "^1.51.1",
+    "jose": "^6.2.19"
   },
   "devDependencies": {
     "@anomaly/tear": "^0.3.1",
+    "@convex-dev/eslint-plugin": "^6.0.0",
     "@cobaltforge/sdk": "workspace:*",
-    "@convex-dev/eslint-plugin": "^5.0.1",
     "@types/bun": "^1.4.5",
     "@typescript/native": "npm:typescript@^7.0.2",
-    "convex-test": "^0.0.73",
-    "oxfmt": "0.80.0",
-    "railway": "^3.17.0",
+    "convex-test": "^0.0.76",
+    "oxfmt": "0.81.0",
+    "railway": "^3.20.3",
+    "tla": "0.0.22",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
-    "vite-plus": "1.7.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
     "minimatch": "^11.0.5"
   },
   "devEngines": {
@@ -59,6 +61,7 @@
     }
   },
   "patchedDependencies": {
-    "convex-test@0.0.73": "patches/convex-test@0.0.73.patch"
+    "convex-test@0.0.76": "patches/convex-test@0.0.76.patch",
+    "tla@0.0.22": "patches/tla@0.0.22.patch"
   }
 }

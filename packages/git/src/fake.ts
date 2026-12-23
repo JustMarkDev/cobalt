@@ -354,14 +354,75 @@ function build(id: string): Array<Built> {
   return out
 }
 
-function resolve(id: string, ref?: string): Built {
-  const commits = build(id)
+/**
+ * What was written to a fake repository after its sample history: branches
+ * other than main, commits made with `commitFiles`, and where main points.
+ */
+type Written = {
+  branches: Map<string, string>
+  commits: Map<string, Built>
+  /** A fork's sample history is its source's. */
+  base?: string
+}
+export type FakeWrites = Map<string, Written>
+const sharedWrites: FakeWrites = new Map()
+
+function writtenOf(ws: FakeWrites, id: string): Written {
+  let w = ws.get(id)
+  if (!w) {
+    const tip = build(id).at(-1)
+    w = {
+      branches: new Map(tip ? [['main', tip.info.sha]] : []),
+      commits: new Map(),
+    }
+    ws.set(id, w)
+  }
+  return w
+}
+
+function bySha(ws: FakeWrites, id: string, sha: string): Built | undefined {
+  const w = writtenOf(ws, id)
+  return (
+    w.commits.get(sha) ?? build(w.base ?? id).find((c) => c.info.sha === sha)
+  )
+}
+
+/** Copy one fake repository into a new one, as a fork does. */
+export function copyFakeRepo(ws: FakeWrites, from: string, to: string) {
+  // An empty repository copies as an empty one.
+  if (!ws.has(from) && !history(from)) return
+  const w = writtenOf(ws, from)
+  ws.set(to, {
+    branches: new Map(w.branches),
+    commits: new Map(w.commits),
+    base: w.base ?? from,
+  })
+}
+
+function resolve(ws: FakeWrites, id: string, ref?: string): Built {
+  const w = writtenOf(ws, id)
+  const commits = build(w.base ?? id)
+  const branch = w.branches.get(ref ?? 'main')
   const found =
-    !ref || ref === 'main'
-      ? commits.at(-1)
-      : commits.find((c) => c.info.sha.startsWith(ref))
+    (branch ? bySha(ws, id, branch) : undefined) ??
+    (ref
+      ? (commits.find((c) => c.info.sha.startsWith(ref)) ??
+        [...w.commits.values()].find((c) => c.info.sha.startsWith(ref)))
+      : undefined)
   if (!found) throw notFound(`ref ${ref}`)
   return found
+}
+
+/** First-parent history from `tip`, newest first. */
+function lineOf(ws: FakeWrites, id: string, tip: Built): Array<Built> {
+  const out: Array<Built> = []
+  let at: Built | undefined = tip
+  while (at) {
+    out.push(at)
+    const parent: string | undefined = at.info.parentShas[0]
+    at = parent ? bySha(ws, id, parent) : undefined
+  }
+  return out
 }
 
 function fileDiff(
@@ -431,14 +492,18 @@ const linesOf = (text: string | undefined) => {
   return out
 }
 
-function indexOfCommit(id: string, ref: string | undefined) {
-  const commits = build(id)
-  const found = resolve(id, ref)
-  return { commits, at: commits.indexOf(found) }
+function indexOfCommit(ws: FakeWrites, id: string, ref: string | undefined) {
+  const commits = lineOf(ws, id, resolve(ws, id, ref)).reverse()
+  return { commits, at: commits.length - 1 }
 }
 
-function blameLines(id: string, path: string, ref: string | undefined) {
-  const { commits, at } = indexOfCommit(id, ref)
+function blameLines(
+  ws: FakeWrites,
+  id: string,
+  path: string,
+  ref: string | undefined,
+) {
+  const { commits, at } = indexOfCommit(ws, id, ref)
   const text = commits[at].tree[path]
   if (text === undefined) throw notFound(`file ${path}`)
   let version = linesOf(text)
@@ -466,10 +531,10 @@ function blameLines(id: string, path: string, ref: string | undefined) {
   return { commits, at, owner, lines: linesOf(text) }
 }
 
-export function fakeRepo(id: string): GitRepo {
+export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
   return {
     async listFiles(opts) {
-      const { tree, info } = resolve(id, opts?.ref)
+      const { tree, info } = resolve(ws, id, opts?.ref)
       const paths = Object.keys(tree).sort()
       return {
         paths,
@@ -478,30 +543,80 @@ export function fakeRepo(id: string): GitRepo {
       }
     },
     async getFileStream(opts) {
-      const content = resolve(id, opts.ref).tree[opts.path]
+      const content = resolve(ws, id, opts.ref).tree[opts.path]
       return content === undefined
         ? new Response('not found', { status: 404 })
         : new Response(content)
     },
     async listCommits(opts) {
-      const all = build(id)
-      const tip = opts?.branch ? all.indexOf(resolve(id, opts.branch)) : -1
-      const commits = all
-        .slice(0, tip === -1 ? all.length : tip + 1)
+      const commits = lineOf(ws, id, resolve(ws, id, opts?.branch))
         .filter((c) => !opts?.path || touches(c, opts.path))
         .map((c) => c.info)
-        .reverse()
       return {
         commits: commits.slice(0, opts?.limit ?? commits.length),
         hasMore: false,
       }
     },
+    async listRefs() {
+      const w = writtenOf(ws, id)
+      return {
+        branches: [...w.branches]
+          .map(([name, sha]) => ({ name, sha }))
+          .sort((a, b) => (a.name < b.name ? -1 : 1)),
+        tags: [],
+      }
+    },
+    async resetBranch(o) {
+      const w = writtenOf(ws, id)
+      if (w.branches.get(o.branch) !== o.expected)
+        throw new GitError(`${o.branch} moved.`, 409)
+      w.branches.set(o.branch, o.sha)
+    },
+    async deleteBranch(o) {
+      const w = writtenOf(ws, id)
+      if (o.branch === 'main')
+        throw new GitError('The default branch cannot be deleted.', 422)
+      w.branches.delete(o.branch)
+    },
+    async commitFiles(o) {
+      const w = writtenOf(ws, id)
+      const from = w.branches.has(o.branch)
+        ? resolve(ws, id, o.branch)
+        : resolve(ws, id, o.base)
+      const tree: Tree = { ...from.tree }
+      for (const f of o.files) {
+        if (f.content === null) delete tree[f.path]
+        else tree[f.path] = f.content
+      }
+      const date = new Date()
+      const sha = createHash('sha1')
+        .update(
+          `${id}${from.info.sha}${o.message}${JSON.stringify(o.files)}${w.commits.size}`,
+        )
+        .digest('hex')
+      w.commits.set(sha, {
+        tree,
+        parentTree: from.tree,
+        info: {
+          sha,
+          parentShas: [from.info.sha],
+          message: o.message,
+          authorName: o.author.name,
+          authorEmail: o.author.email,
+          committerName: o.author.name,
+          committerEmail: o.author.email,
+          date,
+        },
+      })
+      w.branches.set(o.branch, sha)
+      return sha
+    },
     async getCommit(opts) {
-      return { commit: resolve(id, opts.sha).info }
+      return { commit: resolve(ws, id, opts.sha).info }
     },
     async getCommitDiff(opts) {
-      const { info, tree, parentTree: parent } = resolve(id, opts.sha)
-      const parentTree = opts.base ? resolve(id, opts.base).tree : parent
+      const { info, tree, parentTree: parent } = resolve(ws, id, opts.sha)
+      const parentTree = opts.base ? resolve(ws, id, opts.base).tree : parent
       const paths = [
         ...new Set([...Object.keys(parentTree), ...Object.keys(tree)]),
       ].sort()
@@ -511,13 +626,18 @@ export function fakeRepo(id: string): GitRepo {
       return {
         sha: info.sha,
         baseSha: opts.base
-          ? resolve(id, opts.base).info.sha
+          ? resolve(ws, id, opts.base).info.sha
           : info.parentShas[0],
         files,
       }
     },
     async blame(opts): Promise<Blame> {
-      const { commits, at, owner, lines } = blameLines(id, opts.path, opts.ref)
+      const { commits, at, owner, lines } = blameLines(
+        ws,
+        id,
+        opts.path,
+        opts.ref,
+      )
       return {
         ref: commits[at].info.sha,
         sha: commits[at].info.sha,
@@ -538,12 +658,11 @@ export function fakeRepo(id: string): GitRepo {
       }
     },
     async compare(opts) {
-      const commits = build(id)
-      const head = resolve(id, opts.head)
-      const base = resolve(id, opts.base)
-      const fromHead = commits.indexOf(head)
-      const fromBase = commits.indexOf(base)
-      const split = commits[Math.min(fromHead, fromBase)]
+      const head = resolve(ws, id, opts.head)
+      const base = resolve(ws, id, opts.base)
+      const ofBase = new Set(lineOf(ws, id, base).map((c) => c.info.sha))
+      const split =
+        lineOf(ws, id, head).find((c) => ofBase.has(c.info.sha)) ?? base
       const paths = [
         ...new Set([...Object.keys(split.tree), ...Object.keys(head.tree)]),
       ]
@@ -565,6 +684,31 @@ export function fakeRepo(id: string): GitRepo {
 }
 
 export const fakeReadCache = createReadCache()
+
+/**
+ * A fake git store of its own: what is written to it is not seen by any
+ * other, so each test API starts from the sample history.
+ */
+export function fakeGitStore(): ((id: string) => GitRepo) & {
+  copy: (from: string, to: string) => void
+  setBranch: (from: string, to: string, branch: string, sha: string) => void
+} {
+  const ws: FakeWrites = new Map()
+  const cache = createReadCache()
+  return Object.assign(
+    (id: string) => cache.wrap(id, guarded(fakeRepo(id, ws))),
+    {
+      copy: (from: string, to: string) => copyFakeRepo(ws, from, to),
+      setBranch: (from: string, to: string, branch: string, sha: string) => {
+        const src = writtenOf(ws, from)
+        const dst = writtenOf(ws, to)
+        for (const [k, c] of src.commits) dst.commits.set(k, c)
+        dst.branches.set(branch, sha)
+        cache.invalidate(to)
+      },
+    },
+  )
+}
 
 export function getFakeGitRepo(id: string): GitRepo {
   return fakeReadCache.wrap(id, guarded(fakeRepo(id)))

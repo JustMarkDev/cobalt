@@ -3,10 +3,12 @@ import { ApiError } from './problem'
 import { bytesText } from './size'
 import {
   acceptedOf,
+  capabilitiesOf,
   commandsOf,
   readAll,
   readHead,
   refusal,
+  reportOf,
 } from '@cobaltforge/git/receive'
 import { PackScanner } from '@cobaltforge/git/pack'
 import type { PackFinding } from '@cobaltforge/git/pack'
@@ -53,6 +55,14 @@ export type GitHttpOptions = {
     at: { full: string; storeId: string; by: string },
     updates: Array<RefUpdate>,
   ) => Promise<void>
+  /**
+   * Push protection: given the refs the store took, the ones to refuse (each
+   * already moved back), with lines that say why.
+   */
+  guardPush?: (
+    at: { full: string; by: string; defaultBranch: string },
+    updates: Array<RefUpdate>,
+  ) => Promise<Map<string, Array<string>>>
   /** Git LFS, served under each repository's info/lfs. */
   lfs?: ReturnType<typeof createLfs>
   fetch?: typeof fetch
@@ -144,7 +154,7 @@ export function createGitHttp(o: GitHttpOptions) {
   const send = o.fetch ?? fetch
   const log = o.log ?? (() => undefined)
 
-  return async function gitHttp(req: Request, ip = 'unknown') {
+  return async function gitHttp(req: Request, ip = 'unknown', as?: Principal) {
     const url = new URL(req.url)
     const route = matchRoute(url)
     if (!route) return notFound()
@@ -152,11 +162,15 @@ export function createGitHttp(o: GitHttpOptions) {
     const need = routes.get(`${req.method} ${route.path}`)
     if (!need && lfs === undefined) return notFound()
 
-    const token = tokenOf(req)
-    if (!token) return challenge()
-    const found = await o.verifyToken(token, 'api')
-    if (!found.ok) return challenge()
-    const principal: Principal = principalOf(found.record)
+    let principal: Principal
+    if (as) principal = as
+    else {
+      const token = tokenOf(req)
+      if (!token) return challenge()
+      const found = await o.verifyToken(token, 'api')
+      if (!found.ok) return challenge()
+      principal = principalOf(found.record)
+    }
     if (lfs !== undefined && o.lfs) {
       if (principal.paths) return notFound()
       const res = await o.lfs(
@@ -241,10 +255,12 @@ export function createGitHttp(o: GitHttpOptions) {
       headers.delete('content-encoding')
     }
     let asked: Promise<Array<RefUpdate> | null> = Promise.resolve(null)
+    let head: Promise<Uint8Array> = Promise.resolve(new Uint8Array(0))
     if (pushing && body && !headers.get('content-encoding')) {
       const [up, look] = body.tee()
       body = up
-      asked = readHead(look, (b) => commandsOf(b) !== null).then(commandsOf)
+      head = readHead(look, (b) => commandsOf(b) !== null)
+      asked = head.then(commandsOf)
     }
 
     // What a push may bring in is checked as it streams through, and nothing
@@ -285,8 +301,48 @@ export function createGitHttp(o: GitHttpOptions) {
       if (turned) return turned
       throw e
     }
-    let answer = res.body
-    if (pushing && res.ok && answer) {
+    let answer: ReadableStream<Uint8Array> | Uint8Array | null = res.body
+    const full = `${route.owner}/${route.name}`
+    if (pushing && res.ok && answer && o.guardPush) {
+      // Held until the new commits are scanned: a refused ref is moved back
+      // before the pusher hears it was taken.
+      const report = await readAll(answer)
+      answer = report
+      const updates = (await asked) ?? []
+      const took = acceptedOf(report)
+      const done = updates.filter((u) => took?.has(u.ref))
+      const at = { full, storeId: access.storeId, by: principal.handle }
+      let refused = new Map<string, Array<string>>()
+      try {
+        refused = await o.guardPush(
+          { full, by: principal.handle, defaultBranch: access.defaultBranch },
+          done,
+        )
+      } catch (e) {
+        log({ msg: 'push not scanned', error: String(e) })
+      }
+      if (refused.size && took) {
+        const why = new Map(
+          [...refused.keys()].map(
+            (ref) => [ref, 'push protection: a secret'] as const,
+          ),
+        )
+        answer = reportOf(
+          updates.filter((u) => took.has(u.ref)),
+          why,
+          capabilitiesOf(await head),
+          [...refused.entries()].flatMap(([ref, lines]) => [
+            `${ref}:`,
+            ...lines,
+          ]),
+        )
+      }
+      const kept = done.filter((u) => !refused.has(u.ref))
+      if (kept.length)
+        void o.afterPush!(at, kept).catch((e: unknown) =>
+          log({ msg: 'push not recorded', error: String(e) }),
+        )
+    } else if (pushing && res.ok && answer) {
       const [down, look] = answer.tee()
       answer = down
       void Promise.all([asked, readAll(look)])
@@ -319,6 +375,9 @@ export function createGitHttp(o: GitHttpOptions) {
       path: route.path,
       status: res.status,
     })
-    return new Response(answer, { status: res.status, headers: out })
+    return new Response(
+      answer instanceof Uint8Array ? new Blob([answer as BlobPart]) : answer,
+      { status: res.status, headers: out },
+    )
   }
 }

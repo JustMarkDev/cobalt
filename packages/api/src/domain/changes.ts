@@ -1,3 +1,12 @@
+import type { CheckQuality } from '../quality'
+import type { NotificationKind } from './records'
+import { patchSetFilesFromGit } from '../patch-set-files'
+import { ownersForChange } from '../codeowners'
+import { assertUnlocked, parseSubject, presentReactions } from '../reactions'
+import type { LockReason, Reaction } from '../reactions'
+import { LIMIT_DURATIONS, interactionRefusal } from '../moderation'
+import type { LimitDuration, LimitLevel, ReportReason } from '../moderation'
+import { changeTitle } from '../lifecycles'
 import type { EventRecord } from '../events'
 import { assertWithinPaths, touchedFiles } from '../paths'
 import { contributionRefusal, serverReceipt } from '../via'
@@ -41,6 +50,8 @@ import type {
 } from './records'
 import { DomainIssues } from './issues'
 import { changeBlame } from '../provenance'
+import { specBranch } from '../speculation'
+import type { SpecEntry, SpecInputs } from '../speculation'
 import { lineCounts } from '../lines'
 import { changeEntries, timelineEntry } from '../timeline'
 import {
@@ -65,19 +76,131 @@ import type { ProvenanceFacts } from './port'
 
 type Entry = z.infer<typeof S.TimelineEntry>
 
+const lockFail = (
+  code: 'invalid_state',
+  detail: string,
+  more?: Record<string, unknown>,
+): never => {
+  throw apiError(code, detail, more)
+}
+
 export abstract class DomainChanges extends DomainIssues {
+  /** The open changes queued on a base branch, first in first. */
+  private queued(repo: RepoRec, base: string) {
+    return [...repo.changes.values()]
+      .filter(
+        (x) =>
+          x.autoMerge?.mode === 'queue' &&
+          x.base === base &&
+          (x.state === 'open' || x.state === 'draft'),
+      )
+      .sort((a, b) => a.autoMerge!.at - b.autoMerge!.at || a.number - b.number)
+  }
+
+  private specs = new Map<
+    string,
+    { version: number; entries: Array<SpecEntry> }
+  >()
+
+  async speculationInputs(
+    full: string,
+    base: string,
+  ): Promise<SpecInputs | null> {
+    const repo = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    if (!repo) return null
+    const landing = repo.landing ?? DEFAULT_LANDING
+    return {
+      enabled: !!repo.queueSpeculation,
+      queue: this.queued(repo, base)
+        .filter((c) => c.state === 'open')
+        .map((c) => ({
+          number: c.number,
+          branch: c.branch,
+          sha: this.head(c).sha,
+          tree: this.head(c).tree,
+          checks: c.checks.map((k) => ({
+            key: k.key,
+            name: k.name,
+            tree: k.tree,
+            state: k.state,
+            updated: k.updated,
+          })),
+        })),
+      waitChecks:
+        landing.verify === 'after'
+          ? []
+          : landing.steps.flatMap((s) =>
+              'wait_checks' in s ? s.wait_checks : [],
+            ),
+    }
+  }
+
+  async queueSpec(full: string, base: string) {
+    return structuredClone(
+      this.specs.get(`${full.toLowerCase()}\u0000${base}`) ?? {
+        version: 0,
+        entries: [],
+      },
+    )
+  }
+
+  async saveQueueSpec(
+    full: string,
+    base: string,
+    entries: Array<SpecEntry>,
+    version: number,
+    fresh: Array<SpecEntry>,
+  ) {
+    const key = `${full.toLowerCase()}\u0000${base}`
+    const had = this.specs.get(key) ?? { version: 0, entries: [] }
+    if (had.version !== version) return false
+    this.specs.set(key, {
+      version: version + 1,
+      entries: structuredClone(entries),
+    })
+    const repo = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    if (repo)
+      for (const e of fresh) {
+        const c = repo.changes.get(e.number)
+        if (c && e.state === 'built') {
+          const event = this.emit(
+            repo,
+            'change.speculated',
+            { id: 'acc_cobaltqueue000000', handle: 'cobalt' },
+            { object: 'change', id: c.id, number: c.number },
+            ['queue'],
+            {
+              base,
+              branch: specBranch(e.number),
+              sha: e.commit,
+              ahead: e.ahead,
+            },
+          )
+          this.changeTriggers(repo, c, event, repo.rev)
+        }
+      }
+    return true
+  }
+
   async autoLandCandidate(owner: string, name: string, ref: string) {
     const repo =
       this.repos.get(`${owner}/${name}`) ??
       this.byLower(`${owner}/${name}`.toLowerCase())
-    const by = repo?.autoLand?.by
-    if (!repo || !by) return null
+    if (!repo) return null
     let c: ChangeRec
     try {
       c = this.getChangeRec(repo, ref, 'internal')
     } catch {
       return null
     }
+    // The change's own setting first, then the repository's.
+    const by = c.autoMerge?.by ?? repo.autoLand?.by
+    if (!by) return null
+    if (
+      c.autoMerge?.mode === 'queue' &&
+      this.queued(repo, c.base)[0]?.number !== c.number
+    )
+      return null
     if (c.state !== 'open' || c.stackId) return null
     if (this.head(c).kind === 'rebase') return null
     if (hasAfterSteps(repo.landing ?? DEFAULT_LANDING)) return null
@@ -106,8 +229,132 @@ export abstract class DomainChanges extends DomainIssues {
       full: `${repo.owner}/${repo.name}`,
       by,
       base: c.base,
+      branch: c.branch,
       sha: this.head(c).sha,
+      ...(repo.landing?.trust ? { trust: repo.landing.trust } : {}),
+      ...(c.autoMerge ? { explicit: true } : {}),
     }
+  }
+
+  async setAutoMerge(
+    owner: string,
+    name: string,
+    ref: string,
+    p: Viewer,
+    mode: 'auto' | 'queue' | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    const c = this.getChangeRec(repo, ref, p)
+    if (mode !== null) {
+      if (c.state !== 'open')
+        throw apiError(
+          'invalid_state',
+          c.state === 'draft'
+            ? `#${c.number} is a draft: mark it ready first.`
+            : `#${c.number} is ${c.state}.`,
+        )
+      if (c.stackId)
+        throw apiError(
+          'invalid_state',
+          `#${c.number} is in a stack: a stack lands together, with stacks.land.`,
+        )
+    }
+    const next =
+      mode === null
+        ? null
+        : {
+            by: p!.handle,
+            // Changing between auto and queue keeps the place it had.
+            at: c.autoMerge?.mode === mode ? c.autoMerge.at : this.now(),
+            mode,
+          }
+    if (dry) return this.presentChange(repo, { ...c, autoMerge: next }, p)
+    this.touchChange(repo, c, () => {
+      c.autoMerge = next
+      if (next?.mode === 'queue') c.queueLeft = null
+    })
+    return this.presentChange(repo, c, p)
+  }
+
+  async listQueue(owner: string, name: string, base: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    return this.queued(repo, base)
+      .filter((c) => {
+        try {
+          this.getChangeRec(repo, String(c.number), p)
+          return true
+        } catch {
+          return false
+        }
+      })
+      .map((c) => ({
+        number: c.number,
+        title: c.title,
+        branch: c.headBranch ?? c.branch,
+        author: c.author.handle,
+        by: c.autoMerge!.by,
+        since: c.autoMerge!.at,
+        policy: this.policyState(this.evaluate(repo, c)),
+      }))
+  }
+
+  async queueHead(owner: string, name: string, ref: string) {
+    const repo =
+      this.repos.get(`${owner}/${name}`) ??
+      this.byLower(`${owner}/${name}`.toLowerCase())
+    if (!repo) return null
+    let c: ChangeRec
+    try {
+      c = this.getChangeRec(repo, ref, 'internal')
+    } catch {
+      return null
+    }
+    const head = this.queued(repo, c.base)[0] as ChangeRec | undefined
+    if (!head) return null
+    const by = head.autoMerge!.by
+    const canWrite =
+      this.isMember(repo.owner, by) ||
+      repo.collaborators.has(by) ||
+      this.teamLevel(repo, by) === 'write'
+    const reqs = this.evaluate(repo, head)
+    const failed = [
+      ...reqs,
+      ...landingWaits(
+        repo.landing ?? DEFAULT_LANDING,
+        head.checks,
+        this.head(head),
+      ),
+    ].filter((r) => r.state === 'fail')
+    return {
+      number: head.number,
+      base: head.base,
+      failed:
+        head.state === 'draft'
+          ? 'It went back to draft.'
+          : !canWrite
+            ? `${by}, who queued it, can no longer write here.`
+            : failed.length
+              ? failed.map((r) => r.detail).join(' ')
+              : null,
+    }
+  }
+
+  async leaveQueue(
+    owner: string,
+    name: string,
+    number: number,
+    reason: string,
+  ) {
+    const repo =
+      this.repos.get(`${owner}/${name}`) ??
+      this.byLower(`${owner}/${name}`.toLowerCase())
+    const c = repo?.changes.get(number)
+    if (!repo || !c || c.autoMerge?.mode !== 'queue') return
+    this.touchChange(repo, c, () => {
+      c.autoMerge = null
+      c.queueLeft = { reason, at: this.now() }
+    })
   }
 
   async autoLand(owner: string, name: string, ref: string, sha: string) {
@@ -320,14 +567,26 @@ export abstract class DomainChanges extends DomainIssues {
       message?: string
       addresses?: Array<{ comment: string; note?: string }>
       dry_run?: boolean
+      fromFork?: { repo: string; branch: string }
     },
   ) {
-    const repo = this.resolve(owner, name, p, 'write')
+    // From a fork, reading this repository is enough: that is how people
+    // outside it propose changes.
+    const repo = this.resolve(owner, name, p, body.fromFork ? 'read' : 'write')
+    const fork = body.fromFork
+      ? this.resolve(...(body.fromFork.repo.split('/') as [string, string]), p)
+      : null
     this.assertMayContribute(repo, p!, 'change')
     this.assertMayTouch(repo, p, body.branch, [])
     const by = this.asActor(p!)
     const via = this.viaOf(p!)
-    const sha = body.sha ?? this.fakeSha(repo, body.branch)
+    const real = await this.branchFiles(
+      repo,
+      body.branch,
+      body.base ?? repo.defaultBranch,
+      body.sha,
+    )
+    const sha = real?.sha ?? body.sha ?? this.fakeSha(repo, body.branch)
     const existing = repo.openChangeByBranch.get(body.branch)
     const fail = (code: string, detail: string, more?: object) => {
       throw apiError(code as never, detail, more)
@@ -390,7 +649,9 @@ export abstract class DomainChanges extends DomainIssues {
         note: 'Updated from branch',
         via,
         addresses: body.addresses,
+        ...(real ? { files: real.files } : {}),
       })
+      this.askOwners(repo, existing)
       return {
         change: this.presentChange(repo, existing, p),
         outcome: 'patch_set_added' as const,
@@ -401,12 +662,29 @@ export abstract class DomainChanges extends DomainIssues {
     const c: ChangeRec = {
       id: newId('change', at),
       number,
-      title: body.title ?? `Changes from ${body.branch}`,
+      title: changeTitle(
+        body.title,
+        body.message ?? real?.message,
+        body.branch,
+      ),
       description: body.description ?? '',
       state: body.draft ? 'draft' : 'open',
       author: by,
       base: body.base ?? repo.defaultBranch,
       branch: body.branch,
+      ...(fork && body.fromFork
+        ? {
+            headRepo: fork.id,
+            headRepoName: `${fork.owner}/${fork.name}`,
+            headBranch: body.fromFork.branch,
+            ...(!this.canWrite(repo, p) &&
+            ![...repo.changes.values()].some(
+              (x) => x.state === 'landed' && x.author.handle === p!.handle,
+            )
+              ? { firstTime: true }
+              : {}),
+          }
+        : {}),
       patchSets: [],
       reviews: [],
       findings: [],
@@ -426,13 +704,8 @@ export abstract class DomainChanges extends DomainIssues {
       note: 'Initial version',
       author: by,
       created: at,
-      files: {
-        [`src/${body.branch.replace(/\W+/g, '_')}.rs`]: {
-          hash: sha.slice(0, 6),
-          add: 10,
-          del: 1,
-        },
-      },
+      // What git says the branch changes; nothing when git cannot say.
+      files: real?.files ?? {},
       kind: 'initial',
       via,
     })
@@ -445,6 +718,7 @@ export abstract class DomainChanges extends DomainIssues {
       }
     repo.nextNumber++
     this.seedChange(repo, c)
+    this.askOwners(repo, c)
     this.changeEvent(repo, c, 'change.opened', by, ['state'])
     return {
       change: this.presentChange(repo, c, p),
@@ -453,6 +727,356 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   protected shaCounter = 0
+
+  /** Whether a subject names something here: an issue, a change, or a comment on one. */
+  protected subjectOf(repo: RepoRec, subject: string, p: Viewer) {
+    const s = parseSubject(subject)
+    const missing = () =>
+      apiError('not_found', `Nothing here is ${subject}.`, {
+        hint: 'Name issue:N, change:N, or issue:N/comment:ID or change:N/comment:ID.',
+      })
+    if (!s) throw missing()
+    if (s.kind === 'issue') {
+      const i = repo.issues.get(s.number)
+      if (!i) throw missing()
+      if (s.comment && !(i.comments ?? []).some((x) => x.id === s.comment))
+        throw missing()
+      return { s, lock: i.locked }
+    }
+    const c = repo.changes.get(s.number)
+    if (!c || !this.seesChange(repo, c, p)) throw missing()
+    if (s.comment && !(c.comments ?? []).some((x) => x.id === s.comment))
+      throw missing()
+    return { s, lock: c.locked }
+  }
+
+  async listReactions(owner: string, name: string, subject: string, p: Viewer) {
+    const repo = this.resolve(owner, name, p)
+    this.subjectOf(repo, subject, p)
+    return presentReactions(
+      subject,
+      repo.reactions?.get(subject) ?? [],
+      p?.handle ?? null,
+    )
+  }
+
+  async react(
+    owner: string,
+    name: string,
+    subject: string,
+    reaction: Reaction,
+    on: boolean,
+    p: Principal,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    const { lock } = this.subjectOf(repo, subject, p)
+    assertUnlocked(lockFail, lock, this.canWrite(repo, p), subject)
+    const rows = repo.reactions?.get(subject) ?? []
+    const has = rows.some(
+      (r) => r.reaction === reaction && r.handle === p.handle,
+    )
+    const next = on
+      ? has
+        ? rows
+        : [...rows, { reaction, handle: p.handle }]
+      : rows.filter((r) => !(r.reaction === reaction && r.handle === p.handle))
+    if (!dry && next !== rows) {
+      repo.reactions ??= new Map()
+      repo.reactions.set(subject, next)
+      repo.issueRev++
+      repo.changeRev++
+    }
+    return presentReactions(subject, next, p.handle)
+  }
+
+  async interactionRefusal(owner: string, name: string, p: Principal) {
+    const repo = this.resolve(owner, name, p)
+    const acct = this.accounts.get(repo.owner)
+    const me = this.accounts.get(p.handle)
+    return interactionRefusal({
+      repo: `${repo.owner}/${repo.name}`,
+      owner: repo.owner,
+      canWrite: this.canWrite(repo, p),
+      blocked: acct?.blocked?.has(p.handle.toLowerCase()) ?? false,
+      limit: repo.interactionLimit,
+      now: this.now(),
+      accountCreated: me?.created ?? null,
+      contributed: [...repo.changes.values()].some(
+        (c) => c.state === 'landed' && c.author.handle === p.handle,
+      ),
+    })
+  }
+
+  async setInteractionLimit(
+    owner: string,
+    name: string,
+    p: Principal,
+    limit: { level: LimitLevel; duration: LimitDuration } | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    const next = limit
+      ? {
+          level: limit.level,
+          expires: this.now() + LIMIT_DURATIONS[limit.duration],
+          by: p.handle,
+        }
+      : undefined
+    if (dry) return this.presentRepo({ ...repo, interactionLimit: next })
+    repo.interactionLimit = next
+    repo.version++
+    this.emit(
+      repo,
+      'repo.updated',
+      this.asActor(p),
+      { object: 'repo', id: repo.id, number: null },
+      ['interaction_limit'],
+      null,
+    )
+    return this.presentRepo(repo)
+  }
+
+  /** The account whose blocks `p` may manage: their own, or one they administer. */
+  private blockingAccount(account: string, p: Principal) {
+    const a = this.accounts.get(account)
+    if (!a) throw apiError('not_found', `No account ${account}.`)
+    const role = a.handle === p.handle ? 'owner' : a.members.get(p.handle)
+    if (role !== 'owner' && role !== 'admin')
+      throw apiError(
+        'forbidden',
+        `Only ${account} or its owners and admins manage its blocks.`,
+      )
+    return a
+  }
+
+  async listBlocks(account: string, p: Principal) {
+    const a = this.blockingAccount(account, p)
+    return [...(a.blocked ?? [])].map(([handle, b]) => ({
+      object: 'block' as const,
+      account: a.handle,
+      handle,
+      by: b.by,
+      created_at: new Date(b.at).toISOString(),
+    }))
+  }
+
+  async setBlock(
+    account: string,
+    handle: string,
+    p: Principal,
+    on: boolean,
+    dry: boolean,
+  ) {
+    const a = this.blockingAccount(account, p)
+    const h = handle.toLowerCase()
+    if (on && this.accounts.get(h)?.kind !== 'person')
+      throw apiError('not_found', `No person ${handle}.`)
+    if (on && (h === a.handle || a.members.has(h)))
+      throw apiError(
+        'invalid_request',
+        `${handle} belongs to ${a.handle}; they cannot be blocked from it.`,
+      )
+    if (dry) return
+    a.blocked ??= new Map()
+    if (on) {
+      if (!a.blocked.has(h)) a.blocked.set(h, { by: p.handle, at: this.now() })
+    } else a.blocked.delete(h)
+    this.accessRevision++
+  }
+
+  private presentReport(
+    repo: RepoRec,
+    r: NonNullable<RepoRec['reports']>[number],
+  ) {
+    return {
+      object: 'report' as const,
+      id: r.id,
+      repo: `${repo.owner}/${repo.name}`,
+      subject: r.subject,
+      reason: r.reason,
+      note: r.note,
+      by: r.by,
+      state: r.state,
+      resolved_by: r.resolvedBy,
+      created_at: new Date(r.at).toISOString(),
+    }
+  }
+
+  async createReport(
+    owner: string,
+    name: string,
+    p: Principal,
+    body: { subject: string; reason: ReportReason; note: string },
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p)
+    this.subjectOf(repo, body.subject, p)
+    const at = this.now()
+    const r = {
+      id: newId('report', at),
+      subject: body.subject,
+      reason: body.reason,
+      note: body.note,
+      by: p.handle,
+      state: 'open' as const,
+      resolvedBy: null,
+      at,
+    }
+    if (!dry) {
+      repo.reports = [...(repo.reports ?? []), r]
+      const full = `${repo.owner}/${repo.name}`
+      for (const h of repo.maintainers)
+        if (h !== p.handle)
+          this.notify(h, {
+            kind: 'mention',
+            title: `${p.handle} reported ${body.subject} in ${full} as ${body.reason}`,
+            repo: full,
+            path: `/${full}/settings?section=moderation`,
+          })
+    }
+    return this.presentReport(repo, r)
+  }
+
+  async listReports(
+    owner: string,
+    name: string,
+    p: Principal,
+    state: 'open' | 'resolved' | 'dismissed' | 'all',
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    return (repo.reports ?? [])
+      .filter((r) => state === 'all' || r.state === state)
+      .sort((a, b) => b.at - a.at)
+      .map((r) => this.presentReport(repo, r))
+  }
+
+  async resolveReport(
+    owner: string,
+    name: string,
+    id: string,
+    p: Principal,
+    state: 'resolved' | 'dismissed',
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    const r = (repo.reports ?? []).find((x) => x.id === id)
+    if (!r) throw apiError('not_found', `No report ${id}.`)
+    if (dry)
+      return this.presentReport(repo, { ...r, state, resolvedBy: p.handle })
+    r.state = state
+    r.resolvedBy = p.handle
+    return this.presentReport(repo, r)
+  }
+
+  async setLock(
+    owner: string,
+    name: string,
+    kind: 'issue' | 'change',
+    number: number,
+    p: Principal,
+    reason: LockReason | null,
+    dry: boolean,
+  ) {
+    const repo = this.resolve(owner, name, p, 'write')
+    this.assertAdmin(repo, p)
+    const target =
+      kind === 'issue' ? repo.issues.get(number) : repo.changes.get(number)
+    if (!target) throw apiError('not_found', `No ${kind} #${number} here.`)
+    if ((target.locked?.reason ?? null) === reason) return
+    if (dry) return
+    if (reason) target.locked = { reason, by: p.handle, at: this.now() }
+    else delete target.locked
+    target.version++
+    if (kind === 'issue') repo.issueRev++
+    else repo.changeRev++
+    this.emit(
+      repo,
+      `${kind}.${reason ? 'locked' : 'unlocked'}`,
+      this.asActor(p),
+      { object: kind, id: target.id, number },
+      ['locked'],
+      reason ? { reason } : null,
+    )
+  }
+
+  abstract notify(
+    handle: string,
+    n: {
+      kind: NotificationKind
+      title: string
+      repo: string | null
+      path: string
+    },
+  ): unknown
+
+  /**
+   * Ask the code owners of what the change touches to review it, once each:
+   * people the repository's CODEOWNERS names, teams expanded.
+   */
+  protected askOwners(repo: RepoRec, c: ChangeRec) {
+    const { reviewers } = ownersForChange(
+      repo.codeowners,
+      touchedFiles(this.head(c)),
+      c.author.handle,
+    )
+    const had = new Set((c.requested ?? []).map((a) => a.handle))
+    const added = reviewers.filter(
+      (h) => !had.has(h) && this.accounts.get(h)?.kind === 'person',
+    )
+    if (!added.length) return
+    c.requested = [
+      ...(c.requested ?? []),
+      ...added.map((h) => this.actorFor(h)),
+    ]
+    const full = `${repo.owner}/${repo.name}`
+    for (const h of added)
+      this.notify(h, {
+        kind: 'review',
+        title: `${c.author.handle} asks for your review on #${c.number} ${c.title}: you own files it changes`,
+        repo: full,
+        path: `/${full}/changes?n=${c.number}`,
+      })
+  }
+
+  /** The branch's head (or `sha`) and the files it changes from `base`, from git. */
+  protected async branchFiles(
+    repo: RepoRec,
+    branch: string,
+    base: string,
+    sha: string | undefined,
+  ): Promise<{
+    sha: string
+    files: Record<string, FileStat>
+    message: string | undefined
+  } | null> {
+    const full = `${repo.owner}/${repo.name}`
+    try {
+      const head = sha ?? (await this.svc.git.head?.(full, branch))
+      if (!head) return null
+      const [d, commit] = await Promise.all([
+        this.svc.git.diff(full, head, base),
+        this.svc.git.commit(full, head).catch(() => null),
+      ])
+      return {
+        sha: head,
+        message: commit?.message,
+        files: Object.fromEntries(
+          d.files
+            .slice(0, 1000)
+            .map((f) => [
+              f.path,
+              { hash: head.slice(0, 6), add: f.additions, del: f.deletions },
+            ]),
+        ),
+      }
+    } catch {
+      return null
+    }
+  }
 
   protected fakeSha(repo: RepoRec, branch: string) {
     return createHash('sha1')
@@ -772,6 +1396,22 @@ export abstract class DomainChanges extends DomainIssues {
     const ps = c.patchSets[n - 1] as (typeof c.patchSets)[number] | undefined
     if (!ps)
       throw apiError('not_found', `Change #${c.number} has no patch set ${n}.`)
+    if (!ps.contents) {
+      const fromGit = await patchSetFilesFromGit(
+        this.svc.git,
+        `${repo.owner}/${repo.name}`,
+        ps.sha,
+        c.base,
+      )
+      if (fromGit)
+        return {
+          object: 'patch_set_files',
+          change: c.number,
+          patch_set: ps.n,
+          available: true,
+          files: fromGit,
+        }
+    }
     const base = c.baseFiles ?? {}
     return {
       object: 'patch_set_files',
@@ -919,6 +1559,9 @@ export abstract class DomainChanges extends DomainIssues {
       body?: string
       suggestion?: FindingRec['suggestion']
       prompt?: string
+      category?: FindingRec['category']
+      rule?: string
+      tool?: string
     },
     dry: boolean,
   ) {
@@ -965,6 +1608,9 @@ export abstract class DomainChanges extends DomainIssues {
       created: at,
       ...(body.suggestion ? { suggestion: body.suggestion } : {}),
       ...(body.prompt ? { prompt: body.prompt } : {}),
+      ...(body.category ? { category: body.category } : {}),
+      ...(body.rule ? { rule: body.rule } : {}),
+      ...(body.tool ? { tool: body.tool } : {}),
       via: this.viaOf(p!),
     }
     if (!dry) {
@@ -1031,6 +1677,7 @@ export abstract class DomainChanges extends DomainIssues {
       name?: string
       details_url?: string
       cases?: Array<TestCaseRec>
+      quality?: CheckQuality
     },
     dry: boolean,
   ) {
@@ -1047,7 +1694,9 @@ export abstract class DomainChanges extends DomainIssues {
         found.state === body.state &&
         nextDetails === found.detailsUrl &&
         (body.cases === undefined ||
-          JSON.stringify(body.cases) === JSON.stringify(found.cases))
+          JSON.stringify(body.cases) === JSON.stringify(found.cases)) &&
+        (body.quality === undefined ||
+          JSON.stringify(body.quality) === JSON.stringify(found.quality))
           ? 'unchanged'
           : 'updated'
     }
@@ -1057,6 +1706,7 @@ export abstract class DomainChanges extends DomainIssues {
           found.state = body.state
           found.detailsUrl = body.details_url ?? found.detailsUrl
           if (body.cases) found.cases = body.cases
+          if (body.quality) found.quality = body.quality
           found.updated = this.now()
         } else {
           rec = {
@@ -1069,6 +1719,7 @@ export abstract class DomainChanges extends DomainIssues {
             created: this.now(),
             updated: this.now(),
             ...(body.cases ? { cases: body.cases } : {}),
+            ...(body.quality ? { quality: body.quality } : {}),
           }
           c.checks.push(rec)
         }
@@ -1413,6 +2064,8 @@ export abstract class DomainChanges extends DomainIssues {
     this.touchChange(repo, c, () => {
       c.state = 'landed'
       c.landed = this.now()
+      // Landed: nothing left to land by itself.
+      c.autoMerge = null
     })
     const event = this.changeEvent(repo, c, 'change.landed', by, [
       'state',
@@ -1577,6 +2230,7 @@ export abstract class DomainChanges extends DomainIssues {
   ) {
     const repo = this.resolve(owner, name, p)
     const c = this.getChangeRec(repo, ref, p)
+    assertUnlocked(lockFail, c.locked, this.canWrite(repo, p), `#${c.number}`)
     const latest = c.patchSets.at(-1)!.n
     let file = body.file ?? null
     let line = body.line ?? null

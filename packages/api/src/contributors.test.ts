@@ -1,6 +1,7 @@
-import { expect, test } from 'bun:test'
+import { describe, expect, test } from 'bun:test'
 import {
   groupAuthors,
+  isAuthoredBy,
   isBot,
   loginOfEmail,
   loginsOf,
@@ -87,4 +88,36 @@ test('groups that are one account merge under its handle', () => {
       handle: 'mark',
     },
   ])
+})
+
+describe('isAuthoredBy', () => {
+  const who = { handle: 'mark', logins: ['JustMarkDev'], ids: ['4242'] }
+
+  test('counts the address cobalt gives a commit made here', () => {
+    expect(isAuthoredBy('Mark@users.cobaltforge.dev', who)).toBe(true)
+  })
+
+  test('counts the no-reply address of the linked GitHub account', () => {
+    expect(isAuthoredBy('4242+JustMarkDev@users.noreply.github.com', who)).toBe(
+      true,
+    )
+    expect(isAuthoredBy('justmarkdev@users.noreply.github.com', who)).toBe(true)
+  })
+
+  test('does not count another GitHub account with the same login', () => {
+    expect(isAuthoredBy('9999+JustMarkDev@users.noreply.github.com', who)).toBe(
+      false,
+    )
+  })
+
+  test('does not count a stranger or an unlinked handle', () => {
+    expect(isAuthoredBy('someone@example.com', who)).toBe(false)
+    expect(
+      isAuthoredBy('mark@users.noreply.github.com', {
+        handle: 'mark',
+        logins: [],
+        ids: [],
+      }),
+    ).toBe(false)
+  })
 })

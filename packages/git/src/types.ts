@@ -7,6 +7,9 @@ export type CommitInfo = {
   committerName: string
   committerEmail: string
   date: Date
+  /** On a single commit: its armored signature and the exact bytes it signs. */
+  signature?: string
+  payload?: string
 }
 
 export type FileDiff = {
@@ -74,6 +77,11 @@ export type CommitFilesOptions = {
   author: { name: string; email: string }
 }
 
+export type Ref = { name: string; sha: string }
+
+/** Every branch and tag; tags point at the commit, also when annotated. */
+export type Refs = { branches: Array<Ref>; tags: Array<Ref> }
+
 export interface GitRepo {
   listFiles: (opts?: ListFilesOptions) => Promise<{
     ref: string
@@ -88,10 +96,20 @@ export interface GitRepo {
     nextCursor?: string
   }>
   getCommit: (opts: { sha: string }) => Promise<{ commit: CommitInfo }>
+  /** Branches and tags, by name. */
+  listRefs?: () => Promise<Refs>
   /** Land `source` on `target` in the store; the commit `target` now points at. */
   merge?: (
     opts: MergeOptions,
   ) => Promise<{ sha: string; before: string | null }>
+  /** Point a branch at `sha`, only while it still points at `expected`. */
+  resetBranch?: (opts: {
+    branch: string
+    sha: string
+    expected: string
+  }) => Promise<void>
+  /** Remove a branch that is not the default. */
+  deleteBranch?: (opts: { branch: string }) => Promise<void>
   /** A commit of these files on `branch`; its sha. */
   commitFiles?: (opts: CommitFilesOptions) => Promise<string>
   /** Against the first parent, or with `base` from where `sha` and `base` split (`git diff base...sha`). */

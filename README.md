@@ -47,15 +47,16 @@ Three things, each off until configured, each free at small scale:
 
 A Bun workspace. Lint, format and type checking run from the root over everything (`bun run check`); each package only declares what it depends on.
 
-| Directory       | Package            | What it is                                                                |
-| --------------- | ------------------ | ------------------------------------------------------------------------- |
-| `apps/web/`     | `@cobaltforge/web` | The web app (TanStack Start), the docs and the routes that mount the API. |
-| `packages/api/` | `@cobaltforge/api` | The HTTP API: operations, pipeline, domain.                               |
-| `packages/git/` | `@cobaltforge/git` | Git access: the code.storage slice, a read cache, in-memory fixtures.     |
-| `packages/cli/` | `@cobaltforge/cli` | `cb`, the command line, and the MCP server.                               |
-| `packages/sdk/` | `@cobaltforge/sdk` | The generated TypeScript client.                                          |
-| `convex/`       |                    | Convex functions and schema, at the root where `convex dev` expects them. |
-| `scripts/`      |                    | Generators and benchmarks for the API.                                    |
+| Directory       | Package            | What it is                                                                      |
+| --------------- | ------------------ | ------------------------------------------------------------------------------- |
+| `apps/web/`     | `@cobaltforge/web` | The web app (TanStack Start), the docs and the routes that mount the API.       |
+| `packages/api/` | `@cobaltforge/api` | The HTTP API: operations, pipeline, domain.                                     |
+| `packages/git/` | `@cobaltforge/git` | Git access: the code.storage slice, a read cache, in-memory fixtures.           |
+| `packages/cli/` | `@cobaltforge/cli` | `cb`, the command line, and the MCP server.                                     |
+| `packages/ssh/` | `@cobaltforge/ssh` | git over SSH: signs people in by key and carries git to the HTTPS git endpoint. |
+| `packages/sdk/` | `@cobaltforge/sdk` | The generated TypeScript client.                                                |
+| `convex/`       |                    | Convex functions and schema, at the root where `convex dev` expects them.       |
+| `scripts/`      |                    | Generators and benchmarks for the API.                                          |
 
 Future apps (mobile, desktop) go under `apps/` and share `packages/sdk` and `packages/api`'s schemas, not the web components.
 

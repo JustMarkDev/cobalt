@@ -446,11 +446,12 @@ describe('teams', () => {
     expect(
       (await h.call('GET', vault, { token: h.tokens.stranger })).status,
     ).toBe(200)
+    // Reading is enough to open an issue; sorting it takes write.
     expect(
       (
         await h.call('POST', `${vault}/issues`, {
           token: h.tokens.stranger,
-          body: { title: 'x' },
+          body: { title: 'x', labels: ['bug'] },
         })
       ).status,
     ).toBe(403)

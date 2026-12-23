@@ -265,7 +265,6 @@ export type Mirror = {
     issues: boolean
     changes: boolean
     releases: boolean
-    wiki: boolean
   }
 }
 

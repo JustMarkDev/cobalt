@@ -56,7 +56,7 @@ function Welcome() {
   const write = useWrite()
   const [error, setError] = React.useState('')
   const connected = hosts.filter((h) => links.some((l) => l.host === h.id))
-  const next = redirect ?? (connected.length > 0 ? '/dashboard' : '/new')
+  const next = redirect ?? (connected.length > 0 ? '/work' : '/new')
 
   return (
     <AuthShell

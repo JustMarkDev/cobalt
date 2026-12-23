@@ -50,3 +50,20 @@ cb pipeline resume 1839 --job 1 --step 3 --status success --note "docs updated"
 ```
 
 A runner can pause the step it is running itself, with its own token (`POST /v1/runners/wait`), but only on a job it holds; answering the wait takes a login with `repo:write`, so a runner never approves its own step. A waiting job keeps its runner, has no lease to run out, and is never handed to another. A person it waits on is told in their inbox. A wait ends at `expires_at`, 7 days by default and 30 at most; if nobody resumes it by then, the step and the run fail. `cb handoff run:1839` hands a waiting run to an orchestrator with the exact resume command in its prompt. The agent resumes it under the login of the machine it runs on; no token travels in the prompt.
+
+## Start a workflow by hand
+
+A workflow with `on: workflow_dispatch` takes `inputs`. **Run workflow** on the Pipelines tab (or `POST /v1/repos/{owner}/{repo}/pipelines` with `inputs`) reads the file on the branch you pick and asks for them: a choice offers its options, a boolean is a box, a required one must be filled. Unknown, missing or ill-typed inputs are refused before anything is queued. The job reads them as `${{ inputs.name }}`. `GET …/workflows` lists which workflows take which inputs.
+
+## Environments
+
+A job with `environment: development`, `preview` or `production` (`staging` and `prod` mean preview and production) deploys there. In **Settings → Secrets and environments** each one can name:
+
+- **Reviewers.** The job waits until one of them approves it on the run page, with an optional comment; rejected, it fails. A run started again is approved again.
+- **Branches.** Patterns such as `main` or `release/*`. From any other branch the job fails at once.
+
+Once approved, the runner holding the job reads that environment's values (`GET …/jobs/{job}/env`, with its runner token) and they are scrubbed from every log line it reports. Production values go to a job only once production has reviewers, and a run for a change never gets values, since a change can come from anyone's branch. Each read is in the secrets audit log.
+
+## Artifacts
+
+`uses: actions/upload-artifact@v4` with a `name` and a `path` keeps a file, or a folder packed as `.tar.gz`, on the run: 7 days unless `retention-days` says otherwise, 30 at most, 50 MB each, 50 a run. Anyone who can read the repository downloads them from the run page until they expire; then they are deleted.

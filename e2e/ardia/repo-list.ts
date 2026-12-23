@@ -5,7 +5,8 @@ export const repoList: Smoke = {
   name: 'repo-list',
   path: (context) => `/${context.handle}?tab=repositories`,
   script: () => `
-${expectations('repo-list', ['Find a repository', 'Repositories', 'Overview'])}
+await page.wait({ text: 'Repositories (' });
+${expectations('repo-list', ['Repositories (', 'Contributions', 'Recent activity'])}
 return { ok: true, url, title, checked: wants };
 `,
 }

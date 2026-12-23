@@ -17,6 +17,7 @@ const read = {
 }
 const write = {
   ...mine,
+  scopes: ['account:write' as const],
   pool: 'write' as const,
   safety: 'write' as const,
   idempotent: true,

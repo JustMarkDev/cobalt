@@ -3,6 +3,7 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router'
 import type { RepoPage } from '~/components/forge/repo-shell'
 import { RequireAuth } from '~/components/forge/auth'
 import { RepoFrame } from '~/components/forge/repo-shell'
+import { ErrorPage, NotFoundPage } from '~/components/forge/not-found'
 import type { Repo } from '~/lib/model/data'
 import { ForgeRefused, loadOp, useOp } from '~/lib/forge'
 import { toRelease, toRepo } from '~/lib/repo'
@@ -13,7 +14,6 @@ const activeOf: Partial<Record<string, RepoPage>> = {
   changes: 'pulls',
   pipelines: 'pipelines',
   releases: 'release',
-  insights: 'insights',
   settings: 'settings',
 }
 
@@ -48,7 +48,6 @@ const moduleOf: Partial<Record<string, keyof typeof modules>> = {
   code: 'variants',
   releases: 'releases',
   issues: 'pages',
-  insights: 'pages',
   changes: 'changes',
   pipelines: 'runs',
   settings: 'settings',
@@ -59,16 +58,35 @@ function loadTab(tab: string) {
   return name ? modules[name]() : null
 }
 
+const views = ['history', 'compare', 'edit', 'new'] as const
+
 type TabSearch = {
   n?: number
   section?: string
   confirm?: string
   path?: string
-  view?: 'history'
+  view?: 'history' | 'compare' | 'edit' | 'new'
+  ref?: string
+  base?: string
+  /** Opens the repository's Activity sheet. */
+  activity?: true
+  /** Opens the repository's Trust sheet. */
+  trust?: true
 }
+
+const refParam = (v: unknown) =>
+  typeof v === 'string' && v && v.length <= 200 && !/[\s~^:?*[\\]|\.\./.test(v)
+    ? v
+    : undefined
 
 export const Route = createFileRoute('/$handle/$repo/$tab')({
   beforeLoad: ({ params }) => {
+    if (params.tab === 'insights')
+      throw redirect({
+        to: '/$handle/$repo/$tab',
+        params: { ...params, tab: 'code' },
+        search: { activity: true },
+      })
     if (params.tab === 'actions')
       throw redirect({
         to: '/$handle/$repo/$tab',
@@ -92,7 +110,15 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
         ? s.confirm
         : undefined,
     path: typeof s.path === 'string' && s.path ? s.path : undefined,
-    view: s.view === 'history' ? 'history' : undefined,
+    view: views.find((v) => v === s.view),
+    ref: refParam(s.ref),
+    base: refParam(s.base),
+    activity:
+      s.activity === true || s.activity === 1 || s.activity === '1'
+        ? true
+        : undefined,
+    trust:
+      s.trust === true || s.trust === 1 || s.trust === '1' ? true : undefined,
   }),
   loader: ({ context, params }) =>
     Promise.all([
@@ -120,11 +146,13 @@ export const Route = createFileRoute('/$handle/$repo/$tab')({
         })
       }),
   component: RepoTab,
+  notFoundComponent: () => <NotFoundPage />,
+  errorComponent: ErrorPage,
 })
 
 function RepoTab() {
   const { handle, repo: name, tab } = Route.useParams()
-  const { n, section, path, view } = Route.useSearch()
+  const { n, section, path, view, ref, base } = Route.useSearch()
   const found = useOp('repos.get', { owner: handle, repo: name })
   const releases = useOp('releases.list', {
     owner: handle,
@@ -141,8 +169,8 @@ function RepoTab() {
 
   const shown = React.useDeferredValue(
     React.useMemo(
-      () => ({ tab, n, section, path, view }),
-      [tab, n, section, path, view],
+      () => ({ tab, n, section, path, view, ref, base }),
+      [tab, n, section, path, view, ref, base],
     ),
   )
 
@@ -156,8 +184,13 @@ function RepoTab() {
         pulls: found.open_changes,
       }}
       actions={
-        shown.tab === 'code' && shown.view !== 'history' ? (
-          <CodeActions repo={repo} onFind={() => setFinding(true)} />
+        shown.tab === 'code' && !shown.view ? (
+          <CodeActions
+            repo={repo}
+            gitRef={shown.ref}
+            path={shown.path}
+            onFind={() => setFinding(true)}
+          />
         ) : undefined
       }
     >
@@ -168,6 +201,8 @@ function RepoTab() {
         section={shown.section}
         path={shown.path}
         view={shown.view}
+        gitRef={shown.ref}
+        base={shown.base}
         finding={finding}
         onFinding={setFinding}
       />
@@ -182,6 +217,8 @@ function RepoTabPage({
   section,
   path,
   view,
+  gitRef,
+  base,
   finding,
   onFinding,
 }: {
@@ -190,7 +227,9 @@ function RepoTabPage({
   n?: number
   section?: string
   path?: string
-  view?: 'history'
+  view?: 'history' | 'compare' | 'edit' | 'new'
+  gitRef?: string
+  base?: string
   finding: boolean
   onFinding: (open: boolean) => void
 }) {
@@ -202,6 +241,8 @@ function RepoTabPage({
           repo={repo}
           path={path}
           view={view}
+          gitRef={gitRef}
+          base={base}
           finding={finding}
           onFinding={onFinding}
         />
@@ -209,7 +250,7 @@ function RepoTabPage({
     }
     case 'issues': {
       const { IssuesPage } = React.use(modules.pages())
-      return <IssuesPage key={repo.name} repo={repo} n={n} />
+      return <IssuesPage key={repo.name} repo={repo} n={n} section={section} />
     }
     case 'changes': {
       const { ChangesPage } = React.use(modules.changes())
@@ -222,10 +263,6 @@ function RepoTabPage({
     case 'releases': {
       const { ReleasesPage } = React.use(modules.releases())
       return <ReleasesPage repo={repo} />
-    }
-    case 'insights': {
-      const { InsightsPage } = React.use(modules.pages())
-      return <InsightsPage repo={repo} />
     }
     case 'settings': {
       const { RepoSettings } = React.use(modules.settings())

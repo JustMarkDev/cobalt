@@ -6,7 +6,7 @@ import type { Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
 import { Select, SelectItem } from '~/components/ui/select'
 import { Textarea, field } from '~/components/ui/input'
-import { useWrite } from '~/lib/forge'
+import { op, useWrite } from '~/lib/forge'
 
 type Platform = 'macos' | 'windows' | 'linux'
 type Picked = { file: File; platform: Platform; arch: 'arm64' | 'x64' }
@@ -35,10 +35,23 @@ const lines = (s: string) =>
     .map((l) => l.replace(/^[-*]\s*/, '').trim())
     .filter(Boolean)
 
-export function PublishRelease({ repo }: { repo: Repo }) {
+export function PublishRelease({
+  repo,
+  tag: fromTag,
+  label = 'Publish a release',
+}: {
+  repo: Repo
+  /** A tag that has no release yet. */
+  tag?: string
+  label?: string
+}) {
   const write = useWrite()
   const [open, setOpen] = React.useState(false)
-  const [tag, setTag] = React.useState('')
+  const [tag, setTag] = React.useState(fromTag ?? '')
+  const [draft, setDraft] = React.useState(false)
+  const [prerelease, setPrerelease] = React.useState(false)
+  const [changed, setChanged] = React.useState('')
+  const [drafting, setDrafting] = React.useState('')
   const [title, setTitle] = React.useState('')
   const [channel, setChannel] = React.useState<'stable' | 'beta' | 'nightly'>(
     'stable',
@@ -90,16 +103,23 @@ export function PublishRelease({ repo }: { repo: Repo }) {
         tag: tag.trim(),
         channel,
         title: title.trim(),
-        notes: { added: lines(added), fixed: lines(fixed) },
+        notes: {
+          added: lines(added),
+          changed: lines(changed),
+          fixed: lines(fixed),
+        },
+        ...(draft ? { draft: true } : {}),
+        ...(prerelease ? { prerelease: true } : {}),
         assets,
       },
     })
     if (r.error) return fail(r.error.message)
     setBusy('')
     setOpen(false)
-    setTag('')
+    setTag(fromTag ?? '')
     setTitle('')
     setAdded('')
+    setChanged('')
     setFixed('')
     setFiles([])
   }
@@ -108,11 +128,35 @@ export function PublishRelease({ repo }: { repo: Repo }) {
     setError(message)
   }
   const input = cn(field, 'h-9')
+  const generate = async () => {
+    setDrafting('Reading what landed')
+    const r = await op('releases.notes', {
+      owner: repo.owner,
+      repo: repo.name,
+    }).catch((e: unknown) => {
+      setError(e instanceof Error ? e.message : String(e))
+      return null
+    })
+    setDrafting('')
+    if (!r) return
+    setAdded(r.notes.added.join('\n'))
+    setChanged(r.notes.changed.join('\n'))
+    setFixed(r.notes.fixed.join('\n'))
+    setDrafting(
+      r.changes.length
+        ? `${r.changes.length} change${r.changes.length === 1 ? '' : 's'} since ${r.since ?? 'the start'}`
+        : `Nothing landed since ${r.since ?? 'the start'}`,
+    )
+  }
 
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)}>
-        <PlusIcon /> Publish a release
+      <Button
+        size="sm"
+        variant={fromTag ? 'outline' : 'default'}
+        onClick={() => setOpen(true)}
+      >
+        <PlusIcon /> {label}
       </Button>
       <Modal
         open={open}
@@ -151,12 +195,33 @@ export function PublishRelease({ repo }: { repo: Repo }) {
               className={input}
             />
           </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={() => void generate()}
+            >
+              Write notes from landed changes
+            </Button>
+            {drafting && (
+              <span className="text-xs text-muted-foreground">{drafting}</span>
+            )}
+          </div>
           <label className="block space-y-2">
             <span className="text-muted-foreground">Added, one per line</span>
             <Textarea
               value={added}
               rows={2}
               onChange={(e) => setAdded(e.target.value)}
+            />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-muted-foreground">Changed, one per line</span>
+            <Textarea
+              value={changed}
+              rows={2}
+              onChange={(e) => setChanged(e.target.value)}
             />
           </label>
           <label className="block space-y-2">
@@ -222,6 +287,24 @@ export function PublishRelease({ repo }: { repo: Repo }) {
               ))}
             </ul>
           )}
+          <div className="flex flex-wrap gap-4">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={prerelease}
+                onChange={(e) => setPrerelease(e.target.checked)}
+              />
+              Prerelease
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={draft}
+                onChange={(e) => setDraft(e.target.checked)}
+              />
+              Save as a draft
+            </label>
+          </div>
           {error && <p className="text-danger">{error}</p>}
           <div className="flex items-center justify-end gap-2">
             {busy && <span className="text-muted-foreground">{busy}…</span>}
@@ -233,7 +316,7 @@ export function PublishRelease({ repo }: { repo: Repo }) {
               disabled={!tag.trim() || !title.trim() || !!busy}
               onClick={() => void publish()}
             >
-              Publish
+              {draft ? 'Save draft' : 'Publish'}
             </Button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { prefersLessMotion } from '~/lib/theme'
 import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { cn } from 'cn'
@@ -13,7 +14,7 @@ import {
   siGitlab,
 } from '~/components/brand-icons'
 import { siCodex, siGooglegemini, siOpencode } from '~/components/agent-icons'
-import { BrandMark } from '~/components/brand-mark'
+import { Brace } from '~/components/brace'
 import { CompareTable, Legend } from '~/components/forge/compare-table'
 import { Button } from '~/components/ui/button'
 import { authClient } from '~/lib/auth/client'
@@ -69,7 +70,7 @@ function Lit({
   const words = children.split(' ')
   React.useEffect(() => {
     const el = ref.current
-    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!el || prefersLessMotion()) return
     const spans = [...el.querySelectorAll('span')]
     const paint = () => {
       const mid = window.innerHeight * 0.66
@@ -84,7 +85,8 @@ function Lit({
     }
   }, [])
   return (
-    <Tag ref={ref as never} className={className} aria-label={children}>
+    <Tag ref={ref as never} className={className}>
+      <span className="sr-only">{children}</span>
       {words.map((w, i) => (
         <React.Fragment key={i}>
           {i > 0 && ' '}
@@ -168,7 +170,7 @@ function Landing() {
       <section className="relative flex min-h-[min(760px,calc(100svh-4rem))] items-center pt-6 pb-12">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 px-6 md:grid-cols-[1.35fr_0.65fr]">
           <div>
-            <h1 className="text-[clamp(52px,8.6vw,132px)] leading-[0.93] font-extrabold tracking-[-0.03em] max-[359px]:text-[44px] md:whitespace-nowrap">
+            <h1 className="text-[clamp(52px,8.6vw,132px)] leading-[1.12] font-extrabold tracking-[-0.01em] max-[359px]:text-[44px] md:whitespace-nowrap">
               Git hosting.
               <br />
               Agent native.
@@ -192,9 +194,9 @@ function Landing() {
             />
             <div
               aria-hidden="true"
-              className="absolute right-[18%] bottom-[4%] left-[18%] h-7 rounded-[50%] bg-black/25 blur-lg dark:bg-black/60"
+              className="absolute right-[31%] bottom-[25%] left-[31%] h-6 rounded-[50%] bg-black/25 blur-lg dark:bg-black/60"
             />
-            <BrandMark className="relative h-[92%] w-auto -rotate-12 drop-shadow-[0_24px_24px_rgba(0,0,0,0.22)] dark:drop-shadow-[0_40px_40px_rgba(0,0,0,0.55)]" />
+            <Brace className="relative aspect-square h-[88%]" />
           </div>
         </div>
       </section>

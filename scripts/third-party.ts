@@ -11,6 +11,17 @@ type Manifest = {
 }
 type License = string | { type?: string } | undefined
 
+/**
+ * Packages whose published package.json leaves out the license their
+ * source declares. Each names where the license was read.
+ */
+const undeclared: Record<string, { license: string; source: string }> = {
+  '@nightmail/sdk': {
+    license: 'MIT',
+    source: 'https://github.com/anomalyco/nightmail/blob/HEAD/LICENSE',
+  },
+}
+
 function licenseOf(name: string, dirs: ReadonlyArray<string>): string {
   const at = [...dirs, '']
     .map((dir) => `${dir}node_modules/${name}/package.json`)
@@ -21,7 +32,8 @@ function licenseOf(name: string, dirs: ReadonlyArray<string>): string {
     licenses?: Array<{ type?: string }>
   }
   const raw = pkg.license ?? pkg.licenses?.[0]
-  const id = typeof raw === 'string' ? raw : raw?.type
+  const id =
+    (typeof raw === 'string' ? raw : raw?.type) ?? undeclared[name]?.license
   if (!id) throw new Error(`${name} declares no license`)
   return id
 }

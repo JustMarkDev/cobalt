@@ -76,6 +76,16 @@ test('a reviewer answer becomes findings, bad ones left out', () => {
     { severity: 'high', file: 'src/a.ts', line: 7, title: 'SQL injection' },
   ])
   expect(findingsOf('no tags at all')).toEqual([])
+  // A category and a CWE come through when they are ones we know.
+  const [f] = findingsOf(
+    '<findings>[{"severity":"high","category":"security","cwe":"CWE-89","file":"a.ts","line":2,"title":"t"},{"severity":"low","category":"style","cwe":"89","file":"a.ts","line":3,"title":"u"}]</findings>',
+  )
+  expect(f).toMatchObject({ category: 'security', cwe: 'CWE-89' })
+  const [, g] = findingsOf(
+    '<findings>[{"severity":"high","file":"a.ts","line":2,"title":"t"},{"severity":"low","category":"style","cwe":"89","file":"a.ts","line":3,"title":"u"}]</findings>',
+  )
+  expect(g.category).toBeUndefined()
+  expect(g.cwe).toBeUndefined()
 })
 
 test('a job of a reusable workflow, with what its caller passes', async () => {

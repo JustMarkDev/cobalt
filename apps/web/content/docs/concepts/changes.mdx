@@ -37,6 +37,20 @@ It is not free everywhere:
 - When a repository is mirrored two-way, a change maps to a pull request on the other host, and a patch set maps to a push. Review comments carry across, but the richer history stays here. [How the mapping works](/docs/concepts/pull-requests) lists what travels and what does not.
 - Forks and drive-by contributions still work as a branch from a fork. The maintainer sees a change.
 
+## The merge queue
+
+**Add to the main queue** (named after the change's base) puts a change in line for its base branch. The first change lands when its policy is met; the others wait their turn. The queue is listed on the Changes tab and at `GET /v1/repos/{owner}/{repo}/queue?base=main`.
+
+Checks on a change test it against the base as it was when the branch was made. Two changes can each pass and still break the base once both land. **Test queued changes together** (repository settings, Workflow) closes that gap:
+
+- The first four changes in the queue are each merged with the base and every change ahead of them, on a branch `cobalt/queue/<number>`. #2's branch holds the base, #1 and #2.
+- Each merge emits `change.speculated` with the branch and commit. A trigger `on: change.speculated` runs your CI there, or a CI outside listens for the event and reports with `tree` set to that commit.
+- The first change lands only when its required checks pass on its merged commit, not only on its own branch.
+- A later change whose checks fail there, while every change ahead of it passed, leaves the queue at once with the reason, without waiting its turn.
+- When a change leaves, or one conflicts with a change ahead, those behind it are merged again without it. When the first lands, the next one's merged commit already contains it, so it lands on the checks it already has.
+
+The `cobalt/queue/` branches are managed by the queue: they are left out of the branch list, a change cannot be opened from one, and they are deleted when they are no longer needed.
+
 ## Numbers
 
 A change is named by a number, `#216`, from the same counter as the repository's issues. A bare `#216` is never ambiguous, and it is the number you type: `cb change view 216`. It does not change when you rewrite the change, and it does not depend on any host. Pull requests on other hosts have their own numbers, and a change remembers which one is which.

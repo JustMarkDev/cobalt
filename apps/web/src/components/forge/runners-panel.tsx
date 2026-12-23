@@ -197,11 +197,6 @@ function AccountRunners({ account }: { account: string }) {
             </Button>
           </div>
         </form>
-        <p className="max-w-prose text-xs text-muted-foreground">
-          Labels are what the machine says it offers; nobody checks them. A
-          runner that takes a job it cannot run fails it. Run untrusted code on
-          a machine or container of its own.
-        </p>
       </section>
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>

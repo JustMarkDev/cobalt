@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CheckEmailRouteImport } from './routes/check-email'
-import { Route as CompareRouteImport } from './routes/compare'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DesignRouteImport } from './routes/design'
 import { Route as DiscoverRouteImport } from './routes/discover'
@@ -26,11 +25,13 @@ import { Route as NewRouteImport } from './routes/new'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SearchRouteImport } from './routes/search'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as WorkRouteImport } from './routes/work'
 import { Route as HandleIndexRouteImport } from './routes/$handle/index'
 import { Route as DotwellKnownOauthAuthorizationServerRouteImport } from './routes/[.]well-known/oauth-authorization-server'
 import { Route as DotwellKnownOauthProtectedResourceRouteImport } from './routes/[.]well-known/oauth-protected-resource'
@@ -52,6 +53,7 @@ import { Route as HandleChar123repoChar125DotgitGitReceivePackRouteImport } from
 import { Route as HandleChar123repoChar125DotgitGitUploadPackRouteImport } from './routes/$handle/{$repo}[.]git.git-upload-pack'
 import { Route as DotwellKnownOauthProtectedResourceMcpRouteImport } from './routes/[.]well-known/oauth-protected-resource_.mcp'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiSshSplatRouteImport } from './routes/api/ssh.$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as OrganizationsHandleSectionRouteImport } from './routes/organizations/$handle.$section'
 import { Route as HandleRepoChangesNRouteImport } from './routes/$handle/$repo/changes.$n'
@@ -67,11 +69,6 @@ const IndexRoute = IndexRouteImport.update({
 const CheckEmailRoute = CheckEmailRouteImport.update({
   id: '/check-email',
   path: '/check-email',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const CompareRoute = CompareRouteImport.update({
-  id: '/compare',
-  path: '/compare',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -144,6 +141,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SearchRoute = SearchRouteImport.update({
+  id: '/search',
+  path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
@@ -167,6 +169,11 @@ const TermsRoute = TermsRouteImport.update({
 const WelcomeRoute = WelcomeRouteImport.update({
   id: '/welcome',
   path: '/welcome',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkRoute = WorkRouteImport.update({
+  id: '/work',
+  path: '/work',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HandleIndexRoute = HandleIndexRouteImport.update({
@@ -280,6 +287,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSshSplatRoute = ApiSshSplatRouteImport.update({
+  id: '/api/ssh/$',
+  path: '/api/ssh/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   id: '/api/v1/$',
   path: '/api/v1/$',
@@ -316,7 +328,6 @@ const HandleRepoReleasesDownloadTagAssetRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/check-email': typeof CheckEmailRoute
-  '/compare': typeof CompareRoute
   '/dashboard': typeof DashboardRoute
   '/design': typeof DesignRoute
   '/discover': typeof DiscoverRoute
@@ -331,11 +342,13 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/status': typeof StatusRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
+  '/work': typeof WorkRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRoute
   '/api/openapi': typeof ApiOpenapiRoute
@@ -356,6 +369,7 @@ export interface FileRoutesByFullPath {
   '/$handle/{$repo}.git/git-upload-pack': typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ssh/$': typeof ApiSshSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/organizations/$handle/$section': typeof OrganizationsHandleSectionRoute
   '/$handle/$repo/': typeof HandleRepoIndexRoute
@@ -367,7 +381,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/check-email': typeof CheckEmailRoute
-  '/compare': typeof CompareRoute
   '/dashboard': typeof DashboardRoute
   '/design': typeof DesignRoute
   '/discover': typeof DiscoverRoute
@@ -382,11 +395,13 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/status': typeof StatusRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
+  '/work': typeof WorkRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRoute
   '/api/openapi': typeof ApiOpenapiRoute
@@ -407,6 +422,7 @@ export interface FileRoutesByTo {
   '/$handle/{$repo}.git/git-upload-pack': typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   '/.well-known/oauth-protected-resource/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ssh/$': typeof ApiSshSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/organizations/$handle/$section': typeof OrganizationsHandleSectionRoute
   '/$handle/$repo': typeof HandleRepoIndexRoute
@@ -419,7 +435,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/check-email': typeof CheckEmailRoute
-  '/compare': typeof CompareRoute
   '/dashboard': typeof DashboardRoute
   '/design': typeof DesignRoute
   '/discover': typeof DiscoverRoute
@@ -434,11 +449,13 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/search': typeof SearchRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
   '/status': typeof StatusRoute
   '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
+  '/work': typeof WorkRoute
   '/.well-known/oauth-authorization-server': typeof DotwellKnownOauthAuthorizationServerRoute
   '/.well-known/oauth-protected-resource': typeof DotwellKnownOauthProtectedResourceRoute
   '/api/openapi': typeof ApiOpenapiRoute
@@ -459,6 +476,7 @@ export interface FileRoutesById {
   '/$handle/{$repo}.git/git-upload-pack': typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   '/.well-known/oauth-protected-resource_/mcp': typeof DotwellKnownOauthProtectedResourceMcpRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/ssh/$': typeof ApiSshSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/organizations/$handle/$section': typeof OrganizationsHandleSectionRoute
   '/$handle/$repo/': typeof HandleRepoIndexRoute
@@ -472,7 +490,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/check-email'
-    | '/compare'
     | '/dashboard'
     | '/design'
     | '/discover'
@@ -487,11 +504,13 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/reset-password'
+    | '/search'
     | '/sign-in'
     | '/sign-up'
     | '/status'
     | '/terms'
     | '/welcome'
+    | '/work'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/api/openapi'
@@ -512,6 +531,7 @@ export interface FileRouteTypes {
     | '/$handle/{$repo}.git/git-upload-pack'
     | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/$'
+    | '/api/ssh/$'
     | '/api/v1/$'
     | '/organizations/$handle/$section'
     | '/$handle/$repo/'
@@ -523,7 +543,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/check-email'
-    | '/compare'
     | '/dashboard'
     | '/design'
     | '/discover'
@@ -538,11 +557,13 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/reset-password'
+    | '/search'
     | '/sign-in'
     | '/sign-up'
     | '/status'
     | '/terms'
     | '/welcome'
+    | '/work'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/api/openapi'
@@ -563,6 +584,7 @@ export interface FileRouteTypes {
     | '/$handle/{$repo}.git/git-upload-pack'
     | '/.well-known/oauth-protected-resource/mcp'
     | '/api/auth/$'
+    | '/api/ssh/$'
     | '/api/v1/$'
     | '/organizations/$handle/$section'
     | '/$handle/$repo'
@@ -574,7 +596,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/check-email'
-    | '/compare'
     | '/dashboard'
     | '/design'
     | '/discover'
@@ -589,11 +610,13 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/reset-password'
+    | '/search'
     | '/sign-in'
     | '/sign-up'
     | '/status'
     | '/terms'
     | '/welcome'
+    | '/work'
     | '/.well-known/oauth-authorization-server'
     | '/.well-known/oauth-protected-resource'
     | '/api/openapi'
@@ -614,6 +637,7 @@ export interface FileRouteTypes {
     | '/$handle/{$repo}.git/git-upload-pack'
     | '/.well-known/oauth-protected-resource_/mcp'
     | '/api/auth/$'
+    | '/api/ssh/$'
     | '/api/v1/$'
     | '/organizations/$handle/$section'
     | '/$handle/$repo/'
@@ -626,7 +650,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CheckEmailRoute: typeof CheckEmailRoute
-  CompareRoute: typeof CompareRoute
   DashboardRoute: typeof DashboardRoute
   DesignRoute: typeof DesignRoute
   DiscoverRoute: typeof DiscoverRoute
@@ -641,11 +664,13 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  SearchRoute: typeof SearchRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
   StatusRoute: typeof StatusRoute
   TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
+  WorkRoute: typeof WorkRoute
   DotwellKnownOauthAuthorizationServerRoute: typeof DotwellKnownOauthAuthorizationServerRoute
   DotwellKnownOauthProtectedResourceRoute: typeof DotwellKnownOauthProtectedResourceRoute
   ApiOpenapiRoute: typeof ApiOpenapiRoute
@@ -666,6 +691,7 @@ export interface RootRouteChildren {
   HandleChar123repoChar125DotgitGitUploadPackRoute: typeof HandleChar123repoChar125DotgitGitUploadPackRoute
   DotwellKnownOauthProtectedResourceMcpRoute: typeof DotwellKnownOauthProtectedResourceMcpRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiSshSplatRoute: typeof ApiSshSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   OrganizationsHandleSectionRoute: typeof OrganizationsHandleSectionRoute
   HandleRepoIndexRoute: typeof HandleRepoIndexRoute
@@ -689,13 +715,6 @@ declare module '@tanstack/react-router' {
       path: '/check-email'
       fullPath: '/check-email'
       preLoaderRoute: typeof CheckEmailRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/compare': {
-      id: '/compare'
-      path: '/compare'
-      fullPath: '/compare'
-      preLoaderRoute: typeof CompareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -796,6 +815,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/search': {
+      id: '/search'
+      path: '/search'
+      fullPath: '/search'
+      preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sign-in': {
       id: '/sign-in'
       path: '/sign-in'
@@ -829,6 +855,13 @@ declare module '@tanstack/react-router' {
       path: '/welcome'
       fullPath: '/welcome'
       preLoaderRoute: typeof WelcomeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/work': {
+      id: '/work'
+      path: '/work'
+      fullPath: '/work'
+      preLoaderRoute: typeof WorkRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$handle/': {
@@ -978,6 +1011,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/ssh/$': {
+      id: '/api/ssh/$'
+      path: '/api/ssh/$'
+      fullPath: '/api/ssh/$'
+      preLoaderRoute: typeof ApiSshSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/$': {
       id: '/api/v1/$'
       path: '/api/v1/$'
@@ -1026,7 +1066,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CheckEmailRoute: CheckEmailRoute,
-  CompareRoute: CompareRoute,
   DashboardRoute: DashboardRoute,
   DesignRoute: DesignRoute,
   DiscoverRoute: DiscoverRoute,
@@ -1041,11 +1080,13 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  SearchRoute: SearchRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
   StatusRoute: StatusRoute,
   TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
+  WorkRoute: WorkRoute,
   DotwellKnownOauthAuthorizationServerRoute:
     DotwellKnownOauthAuthorizationServerRoute,
   DotwellKnownOauthProtectedResourceRoute:
@@ -1072,6 +1113,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownOauthProtectedResourceMcpRoute:
     DotwellKnownOauthProtectedResourceMcpRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiSshSplatRoute: ApiSshSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   OrganizationsHandleSectionRoute: OrganizationsHandleSectionRoute,
   HandleRepoIndexRoute: HandleRepoIndexRoute,
