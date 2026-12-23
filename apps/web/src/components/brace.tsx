@@ -1,8 +1,6 @@
 import * as React from 'react'
-import { animate } from 'motion/react'
 import { cn } from 'cn'
 import { prefersLessMotion } from '~/lib/theme'
-import type { BraceRenderer } from './brace-shader'
 
 /** Brace is the mascot: a sphere of cobalt still hot from the forge. She
  * is the o of the wordmark and, alone, the app icon. She never leaves her
@@ -12,7 +10,7 @@ const R = 50
 const INK = '#0B1640'
 const HOT = '#FF5A1F'
 
-type Temp = 'white' | 'hot' | 'warm' | 'cold'
+export type Temp = 'white' | 'hot' | 'warm' | 'cold'
 export type Mood =
   | 'happy'
   | 'joy'
@@ -53,7 +51,7 @@ const TEMPS: Record<Temp, Array<[number, string]>> = {
   ],
 }
 
-function Orb({ id, temp }: { id: string; temp: Temp }) {
+export function Orb({ id, temp }: { id: string; temp: Temp }) {
   return (
     <>
       <defs>
@@ -202,7 +200,7 @@ function Face({ mood }: { mood: Mood }) {
 
 /** Changes from one face to the next with a short cross-fade; slower when
  * she is falling asleep or waking up. */
-function FaceSwap({ mood }: { mood: Mood }) {
+export function FaceSwap({ mood }: { mood: Mood }) {
   const [faces, setFaces] = React.useState([{ mood, key: 0 }])
   const next = React.useRef(1)
   React.useEffect(() => {
@@ -238,7 +236,10 @@ function FaceSwap({ mood }: { mood: Mood }) {
 
 /** Moves the eyes towards the pointer, a few units at most. The offset is
  * a CSS variable on the SVG, so a face that replaces another keeps it. */
-function useFollow(svg: React.RefObject<SVGSVGElement | null>, on: boolean) {
+export function useFollow(
+  svg: React.RefObject<SVGSVGElement | null>,
+  on: boolean,
+) {
   React.useEffect(() => {
     if (!on || prefersLessMotion()) return
     let frame = 0
@@ -277,8 +278,10 @@ export function BraceMark({
   mood = 'happy',
   face = true,
   follow = false,
+  temp = 'hot',
   className,
 }: {
+  temp?: Temp
   mood?: Mood
   face?: boolean
   follow?: boolean
@@ -295,13 +298,13 @@ export function BraceMark({
       aria-hidden="true"
       focusable="false"
     >
-      <Orb id={id} temp="hot" />
+      <Orb id={id} temp={temp} />
       {face && <Face mood={mood} />}
     </svg>
   )
 }
 
-const level = (clicks: number) =>
+export const level = (clicks: number) =>
   clicks === 0
     ? 0
     : clicks < 3
@@ -313,362 +316,6 @@ const level = (clicks: number) =>
           : clicks < 12
             ? 4
             : 5
-
-/** Left alone she cools from orange to blue between these two moments,
- * gets drowsy, then falls asleep. */
-const COOL_FROM = 4_000
-const COOL_TO = 30_000
-const DROWSY_AFTER = 24_000
-const SLEEP_AFTER = 33_000
-
-/** The Brace of the landing page. Poke her and she squashes and heats up,
- * white-hot, angry and then steaming. One more poke and she melts into a
- * puddle, then pulls herself together. Left alone she cools down to blue,
- * then falls asleep; moving the pointer wakes her up.
- *
- * Her body is a WebGL2 shader (`brace-shader.ts`, loaded on its own chunk)
- * drawn under the SVG face. Until it is ready, and in browsers without
- * WebGL2, the SVG ball stands in; she does not melt then. */
-export function Brace({ className }: { className?: string }) {
-  const id = React.useId().replace(/:/g, '')
-  const svg = React.useRef<SVGSVGElement>(null)
-  const wrap = React.useRef<HTMLDivElement>(null)
-  const face = React.useRef<SVGGElement>(null)
-  const canvas = React.useRef<HTMLCanvasElement>(null)
-  const [gpu, setGpu] = React.useState(false)
-  const [clicks, setClicks] = React.useState(0)
-  const [stage, setStage] = React.useState<'awake' | 'drowsy' | 'asleep'>(
-    'awake',
-  )
-  const asleep = stage === 'asleep'
-  const active = React.useRef(0)
-  const [moment, setMoment] = React.useState<Mood | null>(null)
-  const [melting, setMelting] = React.useState(false)
-  const cool = React.useRef<ReturnType<typeof setTimeout>>(undefined)
-  const count = React.useRef(0)
-  const melted = React.useRef(false)
-  const melt = React.useRef(0)
-  const heat = React.useRef(1)
-
-  const lvl = level(clicks)
-  const mood: Mood =
-    melting || asleep
-      ? 'sleepy'
-      : (moment ??
-        (lvl === 1
-          ? 'joy'
-          : lvl === 2
-            ? 'surprised'
-            : lvl === 3
-              ? 'annoyed'
-              : lvl >= 4
-                ? 'angry'
-                : stage === 'drowsy'
-                  ? 'drowsy'
-                  : 'happy'))
-  const temp: Temp =
-    melting || lvl >= 3 ? 'white' : stage !== 'awake' ? 'cold' : 'hot'
-  heat.current = temp === 'white' ? 2 : 1
-
-  useFollow(svg, !asleep && !melting)
-
-  // The shader: drawn every frame while she is on screen, with her heat
-  // easing towards the one her mood asks for.
-  React.useEffect(() => {
-    const el = canvas.current
-    if (!el) return
-    let renderer: BraceRenderer | null = null
-    let frame = 0
-    let visible = true
-    let shown = 1
-    let last = performance.now()
-    let gone = false
-    const still = prefersLessMotion()
-    const loop = (now: number) => {
-      frame = 0
-      if (!renderer || !visible || document.hidden) return
-      const dt = Math.min(0.1, (now - last) / 1000)
-      last = now
-      // Resting heat fades slowly with idle time; pokes heat her quickly.
-      let target = heat.current
-      if (target === 1) {
-        const k = Math.min(
-          1,
-          Math.max(
-            0,
-            (now - active.current - COOL_FROM) / (COOL_TO - COOL_FROM),
-          ),
-        )
-        target = 1 - k * k * (3 - 2 * k)
-      }
-      const rate = target > shown ? 2.5 : 1.2
-      shown += (target - shown) * Math.min(1, dt * rate)
-      renderer.draw({
-        time: still ? 0 : now / 1000,
-        temp: shown,
-        melt: melt.current,
-      })
-      frame = requestAnimationFrame(loop)
-    }
-    const kick = () => {
-      if (!frame) {
-        last = performance.now()
-        frame = requestAnimationFrame(loop)
-      }
-    }
-    const size = new ResizeObserver(([entry]) => {
-      renderer?.resize(entry.contentRect.width, entry.contentRect.height)
-      kick()
-    })
-    const seen = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting
-      kick()
-    })
-    const lost = (e: Event) => {
-      e.preventDefault()
-      renderer = null
-      setGpu(false)
-    }
-    void import('./brace-shader').then(({ createBraceRenderer }) => {
-      if (gone) return
-      renderer = createBraceRenderer(el)
-      if (!renderer) return
-      const box = el.getBoundingClientRect()
-      renderer.resize(box.width, box.height)
-      setGpu(true)
-      size.observe(el)
-      seen.observe(el)
-      kick()
-    })
-    el.addEventListener('webglcontextlost', lost)
-    document.addEventListener('visibilitychange', kick)
-    return () => {
-      gone = true
-      cancelAnimationFrame(frame)
-      size.disconnect()
-      seen.disconnect()
-      el.removeEventListener('webglcontextlost', lost)
-      document.removeEventListener('visibilitychange', kick)
-      renderer?.dispose()
-    }
-  }, [])
-
-  // Gets drowsy, then falls asleep, when nothing moves for a while; any
-  // movement wakes her (the shader cools her down meanwhile).
-  React.useEffect(() => {
-    let drowse: ReturnType<typeof setTimeout> | undefined
-    let sleep: ReturnType<typeof setTimeout> | undefined
-    const arm = () => {
-      clearTimeout(drowse)
-      clearTimeout(sleep)
-      drowse = setTimeout(() => setStage('drowsy'), DROWSY_AFTER)
-      sleep = setTimeout(() => setStage('asleep'), SLEEP_AFTER)
-    }
-    const wake = () => {
-      active.current = performance.now()
-      arm()
-      setStage((was) => {
-        if (was === 'asleep') {
-          setMoment('surprised')
-          setTimeout(() => setMoment(null), 1300)
-        }
-        return 'awake'
-      })
-    }
-    active.current = performance.now()
-    arm()
-    window.addEventListener('pointermove', wake, { passive: true })
-    window.addEventListener('keydown', wake)
-    window.addEventListener('scroll', wake, { passive: true })
-    return () => {
-      clearTimeout(drowse)
-      clearTimeout(sleep)
-      window.removeEventListener('pointermove', wake)
-      window.removeEventListener('keydown', wake)
-      window.removeEventListener('scroll', wake)
-    }
-  }, [])
-
-  // The heat goes down on its own once you stop poking.
-  React.useEffect(() => {
-    if (!clicks || melting) return
-    cool.current = setTimeout(() => {
-      count.current = Math.max(0, count.current - 3)
-      setClicks(count.current)
-    }, 1600)
-    return () => clearTimeout(cool.current)
-  }, [clicks, melting])
-
-  const squish = (amp: number) => {
-    const el = wrap.current
-    if (!el || prefersLessMotion()) return
-    void animate(amp, 0, {
-      type: 'spring',
-      stiffness: 650,
-      damping: 9,
-      onUpdate: (v) => {
-        el.style.transform = `scale(${1 + v}, ${1 - v})`
-      },
-      onComplete: () => {
-        el.style.transform = ''
-      },
-    })
-  }
-
-  // The face follows the body down into the puddle and fades out.
-  const shape = (k: number) => {
-    melt.current = Math.max(0, k)
-    const g = face.current
-    if (!g) return
-    g.setAttribute(
-      'transform',
-      `translate(0 ${R}) scale(${1 + 0.7 * k} ${1 - 0.72 * k}) translate(0 ${-R})`,
-    )
-    g.setAttribute('opacity', String(Math.max(0, 1 - 1.4 * k)))
-  }
-
-  const meltDown = async () => {
-    setMelting(true)
-    clearTimeout(cool.current)
-    await animate(0, 1, {
-      duration: 1.1,
-      ease: [0.5, 0, 0.75, 0.4],
-      onUpdate: shape,
-    })
-    await new Promise((r) => setTimeout(r, 900))
-    await animate(1, 0, {
-      type: 'spring',
-      stiffness: 140,
-      damping: 9,
-      onUpdate: shape,
-    })
-    shape(0)
-    face.current?.removeAttribute('transform')
-    count.current = 0
-    setClicks(0)
-    melted.current = false
-    setMelting(false)
-    setMoment('joy')
-    setTimeout(() => setMoment(null), 1400)
-  }
-
-  // Counted in a ref, so pokes that land before the next render all count.
-  const poke = () => {
-    if (melted.current) return
-    active.current = performance.now()
-    setStage('awake')
-    if (count.current >= 12) {
-      count.current = 0
-      if (!gpu || prefersLessMotion()) setClicks(0)
-      else {
-        melted.current = true
-        void meltDown()
-      }
-      return
-    }
-    count.current += 1
-    setClicks(count.current)
-    squish(0.12 + level(count.current) * 0.025)
-  }
-
-  const view = '-95 -100 190 200'
-  return (
-    <button
-      type="button"
-      onClick={poke}
-      aria-label="Brace, the cobalt mascot"
-      className={cn(
-        'cursor-pointer touch-manipulation rounded-full focus-ring select-none',
-        className,
-      )}
-    >
-      <div
-        ref={wrap}
-        className={cn('relative size-full', asleep && 'brace-breathe')}
-      >
-        <svg
-          viewBox={view}
-          className="absolute inset-0 size-full overflow-visible"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <defs>
-            <radialGradient id={`${id}h`}>
-              <stop offset="0" stopColor={HOT} stopOpacity=".55" />
-              <stop offset=".45" stopColor={HOT} stopOpacity=".18" />
-              <stop offset="1" stopColor={HOT} stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          {lvl >= 4 && !melting && (
-            <circle
-              r={R * 1.55}
-              fill={`url(#${id}h)`}
-              className="brace-pulse"
-            />
-          )}
-          {lvl >= 5 && !melting && (
-            <g
-              fill="none"
-              stroke="#c9d2f2"
-              strokeWidth="4"
-              strokeLinecap="round"
-            >
-              <path
-                d="M-24 -54q6 -10 0 -20q-6 -10 0 -20"
-                className="brace-steam"
-              />
-              <path
-                d="M24 -54q6 -10 0 -20q-6 -10 0 -20"
-                className="brace-steam"
-                style={{ animationDelay: '.5s' }}
-              />
-            </g>
-          )}
-          {!gpu && <Orb id={id} temp={temp} />}
-        </svg>
-        <canvas
-          ref={canvas}
-          aria-hidden="true"
-          className={cn(
-            'absolute inset-0 size-full transition-opacity duration-300',
-            gpu ? 'opacity-100' : 'opacity-0',
-          )}
-        />
-        <svg
-          ref={svg}
-          viewBox={view}
-          className="absolute inset-0 size-full overflow-visible"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <g ref={face}>
-            <FaceSwap mood={mood} />
-          </g>
-          {asleep && !melting && (
-            <g
-              className="brace-zzz"
-              fill="#c9d2f2"
-              fontFamily="var(--font-mono)"
-              fontWeight="800"
-            >
-              {[0, 1, 2].map((i) => (
-                <text
-                  key={i}
-                  x="34"
-                  y="-34"
-                  fontSize={11 + i * 3}
-                  style={{ animationDelay: `${i * 1.1}s` }}
-                >
-                  z
-                </text>
-              ))}
-            </g>
-          )}
-        </svg>
-      </div>
-    </button>
-  )
-}
 
 /** The wordmark: cobalt in Geist Mono 800, with Brace as the o. `disc` is
  * the one-colour version (footer, print, plain text): a flat dot instead. */

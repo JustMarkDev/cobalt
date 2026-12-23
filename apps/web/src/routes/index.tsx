@@ -5,17 +5,14 @@ import { cn } from 'cn'
 import type { BrandIcon } from '~/components/brand-icons'
 import {
   siBitbucket,
-  siClaude,
   siCodeberg,
-  siCursor,
   siForgejo,
   siGitea,
   siGithub,
   siGitlab,
 } from '~/components/brand-icons'
-import { siCodex, siGooglegemini, siOpencode } from '~/components/agent-icons'
-import { Brace } from '~/components/brace'
 import { CompareTable, Legend } from '~/components/forge/compare-table'
+import { LandingStage } from '~/components/forge/landing-stage'
 import { Button } from '~/components/ui/button'
 import { authClient } from '~/lib/auth/client'
 import { SETUP_PROMPT } from '~/lib/setup-prompt'
@@ -34,14 +31,6 @@ const hosts: Array<BrandIcon> = [
   siGitea,
   siCodeberg,
   siForgejo,
-]
-
-const agents: Array<{ name: string; icon: BrandIcon }> = [
-  { name: 'Claude Code', icon: siClaude },
-  { name: 'Codex', icon: siCodex },
-  { name: 'Gemini CLI', icon: siGooglegemini },
-  { name: 'Cursor', icon: siCursor },
-  { name: 'OpenCode', icon: siOpencode },
 ]
 
 function Mark({ icon, className }: { icon: BrandIcon; className?: string }) {
@@ -167,39 +156,24 @@ function Landing() {
   const { data: session } = authClient.useSession()
   return (
     <div className="overflow-x-clip">
-      <section className="relative flex min-h-[min(760px,calc(100svh-4rem))] items-center pt-6 pb-12">
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-6 px-6 md:grid-cols-[1.35fr_0.65fr]">
-          <div>
-            <h1 className="text-[clamp(52px,8.6vw,132px)] leading-[1.12] font-extrabold tracking-[-0.01em] max-[359px]:text-[44px] md:whitespace-nowrap">
-              Git hosting.
-              <br />
-              Agent native.
-            </h1>
-            <div className="mt-11 flex flex-wrap gap-3">
-              <Button
-                variant="brand"
-                size="lg"
-                render={<Link to={session ? '/new' : '/sign-up'} />}
-                nativeButton={false}
-              >
-                {session ? 'Start a repository' : 'Start for free'}
-              </Button>
-              <CopyPrompt variant="outline">Copy setup prompt</CopyPrompt>
-            </div>
-          </div>
-          <div className="relative order-first grid h-72 place-items-center md:order-none md:h-[min(440px,36vw)]">
-            <div
-              aria-hidden="true"
-              className="absolute inset-[-10%] bg-[radial-gradient(closest-side,color-mix(in_oklch,var(--brand)_18%,transparent),transparent_72%)]"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute right-[31%] bottom-[25%] left-[31%] h-6 rounded-[50%] bg-black/25 blur-lg dark:bg-black/60"
-            />
-            <Brace className="relative aspect-square h-[88%]" />
-          </div>
+      <LandingStage>
+        <h1 className="text-[clamp(48px,7.4vw,116px)] leading-[0.98] font-extrabold tracking-[-0.035em] max-[359px]:text-[42px] sm:whitespace-nowrap">
+          Git hosting.
+          <br />
+          Agent native.
+        </h1>
+        <div className="mt-8 flex flex-wrap gap-3 md:mt-10">
+          <Button
+            variant="brand"
+            size="lg"
+            render={<Link to={session ? '/new' : '/sign-up'} />}
+            nativeButton={false}
+          >
+            {session ? 'Start a repository' : 'Start for free'}
+          </Button>
+          <CopyPrompt variant="outline">Copy setup prompt</CopyPrompt>
         </div>
-      </section>
+      </LandingStage>
 
       <section className="py-36 text-center">
         <div className="mx-auto max-w-6xl px-6">
@@ -244,25 +218,6 @@ function Landing() {
             Repositories. History. Issues. Reviews. Releases.
           </Lit>
           <h2 className={cn(heading, 'mt-30')}>Leave anytime.</h2>
-        </div>
-      </section>
-
-      <section id="agents" className="scroll-mt-header py-36 text-center">
-        <div className="mx-auto max-w-6xl px-6">
-          <h2 className={heading}>Any agent.</h2>
-          <ul className="mt-16 flex flex-wrap justify-center gap-3.5 sm:mx-auto sm:grid sm:max-w-[57rem] sm:grid-cols-5">
-            {agents.map((a) => (
-              <li
-                key={a.name}
-                className="surface flex size-30 flex-col items-center justify-center gap-3.5 rounded-3xl border bg-card sm:aspect-square sm:size-auto sm:w-full"
-              >
-                <Mark icon={a.icon} className="size-9 sm:size-11" />
-                <span className="text-[13px] font-semibold text-foreground/85 sm:text-[14.5px]">
-                  {a.name}
-                </span>
-              </li>
-            ))}
-          </ul>
         </div>
       </section>
 

@@ -938,6 +938,68 @@ header[data-open] {
   }
 }
 
+.stage-orb {
+  --r: min(54vw, 30svh);
+  --x: 60vw;
+  --y: calc(100svh - 0.42 * var(--r));
+  position: absolute;
+  top: calc(var(--y) - var(--r));
+  left: calc(var(--x) - var(--r));
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+}
+.stage-face {
+  --y: calc(100svh - 0.72 * var(--r));
+}
+@media (width >= 900px) {
+  .stage-orb {
+    --r: min(28.5vw, 46svh);
+    --x: 73.5vw;
+    --y: calc(100svh - 0.3 * var(--r));
+  }
+  .stage-face {
+    --y: calc(100svh - 0.6 * var(--r));
+  }
+}
+.stage-steps {
+  display: none;
+}
+html[data-molten] header[data-scrolled] > .progressive-blur {
+  opacity: 0;
+}
+html:is([data-molten='hot'], [data-molten='cold'])
+  header:not([data-open])
+  > div
+  > :is(a, nav, div) {
+  --muted-foreground: var(--molten-ink);
+  --foreground: var(--molten-ink);
+  --muted: color-mix(in srgb, var(--molten-ink) 14%, transparent);
+  --control-border: color-mix(in srgb, var(--molten-ink) 30%, transparent);
+  --card: color-mix(in srgb, var(--molten-ink) 8%, transparent);
+  color: var(--molten-ink);
+}
+html:is([data-molten='hot'], [data-molten='cold']) header .trough {
+  background: color-mix(in srgb, var(--molten-ink) 10%, transparent);
+  box-shadow: none;
+}
+html[data-molten='hot'] {
+  --molten-ink: #0b1640;
+}
+html[data-molten='cold'] {
+  --molten-ink: #fff;
+}
+@media (height >= 36rem) and (prefers-reduced-motion: no-preference) {
+  html:not(.reduce-motion) .stage {
+    height: 560svh;
+  }
+  html:not(.reduce-motion) .stage-steps {
+    display: block;
+  }
+  html:not(.reduce-motion) .stage-list {
+    display: none;
+  }
+}
+
 @theme inline {
   --color-fd-background: var(--background);
   --color-fd-foreground: var(--foreground);
