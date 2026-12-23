@@ -30,7 +30,7 @@ export function usePresence(
     input as At,
     enabled,
   )
-  const interval = (listed?.interval ?? 20) * 1000
+  const interval = (listed?.interval ?? 60) * 1000
   const where = React.useRef(path)
   const key = `${at.owner}/${at.repo}/${kind}/${at.number}`
   React.useEffect(() => {

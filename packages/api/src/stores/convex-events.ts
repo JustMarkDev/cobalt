@@ -16,7 +16,12 @@ export class ConvexEventFeed {
     private readonly onAccess?: (rev: number) => void,
   ) {}
 
-  pull(): Promise<void> {
+  follow(h: { head: number; access: number }): Promise<void> {
+    this.onAccess?.(h.access)
+    return h.head > this.log.head ? this.pull(true) : Promise.resolve()
+  }
+
+  pull(known = false): Promise<void> {
     if (this.pulling) {
       this.again = true
       return this.pulling
@@ -25,7 +30,7 @@ export class ConvexEventFeed {
       try {
         do {
           this.again = false
-          if (this.onAccess) {
+          if (this.onAccess && !known) {
             const h = await run<{ access: number }>(
               this.call,
               'query',

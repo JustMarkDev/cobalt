@@ -314,9 +314,11 @@ export function dueTimer(
   o: {
     now?: () => number
     setTimer?: (fn: () => void, ms: number) => () => void
+    recheckMaxMs?: number
   } = {},
 ) {
   const now = o.now ?? Date.now
+  const recheckMax = o.recheckMaxMs ?? DUE_RECHECK_MAX_MS
   const setTimer =
     o.setTimer ??
     ((fn: () => void, ms: number) => {
@@ -338,7 +340,7 @@ export function dueTimer(
       .then(() => {
         if (due === was && was !== null && was <= now()) {
           arm(recheck)
-          recheck = Math.min(recheck * 2, DUE_RECHECK_MAX_MS)
+          recheck = Math.min(recheck * 2, recheckMax)
         } else if (due === was)
           arm(due === null ? DUE_CHECK_MAX_MS : due - now())
       })
@@ -366,6 +368,7 @@ export function followDeliveries(
   send: () => Promise<void>,
   o: Parameters<typeof dueTimer>[1] & {
     every?: (fn: () => void, ms: number) => () => void
+    pollMs?: number
   } = {},
 ) {
   const every =
@@ -376,7 +379,8 @@ export function followDeliveries(
       return () => clearInterval(t)
     })
   const due = dueTimer(send, o)
-  const poll = () => every(() => void send().catch(() => {}), DUE_POLL_MS)
+  const poll = () =>
+    every(() => void send().catch(() => {}), o.pollMs ?? DUE_POLL_MS)
   let polling: (() => void) | undefined = poll()
   subscribe(
     (at) => {

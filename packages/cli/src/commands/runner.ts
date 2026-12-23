@@ -171,6 +171,10 @@ export const runner: Command = async (
   )
 }
 
+const IDLE_MIN_MS = 5_000
+const IDLE_MAX_MS = 60_000
+const BEAT_MS = 60_000
+
 async function start(
   api: ApiClient,
   ctx: Ctx,
@@ -178,13 +182,17 @@ async function start(
 ) {
   const me = (await api.post('/runners/heartbeat')).json as Runner
   ctx.err(`${me.name}: ready, labels ${me.labels.join(', ') || 'none'}`)
-  let last = Date.now()
+  let working = false
   const beat = async () => {
-    if (Date.now() - last < 30_000) return
-    last = Date.now()
+    if (!working) return
     await api.post('/runners/heartbeat')
   }
-  const timer = opts.once ? null : setInterval(() => void beat(), 30_000)
+  const timer = opts.once ? null : setInterval(() => void beat(), BEAT_MS)
+  let idle = IDLE_MIN_MS
+  const rest = async () => {
+    await new Promise((x) => setTimeout(x, idle))
+    idle = Math.min(idle * 2, IDLE_MAX_MS)
+  }
   try {
     for (;;) {
       // A long-running runner outlives a failed claim or job: the server
@@ -196,7 +204,7 @@ async function start(
         return null
       })
       if (r === null) {
-        await new Promise((x) => setTimeout(x, 5_000))
+        await rest()
         continue
       }
       if (r.status === 204) {
@@ -204,9 +212,11 @@ async function start(
           print(ctx, { ran: null }, () => 'nothing to run')
           return
         }
-        await new Promise((x) => setTimeout(x, 5_000))
+        await rest()
         continue
       }
+      idle = IDLE_MIN_MS
+      working = true
       const job = r.json as Job
       const result = await runJob(api, ctx, job, opts.workdir).catch(
         (e: unknown) => {
@@ -217,6 +227,7 @@ async function start(
           return 'failure' as const
         },
       )
+      working = false
       if (opts.once) {
         print(ctx, { ran: job, status: result }, () => `${job.name}: ${result}`)
         return result === 'success' ? exit.ok : exit.error

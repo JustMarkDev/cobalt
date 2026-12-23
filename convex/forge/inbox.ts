@@ -5,6 +5,7 @@ import { signedIn } from '../lib/actor'
 import { canRead, canWrite } from '../lib/access'
 import { hydrate, viewFor } from '../lib/changes'
 import { out } from '../lib/errors'
+import { changesIn } from '../lib/openChanges'
 import { pipelines, reach, reachable, reviewsAndAssigned } from './insights'
 import { load, runnersOf } from './pipelines'
 import type { Doc } from '../_generated/dataModel'
@@ -67,12 +68,9 @@ export const facts = query({
             started: main.started,
           })
       }
-      const mine = (
-        await ctx.db
-          .query('changes')
-          .withIndex('by_repoId_and_number', (q) => q.eq('repoId', r._id))
-          .take(5000)
-      ).filter((c) => c.state === 'open' && c.author.handle === me)
+      const mine = (await changesIn(ctx, r._id, ['open'])).filter(
+        (c) => c.author.handle === me,
+      )
       if (mine.length) {
         const view = await viewFor(ctx, r, p, a.at, mine)
         for (const doc of mine) {

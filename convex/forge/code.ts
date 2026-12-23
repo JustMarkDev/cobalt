@@ -189,7 +189,7 @@ export const put = mutation({
 
 /** Repositories whose code was never indexed or was asked for again. */
 export const pending = query({
-  args: { limit: v.number() },
+  args: { limit: v.number(), wanted: v.optional(v.boolean()) },
   returns: v.string(),
   handler: async (ctx, a) => {
     await system(ctx)
@@ -201,6 +201,7 @@ export const pending = query({
       const r = await ctx.db.get('repos', s.repoId)
       if (r) found.push(`${r.owner}/${r.name}`)
     }
+    if (a.wanted) return out(found)
     // Indexed before the entries held what they hold now.
     if (found.length < a.limit)
       for (const s of await ctx.db.query('codeIndexes').take(500)) {

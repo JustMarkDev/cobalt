@@ -5,7 +5,7 @@
 //   bun scripts/dev/token.ts mark --ttl 3600 # seconds, default one day
 //
 // Reads `.env.local` and `apps/web/.env.local`. Refuses anything that is not a
-// `dev:` deployment: production tokens come from the settings page.
+// `dev:` or `local:` deployment: production tokens come from the settings page.
 import { allScopes } from '@cobaltforge/api/auth'
 import { convexHttpCall } from '@cobaltforge/api/stores/convex-http'
 import { run } from '@cobaltforge/api/domain/convex'

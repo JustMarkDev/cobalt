@@ -8,6 +8,15 @@ type Claimed = {
   measure: Array<string>
 }
 
+export type StoreDue = {
+  git: number | null
+  blob: number | null
+  lfs: number | null
+  measure: boolean
+}
+
+const MEASURE_DELAY_MS = 60_000
+
 export type Tick = {
   deleted: number
   measured: number
@@ -78,6 +87,25 @@ export class StoreWorker {
     return result
   }
 
+  dueAt(next: StoreDue, now: number): number | null {
+    const { git, blobs, lfs } = this.o
+    const at = [
+      git ? next.git : null,
+      blobs?.delete ? next.blob : null,
+      lfs ? next.lfs : null,
+      git && next.measure ? now + MEASURE_DELAY_MS : null,
+    ].filter((x) => x !== null)
+    return at.length ? Math.min(...at) : null
+  }
+
+  async drain() {
+    for (;;) {
+      const r = await this.tick()
+      if (r.deleted + r.measured === 0 || r.failed > 0) return
+      if (r.deleted + r.measured < (this.o.batch ?? 50)) return
+    }
+  }
+
   private async egress(): Promise<number> {
     const { call, secret, git } = this.o
     if (!git?.egress) return 0
@@ -91,20 +119,5 @@ export class StoreWorker {
     }
     this.sinceEgress = now
     return total
-  }
-
-  start(everyMs = 30_000): () => void {
-    let running = false
-    const timer = setInterval(() => {
-      if (running) return
-      running = true
-      this.tick()
-        .catch((e: unknown) => this.o.onError?.(e))
-        .finally(() => {
-          running = false
-        })
-    }, everyMs)
-    ;(timer as { unref?: () => void }).unref?.()
-    return () => clearInterval(timer)
   }
 }

@@ -10,7 +10,7 @@ import { appClients } from './oauth-apps'
 import { retryWaiting } from './auto-land'
 import { oauthScopes } from './auth'
 import { SearchIndex } from './search'
-import { indexPending, indexRepo } from './code-index'
+import { indexAllPending, indexRepo } from './code-index'
 import { guardPush, scanPush } from './push-protection'
 import { osvClient } from './osv'
 import { repoScan } from './dependency-scan'
@@ -23,6 +23,7 @@ import { ConvexEventFeed } from './stores/convex-events'
 import { ConvexOAuthState, ConvexTokens } from './stores/convex-tokens'
 import { ConvexExtras } from './stores/convex-extras'
 import { ConvexUploads } from './stores/convex-uploads'
+import { followWork } from './stores/convex-due'
 import { ConvexHooks, followDeliveries } from './stores/convex-hooks'
 import {
   ConvexIdempotencyStore,
@@ -32,6 +33,7 @@ import {
 import { blobStoreFromEnv } from './stores/blobs'
 import { lfsStoreFromEnv } from './stores/lfs-store'
 import { createLfs } from './lfs'
+import type { Work, WorkDue } from './stores/convex-due'
 import type { LfsStore } from './stores/lfs-store'
 import { StoreWorker } from './stores/store-worker'
 import { githubFromEnv } from './github'
@@ -48,6 +50,9 @@ import type { Attached } from './domain/records'
 import type { SessionResolver } from './oauth'
 import type { Scope } from './auth'
 import type { JWK } from 'jose'
+
+const HEALTH_FLUSH_MS = 5 * 60_000
+const INDEX_BACKFILL_MS = 24 * 60 * 60_000
 
 export type ConvexApiOptions = {
   convexUrl: string
@@ -280,6 +285,25 @@ export function createConvexApi(o: ConvexApiOptions) {
       if (seeded)
         console.log('[api] seeded the Convex deployment with the sample')
     }
+    const work: Array<Work> = [
+      {
+        key: (next) => next.items,
+        at: (next) => next.items,
+        run: () => providers.drain(),
+      },
+      {
+        key: (next) => next.provider,
+        at: (next) => next.provider,
+        run: async () => {
+          await providers.sweep()
+        },
+      },
+      {
+        key: (next) => next.index,
+        at: (next, t) => (next.index ? t : null),
+        run: () => indexAllPending(d, 3, true),
+      },
+    ]
     if (o.storeSecret) {
       const git =
         o.gitAdmin ??
@@ -289,21 +313,25 @@ export function createConvexApi(o: ConvexApiOptions) {
               privateKey: env.PIERRE_PRIVATE_KEY,
             })
           : undefined)
-      new StoreWorker({
+      const stores = new StoreWorker({
         call: convexCaller(o.convexUrl),
         secret: o.storeSecret,
         ...(git ? { git } : {}),
         blobs,
         lfs: lfsStore,
         onError: (e) => console.error('[store-worker]', e),
-      }).start(60_000)
+      })
+      work.push({
+        key: ({ git: g, blob, lfs, measure }) => [g, blob, lfs, measure],
+        at: (next, t) => stores.dueAt(next, t),
+        run: () => stores.drain(),
+      })
     }
-    providers.start()
-    // Repositories never indexed, or asked for again, a few at a time.
+    // Repositories never indexed, or indexed by an older version.
     const backfill = () =>
-      indexPending(d, 3)
+      indexAllPending(d, 50, false)
         .catch((err: unknown) => console.error('[code] backfill', err))
-        .finally(() => setTimeout(backfill, 30_000).unref())
+        .finally(() => setTimeout(backfill, INDEX_BACKFILL_MS).unref())
     setTimeout(backfill, 5_000).unref()
     await feed.start()
     await d.refreshSearch()
@@ -311,14 +339,31 @@ export function createConvexApi(o: ConvexApiOptions) {
     const hooks = svc.hooks as ConvexHooks
     const client = new ConvexClient(o.convexUrl)
     client.setAuth(({ forceRefreshToken }) =>
-      call.token('system', forceRefreshToken),
+      call.subscriptionToken(forceRefreshToken),
     )
     client.onUpdate(
       makeFunctionReference<'query'>('forge/events:head'),
       {},
-      () => {
-        void feed.pull().then(() => hooks.send())
+      (text: string) => {
+        void feed
+          .follow(JSON.parse(text) as { head: number; access: number })
+          .catch((e: unknown) =>
+            console.error('[api] could not read events', e),
+          )
       },
+    )
+    followWork(
+      (onAnswer, onError) =>
+        client.onUpdate(
+          makeFunctionReference<'query'>('forge/providers:nextDue'),
+          {},
+          (text: string) => onAnswer(JSON.parse(text) as WorkDue),
+          (e) => {
+            console.error('[api] cannot follow background work; polling', e)
+            onError()
+          },
+        ),
+      work,
     )
     followDeliveries(
       (onAnswer, onError) =>
@@ -340,7 +385,7 @@ export function createConvexApi(o: ConvexApiOptions) {
           .catch((e: unknown) =>
             console.error('[api] could not share health', e),
           ),
-      60_000,
+      HEALTH_FLUSH_MS,
     )
     health.unref()
   })()

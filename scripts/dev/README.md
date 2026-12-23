@@ -2,13 +2,19 @@
 
 These scripts let an agent (or you) check the whole forge on your machine,
 with real GitHub data, before anything goes to Railway. They only run against
-a `dev:` Convex deployment, never production.
+a `local:` or `dev:` Convex deployment, never production.
 
 Use the **dev GitHub App** (Cobalt Forge Sync Dev), not production's: the two
 apps have separate rate limits, so testing here never slows production's sync.
 Its keys go in `apps/web/.env.local` (`GITHUB_APP_*`), and after switching app,
 `bun scripts/dev/use-installation.ts <installation id>` points the links the
 dev deployment already has at the dev app's installation.
+
+Prefer the local deployment: a cloud `dev:` one spends the team's Convex quota,
+its crons included, even when nobody works on it. `bunx convex deployment
+create local --select` makes one and selects it, `bunx convex deployment select
+dev` goes back. Check that `VITE_CONVEX_SITE_URL` in `.env.local` points at the
+local port too, and set the deployment's keys again as in the main README.
 
 Setup, once: `.env.local` and `apps/web/.env.local` as in the main README
 (the dev deployment, its API key, the GitHub App and Code Storage keys; a

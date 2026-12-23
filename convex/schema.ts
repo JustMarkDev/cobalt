@@ -815,6 +815,13 @@ export default defineSchema({
     version: v.number(),
   })
     .index('by_repoId_and_number', ['repoId', 'number'])
+    .index('by_repoId_and_state_and_number', ['repoId', 'state', 'number'])
+    .index('by_repoId_and_state_and_updated_and_publicId', [
+      'repoId',
+      'state',
+      'updated',
+      'publicId',
+    ])
     .index('by_repoId_and_headSha', ['repoId', 'headSha'])
     .index('by_repoId_and_updated_and_publicId', [
       'repoId',

@@ -39,12 +39,13 @@ import type {
 } from './types'
 
 export const PULL_TTL_MS = 60_000
-export const STALE_MS = 6 * 60 * 60_000
+export const STALE_MS = 24 * 60 * 60_000
 const REFRESH_MARGIN_MS = 2 * 60_000
 const REFRESH_LEASE_MS = 30_000
 const ITEM_LEASE_MS = 10 * 60_000
 const ITEM_ATTEMPTS = 6
 const IDLE_MS = 30_000
+const STALE_EVERY_MS = 55 * 60_000
 
 export type SyncHost = {
   requireAdmin: (p: Principal, full: string) => Promise<void>
@@ -1680,7 +1681,7 @@ export class ProviderSync {
         })
       let pulled = 0
       let swept = 0
-      if (this.now() - this.lastSweep >= (o.staleEvery ?? 10 * 60_000)) {
+      if (this.now() - this.lastSweep >= (o.staleEvery ?? STALE_EVERY_MS)) {
         this.lastSweep = this.now()
         for (const r of await this.store.stale(this.now() - STALE_MS, 20)) {
           // Items too: a link whose schedule was lost is read again.
@@ -1702,6 +1703,13 @@ export class ProviderSync {
       return { items: claimed.length, due: due.length, pulled, swept }
     } finally {
       this.ticking = false
+    }
+  }
+
+  async drain() {
+    for (;;) {
+      const r = await this.tick()
+      if (r.items === 0 && r.due === 0) return
     }
   }
 

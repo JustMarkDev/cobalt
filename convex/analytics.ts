@@ -64,7 +64,7 @@ export const send = internalAction({
       /\/$/,
       '',
     )
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 12; i++) {
       const batch = await ctx.runQuery(internal.analytics.waiting, {})
       if (batch.length === 0) return null
       const res = await fetch(`${host}/batch/`, {

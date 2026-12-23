@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { apiError } from '../problem'
 import { remotePullState, remotePullTarget } from '../lifecycles'
 import { ProviderError } from './types'
@@ -24,6 +25,7 @@ import type {
   RemoteLabel,
   RemoteMilestone,
   RemotePull,
+  RemoteRelease,
   WebhookEvent,
 } from './types'
 
@@ -34,7 +36,9 @@ const BACKOFF_MS = 15 * 60_000
  * asking: a missed delivery costs at most this long. Unchanged lists answer
  * 304, which the providers do not count against the rate limit.
  */
-export const ITEMS_EVERY_MS = 30 * 60_000
+export const ITEMS_EVERY_MS = 24 * 60 * 60_000
+export const ITEMS_EVERY_UNHOOKED_MS = 3 * 60 * 60_000
+const DOWNLOADS_EVERY_MS = 24 * 60 * 60_000
 /** CI sends a delivery per check, so reading the lists again waits for a batch. */
 const CHECKS_BATCH_MS = 2 * 60_000
 /** While the first git sync runs, how soon to look again whether it settled. */
@@ -46,6 +50,25 @@ const SETTLE_RETRY_MS = 60_000
 const FORMAT = '2'
 
 const iso = (t: number) => new Date(t).toISOString()
+
+const digestOf = (x: unknown) =>
+  createHash('sha256')
+    .update(JSON.stringify(x))
+    .digest('base64url')
+    .slice(0, 16)
+
+function releaseDigests(x: RemoteRelease) {
+  const { assets = [], ...rest } = x
+  return {
+    content: digestOf([rest, assets.map((a) => ({ ...a, downloads: 0 }))]),
+    downloads: digestOf(assets.map((a) => [a.name, a.downloads])),
+  }
+}
+
+type ReleaseDigests = Map<string, ReturnType<typeof releaseDigests>>
+
+export const hooked = (r: RemoteRec) =>
+  r.webhookId !== null || (r.provider === 'github' && r.installation !== null)
 
 export function checksDigest(sha: string, checks: Array<RemoteCheck>) {
   const parts = checks
@@ -247,6 +270,8 @@ export type Materialize = (
 ) => Promise<string>
 
 export class RemoteItems {
+  private readonly releasesRead = new Map<string, ReleaseDigests>()
+
   constructor(
     private readonly sync: ProviderSync,
     private readonly hasCommit: (full: string, sha: string) => Promise<boolean>,
@@ -434,7 +459,12 @@ export class RemoteItems {
     const waiting = r.state === 'syncing' && !settled
     await this.store.setItemsDue(
       r.repo,
-      this.sync.now() + (waiting ? SETTLE_RETRY_MS : ITEMS_EVERY_MS),
+      this.sync.now() +
+        (waiting
+          ? SETTLE_RETRY_MS
+          : hooked(r)
+            ? ITEMS_EVERY_MS
+            : ITEMS_EVERY_UNHOOKED_MS),
     )
     if (settled || r.state === 'linked')
       await this.sync.host?.mirror(r.repo, 'in-sync', null)
@@ -461,6 +491,7 @@ export class RemoteItems {
     const all: Array<T> = []
     let cursor: string | null = null
     let complete = false
+    let paged = false
     for (let page = 0; page < FIRST_PAGES; page++) {
       const res = await first(
         cursor,
@@ -468,11 +499,12 @@ export class RemoteItems {
       )
       if (page === 0 && res.etag) o.etags[o.key] = res.etag
       if (res.notModified)
-        return { items: all, complete: false, unchanged: true }
+        return { items: all, complete: false, unchanged: true, paged: false }
       all.push(...res.items)
       const older = res.items.some(
         (i) => ((i as { updated?: number }).updated ?? Infinity) < o.since,
       )
+      paged ||= res.next !== null
       if (!res.next) {
         complete = true
         break
@@ -480,7 +512,7 @@ export class RemoteItems {
       if (!o.full && older) break
       cursor = res.next
     }
-    return { items: all, complete, unchanged: false }
+    return { items: all, complete, unchanged: false, paged }
   }
 
   private async removeMissing(r: RemoteRec, kind: ItemKind, seen: Set<string>) {
@@ -839,55 +871,103 @@ export class RemoteItems {
     auth: ProviderAuth,
     o: { full: boolean; etags: Record<string, string> },
   ) {
+    const etags = { ...o.etags }
     const got = await this.pages(
       (cursor, etag) => forge.listReleases(auth, r.fullName, { cursor, etag }),
-      { ...o, since: 0, key: 'releases', full: true },
+      { full: o.full, since: 0, etags, key: 'releases' },
     )
     if (got.unchanged) return 0
+    const read: ReleaseDigests = new Map(
+      got.items.map((x) => [x.id, releaseDigests(x)]),
+    )
+    const all = [...read]
+    const ids = digestOf(all.map(([id]) => id).sort())
+    const content = digestOf(all.map(([id, d]) => [id, d.content]))
+    const downloads = digestOf(all.map(([id, d]) => [id, d.downloads]))
+    const known = o.full ? undefined : this.releasesRead.get(r.id)
+    const now = this.sync.now()
+    const countsDue =
+      o.full ||
+      (o.etags._downloads !== downloads &&
+        now - (Number(o.etags._downloadsAt) || 0) >= DOWNLOADS_EVERY_MS)
     let changed = 0
     for (const x of got.items) {
-      const put = await this.store.putItem(r.repo, {
-        kind: 'release',
-        number: 0,
-        key: x.id,
-        title: x.name,
-        body: x.body,
-        state: x.draft ? 'draft' : 'published',
-        authorId: await this.actor(r, x.author),
-        labels: [x.tag],
-        url: x.url,
-        created: x.created,
-        updated: x.published ?? x.created,
-        closed: x.published,
-        merged: null,
-        head: null,
-        flags: { draft: x.draft, prerelease: x.prerelease },
-      })
-      const id =
-        put ?? (await this.store.item(r.repo, 'release', x.id))?.id ?? null
-      if (!id) continue
-      changed++
-      if (!x.draft)
-        await this.materialize?.(r.repo, {
-          kind: 'release',
-          host: r.provider,
-          externalId: x.id,
-          tag: x.tag,
-          title: x.name,
-          body: x.body,
-          prerelease: x.prerelease,
-          author: who(x.author),
-          published: x.published ?? x.created,
-          assets: x.assets ?? [],
-        })
+      const was = known?.get(x.id)
+      const is = read.get(x.id)!
+      const edited =
+        o.full || (o.etags._releases !== content && was?.content !== is.content)
+      if (edited) {
+        if (await this.releaseIn(r, x)) changed++
+      } else if (countsDue && was?.downloads !== is.downloads)
+        await this.releaseHere(r, x)
     }
-    if (got.complete)
-      await this.removeMissing(
-        r,
-        'release',
-        new Set(got.items.map((x) => x.id)),
-      )
+    if (got.complete && (o.full || o.etags._releaseIds !== ids))
+      await this.removeMissing(r, 'release', new Set(read.keys()))
+    const settled = countsDue || o.etags._downloads === downloads
+    this.releasesRead.set(
+      r.id,
+      new Map(
+        all.map(([id, d]) => [
+          id,
+          {
+            ...d,
+            downloads: settled
+              ? d.downloads
+              : (known?.get(id)?.downloads ?? ''),
+          },
+        ]),
+      ),
+    )
+    Object.assign(o.etags, etags, {
+      _releases: content,
+      _releaseIds: ids,
+      ...(countsDue
+        ? { _downloads: downloads, _downloadsAt: String(now) }
+        : {}),
+    })
+    if (got.paged) delete o.etags.releases
     return changed
+  }
+
+  private async releaseIn(r: RemoteRec, x: RemoteRelease) {
+    const put = await this.store.putItem(r.repo, {
+      kind: 'release',
+      number: 0,
+      key: x.id,
+      title: x.name,
+      body: x.body,
+      state: x.draft ? 'draft' : 'published',
+      authorId: await this.actor(r, x.author),
+      labels: [x.tag],
+      url: x.url,
+      created: x.created,
+      updated: x.published ?? x.created,
+      closed: x.published,
+      merged: null,
+      head: null,
+      flags: { draft: x.draft, prerelease: x.prerelease },
+    })
+    const id =
+      put ?? (await this.store.item(r.repo, 'release', x.id))?.id ?? null
+    if (!id) return false
+    await this.releaseHere(r, x)
+    return true
+  }
+
+  private async releaseHere(r: RemoteRec, x: RemoteRelease) {
+    if (x.draft) return
+    await this.materialize?.(r.repo, {
+      kind: 'release',
+      host: r.provider,
+      externalId: x.id,
+      tag: x.tag,
+      title: x.name,
+      body: x.body,
+      prerelease: x.prerelease,
+      author: who(x.author),
+      published: x.published ?? x.created,
+      assets: x.assets ?? [],
+    })
   }
 
   private async checks(r: RemoteRec, forge: ForgeProvider, auth: ProviderAuth) {

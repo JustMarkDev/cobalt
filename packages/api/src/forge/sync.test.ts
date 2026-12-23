@@ -364,9 +364,10 @@ describe.skipIf(onConvex)('GitLab in generic mode', () => {
     expect(
       (await h.call('GET', '/repos/dana/zine/mirrors')).json.data[0].state,
     ).toBe('in-sync')
-    // A missed webhook costs at most half an hour.
-    expect(await store.itemsDue(now() + 29 * 60_000, 5)).toHaveLength(0)
-    expect(await store.itemsDue(now() + 31 * 60_000, 5)).toHaveLength(1)
+    // A missed webhook costs at most a day.
+    const day = 24 * 60 * 60_000
+    expect(await store.itemsDue(now() + day - 60_000, 5)).toHaveLength(0)
+    expect(await store.itemsDue(now() + day + 60_000, 5)).toHaveLength(1)
   })
 
   test('a GitLab delivery carries the per-repository secret; a push pulls', async () => {

@@ -29,6 +29,7 @@ import {
 } from '../lib/access'
 import { fail, finish, out } from '../lib/errors'
 import { actorFor, counters, emit } from '../lib/events'
+import { mergeOrdered } from '../lib/openChanges'
 import { keysetPage } from '../lib/paginate'
 import { presentRepo, repoUrl } from '../lib/present'
 import { hydrate, viewFor } from '../lib/changes'
@@ -1114,13 +1115,18 @@ export const context = query({
     const canIssue = !p || p.scopes.has('issues:read')
     const open: Array<Doc<'changes'>> = []
     if (canPull)
-      for await (const c of ctx.db
-        .query('changes')
-        .withIndex('by_repoId_and_updated_and_publicId', (q) =>
-          q.eq('repoId', r._id),
-        )
-        .order('desc')) {
-        if (c.state === 'open' || c.state === 'draft') open.push(c)
+      for await (const c of mergeOrdered(
+        (['open', 'draft'] as const).map((state) =>
+          ctx.db
+            .query('changes')
+            .withIndex('by_repoId_and_state_and_updated_and_publicId', (q) =>
+              q.eq('repoId', r._id).eq('state', state),
+            )
+            .order('desc'),
+        ),
+        (x, y) => y.updated - x.updated || (x.publicId < y.publicId ? 1 : -1),
+      )) {
+        open.push(c)
         if (open.length >= 50) break
       }
     const loaded = await Promise.all(open.map((c) => hydrate(ctx, c)))

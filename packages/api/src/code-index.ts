@@ -74,9 +74,13 @@ export async function indexRepo(d: DomainPort, full: string) {
 }
 
 /** Index a few repositories that were never indexed or asked for again. */
-export async function indexPending(d: DomainPort, limit: number) {
+export async function indexPending(
+  d: DomainPort,
+  limit: number,
+  wanted = false,
+) {
   const done: Array<string> = []
-  for (const full of await d.codeIndexPending(limit)) {
+  for (const full of await d.codeIndexPending(limit, wanted)) {
     try {
       await indexRepo(d, full)
       done.push(full)
@@ -85,4 +89,19 @@ export async function indexPending(d: DomainPort, limit: number) {
     }
   }
   return done
+}
+
+export async function indexAllPending(
+  d: DomainPort,
+  limit: number,
+  wanted: boolean,
+) {
+  const seen = new Set<string>()
+  for (;;) {
+    const fresh = (await indexPending(d, limit, wanted)).filter(
+      (full) => !seen.has(full),
+    )
+    if (!fresh.length) return
+    for (const full of fresh) seen.add(full)
+  }
 }
