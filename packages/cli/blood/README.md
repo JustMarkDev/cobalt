@@ -20,8 +20,7 @@ TLS is unaudited and says not to use it in production.
 
 Push the tag `cli-blood-v<version>`, with the version of `../package.json`.
 `.github/workflows/cli-blood-release.yml` builds and tests every platform and
-publishes a prerelease with `RELEASE.md` as its notes (update the tag in it), so
-the installer still gives the TypeScript version. To try the archive for this
+publishes a prerelease with `RELEASE.md` as its notes, so the installer still gives the TypeScript version. To try the archive for this
 machine:
 
 ```bash

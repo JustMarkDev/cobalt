@@ -1,4 +1,4 @@
-export const version = '0.2.0'
+export const version = '0.2.1'
 
 /** The wordmark in a terminal. The o is a bullet (•), not a full disc (●):
  * it keeps a gap on both sides, so c and b do not touch it. In colour the

@@ -9,7 +9,7 @@ machine that has none.
 ```sh
 os="$(uname -s | tr '[:upper:]' '[:lower:]')"
 arch="$(uname -m | sed 's/x86_64/x64/; s/aarch64/arm64/')"
-tag=cli-blood-v0.2.0
+tag=cli-blood-vVERSION
 mkdir -p ~/.cobalt/blood
 curl -fsSL "https://github.com/JustMarkDev/cobalt/releases/download/$tag/cb-blood-$os-$arch.tar.gz" | tar -xz -C ~/.cobalt/blood
 ~/.cobalt/blood/cb --version

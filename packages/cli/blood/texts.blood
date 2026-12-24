@@ -1,12 +1,12 @@
 namespace cb
 
-pub const VERSION: str = r#"0.2.0"#
+pub const VERSION: str = r#"0.2.1"#
 
 pub const WORDMARK: str = r#"c•balt"#
 
 pub const WORDMARK_ACCENT: str = r#"•"#
 
-pub const TOP_HELP: str = r#"cb 0.2.0: the cobalt command line
+pub const TOP_HELP: str = r#"cb 0.2.1: the cobalt command line
 
 It never asks a question. Anything it cannot work out, it tells you to pass.
 Output is JSON when piped or with --json.

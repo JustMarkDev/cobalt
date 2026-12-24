@@ -29,10 +29,10 @@ jobs:
           - runner: macos-15
             toolchain: macos-arm64
             sum: c25990eff1787df0a1be04a66173f5f46c32d0c9c90766ec3b28a70d6f17d5c4
-          - runner: ubuntu-22.04
+          - runner: ubuntu-24.04
             toolchain: linux-x86_64
             sum: f2189452575967f00d754e8a9c67dc6a915f9d8e8110b65514dcf52547e20b7b
-          - runner: ubuntu-22.04-arm
+          - runner: ubuntu-24.04-arm
             toolchain: linux-arm64
             sum: 2a40114ff137097ea3910351f8859762712af567d5d4387ccf92ed15071da468
     runs-on: ${{ matrix.runner }}
@@ -45,6 +45,11 @@ jobs:
         with:
           bun-version: 1.4.5
           no-cache: true
+      - name: Clang
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy clang lld
       - name: Blood toolchain
         env:
           TOOLCHAIN: ${{ matrix.toolchain }}
@@ -63,10 +68,13 @@ jobs:
       - run: bun run --cwd packages/cli build:blood
       - run: bun scripts/cli-blood-release.ts
       - run: bun test packages/cli
-      - name: Smoke test on a bare Debian
+      - name: Smoke test on a bare Ubuntu 22.04
         if: runner.os == 'Linux'
         run: |
-          said="$(docker run --rm -v "$PWD/dist/cli-blood/stage:/cb:ro" debian:12-slim /cb/cb upgrade --dry-run --json 2>&1 || true)"
+          bare() { docker run --rm -v "$PWD/dist/cli-blood/stage:/cb:ro" ubuntu:22.04 "$@"; }
+          bare /cb/cb --version
+          bare /cb/cb-tools/varlock --version
+          said="$(bare /cb/cb upgrade --dry-run --json 2>&1 || true)"
           echo "$said"
           echo "$said" | grep -E '"no_release"|"upgraded"|"dryRun"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -105,10 +113,11 @@ jobs:
           rm ./*.sha256
           sha256sum -c SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 3
+          sed "s/VERSION/$version/" ../packages/cli/blood/RELEASE.md > notes.md
           gh release create "$GITHUB_REF_NAME" cb-blood-*.tar.gz SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --title "cb $version in Blood" \
-            --notes-file ../packages/cli/blood/RELEASE.md \
+            --notes-file notes.md \
             --prerelease \
             --latest=false
