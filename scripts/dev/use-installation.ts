@@ -1,8 +1,3 @@
-// Point every GitHub-linked repository of the dev deployment at one GitHub
-// App installation: after switching .env.local to the dev app, the links made
-// with production's app would otherwise keep asking for its installation.
-//
-//   bun scripts/dev/use-installation.ts 186316943
 import { $ } from 'bun'
 import { convexHttpCall } from '@cobaltforge/api/stores/convex-http'
 import { run } from '@cobaltforge/api/domain/convex'

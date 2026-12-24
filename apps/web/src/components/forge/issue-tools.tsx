@@ -41,7 +41,6 @@ function ErrorLine({ error }: { error: string | null }) {
   ) : null
 }
 
-/** A popover with a checklist, for labels, assignees or a milestone. */
 function Picker({
   label,
   icon: Icon,
@@ -160,10 +159,6 @@ export function LabelsEditor({
   )
 }
 
-/**
- * Who can be assigned: people who wrote code here, whoever is assigned now,
- * and you. Anyone else is typed by handle; the API checks they can read it.
- */
 export function AssigneesEditor({
   repo,
   at,
@@ -286,7 +281,6 @@ export function MilestoneEditor({
   )
 }
 
-/** Close as completed or as not planned, or reopen. */
 export function CloseButtons({
   at,
   issue,
@@ -345,7 +339,6 @@ export function CloseButtons({
   )
 }
 
-/** Create, recolour, rename and delete labels. */
 export function LabelsManager({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const labels = useOp('labels.list', at).data
@@ -598,7 +591,6 @@ function Progress({ m }: { m: Milestone }) {
   )
 }
 
-/** Every milestone with its progress; writers create, edit, close and delete. */
 export function MilestonesView({
   repo,
   canWrite,
@@ -806,11 +798,6 @@ function MilestoneForm({
   )
 }
 
-/**
- * Sub-issues, one level: on a sub-issue, its parent; on any other issue,
- * its sub-issues with their progress, a way to add one, and to make this one
- * a sub-issue of another.
- */
 export function SubIssuesSection({
   at,
   issue,

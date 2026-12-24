@@ -22,7 +22,6 @@ test('release files are matched to the computer they install on', () => {
     platform: 'linux',
     arch: 'arm64',
   })
-  // Updater payloads, signatures and manifests are nobody's download.
   for (const n of [
     'latest.json',
     'Music.Companion_2.5.2_universal.app.tar.gz',

@@ -4,7 +4,7 @@ title: Teach an agent to use cb
 description: No model has seen cb. Give it a skill, a one-call context, a machine-readable command list and the docs as text.
 ---
 
-Models are not trained on `cb`, so an agent that guesses will get it wrong. `cb` gives an agent four ways to learn it, from the tool itself.
+Models are not trained on `cb`, so let the tool teach them.
 
 ## 1. Install the skill
 
@@ -13,7 +13,7 @@ cb skill install                    # .claude/skills/cb/SKILL.md
 cb skill install --target agents    # a marked block in AGENTS.md
 ```
 
-The skill is short on purpose, so it always loads. It tells the agent to run `cb context` first, never wait for input, parse JSON errors by `code`, use `--dry-run` before changes, treat exit code `5` as a stop, and never touch secret values. Running install twice changes nothing. `cb skill` prints the same text if you want to paste it elsewhere.
+It tells the agent to run `cb context` first, parse JSON errors by `code`, use `--dry-run` before changes, treat exit code `5` as a stop, and never touch secret values. Installing twice changes nothing. `cb skill` prints the same text.
 
 ## 2. Ask the CLI what it can do
 
@@ -21,7 +21,7 @@ The skill is short on purpose, so it always loads. It tells the agent to run `cb
 cb commands
 ```
 
-One JSON document listing every command with its arguments, an example, whether it changes anything, whether it is safe to repeat, and which exit codes it can return. An agent calls this once instead of reading help text for each command.
+Every command as JSON: arguments, an example, whether it changes anything, whether it is safe to repeat, and its exit codes.
 
 ```json
 {
@@ -40,11 +40,11 @@ One JSON document listing every command with its arguments, an example, whether 
 cb context
 ```
 
-The repository, open changes and what blocks each, open issues, policy and the env schema, with no secret values. It is the first call in the skill.
+The repository, open changes and what blocks each, open issues, policy and the env schema, with no secret values.
 
 ## 4. Errors that teach
 
-Every error is JSON with a stable `code` and a `hint`. A mistyped command suggests the nearest one:
+Every error has a stable `code` and a `hint`:
 
 ```json
 {
@@ -58,15 +58,11 @@ Every error is JSON with a stable `code` and a `hint`. A mistyped command sugges
 
 ## The docs, as text
 
-Agents that browse can read these files instead of the rendered site:
+Agents that browse can read:
 
 - `/llms.txt`: an index with one line per page.
 - `/llms-full.txt`: every docs page as one plain-text file.
 
-## Handing off work
-
-`cb handoff` builds the prompt for an issue or change and tells the agent to read `cb skill` first if it has not used `cb`. See [Agents and the CLI](/docs/cli/agents).
-
 ## MCP
 
-Agents that prefer MCP to a command line can connect to the [MCP server](/docs/mcp). It runs the same commands, so the answers match.
+Agents can also connect to the [MCP server](/docs/mcp), which runs the same commands.

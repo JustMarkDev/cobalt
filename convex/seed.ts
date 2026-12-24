@@ -127,7 +127,6 @@ export async function load(ctx: MutationCtx, w: World) {
       rec.evidence ??= []
       rec.comments ??= []
       await insertChange(ctx, repoDoc, rec)
-      // Badges come from facts: note what this change shows as it arrives.
       await noteChange(ctx, repoDoc, rec)
     }
     for (const json of releases)

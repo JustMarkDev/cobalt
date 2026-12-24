@@ -1,7 +1,3 @@
-// The files that configure a repository (.source/policy/main.yml and
-// .source/triggers/*.yml) as the default branch has them, read from git by
-// the API after a push. A change landed here applies them as it lands; this
-// covers what reaches the branch any other way, such as git push.
 import { v } from 'convex/values'
 import { mutation } from '../lib/functions'
 import { system } from '../lib/actor'

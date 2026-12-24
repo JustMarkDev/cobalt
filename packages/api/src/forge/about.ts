@@ -1,13 +1,9 @@
-// What a linked repository says about itself on its provider, copied onto the
-// repository here. Shared by both stores so they decide the same way.
-
 export type About = {
   description: string
   license: string | null
   website: string | null
 }
 
-/** A website as the provider gave it, made a link: `example.com` has no scheme. */
 export function websiteOf(w: string | null): string | null {
   const t = w?.trim()
   if (!t) return null
@@ -26,14 +22,8 @@ export const aboutOf = (m: {
   website: websiteOf(m.website),
 })
 
-/** The description an import used to write when the provider had none. */
 const PLACEHOLDER = /^Linked to \S+\/\S+$/
 
-/**
- * The fields to change on the repository here, or null. A field is copied
- * when it is empty here, or still holds what the provider said before
- * (`was`): an edit made here is never overwritten.
- */
 export function aboutPatch(
   here: About,
   there: About,

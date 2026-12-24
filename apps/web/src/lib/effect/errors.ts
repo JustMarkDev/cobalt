@@ -20,7 +20,6 @@ export class Refused extends Data.TaggedError('Refused')<{
   readonly message: string
   readonly hint: string | null
   readonly status: number
-  /** One per field, with a pointer, when the API named them */
   readonly errors?: ReadonlyArray<FieldProblem>
 }> {}
 

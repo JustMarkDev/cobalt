@@ -1,7 +1,3 @@
-// Jobs for an agent on someone's own machine, queued as pipeline runs so a
-// runner takes them like any job and they show in Pipelines: a hand-off
-// (start a T3 Code thread for an issue or change) and an AI review (read a
-// change's patch set and post findings on it). The run's `file` says which.
 import type { Planned } from './actions'
 
 export const AGENT_PREFIX = 'cobalt:'
@@ -37,7 +33,6 @@ const job = (name: string, label: string, step: string) => ({
   ],
 })
 
-/** Hand `subject` (an issue or change number, run:N or conflicts:N) to T3 Code. */
 export function handoffPlan(a: {
   subject: string
   title: string
@@ -62,7 +57,6 @@ export function handoffPlan(a: {
   }
 }
 
-/** An AI review of patch set `patchSet` of change `change`. */
 export function reviewPlan(a: {
   change: number
   patchSet: number

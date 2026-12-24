@@ -354,14 +354,9 @@ function build(id: string): Array<Built> {
   return out
 }
 
-/**
- * What was written to a fake repository after its sample history: branches
- * other than main, commits made with `commitFiles`, and where main points.
- */
 type Written = {
   branches: Map<string, string>
   commits: Map<string, Built>
-  /** A fork's sample history is its source's. */
   base?: string
 }
 export type FakeWrites = Map<string, Written>
@@ -387,9 +382,7 @@ function bySha(ws: FakeWrites, id: string, sha: string): Built | undefined {
   )
 }
 
-/** Copy one fake repository into a new one, as a fork does. */
 export function copyFakeRepo(ws: FakeWrites, from: string, to: string) {
-  // An empty repository copies as an empty one.
   if (!ws.has(from) && !history(from)) return
   const w = writtenOf(ws, from)
   ws.set(to, {
@@ -413,7 +406,6 @@ function resolve(ws: FakeWrites, id: string, ref?: string): Built {
   return found
 }
 
-/** First-parent history from `tip`, newest first. */
 function lineOf(ws: FakeWrites, id: string, tip: Built): Array<Built> {
   const out: Array<Built> = []
   let at: Built | undefined = tip
@@ -685,10 +677,6 @@ export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
 
 export const fakeReadCache = createReadCache()
 
-/**
- * A fake git store of its own: what is written to it is not seen by any
- * other, so each test API starts from the sample history.
- */
 export function fakeGitStore(): ((id: string) => GitRepo) & {
   copy: (from: string, to: string) => void
   setBranch: (from: string, to: string, branch: string, sha: string) => void

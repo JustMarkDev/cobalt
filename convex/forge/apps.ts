@@ -1,5 +1,3 @@
-// OAuth applications an account registered; the rules are in
-// @cobaltforge/api/oauth-apps and checked before these run.
 import { v } from 'convex/values'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'

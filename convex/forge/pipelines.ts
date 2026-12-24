@@ -93,7 +93,6 @@ export async function insertRun(
   repo: Doc<'repos'>,
   r: PipelineRun,
 ) {
-  // A job for a protected environment waits for its reviewer from the start.
   gateJobs(r, readEnvSettings(repo.deployEnvs))
   const id = await ctx.db.insert('pipelineRuns', {
     repoId: repo._id,
@@ -163,12 +162,6 @@ export async function save(
   if (was !== r.status) await runAsCheck(ctx, repo, r)
 }
 
-/**
- * A workflow run on a change's branch, at the change's newest patch set, is a
- * check on that tree (`cobalt:<workflow>`): its evidence for landing, as
- * GitHub's checks are for a linked repository. Agent runs (review, hand-off)
- * are not checks.
- */
 async function runAsCheck(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -488,7 +481,6 @@ export const start = mutation({
     branch: v.optional(v.string()),
     sha: v.optional(v.string()),
     runsOn: runsOnArg,
-    /** JSON of the run planned from the workflow file at `sha`. */
     plan: v.optional(v.string()),
     inputs: v.optional(v.record(v.string(), v.string())),
     dry: v.optional(v.boolean()),
@@ -541,7 +533,6 @@ export async function startWorkflow(
       break
     }
   if (!last && at.trigger === 'event' && at.sha) {
-    // Never ran: its jobs are read from its file at this commit first.
     const c = await counters(ctx, repo)
     const r = plannedLater(workflow, {
       number: (c.pipelineNumber ?? 0) + 1,
@@ -1043,7 +1034,6 @@ export const setRunsOn = mutation({
         warnings: v.array(v.string()),
       }),
     ),
-    /** For a run still to be planned: the plan as JSON, or null. */
     plan: v.optional(v.union(v.null(), v.string())),
   },
   returns: v.string(),
@@ -1065,11 +1055,6 @@ export const setRunsOn = mutation({
   },
 })
 
-/**
- * Queue the runs a push started (planned from its workflow files by the
- * API). The same workflow on the same commit, by the same kind of trigger,
- * is queued once, however many times the push is reported.
- */
 export const queuePlanned = mutation({
   args: {
     storeId: v.string(),

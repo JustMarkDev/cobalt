@@ -34,7 +34,6 @@ type Asset = {
   downloads: number
   sha256: string
   uploadId?: string
-  /** Where the file is kept when it is not stored here. */
   sourceUrl?: string
 }
 export type Release = {
@@ -43,7 +42,6 @@ export type Release = {
   channel: string
   title: string
   notes: { added: Array<string>; changed: Array<string>; fixed: Array<string> }
-  /** The notes as written, when they came from a provider. */
   body?: string
   signed: boolean
   commit: string | null
@@ -588,8 +586,6 @@ export const importRelease = mutation({
       a.author?.id ?? 'ghost',
       a.author?.login ?? 'ghost',
     )
-    // Installers only, served from the provider; signatures, manifests and
-    // updater bundles stay there.
     const assets: Array<Asset> = []
     for (const x of (a.assets ?? []).slice(0, 100)) {
       const t = assetTarget(x.name)
@@ -622,7 +618,6 @@ export const importRelease = mutation({
     }
     if (had) {
       const was = JSON.parse(had.json) as Release
-      // Files uploaded here stay; the provider's are replaced.
       const kept = was.assets.filter((x) => !x.sourceUrl)
       const nextAssets = [
         ...kept,

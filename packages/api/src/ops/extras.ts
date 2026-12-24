@@ -303,10 +303,6 @@ const whoOf = (p: Principal) => {
   return `${p.handle} on ${r.machine ?? 'an unnamed machine'}${r.tool ? ` via ${r.tool}` : ''}${r.model ? ` (${r.model})` : ''}`
 }
 
-/**
- * The repository's extras with its variables read again from `.env.schema`
- * on the default branch, so a variable exists as soon as its line is merged.
- */
 async function withSchema(d: DomainPort, full: string) {
   const x = await d.svc.extras.open(full)
   const bytes = await d.svc.git.blob(full, '.env.schema').catch(() => null)
@@ -563,7 +559,6 @@ export const setEnv = defineOp({
             },
           )
           if (first) await d.bumpRepo(ctx.params.owner, ctx.params.repo, p)
-          // The linked provider (GitHub) gets the value too, sealed for it.
           const out = await d.svc.providers
             ?.pushSecret(full, {
               name: v.name,

@@ -16,7 +16,6 @@ type H = ReturnType<typeof harness>
 
 const enc = (s: string) => new TextEncoder().encode(s)
 
-/** Index what is pending, as the server does after a push. */
 async function indexed(h: H) {
   await indexPending((h.api as unknown as { port: DomainPort }).port, 1000)
   return h
@@ -89,7 +88,6 @@ describe('the index of a file', () => {
     expect(passes(q, 'dana/gitfs', doc)).toBe(true)
     expect(passes(q, 'dana/other', doc)).toBe(false)
     expect(passes({ ...q, lang: ['go'] }, 'dana/gitfs', doc)).toBe(false)
-    // The last word may be the start of a token.
     expect(passes(parseCodeQuery('evict cach'), 'dana/gitfs', doc)).toBe(true)
     expect(passes(parseCodeQuery('cach evict'), 'dana/gitfs', doc)).toBe(false)
   })
@@ -172,7 +170,6 @@ describe('code search', () => {
       'dana/gitfs:src/tidal.rs',
     ])
     expect(where(await search(h, '"tide spring"'))).toEqual([])
-    // Quoted text is found inside a word too.
     expect(where(await search(h, '"rmonic_cons"'))).toEqual([
       'dana/gitfs:src/tidal.rs',
     ])

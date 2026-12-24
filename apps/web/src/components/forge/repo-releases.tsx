@@ -50,7 +50,6 @@ export function useDownload(repo: Repo) {
   }
 }
 
-/** A title that only repeats the version ("v2.5.2", "app v2.5.2") says nothing more. */
 function sameAsVersion(release: Release, name?: string) {
   const t = release.title.trim().toLowerCase()
   const v = release.version.toLowerCase()

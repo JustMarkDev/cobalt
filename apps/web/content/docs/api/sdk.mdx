@@ -4,7 +4,7 @@ title: TypeScript client
 description: A typed, dependency-free client generated from the API's own definitions, with retries, caching, repeat-safe writes and pagination.
 ---
 
-`packages/sdk/index.ts` is one file with no dependencies. Copy it into a project, or import it from the repository. It uses `fetch`, so it runs in Node 18+, Bun, Deno and the browser.
+`packages/sdk/index.ts` is one file with no dependencies. Copy it into a project, or import it from the repository. It runs in Node 18+, Bun, Deno and the browser.
 
 ```ts
 import { createClient } from './packages/sdk'
@@ -33,21 +33,19 @@ for await (const issue of cb.paginate('issues.list', {
 }
 ```
 
-Every operation is a method named like its id: `changes.land` is `cb.changes.land`, `webhooks.deliveries.list` is `cb.webhooks.deliveries.list`. Path and query parameters go flat in the first argument and the JSON body goes under `body`. The result is the object, already typed.
+Every operation is a method named like its id: `webhooks.deliveries.list` is `cb.webhooks.deliveries.list`. Path and query parameters go in the first argument and the JSON body under `body`.
 
-## It cannot drift
+## Generated types
 
-The types are generated from the same schemas the server validates responses against. `bun scripts/api-sdk.ts` rewrites the file, and a test fails if the committed file is not what the generator writes, so changing a schema without regenerating the client does not pass.
+The types come from the schemas the server validates responses against. After changing a schema, run `bun scripts/api-sdk.ts`; a test fails if the file is out of date.
 
 ## What it does for you
 
-| Behaviour                          | Detail                                                                                                                                                                                                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Retries what is safe to repeat** | Reads, naturally idempotent writes, and any write it has given a key. It retries on network errors, `502`, `503`, `504` and anything the server marks `retryable`, up to 3 times, waiting `Retry-After` when there is one and otherwise backing off from 250 ms. Not on a `4xx` that cannot help. |
-| **Makes writes repeat-safe**       | A write that is not naturally idempotent gets an `Idempotency-Key`, and every retry sends the same one, so a lost response never creates two issues. Pass your own with `{ idempotencyKey }`.                                                                                                     |
-| **Caches by `ETag`**               | A repeat `GET` sends `If-None-Match`; a `304` returns the object it already holds, and costs no rate-limit units. 500 entries by default; `cacheSize: 0` turns it off.                                                                                                                            |
-| **Paginates**                      | `cb.paginate(id, input)` follows `next_cursor` until the list ends.                                                                                                                                                                                                                               |
-| **Throws one error type**          | `CbError` has `status`, `code`, `hint`, `retryable`, `exitCode`, `requestId` and the whole `problem`. Branch on `code`.                                                                                                                                                                           |
+- **Retries what is safe to repeat**, up to 3 times: network errors, `502`, `503`, `504` and anything marked `retryable`. It waits `Retry-After`, or backs off from 250 ms.
+- **Makes writes repeat-safe.** A write that is not naturally idempotent gets an `Idempotency-Key`. Pass your own with `{ idempotencyKey }`.
+- **Caches by `ETag`.** A `304` returns the object it already holds. 500 entries by default; `cacheSize: 0` turns it off.
+- **Paginates.** `cb.paginate(id, input)` follows `next_cursor` until the list ends.
+- **Throws one error type.** `CbError` has `status`, `code`, `hint`, `retryable`, `exitCode`, `requestId` and the whole `problem`. Branch on `code`.
 
 ## Request options
 
@@ -67,4 +65,4 @@ await cb.changes.update(input, {
 
 ## Other languages
 
-Any OpenAPI 3.1 generator can produce a client from [`/v1/openapi.json`](/docs/api/agents#learn-it-from-the-api). The `x-cb-*` members carry what a generator would otherwise guess: which operations are safe to retry, which accept `dry_run`, and which pool they spend.
+Any OpenAPI 3.1 generator can produce a client from [`/v1/openapi.json`](/docs/api/agents#learn-it-from-the-api). The `x-cb-*` members say which operations are safe to retry, which accept `dry_run`, and which pool they spend.

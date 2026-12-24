@@ -83,7 +83,6 @@ export const repoTopic = async (
     : `repo:${owner}/${p.repo.toLowerCase()}`
 }
 
-/** Refuse someone a repository has blocked or limited: forbidden, with why. */
 export async function mayInteract(
   d: DomainPort,
   owner: string,

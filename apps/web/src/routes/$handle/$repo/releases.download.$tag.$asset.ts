@@ -19,7 +19,6 @@ export const Route = createFileRoute(
           content_url: string | null
           source_url?: string | null
         }
-        // Kept on the provider it was imported from: counted here, served there.
         if (
           !d.content_url &&
           d.source_url &&

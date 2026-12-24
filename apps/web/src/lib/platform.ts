@@ -146,7 +146,6 @@ export function matchAsset(
     release.assets.find(
       (a) => a.platform === target.os && a.arch === target.arch,
     ) ??
-    // A universal build is the right one for any processor.
     release.assets.find(
       (a) => a.platform === target.os && a.arch === 'universal',
     )

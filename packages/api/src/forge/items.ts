@@ -31,22 +31,11 @@ import type {
 
 const FIRST_PAGES = 30
 const BACKOFF_MS = 15 * 60_000
-/**
- * How often a linked repository's items are read again with no webhook
- * asking: a missed delivery costs at most this long. Unchanged lists answer
- * 304, which the providers do not count against the rate limit.
- */
 export const ITEMS_EVERY_MS = 24 * 60 * 60_000
 export const ITEMS_EVERY_UNHOOKED_MS = 3 * 60 * 60_000
 const DOWNLOADS_EVERY_MS = 24 * 60 * 60_000
-/** CI sends a delivery per check, so reading the lists again waits for a batch. */
 const CHECKS_BATCH_MS = 2 * 60_000
-/** While the first git sync runs, how soon to look again whether it settled. */
 const SETTLE_RETRY_MS = 60_000
-/**
- * What a read copies. A link read by an older version is read in full once
- * more, so what was added since (labels, reviews, release files) arrives.
- */
 const FORMAT = '2'
 
 const iso = (t: number) => new Date(t).toISOString()
@@ -401,7 +390,6 @@ export class RemoteItems {
     const etags = { ...r.etags }
     let changed = 0
     try {
-      // Labels first, so issues and changes find them with their colors.
       if (full && forge.listLabels && this.materialize) {
         const labels = await forge
           .listLabels(auth, r.fullName)
@@ -454,8 +442,6 @@ export class RemoteItems {
           }
         : {}),
     })
-    // A first sync still running is looked at again soon, not left showing
-    // "syncing" until a push happens to arrive.
     const waiting = r.state === 'syncing' && !settled
     await this.store.setItemsDue(
       r.repo,
@@ -569,7 +555,6 @@ export class RemoteItems {
     return changed
   }
 
-  /** One pull request from the provider into Changes here. */
   private async pullIn(
     r: RemoteRec,
     forge: ForgeProvider,
@@ -668,11 +653,6 @@ export class RemoteItems {
     return true
   }
 
-  /**
-   * Open a pull request on the provider of a linked repository for a branch
-   * pushed here, and bring it in as a change with the provider's number.
-   * Null when the repository is not linked to a provider that can.
-   */
   async createPull(
     full: string,
     pr: {
@@ -698,7 +678,6 @@ export class RemoteItems {
     return made.number
   }
 
-  /** One issue from the provider into Issues here, with its comments. */
   private async issueIn(
     r: RemoteRec,
     forge: ForgeProvider,
@@ -763,11 +742,6 @@ export class RemoteItems {
     return true
   }
 
-  /**
-   * Open an issue on the provider of a linked repository and bring it here,
-   * so it has the provider's number and both sides show the same issue.
-   * Null when the repository is not linked to a provider that can.
-   */
   async createIssue(
     full: string,
     issue: { title: string; body: string; labels: Array<string> },
@@ -775,8 +749,6 @@ export class RemoteItems {
   ): Promise<number | null> {
     const w = await this.writable(full, by)
     if (!w?.forge.createIssue) return null
-    // The same title by the same person in the last minutes is the same
-    // issue: a retry after a lost answer must not open a second one.
     const login = w.asPerson ? await this.sync.githubLogin(by) : null
     const recent =
       login && w.forge.recentIssuesBy
@@ -798,21 +770,12 @@ export class RemoteItems {
           : `${issue.body}${issue.body ? '\n\n' : ''}<sub>Opened on cobalt by ${by} (a cobalt account, not a GitHub one).</sub>`,
         labels: issue.labels,
       }))
-    // Reading it back may fail (a rate limit): it is on GitHub, so it comes
-    // with the next sync instead of failing the request.
     await this.issueIn(w.r, w.forge, w.write, made, true).catch(() =>
       this.store.setItemsDue(w.r.repo, this.sync.now()),
     )
     return made.number
   }
 
-  /**
-   * The provider of a linked repository that can take issue writes, as the
-   * person: on GitHub, with their own token, so it is their name there.
-   * Without a linked GitHub account, the app writes for them (naming them)
-   * if the repository allows it (github_bot_writes), else link_required.
-   * Other hosts write as the link.
-   */
   private async writable(full: string, by: string) {
     const r = await this.store.remoteOfRepo(full)
     if (!r || r.state === 'gone' || r.state === 'archived') return null
@@ -825,7 +788,6 @@ export class RemoteItems {
     return { r, forge, auth, write: mine ?? auth, asPerson: Boolean(mine) }
   }
 
-  /** Change an issue on the provider first, then read it back here. */
   async updateIssue(
     full: string,
     number: number,
@@ -841,7 +803,6 @@ export class RemoteItems {
     return true
   }
 
-  /** Comment on the provider's issue, then read the issue back here. */
   async commentIssue(
     full: string,
     number: number,
@@ -1034,7 +995,6 @@ export class RemoteItems {
   }
 }
 
-/** Writing to a repository mirrored to GitHub takes the writer's own GitHub account. */
 export function githubLinkRequired(full: string, r: { fullName: string }) {
   return apiError(
     'link_required',

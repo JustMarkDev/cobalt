@@ -5,17 +5,6 @@ import { prPage } from './pr-page'
 import { repoList } from './repo-list'
 import type { Smoke } from './lib'
 
-// Run the Ardia smoke suite against a running cobalt:
-//
-//   bun run test:e2e
-//   COBALT_E2E_BASE_URL=https://cobaltforge.dev bun run test:e2e
-//   COBALT_E2E_CREATE=0 bun run test:e2e        # read-only: skip the write
-//   bun run e2e/ardia/index.ts home pr-page     # just two smokes
-//
-// Requires Ardia and its Command Line plugin. Each smoke opens a background
-// tab with `ardia browse open`, runs assertions through `ardia browse script`,
-// and throws at the first missing text.
-
 const all: ReadonlyArray<Smoke> = [home, repoList, createRepo, prPage]
 
 const wanted = new Set(process.argv.slice(2))

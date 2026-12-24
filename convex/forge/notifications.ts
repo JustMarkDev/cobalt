@@ -117,7 +117,6 @@ type Event = {
   data: Record<string, unknown> | null
 }
 
-/** Someone named by handle, as they would read with their own session. */
 const personActor = (who: string): Actor => ({
   handle: who,
   actingAs: who,

@@ -1,5 +1,3 @@
-// Outside collaborators of a repository, and the invitations that make
-// them; the rules are in @cobaltforge/api/repo-invites.
 import { v } from 'convex/values'
 import { newId } from '@cobaltforge/api/ids'
 import {

@@ -51,16 +51,13 @@ describe('profile.md', () => {
     })
     const account = await h.call('GET', '/accounts/dana')
     expect(account.json).toMatchObject({ name: 'Dana O.', bio: 'Builds gitfs' })
-    // Anyone can read it.
     expect((await asPerson(h, 'stranger', 'GET', P)).json.status).toBe(
       'Reviewing changes until Friday',
     )
 
-    // Writing the same file again changes nothing.
     expect(
       (await h.call('PUT', P, { body: { source: file } })).json.version,
     ).toBe(1)
-    // Editing name and bio the old way rewrites the file.
     await h.call('PATCH', '/accounts/dana', { body: { bio: 'Git, anywhere' } })
     const after = await h.call('GET', P)
     expect(after.json.version).toBe(2)
@@ -105,7 +102,6 @@ pinned: [dana/does-not-exist]
         code: 'not_found',
       }),
     ])
-    // Nothing was written.
     expect((await h.call('GET', P)).json.version).toBe(0)
   })
 

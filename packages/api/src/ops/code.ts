@@ -23,9 +23,7 @@ import type { CodeHit, CodeIndexState, CodeQuery } from '../code-search'
 import type { DomainPort } from '../domain'
 import type { Viewer } from '../domain/records'
 
-/** Files read on another branch at most: it has no index. */
 const SCAN_MAX = 300
-/** Files a regular expression reads at most, and for how long. */
 const REGEX_FILES_MAX = 2000
 const REGEX_MS = 8000
 
@@ -42,10 +40,6 @@ const presentIndex = (full: string, s: CodeIndexState) => ({
   pending: s.wanted || s.sha === null,
 })
 
-/**
- * Read a branch's files directly, up to a limit: a branch other than the
- * default has no index, and a regular expression is matched file by file.
- */
 async function scanBranch(
   d: DomainPort,
   q: CodeQuery,
@@ -199,7 +193,6 @@ export const searchCode = defineOp({
           }
         } else hits = await d.searchCode(q, ctx.principal, 200)
 
-        // What an access rule hides, per repository.
         const views = new Map<
           string,
           Awaited<ReturnType<DomainPort['accessView']>>['hidden']

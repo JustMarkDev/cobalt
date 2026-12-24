@@ -1,10 +1,4 @@
 import { parse as parseYaml } from 'yaml'
-/**
- * Quality as checks: lint, typecheck, tests, coverage and formal proofs are
- * checks with a kind, run by the repository's own pipelines or tools (there
- * is no verifier of ours), and `trust.require` in the policy file says which
- * a change must show on the tree that lands.
- */
 
 export const CHECK_KINDS = [
   'test',
@@ -31,20 +25,15 @@ export type ProofTool = (typeof PROOF_TOOLS)[number]
 
 export type CheckQuality = {
   kind: CheckKind
-  /** Percent of lines covered, for a coverage check. */
   coverage?: number
-  /** For a proof: the prover, what was proved, and the evidence upload. */
   proof?: {
     tool: ProofTool
-    /** Properties or obligations stated, and how many were proved. */
     properties?: number
     proved?: number
-    /** An `upl_` evidence upload holding the proof log or certificate. */
     evidence?: string
   }
 }
 
-/** What a check measures when it does not say: from its key or name. */
 export function kindOf(c: {
   key: string
   name: string
@@ -72,16 +61,9 @@ export type TrustRequire = {
   tests?: boolean
   lint?: boolean
   typecheck?: boolean
-  /** The least coverage, in percent, a coverage check must report. */
   coverage?: number
-  /** A passing proof, by any prover or by one of these. */
   proof?: boolean | Array<ProofTool>
-  /**
-   * No dependency in the lockfiles of the tree that lands with a known
-   * advisory: of high or critical severity, or of any.
-   */
   vulnerabilities?: 'high' | 'any'
-  /** Every commit of the change signed with an SSH key an account here added. */
   signed?: boolean
 }
 
@@ -104,7 +86,6 @@ type Requirement = {
   blocking: Array<string>
 }
 
-/** The newest check of each key on this tree, of this kind. */
 function onTree(checks: ReadonlyArray<Check>, tree: string, kind: CheckKind) {
   const latest = new Map<string, Check>()
   for (const k of checks) {
@@ -121,7 +102,6 @@ const LABEL: Record<'tests' | 'lint' | 'typecheck', [CheckKind, string]> = {
   typecheck: ['typecheck', 'Types check'],
 }
 
-/** One requirement per thing `trust.require` asks for, on the head tree. */
 export function trustRequirements(
   req: TrustRequire | undefined,
   checks: ReadonlyArray<Check>,
@@ -207,7 +187,6 @@ export function trustRequirements(
   return out
 }
 
-/** `trust:` in the policy file: `require:` and what it asks. */
 export function readTrust(
   raw: unknown,
   err: (path: string, message: string) => void,
@@ -261,7 +240,6 @@ export function readTrust(
   return out
 }
 
-/** What a check report says it measures, or undefined when it says nothing. */
 export function qualityOfReport(b: {
   kind?: CheckKind
   coverage?: number
@@ -278,7 +256,6 @@ export function qualityOfReport(b: {
   }
 }
 
-/** `trust.require` of a policy file's text, or undefined when it asks nothing or does not read. */
 export function trustOfPolicy(text: string): TrustRequire | undefined {
   try {
     const doc = parseYaml(text) as { trust?: unknown } | null

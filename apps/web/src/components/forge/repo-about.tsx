@@ -27,7 +27,6 @@ const handleOf = (c: { name: string; email: string }) =>
     ? c.email.split('@')[0]
     : c.name
 
-/** Install commands from the owners, or else from the README. Empty when neither has any. */
 export function useInstalls(repo: Repo): Array<Install> {
   const file = useOpMaybe('git.blob', {
     owner: repo.owner,
@@ -87,14 +86,8 @@ function ExternalLink({
   )
 }
 
-/** Where GitHub and others look for a project's community files. */
 const COMMUNITY_DIRS = ['', '.github', 'docs'] as const
 
-/**
- * The community files the repository really has, by what they are: a link
- * shows only for a file that exists (any case, at the root, in .github or
- * in docs), never for one that does not.
- */
 function useCommunityFiles(repo: Repo) {
   const at = { owner: repo.owner, repo: repo.name }
   const root = useOpMaybe('git.tree', { ...at })?.entries ?? []

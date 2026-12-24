@@ -1,12 +1,7 @@
-// What a `git push` asked for and what the server took, read from the
-// smart-HTTP receive-pack exchange as it passes through, so a push through
-// cobalt counts at once instead of when Code Storage's webhook arrives.
-
 export type RefUpdate = { ref: string; before: string; after: string }
 
 const dec = new TextDecoder()
 
-/** Read whole pkt-lines from the front of `buf`, stopping at the first flush. */
 function lines(buf: Uint8Array): { lines: Array<string>; done: boolean } {
   const out: Array<string> = []
   let at = 0
@@ -21,7 +16,6 @@ function lines(buf: Uint8Array): { lines: Array<string>; done: boolean } {
   return { lines: out, done: false }
 }
 
-/** The ref updates at the head of a receive-pack request (before the pack). */
 export function commandsOf(head: Uint8Array): Array<RefUpdate> | null {
   const { lines: ls, done } = lines(head)
   if (!done) return null
@@ -33,13 +27,7 @@ export function commandsOf(head: Uint8Array): Array<RefUpdate> | null {
   return out
 }
 
-/**
- * The refs a receive-pack answer says it updated (`ok <ref>`), with or
- * without side-band. Null when the pack did not unpack.
- */
 export function acceptedOf(answer: Uint8Array): Set<string> | null {
-  // Side-band: each pkt-line starts with a band byte; band 1 holds the
-  // report, itself made of pkt-lines.
   const parts: Array<Uint8Array> = []
   let at = 0
   let banded = false
@@ -87,7 +75,6 @@ function allLines(buf: Uint8Array): Array<string> {
   return out
 }
 
-/** Read a stream until `enough` says the bytes so far suffice, then stop. */
 export async function readHead(
   stream: ReadableStream<Uint8Array>,
   enough: (buf: Uint8Array) => boolean,
@@ -111,14 +98,12 @@ export async function readHead(
   return buf
 }
 
-/** Read a whole stream. */
 export async function readAll(
   stream: ReadableStream<Uint8Array>,
 ): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 
-/** The capabilities a receive-pack request asked for (after the NUL of its first command). */
 export function capabilitiesOf(head: Uint8Array): Set<string> {
   const { lines: ls } = lines(head)
   const first = ls[0] ?? ''
@@ -133,7 +118,6 @@ export function capabilitiesOf(head: Uint8Array): Set<string> {
   )
 }
 
-/** One pkt-line holding `data`. */
 function pkt(data: Uint8Array): Uint8Array {
   const out = new Uint8Array(data.length + 4)
   out.set(enc.encode((data.length + 4).toString(16).padStart(4, '0')))
@@ -163,11 +147,6 @@ function join(parts: ReadonlyArray<Uint8Array>): Uint8Array {
   return out
 }
 
-/**
- * A receive-pack answer of our own: every ref `ok`, except those refused
- * (`ng <ref> <reason>`), with `messages` for the person pushing on the
- * progress band when the client asked for side-band.
- */
 export function reportOf(
   updates: ReadonlyArray<RefUpdate>,
   refused: ReadonlyMap<string, string>,
@@ -199,7 +178,6 @@ export function reportOf(
   return join(parts)
 }
 
-// A band packet carries up to 65515 bytes of what it wraps.
 function band(n: 1 | 2, payload: Uint8Array): Uint8Array {
   const out: Array<Uint8Array> = []
   for (let at = 0; at < payload.length || at === 0; at += 65_515) {
@@ -214,11 +192,6 @@ function band(n: 1 | 2, payload: Uint8Array): Uint8Array {
   return join(out)
 }
 
-/**
- * What receive-pack answers when it will not take a push: every ref refused,
- * and a message that git prints with a `remote:` in front. `reason` is the
- * short text beside each branch; `message` says why, a line at a time.
- */
 export function refusal(
   updates: ReadonlyArray<{ ref: string }>,
   reason: string,

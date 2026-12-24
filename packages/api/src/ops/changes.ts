@@ -158,11 +158,6 @@ export const getChange = defineOp({
     }),
 })
 
-/**
- * Where a change from a fork lives in this repository: its commits are copied
- * here, to a branch named after the fork, so reviews, checks and landing work
- * as for any change. The fork's own branch is never touched.
- */
 async function forkBranch(
   d: DomainPort,
   at: { owner: string; repo: string },
@@ -208,7 +203,6 @@ async function forkBranch(
         ],
       },
     )
-  // Only someone who can push to the fork proposes its branches.
   await d.repoAccess(fo, fn, p, 'write')
   const git = d.svc.git
   if (!git.head || !git.syncBranch)
@@ -294,7 +288,6 @@ export const createChange = defineOp({
           ),
         )
       const r = yield* run(async (d) => {
-        // Its owners are asked from CODEOWNERS as the default branch has it.
         await refreshCodeowners(
           d,
           ctx.params.owner,
@@ -1191,7 +1184,6 @@ export const landChange = defineOp({
           }),
         )
       if (!ctx.dryRun) yield* run((d) => settleRunsOn(d))
-      // Landed by hand: the queue of its base moves on.
       if (!ctx.dryRun && !('operation' in out))
         yield* run((d) =>
           advanceQueue(d, ctx.params.owner, ctx.params.repo, ctx.params.number),

@@ -1,6 +1,5 @@
 name: PR title
 
-# Squash merges use the PR title as the commit message.
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

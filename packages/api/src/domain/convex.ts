@@ -692,13 +692,10 @@ export class ConvexDomain implements DomainPort {
   issueVersion: Port['issueVersion'] = (owner, name, n, p) =>
     this.q('issues:version', { owner, name, number: n }, p)
   createIssue: Port['createIssue'] = async (owner, name, p, body, dry) => {
-    // A repository linked to GitHub opens the issue there first: it gets
-    // GitHub's number, so the two never number different issues alike.
     if (!dry && p && this.svc.providers) {
       const full = await this.repoAccess(owner, name, p, 'read')
       const link = await this.svc.providers.store.remoteOfRepo(full)
       if (link?.provider === 'github') {
-        // Who may open it, and set what, is decided here before GitHub hears of it.
         await this.m('issues:create', { owner, name, ...body, dry: true }, p)
         const same = (
           await this.q<{ items: Array<{ number: number; title: string }> }>(
@@ -765,8 +762,6 @@ export class ConvexDomain implements DomainPort {
         },
         p,
       )
-    // An issue of a repository linked to GitHub changes there first, then
-    // comes back here, so both sides agree.
     const synced = await this.issueOnGithub(owner, name, n, p)
     if (dry || !synced) return local(body, ifMatch)
     if (ifMatch !== null) {
@@ -774,8 +769,6 @@ export class ConvexDomain implements DomainPort {
       if (String(now.version) !== String(ifMatch).replace(/"/g, ''))
         return local(body, ifMatch)
     }
-    // Assignees are kept here: they are cobalt people; so are sub-issues. The close reason and
-    // the milestone (matched by title) go to GitHub and come back.
     const { assignees, milestone, closed_as, parent, ...rest } = body
     const there = {
       ...rest,
@@ -802,7 +795,6 @@ export class ConvexDomain implements DomainPort {
         .catch((e: unknown) => {
           throw synced.problem(e)
         })
-    // Sub-issues are cobalt's: GitHub's are not the same thing.
     const here = {
       ...(assignees ? { assignees } : {}),
       ...(parent === undefined ? {} : { parent }),
@@ -834,7 +826,6 @@ export class ConvexDomain implements DomainPort {
   deleteMilestone: Port['deleteMilestone'] = (owner, name, n, p, dry) =>
     this.m('issues:deleteMilestone', { owner, name, number: n, dry }, p)
 
-  /** The sync for an issue that came from (or went to) GitHub, if any. */
   private async issueOnGithub(
     owner: string,
     name: string,
@@ -1027,8 +1018,6 @@ export class ConvexDomain implements DomainPort {
     this.q('changes:provenance', { owner, name, ...q, at: this.now() }, p)
   createChange: Port['createChange'] = async (owner, name, p, body) => {
     const { dry_run, ...rest } = body
-    // A repository linked to GitHub opens the pull request there first, so
-    // the change has GitHub's number (issues and pull requests share them).
     if (!dry_run && p && this.svc.providers && !body.sha) {
       const full = await this.repoAccess(owner, name, p, 'write')
       const link = await this.svc.providers.store.remoteOfRepo(full)
@@ -1072,7 +1061,6 @@ export class ConvexDomain implements DomainPort {
         }
       }
     }
-    // The branch's real head (or the given commit) and files, from git.
     const real = p ? await this.branchDiff(owner, name, p, body) : null
     if (real === 'missing')
       throw apiError(
@@ -1094,7 +1082,6 @@ export class ConvexDomain implements DomainPort {
     )
   }
 
-  /** What `branch` changes against `base`, as git says: its head and files. */
   private async branchDiff(
     owner: string,
     name: string,
@@ -1126,7 +1113,6 @@ export class ConvexDomain implements DomainPort {
               ? null
               : undefined,
           )
-        // The store answered, and the branch is not there.
         if (head === null && this.svc.git.authoritative)
           return 'missing' as const
         sha = head ?? undefined
@@ -1293,11 +1279,6 @@ export class ConvexDomain implements DomainPort {
     return (await this.patchSetFilesFromGit(owner, name, ref, n, p)) ?? stored
   }
 
-  /**
-   * A change imported from a provider keeps no file contents, only the commit
-   * of each patch set. Read them from git: the files `sha` touches since it
-   * split from the base branch, as the provider shows a pull request.
-   */
   private async patchSetFilesFromGit(
     owner: string,
     name: string,
@@ -2037,10 +2018,6 @@ export class ConvexDomain implements DomainPort {
     dry,
   ) =>
     this.m('integrations:setRepoIntegration', { owner, name, id, on, dry }, p)
-  /**
-   * Start the GitHub Actions workflows a push takes (.github/workflows at the
-   * pushed commit), queued for a runner. Runs once per workflow and commit.
-   */
   async queueWorkflows(e: {
     repo: string
     ref: string
@@ -2060,7 +2037,6 @@ export class ConvexDomain implements DomainPort {
         .catch(() => null)
       if (bytes) files[path] = new TextDecoder().decode(bytes)
     }
-    // Reusable workflows of other repositories, read from GitHub (public ones).
     for (const text of Object.values({ ...files })) {
       for (const m of text.matchAll(
         /^\s{2,}uses:\s*['"]?([\w.-]+\/[\w.-]+\/\.github\/workflows\/[\w.-]+\.ya?ml@[\w./-]+)/gm,
@@ -2097,10 +2073,6 @@ export class ConvexDomain implements DomainPort {
     )
   }
 
-  /**
-   * After a push to the default branch of a repository made here: its
-   * languages and license, read from its files.
-   */
   async detectFacts(e: {
     repo: string
     ref: string
@@ -2132,8 +2104,6 @@ export class ConvexDomain implements DomainPort {
       },
       'system',
     )
-    // The policy and triggers the branch now has (applied on the default
-    // branch only; the mutation checks).
     const read = (path: string) =>
       this.svc.git
         .blob(e.repo, path, e.after)
@@ -2188,11 +2158,6 @@ export class ConvexDomain implements DomainPort {
     )
   }
 
-  /**
-   * The Hand off button: a job for the person's own agent (a runner labelled
-   * t3, started once with cb runner start), which opens the T3 Code thread.
-   * Nothing to copy. The same subject on the same commit is queued once.
-   */
   async startHandoff(
     owner: string,
     name: string,
@@ -2277,11 +2242,6 @@ export class ConvexDomain implements DomainPort {
     return runs.length > 0
   }
 
-  /**
-   * A change that does not merge into its base, handed to the agent of
-   * `by`: on its branch at its head, so a new head is a new job. The agent
-   * reads the conflicts with cb change conflicts and sends the files back.
-   */
   async queueConflictHandoff(
     full: string,
     number: number,
@@ -2315,10 +2275,6 @@ export class ConvexDomain implements DomainPort {
     )
   }
 
-  /**
-   * After a change is opened or gets a patch set: an AI review, when the
-   * account has a runner labelled reviewer to take it.
-   */
   async queueReview(e: { repo: string; number: number }) {
     const [owner, name] = e.repo.split('/')
     if (!(await this.agentOnline(owner, 'reviewer'))) return []
@@ -2347,11 +2303,6 @@ export class ConvexDomain implements DomainPort {
     )
   }
 
-  /**
-   * A patch set written here (an edit in the browser, a policy proposal) as
-   * a real commit on the change's branch, so a runner can check it out and
-   * landing can merge it. Pushed patch sets are commits already.
-   */
   async commitWrittenPatchSet(e: { repo: string; number: number }) {
     const [owner, name] = e.repo.split('/')
     if (!this.svc.git.commitFiles || !this.svc.git.head) return null
@@ -2393,7 +2344,6 @@ export class ConvexDomain implements DomainPort {
       { owner, name, number: e.number, n: src.n, was: src.sha, sha },
       'system',
     )
-    // As a push to the branch: the workflows it takes run on it.
     const storeId = await this.storeIdOf(e.repo)
     if (storeId)
       await this.recordPushes({ full: e.repo, storeId, by: src.author }, [
@@ -2406,12 +2356,6 @@ export class ConvexDomain implements DomainPort {
     return { patchSet: src.n, sha }
   }
 
-  /**
-   * A landed change's code on its base branch: the change's branch merged in
-   * the store at the commit that was checked, with the repository's landing
-   * strategy, as whoever landed it. Then it counts as a push to the base, so
-   * the workflows it takes start. A repository linked to a host lands there.
-   */
   async landInGit(e: { repo: string; number: number; by: string }) {
     const [owner, name] = e.repo.split('/')
     const gitMerge = this.svc.git.merge?.bind(this.svc.git)
@@ -2443,7 +2387,6 @@ export class ConvexDomain implements DomainPort {
       'system',
     )
     if (c.state !== 'landed') return null
-    // Once, however many servers read the event and however often it replays.
     const mine = await run<boolean>(
       this.call,
       'mutation',
@@ -2472,8 +2415,6 @@ export class ConvexDomain implements DomainPort {
         'system',
       )
     const merge = async () => {
-      // A change from a fork shows the fork's branch; its commits are here,
-      // on the branch they were copied to.
       let source = c.branch
       if (c.head_repo) {
         const [fo = '', fn = ''] = c.head_repo.split('/')
@@ -2515,14 +2456,12 @@ export class ConvexDomain implements DomainPort {
       return null
     }
     const drop = await settle('done', r.sha)
-    // The repository deletes branches once they land, and nothing needs this one.
     if (typeof drop === 'string')
       await this.svc.git
         .deleteBranch?.(e.repo, drop)
         .catch((err: unknown) =>
           console.error('[land] could not delete', drop, err),
         )
-    // The copy of a fork's branch was only there to land; the fork keeps its own.
     if (r.source !== c.branch)
       await this.svc.git
         .deleteBranch?.(e.repo, r.source)
@@ -2541,7 +2480,6 @@ export class ConvexDomain implements DomainPort {
     return r
   }
 
-  /** Pushes that went through the API's git endpoint, with their messages. */
   async recordPushes(
     at: { full: string; storeId: string; by?: string },
     updates: ReadonlyArray<{ ref: string; before: string; after: string }>,
@@ -2554,7 +2492,6 @@ export class ConvexDomain implements DomainPort {
             .commit(at.full, u.after)
             .then((c) => c.message.slice(0, 65536))
             .catch(() => undefined)
-      // A push to a change's branch is its next patch set: its files, from git.
       const branch = u.ref.startsWith('refs/heads/')
         ? u.ref.slice('refs/heads/'.length)
         : null
@@ -2594,10 +2531,6 @@ export class ConvexDomain implements DomainPort {
     }
   }
 
-  /**
-   * A push to a fork's branch that changes elsewhere come from: copy it to
-   * each repository they are proposed to, where it is their next patch set.
-   */
   private async pushToForkChanges(
     at: { full: string; storeId: string; by?: string },
     branch: string,
@@ -3019,8 +2952,6 @@ export class ConvexDomain implements DomainPort {
     }
     x.mirrors.push(m)
     await this.svc.extras.flush?.()
-    // Copying the history and linking outlast a request: the mirror says how
-    // it went, as an import's job does.
     const settle = async (patch: Partial<typeof m>) =>
       scoped(async () => {
         const y = await this.svc.extras.open(full)

@@ -7,10 +7,8 @@ import type { SecretHit } from './secret-scan'
 import type { DomainPort } from './domain/port'
 
 const ZERO = /^0+$/
-/** Files read at most when a branch has nothing to compare with. */
 const FILES_MAX = 2000
 
-/** Secrets the commits from `before` to `after` add. */
 export async function secretsAdded(
   d: DomainPort,
   full: string,
@@ -22,7 +20,6 @@ export async function secretsAdded(
     const diff = await git.compare(full, from, o.after)
     return scanDiff(diff.files)
   } catch {
-    // Nothing to compare with (a first push): every file at `after`.
     const listed = await git.files(full, o.after)
     const out: Array<SecretHit> = []
     for (const path of listed.paths.slice(0, FILES_MAX)) {
@@ -34,10 +31,8 @@ export async function secretsAdded(
   }
 }
 
-/** Let through by a bypass, rather than by an alert resolved as not real. */
 const byBypass = (b: { reason: string }) => !b.reason.startsWith('Resolved as ')
 
-/** Split hits into those let through (with who allowed them) and the rest. */
 export async function sortHits(
   d: DomainPort,
   full: string,
@@ -48,7 +43,6 @@ export async function sortHits(
   ])
   return {
     blocked: hits.filter((h) => !allowed.has(h.fingerprint)),
-    /** Let through by a bypass: recorded, so the secret stays tracked. */
     bypassed: hits
       .filter((h) => {
         const a = allowed.get(h.fingerprint)
@@ -58,11 +52,6 @@ export async function sortHits(
   }
 }
 
-/**
- * Push protection, after the store took a push and before the pusher hears
- * so: a branch whose new commits add a secret goes back where it was, and
- * its ref is refused with why. Bypassed secrets go through, recorded.
- */
 export async function guardPush(
   d: DomainPort,
   at: { full: string; by: string; defaultBranch: string },
@@ -102,10 +91,6 @@ export async function guardPush(
   return refused
 }
 
-/**
- * After any push (also one that did not come through here): what got in
- * becomes an open alert. Secrets resolved as not real are left alone.
- */
 export async function scanPush(
   d: DomainPort,
   at: { full: string; by: string; defaultBranch: string },
@@ -137,10 +122,6 @@ export async function scanPush(
   return n
 }
 
-/**
- * For writes through the API (a file edited in the browser, a commit by an
- * agent): refuse new text that adds a secret no one let through.
- */
 export async function assertNoSecrets(
   d: DomainPort,
   full: string,
@@ -174,7 +155,6 @@ export async function assertNoSecrets(
   return bypassed
 }
 
-/** A message for git, one line per secret, then how to go on. */
 export function refusalLines(full: string, secrets: Array<string>) {
   return [
     'Push protection: this push adds a secret, so the branch was left where it was.',
@@ -194,11 +174,9 @@ type Requirement = {
   blocking: Array<string>
 }
 
-/** Scans of a change's diff, by commit: a commit never changes. */
 const scanned = new Map<string, Array<SecretHit>>()
 const SCANNED_MAX = 500
 
-/** Secrets a change's commits add to its base, read from git. */
 export async function changeSecrets(
   d: DomainPort,
   full: string,
@@ -216,7 +194,6 @@ export async function changeSecrets(
   return sortHits(d, full, hits)
 }
 
-/** The requirement a change's diff adds to its landability. */
 export async function secretsRequirement(
   d: DomainPort,
   full: string,
@@ -252,7 +229,6 @@ export async function secretsRequirement(
       blocking: [],
     }
   } catch {
-    // The diff could not be read (no git store for it): nothing to say.
     return {
       id: 'secrets',
       rule,
@@ -264,7 +240,6 @@ export async function secretsRequirement(
   }
 }
 
-/** A change as the store gives it, read for its base and head. */
 export async function changeHead(
   d: DomainPort,
   owner: string,
@@ -282,11 +257,6 @@ export async function changeHead(
   }
 }
 
-/**
- * The rules that read git, which a store cannot: secrets in the diff, that
- * it merges without conflicts, and when the policy asks, advisories in the
- * lockfiles and signatures. Empty for a change that is no longer open.
- */
 export async function gitRequirements(
   d: DomainPort,
   owner: string,
@@ -323,7 +293,6 @@ export async function gitRequirements(
   return out
 }
 
-/** Before any landing: what the store does not know stops it too. */
 export async function assertGitRequirements(
   d: DomainPort,
   owner: string,

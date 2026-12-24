@@ -21,7 +21,6 @@ function parse(file: string): Record<string, string | undefined> {
   return out
 }
 
-/** The development deployment and the key the local app signs with. */
 export function devEnv() {
   const env = {
     ...parse(join(root, '.env.local')),

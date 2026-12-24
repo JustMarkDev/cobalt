@@ -9,7 +9,6 @@ export const RESOLUTIONS = [
 ] as const
 export type Resolution = (typeof RESOLUTIONS)[number]
 
-/** How long a bypass lets that one secret through. */
 export const BYPASS_MS = 60 * 60_000
 
 export type SecretAlertRec = {
@@ -19,12 +18,9 @@ export type SecretAlertRec = {
   line: number
   fingerprint: string
   hint: string
-  /** The commit it was found in, and the ref pushed. */
   sha: string
   ref: string
-  /** Who pushed it, or tried to. */
   by: string
-  /** `blocked`: push protection stopped it; it never got in. */
   state: 'open' | 'resolved' | 'blocked'
   bypass: { by: string; reason: string } | null
   resolution: Resolution | null
@@ -85,7 +81,6 @@ export function presentBypass(full: string, b: SecretBypassRec) {
   }
 }
 
-/** A hit as a new alert row, without its id and times. */
 export const alertOf = (
   h: SecretHit,
   at: {
@@ -107,6 +102,5 @@ export const alertOf = (
   note: null,
 })
 
-/** Resolutions that let the same secret through from now on. */
 export const allows = (r: Resolution | null) =>
   r === 'false_positive' || r === 'used_in_tests'

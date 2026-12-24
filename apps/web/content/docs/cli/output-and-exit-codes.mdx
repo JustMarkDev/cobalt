@@ -6,7 +6,7 @@ description: What cb prints, and the numbers it exits with.
 
 ## When output is JSON
 
-Output is JSON when `--json` is passed or stdout is not a terminal. Otherwise it is short plain text. The JSON shape of a command does not change between the two: the text is derived from it.
+Output is JSON when `--json` is passed or stdout is not a terminal. Otherwise it is short plain text derived from the same data.
 
 ## Errors
 
@@ -26,7 +26,7 @@ On failure `cb` prints one object to stderr in JSON mode, or two lines in text m
 
 ## Exit codes
 
-The `code` in an error is the API's `code`, and the exit code is the API's `exit_code`, so a script, `curl` and `cb` agree. [Every code](/docs/api/errors).
+An error's `code` and exit code are the API's. [Every code](/docs/api/errors).
 
 | Code | Meaning              | Example                                                    |
 | ---- | -------------------- | ---------------------------------------------------------- |

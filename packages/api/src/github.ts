@@ -26,7 +26,6 @@ export type OauthFinish = {
   login: string
   expiresIn: number
   returnTo: string | null
-  /** The user's own GitHub token, kept (sealed) to act as them. */
   tokens: OAuthTokens
 }
 
@@ -434,7 +433,6 @@ export function githubFromEnv(
   return cfg ? createGithub(cfg) : null
 }
 
-/** A GitHub App user token answer: 8-hour access, 6-month refresh. */
 export function tokensOf(d: Record<string, unknown>, at: number): OAuthTokens {
   const expires = Number(d.expires_in)
   return {
@@ -446,11 +444,6 @@ export function tokensOf(d: Record<string, unknown>, at: number): OAuthTokens {
   }
 }
 
-/**
- * Refreshes the GitHub user tokens kept for linked accounts, so cobalt can
- * write on GitHub as the person (their comments, issues) and not as the app.
- * Signing in itself goes through POST /github/oauth and /github/device.
- */
 export function githubUserOAuth(
   cfg: { clientId: string; clientSecret: string },
   o: { fetch?: Fetch; now?: () => number } = {},

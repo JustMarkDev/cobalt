@@ -1,13 +1,7 @@
-/**
- * A file merged with git's conflict markers, resolved one block at a time,
- * and what is still wrong with it before it can be sent.
- */
-
 const BLOCK = /^<{7} [^\n]*\n([\s\S]*?)^={7}\n([\s\S]*?)^>{7} [^\n]*(?:\n|$)/gm
 
 export type Side = 'base' | 'change' | 'both'
 
-/** The conflict blocks, in order: what the base has, what the change has. */
 export function blocks(text: string): Array<{ base: string; change: string }> {
   return [...text.matchAll(BLOCK)].map((m) => ({ base: m[1], change: m[2] }))
 }
@@ -15,7 +9,6 @@ export function blocks(text: string): Array<{ base: string; change: string }> {
 const pick = (base: string, change: string, side: Side) =>
   side === 'base' ? base : side === 'change' ? change : base + change
 
-/** Block `index` (counted from 0) replaced by one side, or both. */
 export function resolveBlock(text: string, index: number, side: Side) {
   let i = 0
   return text.replace(BLOCK, (whole, base: string, change: string) =>
@@ -23,7 +16,6 @@ export function resolveBlock(text: string, index: number, side: Side) {
   )
 }
 
-/** Every block replaced by the same side. */
 export function resolveAll(text: string, side: Side) {
   return text.replace(BLOCK, (_, base: string, change: string) =>
     pick(base, change, side),
@@ -38,7 +30,6 @@ export type Problem = {
 
 const MARKER = /^(<{7}( |$)|={7}$|>{7}( |$)|\|{7}( |$))/
 
-/** The 1-based line of character `at`. */
 const lineAt = (text: string, at: number) =>
   text.slice(0, at).split('\n').length
 
@@ -46,10 +37,6 @@ const BRACKETS =
   /\.(c|cc|cpp|cs|css|go|h|hpp|java|js|jsx|json|kt|mjs|cjs|rs|scss|swift|ts|tsx|zig)$/i
 const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
 
-/**
- * Brackets that do not pair up, outside strings and comments. A rough
- * check, so it warns and never blocks.
- */
 function bracketProblems(text: string): Array<Problem> {
   const open: Array<{ ch: string; at: number }> = []
   let i = 0
@@ -105,7 +92,6 @@ function bracketProblems(text: string): Array<Problem> {
     : []
 }
 
-/** What is wrong with a resolved file: markers, and broken syntax. */
 export function problemsOf(path: string, text: string): Array<Problem> {
   const out: Array<Problem> = []
   text.split('\n').forEach((l, i) => {

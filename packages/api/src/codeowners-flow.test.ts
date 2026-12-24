@@ -84,7 +84,6 @@ describe('CODEOWNERS', () => {
       .json.data as Array<{ title: string }>
     expect(told.some((x) => x.title.includes(`#${n}`))).toBe(true)
 
-    // Dry run by default: shown, never blocking.
     expect((await requirement(h, n))?.state).toBe('na')
     expect(
       (

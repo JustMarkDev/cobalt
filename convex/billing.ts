@@ -9,9 +9,6 @@ import type { ActionCtx } from './_generated/server'
 
 const POLAR = 'https://api.polar.sh/v1'
 
-// The Polar product for a plan. Team 5x and Team 10x are created in Polar and
-// named in the deployment's environment; until they are, paying for them is
-// not available rather than charged at a price nobody chose.
 function productFor(plan: 'solo' | 'team' | 'business'): string {
   const id =
     plan === 'solo'

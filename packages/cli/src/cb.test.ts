@@ -555,7 +555,6 @@ describe('issues', () => {
   test('a new issue takes a body and screenshots, and attach adds more', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'cb-shot-'))
     const png = join(dir, 'crash.png')
-    // The smallest PNG: the server checks the first bytes against the type.
     await Bun.write(
       png,
       Buffer.from(
@@ -753,8 +752,6 @@ describe('runners', () => {
       const ran = await cb('runner', 'start', '--once', '--workdir', dir)
       const out = JSON.parse(ran.out)
       expect(out.ran === null || typeof out.ran.run === 'number').toBe(true)
-      // The sample's workflow really runs (make test, with no Makefile), so
-      // the job ends one way or the other, and the exit code says which.
       if (out.ran) {
         expect(['success', 'failure']).toContain(out.status)
         expect(ran.code).toBe(out.status === 'success' ? 0 : 1)

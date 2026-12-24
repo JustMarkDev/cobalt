@@ -4,13 +4,13 @@ title: Rate limits
 description: Every limit is published, every response says what is left, and a 304 costs nothing.
 ---
 
-There is one system, and it is written down. A request is never refused for a reason you cannot read in this page or in `GET /v1/limits`. If we ever have to block abuse, the answer is a `403` with a way to reach a person, not a throttle you have to guess at.
+Every limit is on this page and in `GET /v1/limits`.
 
 ## Pools
 
-A request draws from one pool. Pools are separate so that a heavy loop cannot starve ordinary calls.
+A request draws from one pool, so a heavy loop cannot starve ordinary calls.
 
-The budget belongs to the **login**, not to the token. Your personal tokens, your OAuth sign-ins (the CLI, MCP clients) and the MCP bridge all draw from the same counters, and acting as an organization with `Cb-Account` does not give you another. Creating more tokens never buys more requests. Agent, bot and run tokens are the exception: each has a budget of its own, so a runaway loop cannot use up what its owner needs.
+The budget belongs to the **login**, not to the token. Personal tokens, OAuth sign-ins and MCP share the same counters, and `Cb-Account` does not give you another. Agent, bot and run tokens each have a budget of their own.
 
 | Pool        | Covers                                          | Starting limit, per login |
 | ----------- | ----------------------------------------------- | ------------------------- |
@@ -20,15 +20,13 @@ The budget belongs to the **login**, not to the token. Your personal tokens, you
 | `search`    | Search                                          | 60 per minute             |
 | `anonymous` | Any request without a token, per client address | 60 per minute             |
 
-These are **starting values**, to be tuned against real traffic, and they are the Free plan's. A paid plan multiplies every pool except `anonymous`, as set out under [plans](#plans). They are served by `GET /v1/limits`, so read them from there. Each operation names its pool and its cost in units (`x-cb-pool`, `x-cb-cost` in the OpenAPI document, and in the [reference](/docs/api/reference/changes)). Most cost one unit.
+These are **starting values** for the Free plan and may be tuned, so read them from `GET /v1/limits`. A paid plan multiplies every pool except `anonymous`. Most operations cost one unit; the [reference](/docs/api/reference/changes) names each one's pool and cost.
 
-The [OAuth](/docs/api/oauth#errors) endpoints have their own limits per client address, because they are open to anyone: 20 registrations an hour, 120 token requests a minute, 30 device codes a minute, 10 user-code guesses per 15 minutes. An upload to a signed address costs 2 units of `write`.
+The [OAuth](/docs/api/oauth#errors) endpoints have their own limits per client address. An upload to a signed address costs 2 units of `write`.
 
 Not limited: `GET /v1`, `/v1/limits`, `/v1/errors`, `/v1/openapi.json`, `/v1/auth/principal`, and git transport (clone, fetch, push).
 
 ## Plans
-
-Paying raises every limit, so that the people who keep this running get the most room.
 
 | Plan     | Multiple of the starting limits |
 | -------- | ------------------------------- |
@@ -37,20 +35,20 @@ Paying raises every limit, so that the people who keep this running get the most
 | Team 5×  | 5×                              |
 | Team 10× | 10×                             |
 
-A login gets the best of its own plan and the plans of the organizations it belongs to, so joining a Team 5× organization takes a Free login to 5×. A plan change is picked up within a minute. Enterprise plans are agreed with us, and start at 20×.
+A login gets the best of its own plan and those of the organizations it belongs to. A plan change is picked up within a minute. Enterprise plans are agreed with us, and start at 20×.
 
-`GET /v1/auth/principal` says what you get now: `rate_multiplier`, and your pools with the multiple applied. `GET /v1/limits` lists every plan's multiple as `plan_multipliers`. The `RateLimit-Policy` header on every response carries the limit that applies to you.
+`GET /v1/auth/principal` says what you get now: `rate_multiplier`, and your pools with the multiple applied. `GET /v1/limits` lists every plan's multiple as `plan_multipliers`.
 
 ## Headers
 
-Every response says where you stand, using the IETF `RateLimit` header fields:
+Every response carries the IETF `RateLimit` header fields:
 
 ```http
 RateLimit-Policy: "read";q=1200;w=60
 RateLimit: "read";r=1187;t=41
 ```
 
-`q` is the limit, `w` the window in seconds, `r` what is left, `t` seconds until it resets. `r` counts the units this node can still give you, so it is a lower bound when a token is used on several nodes.
+`q` is the limit, `w` the window in seconds, `r` what is left, `t` seconds until it resets. `r` is a lower bound when a token is used on several nodes.
 
 ## When you hit it
 
@@ -71,30 +69,20 @@ RateLimit: "read";r=0;t=41
 }
 ```
 
-Wait `Retry-After` seconds and send the same request. Do not retry sooner: there is no penalty beyond the wait, and no penalty for waiting less than you could have.
+Wait `Retry-After` seconds and send the same request. There is no other penalty.
 
-## Things that cost nothing
+## Free requests
 
-- **`304 Not Modified`.** A conditional read that finds nothing new is refunded. Cache with `ETag` and polling becomes free. Use [`wait`](/docs/api/events-and-sync#waiting-instead-of-polling) and it is also instant.
-- **Replays.** A repeat with the same `Idempotency-Key` does the work once.
+A conditional read that answers `304 Not Modified` is refunded, so polling with `ETag` is free. With [`wait`](/docs/api/events-and-sync#waiting-instead-of-polling) it is also instant.
 
 ## Concurrency
 
-A token may have 20 requests in flight on one API node. More are turned away with `429 concurrency_limited` and `Retry-After: 1`. It guards against a client that opens hundreds of connections at once. It is per node because exact global concurrency would cost a shared write for every request and every response. The pools above bound the total.
-
-## Agents
-
-An agent's token draws from its own budget, inside the organization's total, so a runaway agent loop cannot use up what the people on the team need. A run token, which is limited to one repository and one run, gets a small budget of its own. Per-pool numbers for agents will be published here when they are set.
+A token may have 20 requests in flight on one API node. More answer `429 concurrency_limited` with `Retry-After: 1`.
 
 ## How it works with many clients
 
-The limiter is built to run on many API nodes at once.
+A shared store holds one counter per login (or per agent token), pool and window, and never grants more than the limit across all API nodes. A node leases a block of units at a time (a twentieth of the limit, at most 50) and spends them locally. Units leased and not spent are lost until the window ends, so a token spread over many nodes can get a little less than its limit.
 
-1. A shared store holds one counter per login (or per agent token), pool and window. It never grants more than the limit, so the total admitted across all nodes can not pass it.
-2. A node does not ask the store on every request. It **leases** a block of units (a twentieth of the limit, at most 50), spends them locally, and asks again when they run out. The store sees one write per block, not one per request.
-3. The cost is that units leased and not spent are lost until the window ends. A token spread over N nodes can be under-served by at most N times the block.
-4. When the store has nothing left for a node, the node denies locally until the window resets. A flood of denied requests does not become a flood of writes.
+With `CONVEX_URL` and `API_STORE_SECRET` set the store is Convex; a local run keeps it in memory. If the store cannot be reached, each node admits 1% of the limit by itself until it can.
 
-In a test, four nodes sharing one store admitted 1,000 of 3,000 requests against a limit of 1,000 and asked the store fewer than 60 times. 20,000 requests against a limit of 100 made fewer than 40 store calls. The store is an interface (`LimitStore`). A local run uses one in memory; with `CONVEX_URL` and `API_STORE_SECRET` set it uses `ConvexLimitStore`, one mutation per block on a table of windows, so nodes are ordered by the database and cannot both be told yes to the last unit. The same tests pass against both, including twenty asks arriving at once for a limit of fifty. If the store cannot be reached, each node admits a block of 1% of the limit by itself until it can, rather than failing every request; if the store says the secret is wrong, that is an error, not an outage.
-
-The client address for anonymous limits is the one our proxy appended to `X-Forwarded-For`, never what the caller wrote at the start of it, so a client cannot get a fresh budget by lying.
+Anonymous limits use the client address our proxy appended to `X-Forwarded-For`, never what the caller wrote there.

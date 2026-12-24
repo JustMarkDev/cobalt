@@ -13,7 +13,7 @@ cobalt does not host runners or agent machines. You bring the ones you like.
 | **Settings, Connections**             | Connect or disconnect a service. This is where you authorize it. |
 | **Repository settings, Integrations** | Turn a connected service on for that repository, and tune it.    |
 
-To add a service from a repository, use **Add an integration**. It opens the same dialog.
+**Add an integration** in a repository opens the same dialog.
 
 ## What you can connect
 
@@ -25,19 +25,15 @@ To add a service from a repository, use **Add an integration**. It opens the sam
 | Secrets and config      | Varlock                          |                                                               |
 | Planning and monitoring |                                  | Linear, Sentry                                                |
 
-A planned service is listed so you can see what is coming. It cannot be connected yet.
+A planned service cannot be connected yet.
 
-**Your own reviewer** and **your own runners** work the same way: register them with a token, and they report through the API like any other. The reviewer can be any model or tool you run.
+**Your own reviewer** and **your own runners** register with a token and report through the API. The reviewer can be any model or tool you run.
 
-<Callout type="warn" title="What is verified">
-  The list is of services that publish a way to use them from another host or
-  from an agent. How each one reports results back is not documented for every
-  vendor, so cobalt treats results as comments and checks on a change.
-</Callout>
+Results come back as comments and checks on a change.
 
 ## Access
 
-Each service asks for named access up front, shown before you connect. A service can be disconnected at any time. Disconnecting also turns it off in every repository.
+Each service shows the access it asks for before you connect. Disconnecting it also turns it off in every repository.
 
 ## Settings per kind
 

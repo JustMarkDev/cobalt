@@ -54,10 +54,6 @@ export function waitingForLabels(
   return ok ? null : [...runsOn]
 }
 
-/**
- * Whether a job may start: every job it needs has succeeded. `blocked` when
- * one of them failed or was skipped, so it never will.
- */
 export function needsState(
   job: { needs?: ReadonlyArray<string> },
   jobs: ReadonlyArray<{ name: string; status: string }>,

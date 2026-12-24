@@ -1,8 +1,3 @@
-// `curl -fsSL https://cobaltforge.dev/install.sh | sh`: cb as one binary for
-// this machine, from the latest CLI release, checked against its SHA-256. It
-// needs nothing else: Varlock and the MCP server are inside cb.
-
-/** Where the CLI releases are published. */
 export const CLI_RELEASES = 'https://github.com/JustMarkDev/cobalt/releases'
 
 export const installCommand = (origin: string) =>
@@ -11,7 +6,6 @@ export const installCommand = (origin: string) =>
 export const installCommandWindows = (origin: string) =>
   `irm ${origin}/install.ps1 | iex`
 
-/** The POSIX installer. CB_VERSION picks a release, CB_INSTALL a directory. */
 export function installSh(origin: string): string {
   return `#!/bin/sh
 # Installs cb, the cobalt command line: ${installCommand(origin)}
@@ -84,7 +78,6 @@ printf 'Next: cb auth login\\n'
 `
 }
 
-/** The PowerShell installer, for Windows. */
 export function installPs1(origin: string): string {
   return `# Installs cb, the cobalt command line: ${installCommandWindows(origin)}
 $ErrorActionPreference = 'Stop'

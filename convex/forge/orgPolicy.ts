@@ -38,8 +38,6 @@ const present = (r: OrgRuleRec) => ({
   created: r.created,
 })
 
-// Members see what their organization requires; owners and admins on
-// Business change it.
 export const get = query({
   args: { org: v.string() },
   returns: v.object({
@@ -200,8 +198,6 @@ export const removeRule = mutation({
 
 const BATCH = 20
 
-// Every change of the organization's repositories is judged again: bump what
-// their versions are made of, a few repositories per run, in name order.
 export const touchRepos = internalMutation({
   args: {
     organizationId: v.id('accounts'),

@@ -1,8 +1,5 @@
 name: CLA
 
-# Fails until the pull request's author is listed in CONTRIBUTORS.md. The file
-# is read from the pull request's own merge result, so a first-time contributor
-# signs by adding their line in the same pull request.
 on:
   pull_request:
     types: [opened, synchronize, reopened]

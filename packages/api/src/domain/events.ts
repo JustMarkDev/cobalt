@@ -87,7 +87,6 @@ export abstract class DomainEvents extends DomainPresent {
     return event
   }
 
-  /** What a new or updated change starts: its repository's triggers. */
   protected changeTriggers(
     _repo: RepoRec,
     _c: ChangeRec,

@@ -3,12 +3,6 @@ import type { StoredCodeowners } from './codeowners'
 import type { DomainPort } from './domain/port'
 import type { Principal } from './auth'
 
-/**
- * The repository's CODEOWNERS as its default branch has it now: read from git
- * when the branch moved since it was last read, and kept. Teams are expanded
- * to their members with what `p` may see; names nobody can resolve are errors
- * on their line.
- */
 export async function refreshCodeowners(
   d: DomainPort,
   owner: string,

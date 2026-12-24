@@ -4,7 +4,7 @@ title: Repositories, teams and git data
 description: Rename, hide and delete a repository, give people access through teams, and read files, history and diffs.
 ---
 
-The [reference](/docs/api/reference/repositories) lists every operation. This page is about how they fit together.
+How repositories, teams and git data fit together. The [reference](/docs/api/reference/repositories) lists every operation.
 
 ## Rename, hide, delete
 
@@ -13,29 +13,29 @@ cbcurl -X PATCH $CB/repos/dana/gitfs -H "If-Match: $ETAG" \
   -d '{"name":"gitfs-core","description":"A filesystem over git","visibility":"private"}'
 ```
 
-Read the repository first and send the `ETag` it returned as `If-Match`; it is a value like `W/"rep_…"`, not a number.
+Send the `ETag` you read as `If-Match`; it is a value like `W/"rep_…"`, not a number.
 
-Only owners of the account and admins of the organization can do this. A token limited to repositories can change a repository's description, visibility and default branch, but cannot rename or delete one, or change its maintainers: those change which repository the token means or who can write to it.
+Only owners of the account and admins of the organization can do this. A token limited to repositories cannot rename or delete one, or change its maintainers.
 
-**Changing maintainers is an access-control change.** Each name must be a person. Adding one also grants repository write access, and removing one revokes the write access that the maintainer list granted, unless the person has another grant. The same applies when a repository is created with `maintainers`.
+**Changing maintainers changes access.** Adding a person grants repository write access; removing one revokes it, unless they have another grant. The same applies to `maintainers` when you create a repository.
 
-**A rename keeps the old address working.** `GET /repos/dana/gitfs` answers `308` with the new address in `Location` and `Cb-Renamed-From`, on every method, so a client that follows redirects never notices. The repository keeps its `rep_` id, and webhooks, mirrors, variables, team access and runs move with it. Taking a name that exists answers `invalid_state` (409).
+**A rename keeps the old address working.** It answers `308` with the new address in `Location` and `Cb-Renamed-From`, on every method. The `rep_` id stays, and webhooks, mirrors, variables, team access and runs move with it. Taking a name that exists answers `invalid_state` (409).
 
-**Making a repository private hides it at once** from everyone who could only see it because it was public, in lists, in search and in events.
+**Making a repository private hides it at once** in lists, search and events.
 
-**Deleting is permanent and asks twice.** You must repeat the full name:
+**Deleting is permanent.** You must repeat the full name, or you get `invalid_request`:
 
 ```bash
 cbcurl -X DELETE "$CB/repos/dana/gitfs-core?confirm=dana/gitfs-core"   # 204
 ```
 
-Without it you get `invalid_request` and a hint, so a mistyped path cannot delete the wrong thing. Webhooks, mirrors, variables and runs go with it; their tokens stop working. The events it wrote stay in the log, readable by the owners and admins of the account. The name can be used again.
+Webhooks, mirrors, variables and runs go with it. Its events stay in the log, readable by the owners and admins of the account. The name can be used again.
 
-Each of these writes an event (`repo.updated`, `repo.deleted`) and supports `?dry_run=true`.
+These writes emit `repo.updated` or `repo.deleted`, and support `?dry_run=true`.
 
 ## Teams
 
-A team is a named group of people in an organization. Give it repositories of that organization and its members can read or write them, **whether or not they belong to the organization**. That is how you let a contractor into one private repository and nothing else.
+A team is a named group of people in an organization. Its members can read or write the repositories you give it, **whether or not they belong to the organization**: a way to let a contractor into one private repository and nothing else.
 
 ```bash
 cbcurl -X POST $CB/accounts/northwind/teams -d '{"slug":"support","name":"Support"}'
@@ -43,12 +43,10 @@ cbcurl -X PUT  $CB/accounts/northwind/teams/support/members/ines
 cbcurl -X PUT  $CB/accounts/northwind/teams/support/repos/northwind/relay -d '{"permission":"read"}'
 ```
 
-- `read` lets members read the repository, including a private one. `write` lets them change it. Setting it again changes the permission.
-- Taking a person out of the team, deleting the team or taking the repository away removes the access at once.
-- Only members of the organization can see its teams; everyone else gets `404`. Only owners and admins change them, and a token limited to repositories can neither read nor change them.
+- `read` includes private repositories. `write` lets members change them. Setting it again changes the permission.
+- Removing a person, a repository or the team removes the access at once.
+- Only members of the organization can see its teams, and only owners and admins change them. A token limited to repositories can do neither.
 - A team has at most 500 members and reaches only its own organization's repositories.
-
-Team access is read from the team on every request, so there is nothing to refresh.
 
 ## Git data
 
@@ -64,13 +62,13 @@ cbcurl "$CB/repos/dana/gitfs/git/blame?path=src/refs.rs"  # who last wrote each 
 cbcurl "$CB/repos/dana/gitfs/git/compare?base=main&head=fix-refs" # merge base and diff
 ```
 
-The store answers these itself, so an agent or a CI job never needs a clone to ask who wrote a line, how two commits relate, or what a branch changed. `compare` reads like `git diff base...head`: `merge_base` is the commit where the two histories split.
+No clone is needed. `compare` reads like `git diff base...head`: `merge_base` is the commit where the two histories split.
 
-- `ref` takes a branch or a commit id. The tree answers with the full commit id it resolved to, so you can keep reading the same snapshot while the branch moves.
-- Anything addressed by a full commit id never changes, so it is answered with `Cache-Control: private, max-age=31536000, immutable`. It is `private` on purpose: whether a repository is public is not the cache's business.
-- `blob` returns files up to 1 MiB as JSON. `raw` returns the bytes as an attachment with `nosniff` and a sandboxing Content-Security-Policy, so a file in a repository can never run in the page that opens it.
+- `ref` takes a branch or a commit id. The tree answers with the full commit id, so you can keep reading the same snapshot.
+- Anything addressed by a full commit id never changes, and is cached as `private` and `immutable`.
+- `blob` returns files up to 1 MiB as JSON. `raw` returns the bytes as an attachment.
 - A diff is cut at 64 KB per file, with `truncated: true` when it was.
-- History follows a cursor through the newest 1,000 commits. A new commit at the head does not move your place.
+- History follows a cursor through the newest 1,000 commits.
 - Reading a repository you cannot see answers `404`, never `403`.
 
 A repository created through the API is empty and answers `404` for refs, commits and files until the first push. Push with git over HTTPS; the API reads what you pushed.

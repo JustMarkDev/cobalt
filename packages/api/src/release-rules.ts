@@ -1,14 +1,6 @@
-/**
- * Drafts, prereleases and immutable releases, and notes written from the
- * changes that landed since the last release. Both stores follow these.
- */
-
 export type ReleaseFlags = {
-  /** Not published yet: only people who can write see it, and nobody is told. */
   draft?: boolean
-  /** Not for everyone yet, whatever its channel says. */
   prerelease?: boolean
-  /** Published while the repository kept releases immutable: only withdrawal changes it. */
   immutable?: boolean
 }
 
@@ -26,7 +18,6 @@ export type ReleaseEdit = {
   prerelease?: boolean
 }
 
-/** Why an edit is refused, or null. */
 export function editRefusal(
   r: ReleaseFlags & { tag: string },
   body: ReleaseEdit,
@@ -64,11 +55,6 @@ const FIXED = /^(fix|fixes|fixed|bug|hotfix)\b[(:!\s]/i
 const PREFIX =
   /^(feat|feature|fix|fixes|fixed|bug|hotfix|chore|refactor|docs|perf|test|build|ci|style)(\([^)]*\))?!?:\s*/i
 
-/**
- * Notes from the changes that landed after `since` (the last published
- * release), sorted by kind: what a change says in its title prefix or its
- * labels. Each line ends with the change it came from.
- */
 export function notesFromChanges(changes: Array<Landed>, since: number | null) {
   const out = {
     added: [] as Array<string>,

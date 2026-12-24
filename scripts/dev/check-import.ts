@@ -1,12 +1,3 @@
-// Compare a repository imported from GitHub with GitHub itself, read only, and
-// print every difference. Exits 1 when something does not match.
-//
-//   bun scripts/dev/check-import.ts mark/music-companion
-//   bun scripts/dev/check-import.ts mark/music-companion --github JustMarkDev/music-companion
-//   bun scripts/dev/check-import.ts mark/music-companion --sync   # pull from GitHub first
-//
-// Needs the local app on CB_API (default http://localhost:3000/api/v1), `gh`
-// signed in, and a token: CB_TOKEN, or minted with scripts/dev/token.ts.
 import { $ } from 'bun'
 
 const full = process.argv.at(2)
@@ -60,12 +51,9 @@ async function gh(path: string): Promise<Json> {
 
 async function ghAll(path: string): Promise<Array<Json>> {
   const text = await $`gh api --paginate ${path}`.quiet().text()
-  // --paginate concatenates JSON arrays: `[...][...]`.
   return JSON.parse(`[${text.replace(/\]\s*\[/g, '],[')}]`).flat()
 }
 
-// --sync: fetch from GitHub first. Locally GitHub's webhooks cannot reach the
-// app, so without it the mirror lags behind until its next scheduled pull.
 if (process.argv.includes('--sync')) {
   const mirrors = (await cb(`/repos/${full}/mirrors`)).data as Array<{
     id: string
@@ -97,7 +85,6 @@ const same = (area: string, what: string, github: unknown, cobalt: unknown) => {
     findings.push({ area, what, github, cobalt })
 }
 
-// About
 const g = await gh(`repos/${slug}`)
 same('about', 'description', g.description ?? '', repo.description ?? '')
 same('about', 'website', g.homepage || null, repo.website ?? null)
@@ -124,7 +111,6 @@ same(
   repo.open_changes,
 )
 
-// Pull requests → changes
 const pulls = await ghAll(`repos/${slug}/pulls?state=all&per_page=100`)
 const changes = new Map(
   (await cbAll(`/repos/${full}/changes?state=all`)).map((c) => [c.number, c]),
@@ -161,7 +147,6 @@ for (const p of pulls) {
     `${c.base} ← ${c.branch}`,
   )
   if (p.state !== 'open') continue
-  // Open ones: the diff must be readable, and "landable" must agree with GitHub.
   const sets = await cb(`/repos/${full}/changes/${p.number}/patch-sets`)
   const last = sets.data.at(-1)
   same('changes', `${at} head commit`, p.head.sha, last?.sha)
@@ -202,7 +187,6 @@ for (const p of pulls) {
   )
 }
 
-// Issues
 const issues = (
   await ghAll(`repos/${slug}/issues?state=all&per_page=100`)
 ).filter((i) => !i.pull_request)
@@ -239,7 +223,6 @@ for (const i of issues) {
     )
 }
 
-// Releases
 const rels = await ghAll(`repos/${slug}/releases?per_page=100`)
 const ourRels = new Map(
   (await cbAll(`/repos/${full}/releases`)).map((r) => [r.tag, r]),
@@ -265,12 +248,10 @@ for (const r of rels) {
   )
 }
 
-// Git: the default branch and its history
 const head = await gh(`repos/${slug}/commits/${g.default_branch}`)
 const ourHead = (await cb(`/repos/${full}/git/commits?limit=1`)).data?.[0]
 same('git', 'default branch head', head.sha, ourHead?.sha)
 
-// Contributors: people only, each once
 const contributors = (await cb(`/repos/${full}/contributors`))
   .data as Array<Json>
 same(

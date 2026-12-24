@@ -1,17 +1,9 @@
-// Release notes from a provider, sorted into what was added, changed and fixed.
-
 export type Notes = {
   added: Array<string>
   changed: Array<string>
   fixed: Array<string>
 }
 
-/**
- * Release notes sorted the way they are written: the bullets under a
- * "Features" heading are added, under "Bug fixes" fixed, the rest changed.
- * Checklists are a pull request's to-do, not a note. Notes with no bullets
- * are one note. The text as written is kept as well (`body`).
- */
 export function notesOf(body: string): Notes {
   const notes: Notes = { added: [], changed: [], fixed: [] }
   let section: keyof Notes = 'changed'

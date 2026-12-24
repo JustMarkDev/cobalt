@@ -3,10 +3,6 @@ import type { AnyApiReferenceConfiguration } from '@scalar/api-reference-react'
 import '@scalar/api-reference-react/style.css'
 import { useIsDark } from '~/lib/theme'
 
-/**
- * Scalar builds its index and sends "Try it" requests from the browser, so the
- * renderer is loaded on the client and never in the server bundle.
- */
 const loadScalar = () => import('@scalar/api-reference-react')
 
 const ScalarReference = React.lazy(async () => {

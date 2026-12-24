@@ -10,7 +10,6 @@ import { planOf } from '../lib/plan'
 import type { QueryCtx } from '../_generated/server'
 import type { Actor } from '../lib/actor'
 
-// Owners and admins of an organization on Business read its audit log.
 export async function auditReader(
   ctx: QueryCtx,
   p: Actor,
@@ -86,7 +85,6 @@ export const list = query({
   },
 })
 
-// Events older than a year go, a batch at a time.
 export const sweep = internalMutation({
   args: {},
   returns: v.null(),

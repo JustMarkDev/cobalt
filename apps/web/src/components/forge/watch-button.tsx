@@ -44,11 +44,6 @@ const short: Record<Level, string> = {
   none: 'Ignoring',
 }
 
-/**
- * How much of a repository, issue or change reaches you. Without a subject
- * it is the repository's level; with one, that issue's or change's, which
- * wins over the repository's until reset.
- */
 export function WatchButton({
   owner,
   repo,

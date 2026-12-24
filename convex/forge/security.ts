@@ -57,7 +57,6 @@ export async function logSecurity(
   })
 }
 
-/** For the sign-in triggers and hooks, which know the login, not the handle. */
 export async function logByAuthId(
   ctx: MutationCtx,
   authId: string,
@@ -168,7 +167,6 @@ export const removeKey = mutation({
   },
 })
 
-/** Anyone may read a person's public keys, as on other forges. */
 export const publicKeys = query({
   args: { handle: v.string() },
   returns: v.string(),
@@ -239,7 +237,6 @@ export const log = query({
   },
 })
 
-/** For the auth hooks, which run in an HTTP action. */
 export const record = internalMutation({
   args: {
     authId: v.string(),

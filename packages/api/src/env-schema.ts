@@ -1,7 +1,3 @@
-// `.env.schema`: the variables a repository needs, with Varlock's decorators
-// (https://varlock.dev). The file is the source of truth: env.list, env.set
-// and env.values read it from the default branch, so a variable exists here
-// as soon as its line is merged.
 import type { EnvVarRec, Environment } from './extras'
 import { ENVIRONMENTS } from './extras'
 import {
@@ -56,10 +52,6 @@ function requiredOf(v: Decorated | true | undefined): Array<Environment> {
   return [...ENVIRONMENTS]
 }
 
-/**
- * Every variable the schema names, with what its decorators say, read with
- * Varlock's own parser (@env-spec/parser).
- */
 export function parseEnvSchema(text: string): Array<SchemaVar> {
   let doc: ReturnType<typeof parseEnvSpecDotEnvFile>
   try {
@@ -104,12 +96,6 @@ export function parseEnvSchema(text: string): Array<SchemaVar> {
   })
 }
 
-/**
- * Bring the repository's variables in line with its schema: add the new ones
- * and take each one's kind, secrecy, requirement and description from it.
- * Variables the schema does not name (a provider's secrets) stay. Says
- * whether anything changed.
- */
 export function applyEnvSchema(
   env: Array<EnvVarRec>,
   schema: ReadonlyArray<SchemaVar>,
@@ -128,7 +114,6 @@ export function applyEnvSchema(
       changed = true
       continue
     }
-    // What was set here and the schema leaves open stays as it is.
     const description = s.description || have.description
     const required =
       have.required ?? (s.required.length ? s.required : undefined)

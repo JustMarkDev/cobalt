@@ -12,7 +12,6 @@ async function headOf(
     .json.data[0].sha as string
 }
 
-/** stranger, who can only read dana/gitfs, forks it and commits on a branch. */
 async function contributor() {
   const h = harness({ git: gitWith({}) })
   const fork = await asPerson(h, 'stranger', 'POST', `${R}/forks`, {})
@@ -62,8 +61,6 @@ describe('changes from forks', () => {
     expect(files.json.files.map((f: { path: string }) => f.path)).toEqual([
       'docs/faq.md',
     ])
-    // The copy in dana/gitfs is not listed among its branches, and the
-    // fork's branch is untouched.
     const refs = (await h.call('GET', `${R}/git/refs`)).json.data as Array<{
       name: string
     }>

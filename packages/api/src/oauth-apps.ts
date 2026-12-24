@@ -1,8 +1,3 @@
-/**
- * OAuth applications an account registers here: a name, where people are
- * sent back after approving, and a home page. Public clients with PKCE,
- * like every client of this server; the id is not a secret.
- */
 import { randomBuffer } from './ids'
 import { validRedirect } from './oauth'
 import type { Client } from './oauth'
@@ -22,7 +17,6 @@ export type AppRec = {
 
 export const newClientId = () => `cla_${randomBuffer(18).toString('base64url')}`
 
-/** Why these fields are refused, with where, or null. */
 export function appProblem(body: {
   redirect_uris?: Array<string>
   homepage?: string | null
@@ -64,7 +58,6 @@ export const presentApp = (a: AppRec, authorizeUrl: string) => ({
   updated_at: new Date(a.updated).toISOString(),
 })
 
-/** For the OAuth server: a registered app as one of its clients. */
 export const appClients =
   (port: { appClient: (id: string) => Promise<AppRec | null> }) =>
   async (clientId: string): Promise<Client | undefined> => {

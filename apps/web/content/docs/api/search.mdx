@@ -31,7 +31,7 @@ curl "$CB/search?q=negative+cache+state:open&limit=20" -H "Authorization: Bearer
 }
 ```
 
-Anonymous callers can search too; they see public repositories. A result is a pointer: follow `url` for the object.
+Anonymous callers see public repositories. Follow a result's `url` for the object.
 
 ## The query
 
@@ -46,7 +46,7 @@ Anonymous callers can search too; they see public repositories. A result is a po
 | `author:ines`      | Written by this handle                                                                    |
 | `label:bug`        | Has this label. Repeat for all of several                                                 |
 
-Words are matched whole except the last. Case is ignored. A query with nothing to look for (`!!`) is a `400` with `empty_query`.
+Case is ignored. A query with nothing to look for (`!!`) is a `400` with `empty_query`.
 
 ## Order
 
@@ -58,23 +58,21 @@ Best first, then newest:
 |       2 | Some words are in the title                           |
 |       1 | The words are only in the body. `snippet` shows where |
 
-Among equal scores the most recently updated comes first.
-
 ## No cap
 
-Results are one ordered list and a cursor walks it. You can read all 50,000 matches, 200 at a time, with no duplicates, where GitHub stops at 1,000. A cursor belongs to its query: change the query and it is `cursor_mismatch`.
+A cursor walks every match, up to 200 at a time, with no duplicates. It belongs to its query: change the query and it is `cursor_mismatch`.
 
 ## What it can see
 
-Only repositories you can read. A private repository's titles are never in the index you search, whoever you are: visibility is applied to every result, and the answer is not cached across people with different access. A token limited to some repositories sees public repositories and nothing private.
+Only repositories you can read. A token limited to some repositories sees public ones and nothing private.
 
 ## Fresh
 
-The index follows the [event log](/docs/api/events-and-sync#the-event-log): every write that produces an event updates the index in the same process, so a title you just changed is searchable by the next request, and the old words stop matching.
+A write is searchable by the next request.
 
 ## Limits
 
-The `search` rate-limit pool: 60 a minute per login. Query length up to 256 characters.
+60 searches a minute per login. Queries are up to 256 characters.
 
 ## Code
 
@@ -95,8 +93,8 @@ curl "$CB/search/code?q=negcache+lang:rust" -H "Authorization: Bearer $CB_TOKEN"
 | `lang:rust`       | Files in this language, by extension                                                        |
 | `branch:tides`    | With one `repo:`, read that branch directly: it has no index. At most 300 files             |
 
-Quoted text is found by the trigrams (runs of three letters or digits) of each file, then checked in the file itself. Text shorter than three letters is matched as words instead. A regular expression reads the repository's files directly, at most 2,000 of them for 8 seconds; `partial` says when it stopped, and `path:` narrows it. One that nests a repeat inside a repeated group (`(a+)+`), or uses a back-reference, is a `400` with `bad_regex`; without a `repo:` it is a `400` with `regex_needs_repo`.
+Quoted text shorter than three letters is matched as words. A regular expression reads at most 2,000 files for 8 seconds; `partial` says when it stopped, and `path:` narrows it. A nested repeat (`(a+)+`) or a back-reference is a `400` with `bad_regex`; no `repo:` is a `400` with `regex_needs_repo`.
 
-Each result is a file with up to three matching lines and a link to it at the commit that was searched. Files named after the words come first, then files that define them, then the newest repositories. Files over 1 MB, binaries, lockfiles and vendored folders (`node_modules`, `vendor`, `dist` and the like) are not indexed, and paths or branches an access rule hides from you are left out.
+Each result is a file with up to three matching lines and a link at the commit searched. Files over 1 MB, binaries, lockfiles and vendored folders (`node_modules`, `vendor`, `dist` and the like) are not indexed, and what an access rule hides from you is left out.
 
-A repository is indexed after each push to its default branch, and in the background soon after it is made or imported. `GET /repos/{owner}/{repo}/code-index` says which commit is indexed; `POST` to it reads every file again.
+A repository is indexed after each push to its default branch. `GET /repos/{owner}/{repo}/code-index` says which commit is indexed; `POST` to it reads every file again.

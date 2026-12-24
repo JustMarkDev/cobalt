@@ -291,7 +291,6 @@ type Binding = {
 const newer = (a: Binding | undefined, b: Binding) =>
   !a || b.at >= a.at ? b : a
 
-/** The keys of an armored public key block, with what their own signatures say. */
 export function parsePgpRing(armored: string): PgpRing {
   const packets = packetsOf(dearmor(armored, PUBLIC_BEGIN))
   if (packets.length === 0 || packets[0].tag !== 6)
@@ -360,7 +359,6 @@ export type ParsedPgp = {
   signing: Array<string>
 }
 
-/** Checks an armored public key block a person pasted, or refuses with a reason they can act on. */
 export function parsePgpKey(
   text: string,
   fail: (m: string) => never,

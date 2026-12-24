@@ -104,7 +104,6 @@ export const setLimit = mutation({
   },
 })
 
-/** The account whose blocks `p` may manage: their own, or one they administer. */
 async function blockingAccount(ctx: QueryCtx, account: string, p: Actor) {
   const a = await accountByHandle(ctx, account)
   if (!a) return fail('not_found', `No account ${account}.`)

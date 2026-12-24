@@ -65,7 +65,6 @@ export function pierreFromEnv(
   return shared
 }
 
-/** More refs than this are not listed; a repository with more is rare. */
 const REFS_MAX = 5000
 
 const wrap = async <T>(call: () => Promise<T>): Promise<T> => {
@@ -150,8 +149,6 @@ export function pierreRepo(pierre: Pierre, storeId: string): GitRepo {
           source_ref: o.source,
           expected_source_sha: o.sha,
           target_branch: o.target,
-          // A rebase lands the change's commits on the target as they are,
-          // which is a fast-forward when the target has not moved.
           strategy: o.strategy === 'merge' ? 'merge' : 'ff_prefer',
           ...(o.strategy === 'squash' ? { squash: true } : {}),
           author: o.author,
@@ -227,10 +224,8 @@ export function pierreRepo(pierre: Pierre, storeId: string): GitRepo {
         return {
           sha: d.sha,
           ...(base ? { baseSha: base } : {}),
-          // Lock files and large files come without a patch; keep them listed.
           files: [
             ...d.files.map(diffOf),
-            // Older answers leave `filtered_files` out.
             ...(
               (d.filtered_files as typeof d.filtered_files | undefined) ?? []
             ).map((f): FileDiff => ({

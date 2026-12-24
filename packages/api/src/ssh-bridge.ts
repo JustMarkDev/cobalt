@@ -17,17 +17,13 @@ function same(a: string, b: string) {
 }
 
 export type SshBridgeOptions = {
-  /** Shared with the SSH service. Without one (or a short one) nothing is served. */
   secret: string | undefined
-  /** The handle holding the SSH key with this fingerprint. */
   owner: (fingerprint: string) => Promise<string | null>
-  /** The git endpoint, called as the person who signed in over SSH. */
   git: (req: Request, ip?: string, as?: Principal) => Promise<Response>
   mount: string
   now?: () => number
 }
 
-/** What a person who signed in over SSH may do through the bridge: read and push, nothing else. */
 export function sshPrincipal(handle: string, now: number): Principal {
   const record: TokenRecord = {
     id: `ssh:${handle}`,
@@ -48,11 +44,6 @@ export function sshPrincipal(handle: string, now: number): Principal {
   return principalOf(record)
 }
 
-/**
- * The two requests the SSH service makes: who holds a key, and git itself on
- * their behalf. Both carry the shared secret; the second names the person the
- * service has already signed in by their key.
- */
 export function sshBridge(o: SshBridgeOptions) {
   const now = o.now ?? Date.now
   return async function bridge(req: Request, ip?: string): Promise<Response> {

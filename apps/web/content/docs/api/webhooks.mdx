@@ -4,7 +4,7 @@ title: Webhooks
 description: Signed, retried, replayable deliveries of the event log to your server.
 ---
 
-A webhook sends the events of one repository to a URL you choose. The body is the [event](/docs/api/events-and-sync#the-event-log) object, the same one `GET /events` returns, so you parse it with the code you already have.
+A webhook sends the events of one repository to a URL you choose. The body is the same [event](/docs/api/events-and-sync#the-event-log) object `GET /events` returns.
 
 ## Create one
 
@@ -14,9 +14,9 @@ curl -X POST "$CB/repos/dana/gitfs/webhooks" \
   -d '{"endpoint":"https://hooks.example.com/cobalt","events":["change.*","issue.created"]}'
 ```
 
-The response is the only time the signing secret is shown (`whsec_…`). You need the `webhooks:write` scope and write access to the repository. A repository can have 10.
+The response is the only time the signing secret is shown (`whsec_…`). You need the `webhooks:write` scope and write access to the repository.
 
-`events` takes exact types (`change.landed`), families (`change.*`) or `*`. The types are listed in [Events and sync](/docs/api/events-and-sync#the-event-log), plus `webhook.ping` and `webhook.disabled`. A repository's webhooks are removed with it, so `repo.deleted` is written to the event log but not delivered to them.
+`events` takes exact types (`change.landed`), families (`change.*`) or `*`: the [event types](/docs/api/events-and-sync#the-event-log), plus `webhook.ping`. `repo.deleted` is not delivered, because webhooks are removed with their repository.
 
 ## What arrives
 
@@ -33,7 +33,7 @@ cb-delivery: dlv_01m6dqs9m0g7q74421
 {"object":"event","id":"evt_01m6dqs9m0g7q74420","sequence":48211,"type":"change.landed", …}
 ```
 
-The headers follow the [Standard Webhooks](https://www.standardwebhooks.com) scheme, so many existing verification libraries work unchanged.
+The headers follow [Standard Webhooks](https://www.standardwebhooks.com), so existing verification libraries work.
 
 ## Verify the signature
 
@@ -72,8 +72,6 @@ def verify(secret, headers, raw_body: bytes) -> bool:
                for s in headers["webhook-signature"].split(" "))
 ```
 
-Verify the raw bytes you received, not a re-serialization of the parsed JSON.
-
 ## Delivery and retries
 
 Answer with any `2xx` within **10 seconds** and the delivery is done. Anything else, including a timeout, is retried:
@@ -87,10 +85,10 @@ Answer with any `2xx` within **10 seconds** and the delivery is done. Anything e
 
 Eight attempts over about 28 hours. Then the delivery is `failed`.
 
-- **At least once.** Deduplicate by `webhook-id`, the event id: it is the same on every retry and on a redelivery.
-- **Order is not promised.** Use `sequence` to order events, and the `data` object, which is the state after the event, to reconcile.
+- **At least once.** Deduplicate by `webhook-id`: it is the same on every retry and redelivery.
+- **Order is not promised.** Use `sequence` to order events.
 - **Redirects are not followed.** A `3xx` is a failure.
-- **`410 Gone` turns the endpoint off at once.** Five deliveries in a row that end `failed` also turn it off. `active` goes `false`, `disabled_reason` says why, and a `webhook.disabled` event is written. `PATCH` `active: true` turns it back on.
+- **`410 Gone` turns the endpoint off at once**, and so do five deliveries in a row that end `failed`. `disabled_reason` says why. `PATCH` `active: true` turns it back on.
 
 ## Look at what happened
 
@@ -99,7 +97,7 @@ curl "$CB/repos/dana/gitfs/webhooks/whk_…/deliveries?state=failed" -H "Authori
 curl "$CB/repos/dana/gitfs/webhooks/whk_…/deliveries/dlv_…"       # every attempt and the payload
 ```
 
-Deliveries are kept up to 1,000 per webhook. Each attempt records the time, the status or the error, and how long it took.
+Up to 1,000 deliveries are kept per webhook, with the time, status or error, and duration of each attempt.
 
 ## Send it again, or catch up
 
@@ -112,7 +110,7 @@ curl -X POST "$CB/repos/dana/gitfs/webhooks/whk_…/replay" -H "Authorization: B
   -H "Content-Type: application/json" -d '{"after_sequence":48000,"limit":500}'
 ```
 
-`replay` returns `last_sequence`; call again from there to continue. Your server was down for an hour? One call. `POST …/ping` sends a `webhook.ping` to test the endpoint and your signature check.
+`replay` returns `last_sequence`; call again from there to continue. `POST …/ping` sends a `webhook.ping` to test the endpoint.
 
 ## Rotate the secret without dropping anything
 
@@ -120,12 +118,12 @@ curl -X POST "$CB/repos/dana/gitfs/webhooks/whk_…/replay" -H "Authorization: B
 curl -X POST "$CB/repos/dana/gitfs/webhooks/whk_…/rotate-secret" -H "Authorization: Bearer $CB_TOKEN"
 ```
 
-The new secret is returned once. For 24 hours every delivery is signed with **both**, in one `webhook-signature` header separated by a space, so you can deploy the new secret and retire the old one with no gap.
+The new secret is returned once. For 24 hours every delivery is signed with **both**, separated by a space in `webhook-signature`.
 
 ## Where deliveries may go
 
-An endpoint must be `https` and must not point inside our network. The URL is refused when you save it if it is a private, loopback, link-local or unique-local address, a name like `localhost` or `*.internal`, the metadata service, an address written as a single number, or has a user name or password in it. It is checked again at every attempt, on the address the name resolves to now, and the connection is made to that address, so a name that changes its answer cannot be used to reach something private. Put credentials in your own server's checks, not in the URL.
+An endpoint must be `https`, must not point inside a private network, and must not have a user name or password in its URL. The address is checked when you save it and again at every attempt.
 
 ## Limits
 
-10 webhooks per repository. Deliveries are sent with at most 64 in flight at once. Management calls are in the `write` and `read` rate-limit pools.
+10 webhooks per repository, and at most 64 deliveries in flight at once.

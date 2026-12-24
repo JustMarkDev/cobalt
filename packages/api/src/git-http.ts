@@ -47,23 +47,14 @@ export type GitHttpOptions = {
   domain: Pick<DomainPort, 'gitAccess'>
   remotes: GitRemotes
   beforeGit?: (full: string, write: boolean) => Promise<void>
-  /**
-   * After a push through here: the refs the server took. Code Storage's
-   * webhook says the same later; recording is idempotent per ref and commit.
-   */
   afterPush?: (
     at: { full: string; storeId: string; by: string },
     updates: Array<RefUpdate>,
   ) => Promise<void>
-  /**
-   * Push protection: given the refs the store took, the ones to refuse (each
-   * already moved back), with lines that say why.
-   */
   guardPush?: (
     at: { full: string; by: string; defaultBranch: string },
     updates: Array<RefUpdate>,
   ) => Promise<Map<string, Array<string>>>
-  /** Git LFS, served under each repository's info/lfs. */
   lfs?: ReturnType<typeof createLfs>
   fetch?: typeof fetch
   log?: (line: Record<string, unknown>) => void
@@ -108,7 +99,6 @@ function matchRoute(url: URL) {
   return { owner, name, path, access: routes.get(path) }
 }
 
-/** What git is told when a push is turned away, in the shape it prints. */
 function turnedAway(
   finding: PackFinding,
   scanner: PackScanner,
@@ -248,8 +238,6 @@ export function createGitHttp(o: GitHttpOptions) {
       o.afterPush &&
       req.body
     let body = req.method === 'GET' ? null : req.body
-    // Git never gzips a push, but the protocol allows it: read it plain, so
-    // that what is checked is exactly what Code Storage gets.
     if (receiving && body && req.headers.get('content-encoding') === 'gzip') {
       body = body.pipeThrough(new DecompressionStream('gzip'))
       headers.delete('content-encoding')
@@ -263,9 +251,6 @@ export function createGitHttp(o: GitHttpOptions) {
       asked = head.then(commandsOf)
     }
 
-    // What a push may bring in is checked as it streams through, and nothing
-    // is passed on before it has been read: the pack is never kept, and the
-    // first object that is too big ends the push before Code Storage has it.
     const limits = access.pushLimits
     const scanner = limits ? new PackScanner(limits) : null
     let finding: PackFinding | null = null
@@ -296,7 +281,6 @@ export function createGitHttp(o: GitHttpOptions) {
         ...(req.method === 'GET' ? {} : { duplex: 'half' }),
       })
     } catch (e) {
-      // The stream was ended on purpose, which is why the request failed.
       const turned = turnedBack()
       if (turned) return turned
       throw e
@@ -304,8 +288,6 @@ export function createGitHttp(o: GitHttpOptions) {
     let answer: ReadableStream<Uint8Array> | Uint8Array | null = res.body
     const full = `${route.owner}/${route.name}`
     if (pushing && res.ok && answer && o.guardPush) {
-      // Held until the new commits are scanned: a refused ref is moved back
-      // before the pusher hears it was taken.
       const report = await readAll(answer)
       answer = report
       const updates = (await asked) ?? []

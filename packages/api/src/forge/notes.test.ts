@@ -36,7 +36,6 @@ test("the provider's description, license and website never overwrite an edit ma
     license: 'GPL-3.0',
     website: 'https://example.com',
   }
-  // Empty here, or the old placeholder: copied.
   expect(
     aboutPatch(
       {
@@ -48,7 +47,6 @@ test("the provider's description, license and website never overwrite an edit ma
       null,
     ),
   ).toEqual(there)
-  // Edited here: kept. Still what the provider said before: follows it.
   expect(
     aboutPatch(
       { description: 'Mine', license: 'MIT', website: 'https://old.dev' },

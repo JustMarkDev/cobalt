@@ -1,8 +1,3 @@
-/**
- * Sub-issues, one level: an issue may have a parent, and a parent has no
- * parent of its own. Shared by both stores.
- */
-
 export const MAX_SUB_ISSUES = 100
 
 type Fail = (
@@ -15,10 +10,6 @@ const pointer = (message: string) => ({
   errors: [{ pointer: '/body/parent', code: 'invalid', message }],
 })
 
-/**
- * Refuse a parent that would make a cycle or a second level. `parent` is
- * the issue named as parent, or null when it does not exist.
- */
 export function assertParent(
   fail: Fail,
   child: { number: number; hasChildren: boolean },
@@ -56,10 +47,6 @@ export function assertParent(
 export const presentSubIssues = (total: number, closed: number) =>
   total ? { total, closed } : null
 
-/**
- * Anyone who can read a repository opens issues; only those who can write
- * sort them: labels, assignees, milestone and parent. A refusal, or null.
- */
 export function triageRefusal(
   repo: string,
   canWrite: boolean,
@@ -72,7 +59,6 @@ export function triageRefusal(
   },
 ): string | null {
   if (canWrite) return null
-  // A token kept to some repositories, or a runner's, opens nothing elsewhere.
   if (who.repos && !who.repos.includes(repo.toLowerCase()))
     return `This token is limited to ${who.repos.join(', ')}; it cannot open issues in ${repo}.`
   if (who.runnerId) return `A runner cannot open issues in ${repo}.`

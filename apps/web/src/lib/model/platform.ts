@@ -24,9 +24,7 @@ export type Finding = {
   fixedIn?: string
   suggestion?: Suggestion
   prompt?: string
-  /** What kind of problem, when whoever raised it said. */
   category?: string
-  /** The rule or CWE, and the scanner or reviewer, when known. */
   rule?: string
   tool?: string
 }
@@ -34,7 +32,6 @@ export type Finding = {
 export type ChangeItem = {
   id: string
   title: string
-  /** The fork it comes from, `owner/name` */
   fromRepo?: string
   author: Author
   state: 'open' | 'landed' | 'draft' | 'abandoned'

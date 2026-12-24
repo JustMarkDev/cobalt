@@ -12,7 +12,6 @@ type Problem = { pointer: string; message: string }
 
 const editor = () => process.env.VISUAL || process.env.EDITOR || ''
 
-/** Name each problem by its pointer, one per line. */
 function refused(e: unknown, kept: string | null): never {
   if (!(e instanceof CbError) || e.code !== 'invalid_request') throw e
   const errors = (e.problem?.errors ?? []) as Array<Problem>

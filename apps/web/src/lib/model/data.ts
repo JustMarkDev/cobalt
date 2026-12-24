@@ -50,15 +50,12 @@ export type Release = {
   signed: boolean
   title: string
   notes: { added: Array<string>; changed: Array<string>; fixed: Array<string> }
-  /** The notes as written, in Markdown, for an imported release. */
   body?: string
   assets: Array<Asset>
   commit?: string
   withdrawn?: string
-  /** Not published yet; only people who can write see it. */
   draft?: boolean
   prerelease?: boolean
-  /** It can only be withdrawn. */
   immutable?: boolean
 }
 
@@ -67,7 +64,6 @@ export type Repo = {
   name: string
   description: string
   visibility?: 'public' | 'private'
-  /** The branch that is shown when no other is asked for */
   defaultBranch: string
   category: Category
   language: string
@@ -75,9 +71,7 @@ export type Repo = {
   stars: number
   starsToday: number
   forks: number
-  /** Forked from another repository */
   fork?: boolean
-  /** `owner/name` it was forked from, when that is public */
   parent?: string | null
   license: string
   updated: string
@@ -87,9 +81,7 @@ export type Repo = {
   install?: string
   website?: string
   docs?: string
-  /** What the project is about, for Discover */
   topics?: Array<string>
-  /** Who may interact, while a limit holds */
   interactionLimit?: { level: string; expiresAt: string; by: string } | null
 }
 

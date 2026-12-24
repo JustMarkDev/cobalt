@@ -1,10 +1,3 @@
-/**
- * Achievements: a small set of badges, each earned from facts that are on
- * record. No points, no levels, no leaderboard. Shared by both stores: a
- * store turns what happened into facts, and `earned` reads the badges off
- * them. Running it again on the same facts gives the same badges and dates.
- */
-
 export const BADGES = [
   {
     id: 'first_land',
@@ -49,17 +42,12 @@ export const BADGES = [
 ] as const
 export type BadgeId = (typeof BADGES)[number]['id']
 export const BADGE_IDS = BADGES.map((b) => b.id) as [BadgeId, ...Array<BadgeId>]
-/** The badges someone can earn today, in catalogue order. */
 const SHOWN = BADGES.filter((b) => !('waits' in b && b.waits))
 
 export const REVIEWS_FOR_REVIEWER = 10
 export const LANDS_FOR_MAINTAINER = 10
 export const STACK_FOR_BUILDER = 3
 
-/**
- * One thing that happened, about one person. `key` makes it unique, so
- * recording it twice is recording it once.
- */
 export type Fact =
   | {
       kind: 'land'
@@ -81,14 +69,12 @@ export type Fact =
     }
   | { kind: 'secret_removed'; handle: string; key: string; at: number }
 
-/** The smallest shape of a change both stores keep. */
 export type ChangeLike = {
   id: string
   state: string
   landed: number | null
   author: { handle: string }
   headRepo?: string
-  /** Landed with every commit signed by a known key. */
   signed?: boolean
   stackId: string | null
   patchSets: ReadonlyArray<{ via?: { model?: string | null } | null }>
@@ -105,10 +91,6 @@ export type ChangeLike = {
   }>
 }
 
-/**
- * The facts in one change. `owner` is the person who owns its repository,
- * or null when an organization does.
- */
 export function factsOfChange(
   c: ChangeLike,
   repo: { key: string; owner: string | null },
@@ -149,13 +131,11 @@ export function factsOfChange(
   return out
 }
 
-/** The nth smallest time, or null when there are fewer. */
 const nth = (times: Array<number>, n: number) =>
   times.length >= n ? [...times].sort((a, b) => a - b)[n - 1] : null
 
 const first = (times: Array<number>) => nth(times, 1)
 
-/** Every badge one person's facts earn, with when each was earned. */
 export function earned(facts: ReadonlyArray<Fact>): Map<BadgeId, number> {
   const lands = facts.filter((f) => f.kind === 'land')
   const out = new Map<BadgeId, number>()
@@ -199,7 +179,6 @@ export function earned(facts: ReadonlyArray<Fact>): Map<BadgeId, number> {
   return out
 }
 
-/** Earned badges as the API shows them, in the catalogue's order. */
 export function presentAchievements(
   handle: string,
   got: Map<BadgeId, number>,

@@ -249,7 +249,6 @@ export abstract class DomainRepos extends DomainAccounts {
     if (JSON.stringify(repo.codeowners ?? null) === JSON.stringify(value))
       return
     repo.codeowners = value
-    // What changes need moved: their requirements are read again.
     repo.policyRev = (repo.policyRev ?? 0) + 1
     for (const c of repo.changes.values()) c.version++
     repo.changeRev++
@@ -287,7 +286,6 @@ export abstract class DomainRepos extends DomainAccounts {
     return this.presentRepo(repo)
   }
 
-  /** `repo` stops being a fork; it becomes the root of what was forked from it. */
   protected unlinkFork(repo: RepoRec) {
     const oldRoot = repo.networkRoot
     repo.forkedFrom = undefined
@@ -735,7 +733,6 @@ export abstract class DomainRepos extends DomainAccounts {
         },
       )
     if (dry) return { deleted: false, full }
-    // Forks are their owners': they stay, and stand alone.
     for (const r of this.repos.values())
       if (r.forkedFrom === repo.id) this.unlinkFork(r)
     const parent = repo.forkedFrom
@@ -824,8 +821,6 @@ export abstract class DomainRepos extends DomainAccounts {
     })
   }
 
-  // Git LFS files by store, then by id. Here they only have a size; the bytes
-  // are the LFS store's.
   readonly lfsFiles = new Map<
     string,
     Map<string, { size: number; ready: boolean }>

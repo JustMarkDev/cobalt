@@ -25,9 +25,9 @@ cb repo create northwind/tools
 cb repo clone dana/gitfs
 ```
 
-`repo list` shows the repositories of the account you act as. `--all` shows every account you can act as. `repo create` takes a bare name, which goes in the account you act as, or `owner/name`. It returns `created: false` when the repository already exists, and exits `5` if you are only a member of that organization.
+`repo list` shows the repositories of the account you act as; `--all` shows every account's. `repo create` takes a name or `owner/name`, returns `created: false` when the repository exists, and exits `5` if you are only a member of that organization.
 
-`repo clone` prints the command, with your host's HTTPS address. Git asks for a username (anything) and a token as the password.
+`repo clone` prints the command. Git asks for a username (anything) and a token as the password.
 
 ## import
 
@@ -37,7 +37,7 @@ cb import https://gitlab.com/dana/zine --as northwind/zine --private
 cb import list
 ```
 
-`import` makes the repository here and keeps pulling from the original through a mirror, until you `cb mirror remove` it. It takes GitHub, GitLab, Codeberg and Gitea, as `host owner/name` or as the repository's address. The repository goes in the account you act as under its own name; `--as` picks another name or `owner/name`. Importing the same repository again returns `created: false`. `import list` shows what you imported and how each mirror is doing.
+`import` makes the repository here and keeps pulling from the original until you `cb mirror remove` it. It takes GitHub, GitLab, Codeberg and Gitea, as `host owner/name` or an address. `--as` picks another name or `owner/name`. Importing again returns `created: false`.
 
 ## account
 
@@ -47,7 +47,7 @@ cb account current
 cb account switch <handle>
 ```
 
-`list` shows every account you can act as with your role and which is in use. `switch` is saved in your settings and is safe to repeat: `switched: false` means you were already there. For one command, pass `-A handle`.
+`switch` is saved in your settings; `switched: false` means you were already there. For one command, pass `-A handle`.
 
 ## change
 
@@ -61,11 +61,11 @@ cb change resolve [id]
 cb change checkout <id>
 ```
 
-`change create` needs nothing from you. Title defaults to your last commit and base to `change.base`. Running it again for the same branch returns `action: "patch_set_added"` and the same change.
+`change create` asks nothing: the title defaults to your last commit and the base to `change.base`. Again for the same branch, it returns `action: "patch_set_added"` and the same change.
 
-Changes are named by number, `216`, the same number the API and the web use. With no number, `change view` and `change land` use the open change for your current branch. `change land` lands exactly the tree it just read, so nothing lands that was not looked at.
+With no number, `change view` and `change land` use the open change for your branch. `change land` lands exactly the tree it just read.
 
-When a change conflicts with its base, `change conflicts --write` puts each conflicting file in your clone with git's markers. Fix them, then `change resolve` sends them: cobalt makes one commit on top of the base, and it becomes the next patch set. It refuses while a marker is left, and when the change moved since you read it.
+`change conflicts --write` puts each conflicting file in your clone with git's markers. Fix them, then `change resolve` sends them as the next patch set. It refuses while a marker is left, or when the change has moved.
 
 `change land` exits `5` when policy blocks it:
 
@@ -100,7 +100,7 @@ cb env pull --env development --plaintext
 cb env confirmations
 ```
 
-`env list` shows names, kinds and whether each environment has a value. It never prints a value. `env run` puts values into one process and scrubs its output; `env pull` writes a plaintext file only with `--plaintext`. Production waits until you confirm the login on a signed-in page; `env confirmations` lists what is waiting. See [Secrets](/docs/concepts/secrets).
+`env list` never prints a value. `env run` puts values into one process and scrubs its output; `env pull` writes a plaintext file only with `--plaintext`. Production waits until you confirm the login on a signed-in page; `env confirmations` lists what is waiting. See [Secrets](/docs/concepts/secrets).
 
 ## policy
 
@@ -135,7 +135,7 @@ See [Agents and the CLI](/docs/cli/agents).
 cb context
 ```
 
-One JSON document for an agent: the repository, open changes with what blocks them, open issues, policy summary and the env schema. No secret values.
+One JSON document for an agent. See [Start from context](/docs/cli/agent-guide#3-start-from-context).
 
 ## auth
 
@@ -153,4 +153,4 @@ See [Settings](/docs/cli/config) and [Install](/docs/cli/install).
 
 ## Every command is an API call
 
-`cb` is a client of the [HTTP API](/docs/api). The JSON a command prints is what the API returned (plus a few fields `cb` adds, such as `action` and `blockers`), and an error is the API's error with its `code`, `hint` and exit code. Anything `cb` can do, a script can do with `curl`.
+`cb` prints what the [HTTP API](/docs/api) returned, plus a few fields such as `action` and `blockers`, and its errors are the API's errors.

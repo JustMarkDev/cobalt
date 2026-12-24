@@ -293,7 +293,6 @@ export const generateNotes = defineOp({
             after,
             limit: 100,
           })
-          // List items are serialized lazily: read them as JSON.
           landed.push(
             ...(JSON.parse(JSON.stringify(page.items)) as Array<
               Parameters<typeof notesFromChanges>[0][number]

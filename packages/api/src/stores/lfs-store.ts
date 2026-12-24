@@ -4,14 +4,9 @@ import { mkdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 
-// Where Git LFS files live. They are big, so they are streamed in and out and
-// never held whole, and what arrives is checked against the id it came under:
-// an LFS id is the sha-256 of the file.
-
 export type LfsPut = 'ok' | 'size' | 'hash'
 
 export interface LfsStore {
-  /** Keeps the stream under `key`, if it is `size` bytes and hashes to `oid`. */
   put: (
     key: string,
     body: ReadableStream<Uint8Array>,
@@ -21,7 +16,6 @@ export interface LfsStore {
     key: string,
   ) => Promise<{ body: ReadableStream<Uint8Array>; size: number } | null>
   delete: (key: string) => Promise<void>
-  /** Every object under a prefix: what a repository's deletion asks for. */
   deleteAll: (prefix: string) => Promise<void>
 }
 
@@ -34,8 +28,6 @@ function checkKey(key: string) {
   if (!SAFE.test(key)) throw new Error('bad LFS key')
 }
 
-// Reads a stream through a hash and a counter, and stops it if it is longer
-// than it said. The sink gets each chunk as it passes.
 async function drain(
   body: ReadableStream<Uint8Array>,
   expect: { oid: string; size: number },

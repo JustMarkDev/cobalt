@@ -113,7 +113,6 @@ function git(cwd: string, ...args: Array<string>) {
   return r.stdout.trim()
 }
 
-/** The HTTP git endpoint, played by git's own stateless-rpc programs on a bare repository. */
 function localBackend(
   bare: string,
   owner: string,

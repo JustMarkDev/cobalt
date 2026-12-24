@@ -14,7 +14,6 @@ type BlameLine = {
   summary: string
 }
 
-/** Consecutive lines last written by the same commit. */
 function hunksOf(lines: Array<BlameLine>) {
   const out: Array<{ first: BlameLine; lines: Array<BlameLine> }> = []
   for (const l of lines) {
@@ -25,10 +24,6 @@ function hunksOf(lines: Array<BlameLine>) {
   return out
 }
 
-/**
- * Who last wrote each line, from git blame, grouped by commit. A line opens
- * the line panel: its change, patch set and receipt.
- */
 export function BlameView({
   repo,
   path,

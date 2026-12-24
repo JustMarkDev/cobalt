@@ -86,7 +86,6 @@ function RootComponent() {
   )
 }
 
-/** Icons are decoration: the text next to them, or an aria-label, names them. */
 const iconDefaults = { 'aria-hidden': true } as React.ComponentProps<
   typeof IconContext.Provider
 >['value']

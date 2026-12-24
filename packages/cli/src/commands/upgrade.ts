@@ -1,6 +1,3 @@
-// cb upgrade: the latest released cb in place of this one, checked against
-// the release's SHA-256 sums. Only for the installed binary: from source or
-// npm, it says how to update instead.
 import { createHash } from 'node:crypto'
 import { chmodSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { CbError, exit, print } from '../output'
@@ -36,7 +33,6 @@ export const upgrade: Command = async ({ flags }, ctx) => {
   const base = want
     ? `${RELEASES}/download/cli-v${want}`
     : `${RELEASES}/latest/download`
-  // The latest release's tag says its version without downloading it.
   const tag = want ? null : (await get(`${RELEASES}/latest`)).url
   const latest = want ?? /\/tag\/cli-v([^/?#]+)/.exec(tag ?? '')?.[1]
   if (!latest)
@@ -77,7 +73,6 @@ export const upgrade: Command = async ({ flags }, ctx) => {
       'The download does not match its checksum; nothing was changed.',
       'Try again later.',
     )
-  // Write beside it, then swap: a running binary can be renamed, even on Windows.
   const self = process.execPath
   const next = `${self}.new`
   const old = `${self}.old`

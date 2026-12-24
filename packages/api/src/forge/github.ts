@@ -192,7 +192,6 @@ export function createGithubForge(
   const installationToken =
     o.installationToken ?? (tokens ? (i: number) => tokens.token(i) : null)
 
-  /** A write as the installation, once more with a new token if refused. */
   async function fresh<T>(auth: ProviderAuth, write: () => Promise<T>) {
     try {
       return await write()
@@ -235,7 +234,6 @@ export function createGithubForge(
       etag,
     })
 
-  /** GitHub's number for the milestone with this title, made if it has none. */
   async function milestoneNumber(
     auth: ProviderAuth,
     slug: string,
@@ -501,9 +499,6 @@ export function createGithubForge(
         const h = await headers(auth)
         let where = `${API}/repos/${slug}/actions/secrets`
         if (secret.environment) {
-          // Environments are made on first use (Administration permission).
-          // GitHub has none for private repositories on free plans, and then
-          // answers 403 with a misleading "rate limit exceeded".
           await call(
             'github',
             f,
@@ -1131,10 +1126,6 @@ export function githubEvent(kind: string, body: string): WebhookEvent {
 
 export type { Delivery }
 
-/**
- * A value as GitHub takes a secret: a libsodium sealed box for the
- * repository's (or environment's) public key, in base64. Only GitHub opens it.
- */
 export async function sealForGithub(publicKey: string, value: string) {
   const { default: sodium } = await import('libsodium-wrappers')
   await sodium.ready

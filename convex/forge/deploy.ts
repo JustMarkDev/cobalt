@@ -1,5 +1,3 @@
-// Environments a pipeline job deploys to, the approvals they ask for, and
-// the artifacts jobs keep. The rules are in @cobaltforge/api/deployments.
 import { v } from 'convex/values'
 import {
   decideApproval,
@@ -107,7 +105,6 @@ export const decide = mutation({
   },
 })
 
-/** For the runner holding the job: which environment's values it may read. */
 export const jobEnvironment = query({
   args: { owner: v.string(), name: v.string(), n: v.number(), job: v.number() },
   returns: v.string(),

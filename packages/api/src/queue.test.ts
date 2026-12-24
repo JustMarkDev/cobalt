@@ -5,7 +5,6 @@ import type { DomainPort } from './domain'
 const R = '/repos/dana/gitfs'
 type H = ReturnType<typeof harness>
 
-/** A change on its own branch, touching its own file. */
 async function open(h: H, branch: string) {
   const d = (h.api as unknown as { port: DomainPort }).port
   await d.svc.git.commitFiles!('dana/gitfs', {
@@ -100,10 +99,8 @@ describe('merge queue', () => {
     expect(q.data.map((e: { change: number }) => e.change)).toEqual([a.n, b.n])
     expect(q.data[0]).toMatchObject({ position: 1, queued_by: 'dana' })
 
-    // The second is ready first, but waits its turn.
     await check(h, b, 'pass')
     expect((await stateOf(h, b.n)).state).toBe('open')
-    // The first lands, and the second goes after it.
     await check(h, a, 'pass')
     expect((await stateOf(h, a.n)).state).toBe('landed')
     expect((await stateOf(h, b.n)).state).toBe('landed')
@@ -126,11 +123,9 @@ describe('merge queue', () => {
     expect(out.left_queue?.reason).toContain('ci/test')
     expect((await stateOf(h, b.n)).state).toBe('landed')
 
-    // Queued again while it still fails: out again at once, saying why.
     const still = await h.call('PUT', `${R}/changes/${a.n}/queue`)
     expect(still.json.auto_merge).toBeNull()
     expect(still.json.left_queue.reason).toContain('ci/test')
-    // Fixed, then queued again: it lands.
     await check(h, a, 'pass')
     const again = await h.call('PUT', `${R}/changes/${a.n}/queue`)
     expect(again.json).toMatchObject({ state: 'landed', left_queue: null })

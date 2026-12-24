@@ -1,21 +1,13 @@
-/**
- * A three-way merge of text, line by line, as `git merge-file` does it: what
- * one side changed from the common ancestor is taken; where both changed the
- * same lines differently, it is a conflict. Shared by conflict resolution,
- * the mergeable rule and revert, so they agree whatever the git store.
- */
 import { diffArrays } from 'diff'
 
 export type Merge3 =
   | { clean: true; text: string }
   | {
       clean: false
-      /** The text with git's conflict markers where the sides disagree. */
       text: string
       conflicts: number
     }
 
-/** For each ancestor line kept in `side`, the line it is there. */
 function matches(ancestor: Array<string>, side: Array<string>) {
   const out = new Map<number, number>()
   let i = 0
@@ -37,10 +29,6 @@ const lines = (s: string) => (s === '' ? [] : s.split(/(?<=\n)/))
 const same = (a: Array<string>, b: Array<string>) =>
   a.length === b.length && a.every((x, i) => x === b[i])
 
-/**
- * Merge `ours` and `theirs`, both made from `ancestor`. Labels name the
- * sides in the conflict markers.
- */
 export function merge3(
   ancestor: string,
   ours: string,
@@ -87,7 +75,6 @@ export function merge3(
       jb++
       continue
     }
-    // The next ancestor line both sides kept: what lies before it is a chunk.
     let k = i
     while (k < o.length && !(ma.has(k) && mb.has(k))) k++
     if (k >= o.length) {
@@ -106,5 +93,4 @@ export function merge3(
   return conflicts ? { clean: false, text, conflicts } : { clean: true, text }
 }
 
-/** Whether a text still has a conflict marker someone left in. */
 export const hasMarkers = (text: string) => /^<{7} |^={7}$|^>{7} /m.test(text)

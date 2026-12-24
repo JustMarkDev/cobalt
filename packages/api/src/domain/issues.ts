@@ -237,7 +237,6 @@ export abstract class DomainIssues extends DomainTeams {
       if (body.state !== undefined && body.state !== i.state) {
         i.state = body.state
         i.closed = body.state === 'closed' ? this.now() : null
-        // Its parent's progress moved.
         const up = i.parent ? repo.issues.get(i.parent) : undefined
         if (up) up.version++
       }
@@ -247,7 +246,6 @@ export abstract class DomainIssues extends DomainTeams {
         const was = i.parent
         if (body.parent === null) delete i.parent
         else i.parent = body.parent
-        // Their progress moved.
         for (const x of [was, i.parent])
           if (x) {
             const q = repo.issues.get(x)

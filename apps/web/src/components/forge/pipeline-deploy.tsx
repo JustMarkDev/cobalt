@@ -23,10 +23,6 @@ const size = (n: number) =>
       ? `${(n / 1024).toFixed(1)} KB`
       : `${(n / (1 << 20)).toFixed(1)} MB`
 
-/**
- * Start a workflow by hand: pick it and the branch, fill in its inputs as
- * the file declares them.
- */
 export function RunWorkflow({ repo }: { repo: Repo }) {
   const [open, setOpen] = React.useState(false)
   return (
@@ -213,10 +209,6 @@ function DispatchDialog({
   )
 }
 
-/**
- * What a run deploys and keeps: jobs waiting for an environment's
- * reviewer (who can answer here), and the files its jobs kept.
- */
 export function RunDeploy({ repo, run }: { repo: Repo; run: PipelineRun }) {
   const me = useMe()
   const at = { owner: repo.owner, repo: repo.name }

@@ -2,7 +2,6 @@ import { expect, test } from 'bun:test'
 import { applyEnvSchema, parseEnvSchema } from './env-schema'
 import type { EnvVarRec } from './extras'
 
-// The example from the docs (apps/web/content/docs/reference/env-schema.mdx).
 const schema = `# @defaultSensitive=true @defaultRequired=infer
 # ---
 # Postgres for the app

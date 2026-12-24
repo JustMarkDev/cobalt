@@ -27,7 +27,6 @@ type Duration = (typeof DURATIONS)[number][0]
 
 const levelLabel = (l: string) => LEVELS.find(([k]) => k === l)?.[1] ?? l
 
-/** A temporary limit on who can open, comment, review or react. */
 export function InteractionLimit({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const write = useWrite()
@@ -114,7 +113,6 @@ export function InteractionLimit({ repo }: { repo: Repo }) {
   )
 }
 
-/** Where a report's subject lives on the site. */
 function subjectLink(repo: Repo, subject: string) {
   const m = /^(issue|change):(\d+)/.exec(subject)
   if (!m) return null
@@ -130,7 +128,6 @@ function subjectLink(repo: Repo, subject: string) {
   }
 }
 
-/** Reports people filed, for the owners and admins to act on. */
 export function Reports({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const [state, setState] = React.useState<'open' | 'all'>('open')
@@ -212,7 +209,6 @@ export function Reports({ repo }: { repo: Repo }) {
   )
 }
 
-/** Limits and reports, for the repository's owners and admins. */
 export function ModerationPage({ repo }: { repo: Repo }) {
   const perm = useOpMaybe('repos.permission', {
     owner: repo.owner,

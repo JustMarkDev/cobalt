@@ -11,7 +11,6 @@ import { field } from '~/components/ui/input'
 import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
-/** The event families a webhook can follow, as patterns. */
 const FAMILIES: Array<[string, string]> = [
   ['change.*', 'Changes'],
   ['issue.*', 'Issues'],
@@ -79,10 +78,6 @@ function EventPicker({
   )
 }
 
-/**
- * The repository's webhooks: where events are sent, signed with a secret
- * shown once, with each delivery and a way to send it again.
- */
 export function WebhooksPanel({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const hooks = useOp('webhooks.list', at).data

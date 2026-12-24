@@ -31,8 +31,6 @@ export async function planOf(
   return effectivePlan(sub, grants, now)
 }
 
-// The seats an account pays for: an organization on Team 5× or Team 10× has its
-// allowance times this. A grant or Free counts as one seat.
 export async function seatsOf(
   ctx: Ctx,
   accountId: Id<'accounts'>,
@@ -108,11 +106,6 @@ export async function assertPushAllowed(ctx: Ctx, repo: Doc<'repos'>) {
     failQuota(`${repo.owner}/${repo.name}`, quota)
 }
 
-/**
- * What one push may bring in: no object over the plan's object size, and no
- * more pack than the repository and the account have room for. The sizes are
- * the last measured ones, so this is a guard and not an exact ledger.
- */
 export async function pushLimitsOf(
   ctx: Ctx,
   repo: Doc<'repos'>,

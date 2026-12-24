@@ -125,13 +125,11 @@ describe('SARIF', () => {
         reason: 'Not a file this change touches.',
       },
     ])
-    // Sent again: nothing new.
     const again = await h.call('POST', `${R}/changes/${n}/findings/sarif`, {
       body: { sarif },
     })
     expect(again.json.raised).toEqual([])
     expect(again.json.skipped[0].reason).toBe('Already open.')
-    // A high security finding holds the change back.
     const l = (await h.call('GET', `${R}/changes/${n}/landability`)).json
     expect(
       l.requirements.find((x: { id: string }) => x.id === 'findings').state,

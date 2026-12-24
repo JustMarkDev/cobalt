@@ -5,18 +5,14 @@ import type { DomainPort } from './domain/port'
 
 export type Vulnerable = { dep: Dependency; advisories: Array<Advisory> }
 
-/** What the lockfiles of one commit say, and what OSV knows of it. */
 export type DependencyScan = {
   sha: string
   branch: string
   scanned: number
   lockfiles: Array<string>
   dependencies: number
-  /** `unavailable`: OSV is off here or did not answer, so nothing is known. */
   osv: 'ok' | 'unavailable'
-  /** False when the repository turned lookups off. Absent on scans from before. */
   lookups?: boolean
-  /** Packages from another registry, git or a path: never sent, so not looked up. */
   notLookedUp?: number
   vulnerable: Array<Vulnerable>
 }
@@ -33,7 +29,6 @@ export const worst = (v: Vulnerable) =>
 
 const LOCKFILES_MAX = 20
 
-/** Read the lockfiles of a commit and ask OSV about every version in them. */
 export async function scanCommit(
   d: DomainPort,
   full: string,
@@ -49,7 +44,6 @@ export async function scanCommit(
   }
   const unique = uniqueDeps(deps)
   const { dependencyLookups: lookups } = await d.repoSettings(full)
-  // Only what the public registries hold is ever sent.
   const sent = unique.filter(lookupable)
   let osv: DependencyScan['osv'] = 'unavailable'
   const vulnerable: Array<Vulnerable> = []
@@ -79,7 +73,6 @@ export async function scanCommit(
   }
 }
 
-/** The default branch's scan, read again when the branch moved. */
 export async function repoScan(d: DomainPort, full: string) {
   const st = await d.codeIndexState(full)
   const sha =
@@ -102,7 +95,6 @@ export async function repoScan(d: DomainPort, full: string) {
 
 const changeScans = new Map<string, DependencyScan>()
 
-/** A change's tree, scanned once per commit. */
 export async function changeScan(
   d: DomainPort,
   full: string,
@@ -119,7 +111,6 @@ export async function changeScan(
   return scan
 }
 
-/** `trust.require.vulnerabilities`: what a change's lockfiles carry. */
 export async function vulnerabilitiesRequirement(
   d: DomainPort,
   full: string,
@@ -178,7 +169,6 @@ export async function vulnerabilitiesRequirement(
   }
 }
 
-/** A hand-off subject for a dependency update: `dep:<ecosystem>:<name>`. */
 export const DEP_SUBJECT = /^dep:(npm|crates\.io|PyPI|Go|RubyGems):(\S{1,214})$/
 
 export function depSubject(subject: string) {

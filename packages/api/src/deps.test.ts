@@ -181,7 +181,6 @@ describe('OSV', () => {
   })
 })
 
-/** Stands in for osv.dev in these tests: lodash below 4.17.21 has one. */
 const lodashOsv: Osv = {
   query: (deps) =>
     Promise.resolve(
@@ -248,7 +247,6 @@ describe('through the API', () => {
         },
       ],
     })
-    // Moved on: read again.
     await commit(h, 'main', '4.17.21')
     expect((await h.call('GET', `${R}/dependencies`)).json.vulnerable).toEqual(
       [],

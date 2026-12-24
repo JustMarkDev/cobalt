@@ -91,7 +91,6 @@ export function toRelease(r: ApiRelease): Release {
       size: sizeOf(a.size),
       downloads: a.downloads,
       sha: a.sha256,
-      // Served by the download route: from here, or from the provider.
       stored: a.content_url !== null || (a.source_url ?? null) !== null,
     })),
     commit: r.commit ?? undefined,

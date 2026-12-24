@@ -10,7 +10,6 @@ import type { RepoRec, Viewer } from './records'
 
 type Indexed = { state: CodeIndexState; files: Map<string, CodeDoc> }
 
-/** Code search, kept in memory: indexed from git when someone searches. */
 export abstract class DomainCode extends DomainPeople {
   readonly codeIndexOnSearch = true
   private code = new Map<string, Indexed>()
@@ -79,7 +78,6 @@ export abstract class DomainCode extends DomainPeople {
       }
   }
 
-  /** Every repository: nothing pushes here, so each search checks each tip. */
   async codeIndexPending(limit: number) {
     return [...this.repos.values()]
       .slice(0, limit)

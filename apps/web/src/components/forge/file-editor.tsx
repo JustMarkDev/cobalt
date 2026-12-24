@@ -13,7 +13,6 @@ import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 
 const isMarkdown = (path: string) => /\.(md|markdown|mdx)$/i.test(path)
 
-/** Whether the signed-in person may commit here; false while it loads. */
 export function useCanWrite(repo: Repo) {
   return (
     useOpMaybe('repos.permission', { owner: repo.owner, repo: repo.name })
@@ -30,7 +29,6 @@ type Target =
   | { mode: 'direct' }
   | { mode: 'branch'; name: string; change: boolean }
 
-/** Where the commit goes: straight onto the branch, or onto a new one. */
 function TargetPicker({
   branch,
   target,
@@ -164,11 +162,6 @@ function useCommit(repo: Repo, branch: string) {
   return { commit, busy, error }
 }
 
-/**
- * Edit a file, or write a new one, in the browser. The commit is made on
- * top of the commit the file was read at; if the branch moved meanwhile the
- * API refuses it and says so.
- */
 export function FileEditor({
   repo,
   path,
@@ -364,7 +357,6 @@ export function FileEditor({
   )
 }
 
-/** Delete a file, with the same choice of where the commit goes. */
 export function DeleteFileButton({
   repo,
   path,

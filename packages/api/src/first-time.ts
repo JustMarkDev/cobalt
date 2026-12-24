@@ -1,11 +1,3 @@
-/**
- * Runs for a first-time contributor's change from a fork wait until a
- * maintainer approves them. Shared by both stores.
- *
- * First-time: when the change was opened, its author could not write to the
- * repository and had no change land in it.
- */
-
 export const FIRST_TIME_RULE = 'fork-first-time'
 
 type Facts = {
@@ -14,7 +6,6 @@ type Facts = {
   runsApprovedBy?: string
 }
 
-/** Whether this change's runs wait, under the rule's mode. */
 export function runsWait(mode: string, c: Facts): boolean {
   return (
     mode === 'enforce' &&
@@ -24,7 +15,6 @@ export function runsWait(mode: string, c: Facts): boolean {
   )
 }
 
-/** The requirement shown on such a change; null for every other change. */
 export function firstTimeRequirement(c: Facts) {
   if (!c.headRepoName || !c.firstTime) return null
   return {

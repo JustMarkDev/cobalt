@@ -3,7 +3,6 @@ import type { ChangeLike, Fact } from '@cobaltforge/api/achievements'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-/** Every fact on record about one person. */
 export async function factsOf(ctx: QueryCtx, handle: string) {
   const rows = await ctx.db
     .query('achievementFacts')
@@ -27,7 +26,6 @@ export async function factsOf(ctx: QueryCtx, handle: string) {
   })
 }
 
-/** Record facts once each, keyed; return whose badges may have moved. */
 async function record(ctx: MutationCtx, facts: Array<Fact>) {
   const moved = new Set<string>()
   for (const f of facts) {
@@ -38,7 +36,6 @@ async function record(ctx: MutationCtx, facts: Array<Fact>) {
       )
       .unique()
     if (had) {
-      // A landing found signed after it was first recorded.
       if (f.kind === 'land' && f.verified && !had.verified) {
         await ctx.db.patch('achievementFacts', had._id, { verified: true })
         moved.add(f.handle)
@@ -66,7 +63,6 @@ async function record(ctx: MutationCtx, facts: Array<Fact>) {
   return moved
 }
 
-/** Read the badges off a person's facts and keep them. Same facts, same rows. */
 export async function award(ctx: MutationCtx, handle: string) {
   const got = earned(await factsOf(ctx, handle))
   for (const [badge, at] of got) {
@@ -81,13 +77,11 @@ export async function award(ctx: MutationCtx, handle: string) {
   }
 }
 
-/** The owner's handle when a person owns the repository. */
 async function personOwner(ctx: QueryCtx, repo: Doc<'repos'>) {
   const a = await ctx.db.get('accounts', repo.ownerId)
   return a?.kind === 'person' ? a.handle : null
 }
 
-/** After a change is saved: note what it shows, then award. */
 export async function noteChange(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -102,7 +96,6 @@ export async function noteChange(
   for (const handle of await record(ctx, facts)) await award(ctx, handle)
 }
 
-/** Record facts that are not about a change, and award whoever they move. */
 export async function noteFacts(ctx: MutationCtx, facts: Array<Fact>) {
   for (const handle of await record(ctx, facts)) await award(ctx, handle)
 }

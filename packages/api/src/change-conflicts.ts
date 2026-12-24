@@ -1,38 +1,23 @@
-/**
- * Conflicts between a change and its base branch, read from git with our
- * own three-way merge, so every store and the browser agree. Resolving them
- * makes one commit on top of the base with the change's files (and the
- * resolutions), and points the change's branch at it: a new patch set.
- */
 import { hasMarkers, merge3 } from './merge3'
 import { apiError } from './problem'
 import type { DomainPort } from './domain/port'
 
-/** Files changed on both sides read at most; more and it says it cannot tell. */
 const BOTH_MAX = 300
 
 export type ConflictFile = {
   path: string
-  /** content: both edited the same lines. delete: one side deleted what the other edited. binary: both changed a binary file. */
   kind: 'content' | 'delete' | 'binary'
-  /** The file where the two histories split; null when it was not there. */
   ancestor: string | null
-  /** On the base branch now; null when deleted there. */
   base: string | null
-  /** In the change; null when the change deletes it. */
   change: string | null
-  /** The merge with git's conflict markers, for a text conflict. */
   merged: string | null
 }
 
 export type Conflicts = {
-  /** The base branch's commit compared with. */
   baseSha: string
   mergeBase: string | null
   conflicts: Array<ConflictFile>
-  /** Files changed on both sides that merged cleanly, and what they merged to. */
   clean: Map<string, string | null>
-  /** Every file the change touches, from where it split. */
   changed: Array<{ path: string; deleted: boolean }>
 }
 
@@ -49,7 +34,6 @@ async function tipOf(d: DomainPort, full: string, branch: string) {
 
 const memo = new Map<string, Conflicts>()
 
-/** What would conflict if the change at `sha` merged into `base` now. */
 export async function changeConflicts(
   d: DomainPort,
   full: string,
@@ -95,7 +79,6 @@ export async function changeConflicts(
         continue
       }
       if (ot === null || tt === null) {
-        // One side deleted it: clean only when the other left it as it was.
         const kept = ot ?? tt
         if (kept === at) result.clean.set(path, null)
         else
@@ -147,7 +130,6 @@ type Requirement = {
   blocking: Array<string>
 }
 
-/** The rule that a change merges into its base without conflicts. */
 export async function mergeableRequirement(
   d: DomainPort,
   full: string,
@@ -202,11 +184,6 @@ export async function mergeableRequirement(
   }
 }
 
-/**
- * One commit on the base branch's tip with every file of the change, the
- * clean merges, and the resolutions; the change's branch is pointed at it
- * while it is still at `sha`. Its sha, for the next patch set.
- */
 export async function resolveConflicts(
   d: DomainPort,
   full: string,
@@ -283,7 +260,6 @@ export async function resolveConflicts(
   const drop = () => git.deleteBranch?.(full, temp).catch(() => undefined)
   try {
     const made = await git.commit(full, sha)
-    // The base moved while this was made: its newer files could be undone.
     if (made.parents[0] !== r.baseSha)
       throw apiError(
         'stale_base',

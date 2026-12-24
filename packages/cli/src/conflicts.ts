@@ -1,6 +1,3 @@
-// The conflicts of a change in a clone: cb change conflicts --write puts
-// each conflicting file in the working tree with git's markers and keeps
-// the head it read in .git; cb change resolve sends those files back.
 import {
   existsSync,
   mkdirSync,
@@ -33,7 +30,6 @@ export function gitRoot(): string {
 const stateFile = (root: string, n: number) =>
   join(root, '.git', `cobalt-conflicts-${n}.json`)
 
-/** A path from the server, kept inside the clone. */
 function inside(root: string, path: string) {
   const full = resolve(root, path)
   if (!full.startsWith(root + sep) || full.startsWith(join(root, '.git') + sep))
@@ -46,7 +42,6 @@ function inside(root: string, path: string) {
   return full
 }
 
-/** Each conflicting file into the clone, as the merge left it. */
 export function writeConflicts(
   root: string,
   n: number,
@@ -71,7 +66,6 @@ export function writeConflicts(
   return wrote
 }
 
-/** The files as they are now in the clone; a missing one is deleted. */
 export function readResolution(
   root: string,
   n: number,

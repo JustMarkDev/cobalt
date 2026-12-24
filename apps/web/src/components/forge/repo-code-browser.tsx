@@ -501,7 +501,6 @@ export function CodeBrowser({
   )
 }
 
-/** Search this repository's code: the Code tab of /search, narrowed to it. */
 function CodeSearchForm({ repo, onDone }: { repo: Repo; onDone: () => void }) {
   const navigate = useNavigate()
   const [text, setText] = React.useState('')
@@ -548,11 +547,6 @@ const IMAGES: Record<string, string> = {
   svg: 'image/svg+xml',
 }
 
-/**
- * How to show a file other than as text: images as images (an SVG in an
- * <img>, where its scripts cannot run), Markdown rendered. `code` says the
- * source can be shown too.
- */
 function previewOf(
   path: string,
   blob: { encoding: string; content: string; size: number },
@@ -587,10 +581,6 @@ function bytesOf(blob: { encoding: string; content: string }) {
   return out
 }
 
-/**
- * Raw, download and a permanent link for the file at the commit shown. The
- * bytes come from the blob already read, so private files work the same.
- */
 function FileTools({
   repo,
   path,

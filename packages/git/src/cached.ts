@@ -2,26 +2,17 @@ import type { GitRepo } from './types'
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i
 
-/**
- * A second cache tier shared by every server process. Only content addressed
- * by a full commit id goes through it: it never changes, so it needs no
- * invalidation and a stale or lost entry costs one more read from the store.
- * A tier that throws or times out is skipped; it can slow a read, never fail it.
- */
 export interface SharedTier {
   get: (key: string) => Promise<string | null>
   set: (key: string, value: string) => Promise<void>
 }
 
 export type ReadCacheOptions = {
-  /** How long a read that follows a branch name (not a commit id) may be reused. */
   ttlMs?: number
-  /** How long "branch X is at commit Y" may be reused. */
   headTtlMs?: number
   maxEntries?: number
   now?: () => number
   shared?: SharedTier
-  /** Content larger than this stays out of the shared tier. */
   sharedMaxBytes?: number
 }
 
@@ -124,10 +115,6 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
     return value
   }
 
-  /**
-   * A read that goes through both tiers when `pinned`: content named by a full
-   * commit id. `toText` and `fromText` turn it into text for the shared tier.
-   */
   function read<T>(
     key: string,
     pinned: boolean,
@@ -143,9 +130,7 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
           const value = fromText(text)
           stats.sharedHits++
           return value
-        } catch {
-          // A corrupt entry is a miss.
-        }
+        } catch {}
       }
       const value = await load()
       toShared(key, toText(value))
@@ -168,7 +153,6 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
       (s) => decode(s) as T,
     ).then((v) => structuredClone(v))
 
-  /** "Branch X is at commit Y": the only read that has to be fresh. */
   function head(id: string, repo: GitRepo, ref: string | undefined) {
     return remember(keyOf(id, 'head', { ref }), headTtlMs, async () => {
       stats.resolves++
@@ -182,12 +166,6 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
     })
   }
 
-  /**
-   * The commit a ref points at now. Everything read below it is cached by
-   * that commit id and never expires, so a branch that moves costs one small
-   * lookup, not a refetch of every file. When the ref cannot be resolved the
-   * read falls through unchanged, and the store answers (or refuses) it.
-   */
   async function pin(id: string, repo: GitRepo, ref: string | undefined) {
     if (ref && FULL_SHA.test(ref)) return { ref, pinned: true }
     try {
@@ -204,7 +182,6 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
   }
   return {
     stats,
-    /** A push moved something: forget where branches point. Pinned content stays. */
     invalidate,
     purge(id: string) {
       for (const key of entries.keys())
@@ -241,7 +218,6 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
               },
             }
           : {}),
-        // A merge moves a branch: what was read of it is stale.
         ...(merge
           ? {
               merge: async (o) => {

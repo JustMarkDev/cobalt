@@ -64,11 +64,6 @@ export type SyncHost = {
     full: string,
     languages: Array<[string, number]>,
   ) => Promise<void>
-  /**
-   * Copies the provider's description, license and website onto the
-   * repository here, where nobody here has set them otherwise. `was` is what
-   * the provider said before, so a value copied earlier follows its edits.
-   */
   setAbout?: (full: string, about: About, was: About | null) => Promise<void>
   hasCommit?: (full: string, sha: string) => Promise<boolean>
   materialize?: Materialize
@@ -356,18 +351,6 @@ export class ProviderSync {
     return { connection: fresh, returnTo: s.t }
   }
 
-  /**
-   * After a GitHub sign-in: the account's GitHub connection, with the user's
-   * own token sealed, so writes to GitHub (comments, issues) are theirs and
-   * not the app's. Without a vault the login is kept and writes stay the app's.
-   */
-  /**
-   * After a value is set here, the same value on the provider the repository
-   * is linked to, so its own CI keeps working. Production goes to the
-   * repository's secrets, which workflows read by default; development and
-   * preview to the provider's environments of those names. Says where it went,
-   * or null when the repository is not linked to a provider that keeps secrets.
-   */
   async pushSecret(
     full: string,
     secret: { name: string; value: string; environment: string },
@@ -454,7 +437,6 @@ export class ProviderSync {
     )
   }
 
-  /** The user's own GitHub auth, when they signed in with a kept token. */
   async githubAs(handle: string): Promise<ProviderAuth | null> {
     const c = await this.store.connection(handle, 'github', 'github.com')
     if (!c?.token) return null
@@ -882,11 +864,6 @@ export class ProviderSync {
     await this.pull({ ...r, ...patch }).catch(() => undefined)
   }
 
-  /**
-   * Link a repository made here to GitHub, making the GitHub repository when
-   * there is none, so it syncs both ways as an import does. The GitHub one
-   * must be empty: its history comes from here.
-   */
   async publish(
     p: Principal,
     full: string,
@@ -897,10 +874,6 @@ export class ProviderSync {
       private: boolean
       description: string
       defaultBranch: string
-      /**
-       * Sends the history here to `target`. Linking makes the store follow
-       * GitHub, so GitHub must have the history first or it is lost here.
-       */
       sendHistory: (target: {
         url: string
         authorization: string
@@ -1684,7 +1657,6 @@ export class ProviderSync {
       if (this.now() - this.lastSweep >= (o.staleEvery ?? STALE_EVERY_MS)) {
         this.lastSweep = this.now()
         for (const r of await this.store.stale(this.now() - STALE_MS, 20)) {
-          // Items too: a link whose schedule was lost is read again.
           await this.store.setItemsDue(r.repo, this.now())
           await this.refreshMeta(r).catch(() => undefined)
           await this.pull(r).then(

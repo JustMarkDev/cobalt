@@ -10,7 +10,6 @@ import {
 
 const at = (d: number) => `2026-11-${String(d).padStart(2, '0')}T00:00:00.000Z`
 
-// The authors of a real imported repository, as the API listed them before.
 const history = [
   ...Array.from({ length: 3 }, (_, i) => ({
     name: 'Mark',

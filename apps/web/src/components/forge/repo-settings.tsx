@@ -41,7 +41,6 @@ const sections = [
 
 type Section = (typeof sections)[number][0]
 
-/** Sections that were merged into others; old links still land. */
 const merged: Partial<Record<string, Section>> = {
   access: 'rules',
   policies: 'rules',

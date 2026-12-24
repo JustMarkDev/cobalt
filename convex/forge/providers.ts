@@ -415,7 +415,6 @@ const aboutV = v.object({
   website: v.union(v.null(), v.string()),
 })
 
-/** The provider's description, license and website, where nobody here set them otherwise. */
 export const setAbout = mutation({
   args: { repo: v.string(), about: aboutV, was: v.union(v.null(), aboutV) },
   returns: v.string(),
@@ -894,7 +893,6 @@ export const itemsDue = query({
         q.gte('itemsDue', 0).lte('itemsDue', a.now),
       )) {
       if (live.length >= Math.min(a.max, 50) || ++read > DUE_SCAN) break
-      // A link whose repository was deleted has nothing to sync.
       if (r.state === 'gone') continue
       const linked = await remote(ctx, r)
       if (linked.repo !== '') live.push(linked)
@@ -1300,10 +1298,6 @@ export const jobProgress = query({
   },
 })
 
-/**
- * Languages and license read from a repository's own files, after a push to
- * its default branch. A repository linked to a provider takes both from it.
- */
 export const setDetected = mutation({
   args: {
     storeId: v.string(),

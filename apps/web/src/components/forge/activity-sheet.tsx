@@ -14,10 +14,6 @@ const InsightsPage = React.lazy(() =>
   import('./repo-pages').then((m) => ({ default: m.InsightsPage })),
 )
 
-/**
- * A repository's activity: commits, who made them, downloads. A sheet over
- * whatever tab is open, opened by `?activity=1`, so it can be linked to.
- */
 export function ActivitySheet({ repo }: { repo: Repo }) {
   const search: { activity?: true } = useSearch({ strict: false })
   const navigate = useNavigate()

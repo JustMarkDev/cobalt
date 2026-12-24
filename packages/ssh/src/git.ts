@@ -10,7 +10,6 @@ export type Out = {
 
 export class Refusal extends Error {}
 
-/** `git-upload-pack '/owner/name.git'` as the client sends it. */
 export function parseCommand(
   command: string,
 ): { service: Service; repo: Repo } | null {
@@ -39,7 +38,6 @@ async function failure(res: Response): Promise<Refusal> {
   )
 }
 
-/** An advertisement without the `# service=` line HTTP puts in front of it. */
 async function advertisement(res: Response): Promise<Uint8Array> {
   if (!res.ok) throw await failure(res)
   const body = new Uint8Array(await res.arrayBuffer())
@@ -55,7 +53,6 @@ async function advertisement(res: Response): Promise<Uint8Array> {
   return body
 }
 
-/** HTTP ends each answer of protocol v2 with a response-end packet; over SSH there is none. */
 async function pipe(res: Response, out: Out, trimEnd = false) {
   if (!res.body) return
   let held: Uint8Array = new Uint8Array(0)
@@ -89,11 +86,6 @@ async function readRequest(r: PktReader): Promise<Request | null> {
   }
 }
 
-/**
- * A fetch over SSH is one conversation, and the HTTP endpoint answers each
- * request on its own, so a request carries everything the client has said it
- * has so far: the `have` lines of earlier rounds go into the next one.
- */
 export function withHaves(req: Request, seen: Set<string>): Uint8Array {
   const command = req.pkts.find((p) => p.kind === 'data')
   if (command?.kind !== 'data' || command.text.trim() !== 'command=fetch')
@@ -171,8 +163,6 @@ export async function serveReceive(o: {
     maxPackBytes: Number.MAX_SAFE_INTEGER,
   })
   const it = o.input[Symbol.asyncIterator]()
-  // Nothing tells the server a push is over: the client waits for the answer.
-  // The request ends where the pack does, which is found by reading it.
   async function* request() {
     while (!scanner.complete) {
       const r = await it.next()

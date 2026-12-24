@@ -617,7 +617,6 @@ describe('the erasure', () => {
       await t.run((ctx) => ctx.db.query('sweeps').collect())
     ).filter((r) => r.kind !== 'provider')
     expect(rows.map((r) => r.kind).sort()).toEqual(['blob', 'git', 'lfs'])
-    // The LFS files are found by the same opaque store id as the Git history.
     expect(rows.find((r) => r.kind === 'lfs')?.key).toBe(
       rows.find((r) => r.kind === 'git')?.key,
     )
@@ -894,19 +893,16 @@ describe('the store worker', () => {
           need: 'write',
         }),
       )
-    // Free: 50 MB an object, and 500 MB of history in a repository.
     expect((await access()).pushLimits).toEqual({
       maxObjectBytes: 50_000_000,
       maxPackBytes: 500_000_000,
     })
-    // What is already there is subtracted.
     await t.mutation(api.storeWorker.reportSize, {
       secret: SECRET,
       storeId: repo.storeId,
       bytes: 200_000_000,
     })
     expect((await access()).pushLimits.maxPackBytes).toBe(300_000_000)
-    // Reading asks for nothing, and brings no limits.
     expect(
       JSON.parse(
         await alice.query(api.forge.repos.gitAccess, {
@@ -916,7 +912,6 @@ describe('the store worker', () => {
         }),
       ).pushLimits,
     ).toBeNull()
-    // Past the Free allowance the push is refused before it starts.
     await t.mutation(api.storeWorker.reportSize, {
       secret: SECRET,
       storeId: repo.storeId,
@@ -931,7 +926,6 @@ describe('the store worker', () => {
         }),
       ),
     ).toBe('read_only')
-    // Pro raises the object size and the room; the old size no longer blocks.
     await t.mutation(internal.plans.setSubscription, {
       handle: 'alice',
       plan: 'solo',
@@ -979,7 +973,6 @@ describe('the store worker', () => {
       expect(asked.verdicts).toEqual([
         { oid: oid(1), size: 40_000_000, act: 'upload' },
       ])
-      // Pending: it is known, and it takes no room yet.
       expect((await usage()).storageBytes).toBe(0)
       expect(
         await call('object', { oid: oid(1), operation: 'upload' }),
@@ -998,7 +991,6 @@ describe('the store worker', () => {
         storageBytes: 40_000_000,
         pushBytes: 40_000_000,
       })
-      // And asking again finds it there.
       expect(
         (await batch('upload', [{ oid: oid(1), size: 40_000_000 }])).verdicts,
       ).toEqual([{ oid: oid(1), size: 40_000_000, act: 'have' }])
@@ -1048,7 +1040,6 @@ describe('the store worker', () => {
         { oid: oid(1), size: 250_000_000 },
         { oid: oid(2), size: 250_000_000 },
       ])
-      // Free: 500 MB for the repository, so both fit. A third takes the room.
       await batch('upload', [{ oid: oid(3), size: 250_000_000 }])
       for (const n of [1, 2])
         expect(await call('stored', { oid: oid(n) })).toMatchObject({

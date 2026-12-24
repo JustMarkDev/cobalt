@@ -1,8 +1,3 @@
-// Copy every branch and tag from one smart-HTTP git server to another, with
-// fetch alone: one upload-pack from the source, one receive-pack into the
-// target. Used to give an empty repository on another host the history of a
-// repository here before the two are linked.
-
 export type Endpoint = { url: string; authorization: string }
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
@@ -28,7 +23,6 @@ export function concat(parts: ReadonlyArray<Uint8Array>): Uint8Array {
   return out
 }
 
-/** pkt-lines up to `end` (or the whole buffer), and where they stopped. */
 export function readPkts(
   buf: Uint8Array,
   from = 0,
@@ -51,7 +45,6 @@ export function readPkts(
   return { lines, next: at }
 }
 
-/** Branches and tags a server advertises (protocol v0), without peeled `^{}`. */
 export function advertised(buf: Uint8Array): Map<string, string> {
   const refs = new Map<string, string>()
   for (const line of readPkts(buf).lines) {
@@ -78,15 +71,10 @@ async function infoRefs(f: Fetch, e: Endpoint, service: string) {
   return new Uint8Array(await res.arrayBuffer())
 }
 
-/**
- * Push every branch and tag of `from` into `to`, which must not have them
- * yet. Returns the refs it copied.
- */
 export async function copyHistory(
   from: Endpoint,
   to: Endpoint,
   o: {
-    /** Sent first: an empty GitHub repository takes it as its default branch. */
     first?: string
     fetch?: Fetch
   } = {},
@@ -121,7 +109,6 @@ export async function copyHistory(
   })
   if (!up.ok) throw new Error(`upload-pack answered ${up.status}`)
   const got = new Uint8Array(await up.arrayBuffer())
-  // NAK, then the pack itself.
   const start = indexOf(got, enc.encode('PACK'))
   if (start < 0) throw new Error('upload-pack sent no pack')
   const pack = got.subarray(start)
@@ -162,12 +149,6 @@ function indexOf(hay: Uint8Array, needle: Uint8Array): number {
   return -1
 }
 
-/**
- * Point `ref` in `to` at `sha`, a commit of `from`, bringing the objects it
- * needs. `old` is what `to` has there now (null for none); when it is a
- * commit `from` also has, only what is new is sent. The caller checks that
- * this is a fast-forward; the target refuses if `ref` moved meanwhile.
- */
 export async function pushRef(
   from: Endpoint,
   to: Endpoint,

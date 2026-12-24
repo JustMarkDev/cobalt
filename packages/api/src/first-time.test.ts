@@ -52,10 +52,6 @@ function seedTriggers(d: MemoryDomain) {
   }
 }
 
-/**
- * dana/gitfs runs `build` when a change opens. stranger, who can only read
- * it, forks it and opens a change from a branch of the fork.
- */
 async function setup() {
   const h = harness({ git: gitWith({}), seed: seedTriggers })
   const triggers = (await h.call('GET', `${R}/triggers`)).json
@@ -117,7 +113,6 @@ describe('first-time contributors', () => {
       state: 'started',
     })
     expect(set.recent[0].run).not.toBeNull()
-    // It runs the change's commits where they are, so it is a check on it.
     const change = (await h.call('GET', `${R}/changes/${n}`)).json
     const run = (await h.call('GET', `${R}/pipelines/${set.recent[0].run}`))
       .json

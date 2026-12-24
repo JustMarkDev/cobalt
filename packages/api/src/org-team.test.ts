@@ -23,7 +23,6 @@ describe('a second factor for an organization', () => {
     expect(
       shown.json.without_two_factor.map((x: { handle: string }) => x.handle),
     ).toEqual(['dana', 'hollis'])
-    // A member is not an owner.
     expect(
       (
         await h.call('PATCH', `${NW}/security`, {
@@ -54,10 +53,8 @@ describe('a second factor for an organization', () => {
       expect(on.json.without_two_factor).toEqual([
         { handle: 'hollis', role: 'member' },
       ])
-      // hollis can no longer reach the organization's private repository…
       const out = await h.call('GET', LEDGER, { token: h.tokens.hollis })
       expect(out.status).toBe(404)
-      // …until a second factor is on.
       account(h, 'hollis').twoFactor = true
       expect(
         (await h.call('GET', LEDGER, { token: h.tokens.hollis })).status,
@@ -91,7 +88,6 @@ describe('outside collaborators', () => {
     expect(mine.json.data).toHaveLength(1)
     expect(mine.json.data[0].repo).toBe('dana/gitfs')
     const id = mine.json.data[0].id as string
-    // Not yet a collaborator: no write.
     const before = await asPerson(h, 'stranger', 'PATCH', `${G}/issues/4`, {
       title: 'x',
     })
@@ -111,10 +107,8 @@ describe('outside collaborators', () => {
       after.find((c: { login: string }) => c.login === 'stranger').state,
     ).toBe('active')
 
-    // Someone already in the account is given a team instead.
     const member = await h.call('PUT', `${RELAY}/collaborators/hollis`)
     expect(member.status).toBe(409)
-    // Only owners and admins invite.
     const notAdmin = await h.call('PUT', `${G}/collaborators/stranger`, {
       token: h.tokens.hollis,
     })

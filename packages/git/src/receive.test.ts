@@ -18,7 +18,6 @@ test('the ref updates come before the pack', () => {
     { before: Z, after: A, ref: 'refs/heads/main' },
     { before: A, after: B, ref: 'refs/heads/dev' },
   ])
-  // Cut before the flush: not enough yet.
   expect(commandsOf(head.subarray(0, 30))).toBeNull()
 })
 

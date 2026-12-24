@@ -1,8 +1,3 @@
-/**
- * OSV (osv.dev), the open database of advisories across ecosystems: which
- * versions of a package are affected, how badly, and from which version on
- * it is fixed. Only package names and versions are sent.
- */
 import type { Dependency } from './deps'
 
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'unknown'
@@ -12,13 +7,11 @@ export type Advisory = {
   aliases: Array<string>
   summary: string
   severity: Severity
-  /** The first version that fixes it in this package's line, when known. */
   fixed: string | null
   url: string
 }
 
 export interface Osv {
-  /** Advisories per dependency, in the same order. */
   query: (deps: ReadonlyArray<Dependency>) => Promise<Array<Array<Advisory>>>
 }
 
@@ -39,7 +32,6 @@ export type Vuln = {
   }>
 }
 
-/** A CVSS v3 vector's base score, roughly: enough to name the band. */
 function cvssBand(vector: string): Severity {
   const m = Object.fromEntries(
     vector
@@ -70,7 +62,6 @@ export function severityOf(v: Vuln): Severity {
   return cvss ? cvssBand(cvss.score) : 'unknown'
 }
 
-/** The fixed version of the range that has this version, for this package. */
 export function fixedFor(v: Vuln, dep: Pick<Dependency, 'ecosystem' | 'name'>) {
   for (const a of v.affected ?? []) {
     if (a.package?.name !== dep.name || a.package.ecosystem !== dep.ecosystem)
@@ -95,7 +86,6 @@ export function advisoryOf(
   }
 }
 
-/** The real OSV, over HTTPS. Details of each advisory are kept in memory. */
 export function osvClient(fetcher: typeof fetch = fetch): Osv {
   const details = new Map<string, Promise<Vuln | null>>()
   const vuln = (id: string) => {

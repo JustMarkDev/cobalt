@@ -31,7 +31,6 @@ describe('install script', () => {
       const os = process.platform === 'darwin' ? 'darwin' : 'linux'
       const arch = process.arch === 'arm64' ? 'arm64' : 'x64'
       const asset = `cb-${os}-${arch}`
-      // A fake curl serves the "release" from files.
       const fake = join(dir, 'fakebin')
       Bun.spawnSync(['mkdir', '-p', fake, join(dir, 'rel')])
       writeFileSync(join(dir, 'rel', asset), bin)
@@ -72,7 +71,6 @@ cp "${dir}/rel/$(basename "$url")" "$out"
       expect(readFileSync(join(dir, '.zshrc'), 'utf8')).toContain(
         join(dir, 'bin'),
       )
-      // Twice: the PATH line is not added again.
       run()
       expect(
         readFileSync(join(dir, '.zshrc'), 'utf8').split('# cobalt').length,

@@ -1204,8 +1204,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
         base_sha: tip,
       },
     })
-    // A key kept in the docs on purpose: let through, then committed, so it
-    // is an open alert to resolve.
     const awsExample = ['AKIA', 'IOSFODNN7EXAMPLE'].join('')
     await call('secret_bypasses.create', 'POST', `${R}/secret-bypasses`, {
       body: {
@@ -1237,8 +1235,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
         },
       },
     )
-    // A change and main that both rename the slack: a conflict to resolve,
-    // then the change lands and is reverted.
     const mainTip = async () =>
       (
         (await call(null, 'GET', `${R}/git/commits?ref=main&limit=1`))
@@ -1299,7 +1295,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
     await call(null, 'POST', `${slackAt}/land`, {
       body: { expected_tree: slackTree },
     })
-    // What the store does when it lands.
     await call(null, 'POST', `${R}/files`, {
       body: {
         path: 'docs/tides.md',
@@ -1399,8 +1394,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       `/user/repository-invitations/${again.data[0].id as string}`,
       { session: 'stranger' },
     )
-    // Deploying: a workflow started by hand, a protected environment, the
-    // approval it waits for, the values its runner reads, an artifact.
     await call(null, 'POST', `${R}/files`, {
       body: {
         path: '.github/workflows/ship.yml',
@@ -1448,7 +1441,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       })
     ).json as Json
     const dt = deployer.secret as string
-    // It takes jobs until it is given the ship job.
     for (let i = 0; i < 20; i++) {
       const got = (await call(null, 'POST', '/runners/claim', { token: dt }))
         .json as Json | null

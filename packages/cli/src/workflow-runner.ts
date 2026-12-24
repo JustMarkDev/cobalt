@@ -1,8 +1,3 @@
-// Run one job of a GitHub Actions workflow on this machine, as GitHub's own
-// runner would: run: steps in bash, JavaScript and composite actions from
-// their repositories (actions/checkout is the checkout the runner already
-// did), ${{ }} expressions, if:, env, outputs, GITHUB_ENV and GITHUB_PATH.
-// Docker actions are not run.
 import {
   appendFileSync,
   existsSync,
@@ -38,8 +33,6 @@ export type Context = {
   secrets: Obj
   job: { status: string }
 }
-
-// ---------- expressions ----------
 
 type Tok = { t: 'str' | 'num' | 'id' | 'op' | 'p'; v: string }
 
@@ -99,7 +92,6 @@ function tokens(src: string): Array<Tok> {
   return out
 }
 
-/** A value as text: objects as JSON, nothing as empty. */
 const asText = (v: unknown): string =>
   v === null || v === undefined
     ? ''
@@ -112,7 +104,6 @@ const asText = (v: unknown): string =>
 const truthy = (v: unknown) =>
   v !== null && v !== undefined && v !== false && v !== 0 && v !== ''
 
-/** Evaluate a GitHub Actions expression (without the ${{ }}). */
 export function evaluate(src: string, ctx: Context): unknown {
   const ts = tokens(src)
   let pos = 0
@@ -250,14 +241,12 @@ export function evaluate(src: string, ctx: Context): unknown {
   return or()
 }
 
-/** `${{ expr }}` in a string, each replaced by its value. */
 export function interpolate(text: string, ctx: Context): string {
   return text.replace(/\$\{\{([\s\S]*?)\}\}/g, (_, e: string) => {
     return asText(evaluate(e.trim(), ctx))
   })
 }
 
-/** An `if:`: bare expressions are allowed, and success() is implied. */
 export function condition(when: unknown, ctx: Context): boolean {
   if (when === undefined || when === null || when === '')
     return ctx.job.status === 'success'
@@ -268,9 +257,6 @@ export function condition(when: unknown, ctx: Context): boolean {
   return statusFn ? v : v && ctx.job.status === 'success'
 }
 
-// ---------- files GitHub's runner keeps ----------
-
-/** KEY=value lines and KEY<<EOF heredocs, as GITHUB_ENV and GITHUB_OUTPUT hold. */
 export function readKeyValues(source: string): Record<string, string> {
   const out: Record<string, string> = {}
   const lines = source.split('\n')
@@ -287,8 +273,6 @@ export function readKeyValues(source: string): Record<string, string> {
   }
   return out
 }
-
-// ---------- actions ----------
 
 async function fetchAction(uses: string, cache: string): Promise<string> {
   const m = /^([^/@]+)\/([^/@]+)((?:\/[^@]+)?)@(.+)$/.exec(uses)
@@ -334,7 +318,6 @@ export type Runtime = {
   env: Env
   path: Array<string>
   log: (line: Line) => void
-  /** Keep files from the workspace on the run (actions/upload-artifact). */
   upload?: (a: {
     name: string
     paths: Array<string>
@@ -371,7 +354,6 @@ async function spawn(
       while ((nl = buf.indexOf('\n')) >= 0) {
         const t = buf.slice(0, nl)
         buf = buf.slice(nl + 1)
-        // Workflow commands GitHub's runner understands, the common ones.
         if (t.startsWith('::add-mask::')) continue
         const cmdLine = /^::(error|warning|notice|debug)[^:]*::(.*)$/.exec(t)
         if (cmdLine)
@@ -395,11 +377,6 @@ async function spawn(
   return code
 }
 
-/**
- * A container step as GitHub's runner runs it: the workspace at
- * /github/workspace, the runner's files (GITHUB_ENV, GITHUB_OUTPUT, …) at
- * the same paths, inputs as INPUT_ variables.
- */
 async function docker(
   o: {
     image: string
@@ -425,7 +402,6 @@ async function docker(
   }
   for (const [k, v] of Object.entries(o.inputs))
     pass[`INPUT_${k.replace(/ /g, '_').toUpperCase()}`] = v
-  // Only what the job set, not the whole environment of this machine.
   const keep = Object.keys(pass).filter(
     (k) =>
       /^(GITHUB_|RUNNER_|INPUT_|CI$|HOME$)/.test(k) ||
@@ -454,7 +430,6 @@ async function docker(
   return spawn(argv, { cwd: rt.workspace, env: pass, timeoutMs }, rt.log)
 }
 
-/** Run one step (a run: or a uses:). Its outputs land in ctx.steps under the step's own id. */
 export async function runStep(
   step: Obj,
   ctx: Context,
@@ -656,7 +631,6 @@ export async function runStep(
       let tag: string
       if (image.startsWith('docker://')) tag = image.slice('docker://'.length)
       else {
-        // Built from the action's Dockerfile, once per action version.
         tag = `cobalt-action-${Bun.hash(dir).toString(36)}`
         if (!Bun.which('docker', { PATH: baseEnv().PATH }))
           code = await docker({ image: tag, args: [], env: {}, inputs: {} }, rt)
@@ -703,7 +677,6 @@ export async function runStep(
   } else {
     return 'skipped'
   }
-  // What the step left for the next ones.
   Object.assign(rt.env, readKeyValues(readFileSync(files.GITHUB_ENV, 'utf8')))
   rt.path.unshift(
     ...readFileSync(files.GITHUB_PATH, 'utf8')
@@ -727,23 +700,13 @@ export async function runStep(
   return outcome
 }
 
-/**
- * The job of a workflow file the runner took, with its matrix values, worked
- * out the way the server named it.
- */
 export type FoundJob = {
   job: Obj
   matrix: Obj
   workflowEnv: Obj
-  /** For a job of a reusable workflow: what its caller passed (`with:`). */
   inputs: Obj
 }
 
-/**
- * The job of a workflow file the runner took, with its matrix values, worked
- * out the way the server named it. `Caller / job` is a job of the reusable
- * workflow the caller's job calls; `load` reads that workflow.
- */
 export async function findJob(
   yamlText: string,
   name: string,
@@ -762,7 +725,6 @@ export async function findJob(
       if (!text) return null
       const inner = await findJob(text, name, load, `${base} / `, depth + 1)
       if (!inner) return null
-      // Inputs: the caller's with:, over the called workflow's defaults.
       const called = parseYaml(text) as Obj
       const on = isObj(called.on) ? called.on : {}
       const call = isObj(on.workflow_call) ? on.workflow_call : {}

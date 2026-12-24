@@ -22,7 +22,6 @@ const missing = (subject: string): never =>
     hint: 'Name issue:N, change:N, or issue:N/comment:ID or change:N/comment:ID.',
   })
 
-/** What a subject names here, and the lock on its conversation. */
 export async function subjectOf(
   ctx: QueryCtx,
   repo: Doc<'repos'>,

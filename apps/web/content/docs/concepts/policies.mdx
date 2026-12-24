@@ -27,35 +27,23 @@ exceptions:
     expires: 2026-11-12
 ```
 
-<Callout type="warn" title="Design">
-  The syntax above is the proposal cobalt is built around. It is not the format
-  of any existing tool.
-</Callout>
-
-## Parts of a rule
-
-| Key       | Meaning                                          |
-| --------- | ------------------------------------------------ |
-| `id`      | A name, shown wherever the rule blocks something |
-| `when`    | What the rule applies to: `paths`                |
-| `require` | What must be true before a change lands          |
-| `mode`    | `enforce` (default), `dry-run` or `off`          |
+The syntax is cobalt's own. [Every key](/docs/reference/policy-file).
 
 ## The same rules for every account
 
-There are no approver classes. Every account follows the same rules, and whoever opened a change never counts as its approver, from any machine. Proof comes first: checks bound to the tree, and the AI reviewer's findings as the independent review. `reviewed` starts in dry run, so an approval is shown, not required, until you enforce it. Every write keeps a [receipt](/docs/concepts/agents#receipts) of the machine, tool and model.
+Whoever opened a change never counts as its approver, from any machine. `reviewed` starts in dry run, so an approval is shown, not required, until you enforce it.
 
 ## Evidence
 
-`evidence` ties a check to the tree that will actually land. A green check on an older patch set does not count.
+A check counts only for the tree that will land. A green check on an older patch set does not.
 
 ## Exceptions
 
-An exception is named, owned and ends on a date. There is no list of people who bypass everything forever.
+An exception is named, owned and ends on a date.
 
 ## Dry run
 
-Set `mode: dry-run` to see what a rule would block without blocking anything. The Policies page shows the results.
+`mode: dry-run` shows on the Policies page what a rule would block, without blocking.
 
 ## Policies protect themselves
 

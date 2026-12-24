@@ -106,7 +106,6 @@ const repoOf = (x: InboxItem) => {
 
 type Quick = { label: string; icon: PhosphorIcon; run: () => Promise<string> }
 
-/** The one-click way to deal with an item where it stands, when there is one. */
 function useQuick(item: InboxItem): Quick | null {
   const write = useWrite()
   const run = item.subject?.type === 'run' ? item.subject.number : null
@@ -192,7 +191,6 @@ function QuickButton({ quick }: { quick: Quick }) {
   )
 }
 
-/** What can be handed to an agent: something broken or assigned, not a review. */
 const handable = new Set<InboxItem['kind']>([
   'main_failing',
   'checks_failing',
@@ -207,7 +205,6 @@ type Sent =
   | { state: 'sent'; agent: boolean; run: number | null }
   | { state: 'failed'; message: string }
 
-/** Queues the item for your agent, a runner labelled t3 that opens T3 Code. */
 function useHandOff(x: InboxItem) {
   const write = useWrite()
   const [sent, setSent] = React.useState<Sent>({ state: 'idle' })

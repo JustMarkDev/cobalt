@@ -4,11 +4,11 @@ title: Changes, not pull requests
 description: What a change is, how it differs from a pull request, and when to use which.
 ---
 
-A **change** is the unit of review. It plays the role a pull request plays elsewhere, with one difference that matters: it keeps its identity when you rewrite it.
+A **change** is the unit of review, like a pull request, except that it keeps its identity when you rewrite it.
 
 ## The idea
 
-A pull request is a branch with a conversation attached. Rebase or force-push the branch and the conversation loses its footing. Gerrit solved this years ago with a stable `Change-Id`, and Jujutsu keeps a change ID that survives rewrites. A cobalt change works the same way.
+A pull request is tied to a branch, so a rebase or force-push can leave its reviews behind. A change has a stable number, like Gerrit's `Change-Id`.
 
 |                         | Pull request                | Change                                 |
 | ----------------------- | --------------------------- | -------------------------------------- |
@@ -21,64 +21,58 @@ A pull request is a branch with a conversation attached. Rebase or force-push th
 
 ## Patch sets
 
-Every update is a numbered patch set. The review page can show the whole change, one patch set, or only what changed between two of them. A reviewer who already read patch set 2 reads the difference, not everything again.
+Every update is a numbered patch set. The review page shows the whole change, one patch set, or only what changed between two.
 
 ## Stacks
 
-A stack is a chain of changes where each builds on the last. They land in order. When a parent lands, its children are rebased onto the result and keep their approvals because their own diffs did not change.
+A stack is a chain of changes that land in order. When a parent lands, its children are rebased onto the result and keep their approvals, because their own diffs did not change.
 
-## Is this better than a pull request?
+## Working with other hosts
 
-For most work, yes, and it costs almost nothing to adopt: pushing a branch and running `cb change create` is the whole workflow, and you only meet patch sets on your second push.
-
-It is not free everywhere:
-
-- It is one more idea to learn for people who know only pull requests.
-- When a repository is mirrored two-way, a change maps to a pull request on the other host, and a patch set maps to a push. Review comments carry across, but the richer history stays here. [How the mapping works](/docs/concepts/pull-requests) lists what travels and what does not.
-- Forks and drive-by contributions still work as a branch from a fork. The maintainer sees a change.
+Push a branch and run `cb change create`; that is the whole workflow. In a repository mirrored two-way, a change is a pull request on the other host and a patch set is a push. [How the mapping works](/docs/concepts/pull-requests).
 
 ## The merge queue
 
-**Add to the main queue** (named after the change's base) puts a change in line for its base branch. The first change lands when its policy is met; the others wait their turn. The queue is listed on the Changes tab and at `GET /v1/repos/{owner}/{repo}/queue?base=main`.
+**Add to the main queue** (named after the change's base) puts a change in line. Each lands in turn, when its policy is met. The queue is on the Changes tab and at `GET /v1/repos/{owner}/{repo}/queue?base=main`.
 
-Checks on a change test it against the base as it was when the branch was made. Two changes can each pass and still break the base once both land. **Test queued changes together** (repository settings, Workflow) closes that gap:
+Two changes can each pass and still break the base once both land. **Test queued changes together** (repository settings, Workflow) prevents that:
 
-- The first four changes in the queue are each merged with the base and every change ahead of them, on a branch `cobalt/queue/<number>`. #2's branch holds the base, #1 and #2.
-- Each merge emits `change.speculated` with the branch and commit. A trigger `on: change.speculated` runs your CI there, or a CI outside listens for the event and reports with `tree` set to that commit.
-- The first change lands only when its required checks pass on its merged commit, not only on its own branch.
-- A later change whose checks fail there, while every change ahead of it passed, leaves the queue at once with the reason, without waiting its turn.
-- When a change leaves, or one conflicts with a change ahead, those behind it are merged again without it. When the first lands, the next one's merged commit already contains it, so it lands on the checks it already has.
+- The first four changes are each merged with the base and every change ahead of them, on a branch `cobalt/queue/<number>`.
+- Each merge emits `change.speculated`. A trigger on it runs your CI there, or an outside CI listens for it and reports with `tree` set to that commit.
+- A change lands only when its required checks pass on its merged commit.
+- A change whose checks fail there, while every change ahead passed, leaves the queue at once with the reason.
+- When a change leaves or conflicts, those behind it are merged again without it.
 
-The `cobalt/queue/` branches are managed by the queue: they are left out of the branch list, a change cannot be opened from one, and they are deleted when they are no longer needed.
+The queue manages the `cobalt/queue/` branches and deletes them when they are no longer needed.
 
 ## Numbers
 
-A change is named by a number, `#216`, from the same counter as the repository's issues. A bare `#216` is never ambiguous, and it is the number you type: `cb change view 216`. It does not change when you rewrite the change, and it does not depend on any host. Pull requests on other hosts have their own numbers, and a change remembers which one is which.
+Changes and issues share one counter, so `#216` is never ambiguous. The number does not change when you rewrite the change, and it does not depend on any host.
 
 ## Findings from reviewers
 
-AI reviewers such as CodeRabbit and Greptile leave **findings** on lines of a patch set. A finding has a severity and an owner. Most come with two things you can act on:
+AI reviewers such as CodeRabbit leave **findings** on lines of a patch set, each with a severity. Most come with:
 
-- **A suggested change**, shown as the lines that go and the lines that come. **Accept suggestion** applies it to your draft in one click. It finds its place by the text it replaces, not by line number, so several suggestions can be accepted in a row. If the code has moved, it says so instead of guessing.
-- **A prompt for an agent**, the same fix written as instructions. Copy it, or send the finding to an agent.
+- **A suggested change.** **Accept suggestion** applies it to your draft. If the code has moved, it says so instead of guessing.
+- **A prompt for an agent**, the same fix written as instructions.
 
-You can also resolve a finding or dismiss it with a reason. Whether a high-severity finding blocks landing is up to your [policy](/docs/concepts/policies).
+You can also resolve a finding, or dismiss it with a reason. Your [policy](/docs/concepts/policies) decides whether a high-severity finding blocks landing.
 
 ## Editing in the browser
 
-On the newest patch set, **Edit** turns the diff into an editor. Type in the new version, undo with the usual shortcuts, then choose **Done editing**. Your edits, and any suggestions you accepted, stay in a draft that nobody else sees. **Save as patch set** turns the draft into the next patch set, and the findings it addressed are marked with it. Discard throws the draft away.
+On the newest patch set, **Edit** turns the diff into an editor. Your edits and accepted suggestions stay in a private draft until **Save as patch set** makes them the next patch set.
 
 ## Showing what changed
 
-A diff says what the code does. It does not say what a person will see. A change can carry:
+A change can carry evidence, attached by people, agents or CI:
 
-- **Before and after images**, side by side, with a slider, or flipping between them.
-- **Recordings**, which play and can be scrubbed.
-- **Interactive previews**, small pages that run in a sandbox and cannot reach the rest of the site.
-- **Test results**, with which tests ran, how each behaved on the base and here, and the screenshots a test took before and after. A test that fails on the base and passes on the change is the strongest evidence that the change does what it says.
+- **Before and after images**, side by side or with a slider.
+- **Recordings.**
+- **Interactive previews**, small pages that run in a sandbox.
+- **Test results**: which tests ran, how each behaved on the base and here, and their screenshots.
 
-Agents and CI attach these as they work, and each one says who made it and where it ran. Issues take images and videos too: paste or drop them into a comment.
+Issues take images and videos too: paste or drop them into a comment.
 
 ## Issues first
 
-Work starts from an issue and ends at a landed change. A change links to its issue, and the issue moves forward as the change does. You do not update both by hand.
+A change links to its issue, and the issue moves forward as the change does.

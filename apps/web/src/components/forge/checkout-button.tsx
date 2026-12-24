@@ -32,7 +32,6 @@ type Props = {
   plan: PaidPlanId
   children: React.ReactNode
   variant?: React.ComponentProps<typeof Button>['variant']
-  // An organization to buy the plan for, and how many seats.
   account?: string
   seats?: number
 }

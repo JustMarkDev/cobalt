@@ -15,10 +15,6 @@ const lines = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
-/**
- * OAuth applications you registered, so people can sign in to them with
- * their account here. Public clients with PKCE: an id, no secret.
- */
 export function AppsPanel() {
   const apps = useOp('apps.list', {}).data
   const [editing, setEditing] = React.useState<OAuthApp | 'new' | null>(null)

@@ -24,11 +24,6 @@ import type { Problem, Side } from '~/lib/conflicts'
 
 type At = { owner: string; repo: string; number: string }
 
-/**
- * What lands this change besides the Land button: by itself once it can,
- * in turn in its base's queue, or not at all until conflicts are resolved.
- * A landed change can be reverted from here.
- */
 export function MergeActions({
   at,
   api,
@@ -38,7 +33,6 @@ export function MergeActions({
   at: At
   api: Change
   canWrite: boolean
-  /** The landability says it does not merge into its base. */
   conflicted: boolean
 }) {
   const write = useWrite()
@@ -204,10 +198,6 @@ export function MergeActions({
   )
 }
 
-/**
- * The change does not merge into its base: resolve it here, or let your
- * agent do it (a hand-off: it reads the conflicts and sends the files).
- */
 function ConflictBox({
   at,
   api,
@@ -360,15 +350,9 @@ function TogetherLine({ t, base }: { t: Together; base: string }) {
   )
 }
 
-/** The text a file starts from in the editor: git's merge, or the side that kept it. */
 const startOf = (f: ChangeConflicts['files'][number]) =>
   f.kind === 'content' ? f.merged : (f.change ?? f.base)
 
-/**
- * The conflicts of a change, file by file, highlighted: each conflict
- * offers its two sides, or both; a resolved file can be edited by hand.
- * Problems (markers left, broken syntax) are marked on their lines.
- */
 function ConflictEditor({
   at,
   base,
@@ -690,7 +674,6 @@ function ConflictFile({
   )
 }
 
-/** A short fingerprint, so the viewer re-renders when the text changes. */
 function hashOf(s: string) {
   let h = 0
   for (let i = 0; i < s.length; i++)

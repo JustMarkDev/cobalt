@@ -342,7 +342,6 @@ describe('GitHub', () => {
             commit_id: 'abc',
             submitted_at: '2026-01-01T00:00:00Z',
           },
-          // Not submitted yet: nobody else sees it.
           { id: 3, user: u, body: 'draft', state: 'PENDING' },
         ]),
       'GET /repos/o/r/pulls/4/comments': () =>

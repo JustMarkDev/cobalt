@@ -85,7 +85,6 @@ const lockFail = (
 }
 
 export abstract class DomainChanges extends DomainIssues {
-  /** The open changes queued on a base branch, first in first. */
   private queued(repo: RepoRec, base: string) {
     return [...repo.changes.values()]
       .filter(
@@ -193,7 +192,6 @@ export abstract class DomainChanges extends DomainIssues {
     } catch {
       return null
     }
-    // The change's own setting first, then the repository's.
     const by = c.autoMerge?.by ?? repo.autoLand?.by
     if (!by) return null
     if (
@@ -265,7 +263,6 @@ export abstract class DomainChanges extends DomainIssues {
         ? null
         : {
             by: p!.handle,
-            // Changing between auto and queue keeps the place it had.
             at: c.autoMerge?.mode === mode ? c.autoMerge.at : this.now(),
             mode,
           }
@@ -570,8 +567,6 @@ export abstract class DomainChanges extends DomainIssues {
       fromFork?: { repo: string; branch: string }
     },
   ) {
-    // From a fork, reading this repository is enough: that is how people
-    // outside it propose changes.
     const repo = this.resolve(owner, name, p, body.fromFork ? 'read' : 'write')
     const fork = body.fromFork
       ? this.resolve(...(body.fromFork.repo.split('/') as [string, string]), p)
@@ -704,7 +699,6 @@ export abstract class DomainChanges extends DomainIssues {
       note: 'Initial version',
       author: by,
       created: at,
-      // What git says the branch changes; nothing when git cannot say.
       files: real?.files ?? {},
       kind: 'initial',
       via,
@@ -728,7 +722,6 @@ export abstract class DomainChanges extends DomainIssues {
 
   protected shaCounter = 0
 
-  /** Whether a subject names something here: an issue, a change, or a comment on one. */
   protected subjectOf(repo: RepoRec, subject: string, p: Viewer) {
     const s = parseSubject(subject)
     const missing = () =>
@@ -838,7 +831,6 @@ export abstract class DomainChanges extends DomainIssues {
     return this.presentRepo(repo)
   }
 
-  /** The account whose blocks `p` may manage: their own, or one they administer. */
   private blockingAccount(account: string, p: Principal) {
     const a = this.accounts.get(account)
     if (!a) throw apiError('not_found', `No account ${account}.`)
@@ -1013,10 +1005,6 @@ export abstract class DomainChanges extends DomainIssues {
     },
   ): unknown
 
-  /**
-   * Ask the code owners of what the change touches to review it, once each:
-   * people the repository's CODEOWNERS names, teams expanded.
-   */
   protected askOwners(repo: RepoRec, c: ChangeRec) {
     const { reviewers } = ownersForChange(
       repo.codeowners,
@@ -1042,7 +1030,6 @@ export abstract class DomainChanges extends DomainIssues {
       })
   }
 
-  /** The branch's head (or `sha`) and the files it changes from `base`, from git. */
   protected async branchFiles(
     repo: RepoRec,
     branch: string,
@@ -2064,7 +2051,6 @@ export abstract class DomainChanges extends DomainIssues {
     this.touchChange(repo, c, () => {
       c.state = 'landed'
       c.landed = this.now()
-      // Landed: nothing left to land by itself.
       c.autoMerge = null
     })
     const event = this.changeEvent(repo, c, 'change.landed', by, [

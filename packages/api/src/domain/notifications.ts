@@ -47,7 +47,6 @@ export abstract class DomainNotifications extends DomainSync {
     return e
   }
 
-  /** repo id → handle → subject (`''` for the repository) → level */
   readonly watches = new Map<string, Map<string, Map<string, WatchLevel>>>()
 
   watchLevel(repo: RepoRec, handle: string, subject: string) {
@@ -114,7 +113,6 @@ export abstract class DomainNotifications extends DomainSync {
 
   readonly watchRev = new Map<string, number>()
 
-  /** Everyone who watches the repository or this subject at `all`. */
   private toWatchers(
     repo: RepoRec,
     type: string,

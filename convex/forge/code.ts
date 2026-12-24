@@ -14,7 +14,6 @@ import { out } from '../lib/errors'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-/** How far the repository's code is indexed, as the API shows it. */
 async function stateOf(ctx: QueryCtx, repo: Doc<'repos'>) {
   const s = await ctx.db
     .query('codeIndexes')
@@ -29,7 +28,6 @@ async function stateOf(ctx: QueryCtx, repo: Doc<'repos'>) {
   }
 }
 
-/** Mark a repository's index for a full pass: its owner or visibility moved. */
 export async function wantCodeIndex(ctx: MutationCtx, repoId: Id<'repos'>) {
   const s = await ctx.db
     .query('codeIndexes')
@@ -48,7 +46,6 @@ export const state = query({
   },
 })
 
-/** Settings that background work reads: dependency lookups, branch deletion. */
 export const settings = query({
   args: { owner: v.string(), name: v.string() },
   returns: v.string(),
@@ -72,7 +69,6 @@ export const get = query({
   },
 })
 
-/** Ask for a full pass. Someone who can write to the repository. */
 export const want = mutation({
   args: { owner: v.string(), name: v.string(), dry: v.optional(v.boolean()) },
   returns: v.string(),
@@ -99,7 +95,6 @@ export const want = mutation({
   },
 })
 
-/** Paths indexed for a repository, a page at a time. */
 export const paths = query({
   args: {
     owner: v.string(),
@@ -125,10 +120,6 @@ export const paths = query({
   },
 })
 
-/**
- * Write part of a pass: files read and files gone. The last part (`done`)
- * records the commit indexed.
- */
 export const put = mutation({
   args: {
     owner: v.string(),
@@ -187,7 +178,6 @@ export const put = mutation({
   },
 })
 
-/** Repositories whose code was never indexed or was asked for again. */
 export const pending = query({
   args: { limit: v.number(), wanted: v.optional(v.boolean()) },
   returns: v.string(),
@@ -202,7 +192,6 @@ export const pending = query({
       if (r) found.push(`${r.owner}/${r.name}`)
     }
     if (a.wanted) return out(found)
-    // Indexed before the entries held what they hold now.
     if (found.length < a.limit)
       for (const s of await ctx.db.query('codeIndexes').take(500)) {
         if (found.length >= a.limit) break
@@ -232,20 +221,12 @@ type Hit = {
   updated: number
 }
 
-/**
- * Files that match, from repositories the caller can read. Each repository
- * group is a query of its own: public code, then each owner the caller acts
- * for, then repositories a team gives them; a last unfiltered pass catches
- * what they read as a collaborator. Ranked: name and path, then symbols,
- * then the repository's last push.
- */
 export const search = query({
   args: { q: v.string(), limit: v.number() },
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const q = JSON.parse(a.q) as CodeQuery
-    // Words go through the token index; quoted text alone, through trigrams.
     const byTokens = q.terms.length > 0
     const text = byTokens ? q.terms.join(' ') : gramsToSearch(q).join(' ')
     if (!text) return out([])

@@ -4,7 +4,7 @@ title: Versioning and stability
 description: Within v1 we only add. How that is enforced, how we deprecate, and how to opt into new behaviour early.
 ---
 
-A script you write today should still run in three years. The promise is simple, and the build enforces it.
+Within `v1` we only add, and the build enforces it.
 
 ## What "only add" means
 
@@ -18,44 +18,41 @@ Within `v1` we may:
 
 We will not remove or rename any of those, change a type, make an optional parameter required, add a required member to a request, or stop accepting a value we accepted before.
 
-That is why every page tells you to **ignore members you do not know**, and to treat an unknown enum value or error `code` as "something new" and not as a crash.
+So **ignore members you do not know**, and do not crash on an unknown enum value or error `code`.
 
 ## How it is enforced
 
-The OpenAPI document is committed to the repository (`packages/api/src/openapi.snapshot.json`). A test compares it with the document the code produces and fails if the change is not additive. It lists a removed operation, response member or status, a changed type, a removed or newly required request member or parameter, and a removed enum value a client may send.
+The OpenAPI document is committed (`packages/api/src/openapi.snapshot.json`), and a test fails if a change to it is not additive:
 
 ```
 Not additive. v1 only adds.
   - GET /repos/{owner}/{repo}/issues/{number}: response member title removed
 ```
 
-A change to the API is therefore a change to that file in the same pull request, so the contract difference is in the diff for a reviewer to read. `bun scripts/api-snapshot.ts` regenerates it and refuses to when the change is not additive.
+`bun scripts/api-snapshot.ts` regenerates it, and refuses when the change is not additive.
 
 ## Versions by date
 
-`v1` in the path changes rarely. Behaviour that could surprise a client is named by date and chosen with a header:
+Behaviour that could surprise a client is named by date and chosen with a header:
 
 ```http
 Cb-Version: 2026-11-07
 ```
 
-- Every response carries `Cb-Version`, so you can see what answered.
-- Omit the header and you get the current version. When there is a second one, a token will be pinned to the version current on the day it was created, so it does not change under you, and the header will override that.
-- Send a version we do not support and you get `400 unsupported_version`, with the list in the body and in `GET /v1`.
-- A new version means a behaviour change, not a removal. Fields and endpoints are not versioned, they are added.
+- Every response carries `Cb-Version`.
+- Omit the header and you get the current version. Once there is a second one, a token will be pinned to the version current on the day it was created.
+- A version we do not support is `400 unsupported_version`, with the list in the body and in `GET /v1`.
 
 Today there is one version, `2026-11-07`.
 
 ## Deprecation
 
-When we do retire something, which we avoid, the order is:
+To retire something:
 
-1. The OpenAPI operation or member is marked `deprecated`, and responses carry `Deprecation` and `Sunset` headers. (Nothing is deprecated yet, so these are not sent yet.)
+1. It is marked `deprecated` in OpenAPI, and responses carry `Deprecation` and `Sunset` headers. Nothing is deprecated yet.
 2. It keeps working for at least 24 months after the replacement ships.
-3. It is announced in the changelog and by email to the owners of tokens that used it in the last 90 days.
-
-We name the replacement every time. These rules apply to every release of `v1`.
+3. It is announced, with its replacement, in the changelog and by email to the owners of tokens that used it in the last 90 days.
 
 ## Outside the promise
 
-Experimental things are marked `x-cb-experimental` in the OpenAPI document and may change without notice. There are none today. Sample data, the contents of `hint` and `detail` text, and the order of members in an object are not part of the contract. The error `code`, the `status`, the shape of `requirements` and everything in [the reference](/docs/api/reference/changes) are.
+Anything marked `x-cb-experimental` in the OpenAPI document may change without notice; there is nothing today. Sample data, `hint` and `detail` text, and the order of members are not part of the contract. The error `code`, the `status`, the shape of `requirements` and everything in [the reference](/docs/api/reference/changes) are.

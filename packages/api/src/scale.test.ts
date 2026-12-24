@@ -9,8 +9,6 @@ import { EventLog } from './events'
 import { SearchIndex, parseQuery } from './search'
 import { clock, harness, onConvex } from './testing'
 
-// Wall-clock bounds mean little on a shared CI runner in front of a Convex
-// backend; they still run on a developer's machine and in the in-memory suite.
 const skipTimings = onConvex && !!process.env.CI
 import { allOperations } from './index'
 import type { SearchDoc } from './search'
@@ -619,8 +617,6 @@ describe('what keeps it fast must not make it wrong', () => {
         ).headers.get('cb-outcome'),
       ).toBe('unchanged')
     },
-    // Two timed sections of up to `budget` each, plus seeding 20,000 rows:
-    // more than the suite's default timeout on Convex, so it says its own.
     onConvex ? 150_000 : 30_000,
   )
 

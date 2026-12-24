@@ -1,12 +1,3 @@
-// Run every cb command against the local app and say which ones work.
-//
-//   bun scripts/dev/cli-smoke.ts                       # as mark
-//   bun scripts/dev/cli-smoke.ts --as mark --read mark/music-companion
-//
-// Writes only to a new scratch repository (<you>/cb-smoke-<time>), which it
-// deletes at the end (--keep leaves it for a look); --read names a
-// repository it only reads.
-// Exits 1 when a step does not do what it should.
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -89,7 +80,6 @@ const git = (cwd: string) => (args: Array<string>) =>
     .cwd(cwd)
     .quiet()
 
-// Who and where
 await cb(['auth', 'status'])
 await cb(['account', 'list'])
 await cb(['account', 'current'])
@@ -99,7 +89,6 @@ await cb(['commands'])
 await cb(['skill'])
 await cb(['completion', 'zsh'])
 
-// Read only, on a real imported repository
 await cb(['repo', 'view', '-R', readOnly])
 await cb(['context', '-R', readOnly])
 const changes = await cb(['change', 'list', '--all', '-R', readOnly])
@@ -115,7 +104,6 @@ if (open) {
   await cb(['handoff', String(open.number), '-R', readOnly, '--to', 't3'])
 }
 
-// A scratch repository: create, push, change, issue, env, runner
 await cb([
   'repo',
   'create',
@@ -237,7 +225,6 @@ if (runner?.id) await cb(['runner', 'revoke', runner.id])
 await cb(['mirror', 'list'], [0], { cwd: clone })
 await cb(['import', 'list'])
 
-// The MCP server answers tools/list over stdio
 const mcp = Bun.spawn(['bun', main, 'mcp'], {
   env,
   stdin: 'pipe',

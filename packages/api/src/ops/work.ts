@@ -26,7 +26,6 @@ const read = {
   idempotent: true,
 }
 
-/** A person's notifications are few; past this the oldest are not listed. */
 const NOTES_MAX = 1000
 
 async function needs(d: DomainPort, p: Principal) {

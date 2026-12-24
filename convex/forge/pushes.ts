@@ -21,10 +21,6 @@ import { actorFor } from '../lib/events'
 import { pushReceipt } from '@cobaltforge/api/trailers'
 import { contributionRefusal } from '@cobaltforge/api/via'
 
-// Pushes to different branches of one repository run at the same time, and
-// every row they all write is a place they queue behind each other. The event
-// itself has to write the repository's counters, but `repos.updated` is only a
-// sort key for "recently active": once in a while is as good as every push.
 const TOUCH_EVERY_MS = 30_000
 
 const STORAGE_ACTOR = {
@@ -39,9 +35,7 @@ const pushArgs = {
   after: v.string(),
   pushedAt: v.number(),
   message: v.optional(v.string()),
-  /** Who pushed, when the push came through cobalt; else Code Storage. */
   by: v.optional(v.string()),
-  /** What the pushed branch changes against its change's base, from git. */
   stats: v.optional(fileStatsValidator),
 }
 
@@ -122,7 +116,6 @@ async function record(
           null,
           ['changeRev'],
         )
-        // A pushed patch set starts what the repository's triggers say.
         await dispatchTriggers(ctx, repo, c, {
           type: 'change.updated',
           actor: pusher.handle,
@@ -151,17 +144,12 @@ async function record(
   return result
 }
 
-/** From Code Storage's webhook. */
 export const recordPush = internalMutation({
   args: pushArgs,
   returns: v.string(),
   handler: (ctx, a) => record(ctx, a),
 })
 
-/**
- * From the API, for a push that went through it: counted at once instead of
- * when the webhook arrives. The same ref and commit twice count once.
- */
 export const recordPushFromApi = mutation({
   args: pushArgs,
   returns: v.string(),
@@ -171,7 +159,6 @@ export const recordPushFromApi = mutation({
   },
 })
 
-/** The base of the open change on a branch, so the API can diff a push against it. */
 export const baseOfBranch = query({
   args: { storeId: v.string(), branch: v.string() },
   returns: v.string(),

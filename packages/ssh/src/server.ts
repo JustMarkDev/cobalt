@@ -7,7 +7,6 @@ import type { AuthContext, ServerChannel } from 'ssh2'
 
 export type SshServerOptions = {
   backend: Backend
-  /** OpenSSH or PEM private keys the server proves itself with. */
   hostKeys: Array<string | Buffer>
   log?: (line: Record<string, unknown>) => void
 }
@@ -29,7 +28,6 @@ function outOf(channel: ServerChannel): Out {
   }
 }
 
-/** A reply callback is missing when the client did not ask for one. */
 const answer = (reply: unknown) => {
   if (typeof reply === 'function') reply()
 }

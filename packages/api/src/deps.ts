@@ -1,8 +1,3 @@
-/**
- * Dependencies, read from a repository's lockfiles: the exact versions it
- * builds with, named as OSV names ecosystems (npm, crates.io, PyPI, Go,
- * RubyGems). What is known about each comes from OSV (osv.dev).
- */
 import { parse as parseYaml } from 'yaml'
 
 export type Ecosystem = 'npm' | 'crates.io' | 'PyPI' | 'Go' | 'RubyGems'
@@ -11,14 +6,8 @@ export type Dependency = {
   ecosystem: Ecosystem
   name: string
   version: string
-  /** The lockfile it was read from. */
   file: string
-  /** A dependency of a dependency, when the lockfile says so. */
   transitive: boolean | null
-  /**
-   * Resolved from somewhere other than the public registry (a company
-   * registry, git, a path): its name is never sent anywhere.
-   */
   privateSource?: true
 }
 
@@ -29,16 +18,13 @@ const PUBLIC_PYPI =
   /^https:\/\/(pypi\.org|pypi\.python\.org|files\.pythonhosted\.org)\//
 const PUBLIC_GEMS = /^https?:\/\/(rubygems\.org|index\.rubygems\.org)\/?/
 
-/** `privateSource` for a resolved address, when there is one and it is not the public registry. */
 const from = (resolved: string | undefined, isPublic: RegExp) =>
   resolved && !isPublic.test(resolved) ? { privateSource: true as const } : {}
 
-/** Whether a dependency's name and version may be sent to a public advisory database. */
 export const lookupable = (d: Dependency) => !d.privateSource
 
 const VENDORED = /(^|\/)(node_modules|vendor|third_party|dist|build|target)\//
 
-/** Lockfiles this reads, by file name. */
 export const LOCKFILES = [
   'package-lock.json',
   'npm-shrinkwrap.json',
@@ -63,7 +49,6 @@ const nameOfPackagePath = (p: string) => {
   return at < 0 ? '' : p.slice(at + 'node_modules/'.length)
 }
 
-/** npm's package-lock.json, version 2 or 3 (the `packages` map). */
 function npmLock(file: string, text: string): Array<Dependency> {
   const j = JSON.parse(text) as {
     packages?: Record<
@@ -101,27 +86,23 @@ function npmLock(file: string, text: string): Array<Dependency> {
   return out
 }
 
-/** bun.lock: JSON with trailing commas; `packages` maps a name to [ "name@version", … ]. */
 function bunLock(file: string, text: string): Array<Dependency> {
   const clean = text.replace(/,(\s*[}\]])/g, '$1')
   const j = JSON.parse(clean) as { packages?: Record<string, Array<unknown>> }
   const out: Array<Dependency> = []
   for (const [key, v] of Object.entries(j.packages ?? {})) {
     const spec = typeof v[0] === 'string' ? v[0] : ''
-    // The registry it came from; empty for the default one.
     const registry = typeof v[1] === 'string' ? v[1] : ''
     const at = spec.lastIndexOf('@')
     if (at <= 0) continue
     const name = spec.slice(0, at)
     const version = spec.slice(at + 1)
-    // Workspaces, links and git dependencies have no registry version.
     if (!/^\d/.test(version)) continue
     out.push({
       ecosystem: 'npm',
       name,
       version,
       file,
-      // A nested package is keyed by its parent: `parent/child`.
       transitive: key.split('/').length > (key.startsWith('@') ? 2 : 1),
       ...from(registry || undefined, PUBLIC_NPM),
     })
@@ -129,7 +110,6 @@ function bunLock(file: string, text: string): Array<Dependency> {
   return out
 }
 
-/** pnpm-lock.yaml: `packages:` keys like `/name@1.2.3` or `name@1.2.3`. */
 function pnpmLock(file: string, text: string): Array<Dependency> {
   const j = parseYaml(text) as {
     packages?: Record<string, { resolution?: { tarball?: string } } | null>
@@ -145,14 +125,12 @@ function pnpmLock(file: string, text: string): Array<Dependency> {
       version: k.slice(at + 1),
       file,
       transitive: null,
-      // Only a package from another registry carries its tarball's address.
       ...from(entry?.resolution?.tarball, PUBLIC_NPM),
     })
   }
   return out
 }
 
-/** yarn.lock (v1 and berry): a block per resolution, with `version`. */
 function yarnLock(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
   for (const block of text.split(/\n(?=\S)/)) {
@@ -174,7 +152,6 @@ function yarnLock(file: string, text: string): Array<Dependency> {
   return out
 }
 
-/** Cargo.lock and poetry.lock: `[[package]]` tables with name and version. */
 function packageTables(
   ecosystem: Ecosystem,
   file: string,
@@ -185,9 +162,7 @@ function packageTables(
     const name = /\nname\s*=\s*"([^"]+)"/.exec(`\n${block}`)?.[1]
     const version = /\nversion\s*=\s*"([^"]+)"/.exec(`\n${block}`)?.[1]
     const source = /\nsource\s*=\s*"([^"]+)"/.exec(`\n${block}`)?.[1]
-    // A crate of the workspace itself has no source.
     if (ecosystem === 'crates.io' && !source) continue
-    // poetry: a package from another index names it under [package.source].
     const index = /\[package\.source\][^[]*?\burl\s*=\s*"([^"]+)"/.exec(
       block,
     )?.[1]
@@ -206,7 +181,6 @@ function packageTables(
   return out
 }
 
-/** go.mod: the modules required, with `// indirect` for transitive ones. */
 function goMod(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
   const lines = text.split('\n')
@@ -236,11 +210,8 @@ function goMod(file: string, text: string): Array<Dependency> {
   return out
 }
 
-/** requirements.txt: only exact pins (`name==1.2.3`) say a version. */
 function requirements(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
-  // Another index, or an extra one: which package comes from where is not
-  // said, so none of them is sent.
   const indexes = [
     ...text.matchAll(/^\s*(?:--index-url|-i|--extra-index-url)[\s=]+(\S+)/gm),
   ].map((m) => m[1])
@@ -263,10 +234,8 @@ function requirements(file: string, text: string): Array<Dependency> {
   return out
 }
 
-/** Gemfile.lock: the gems under `specs:`, four spaces in. */
 function gemfileLock(file: string, text: string): Array<Dependency> {
   const out: Array<Dependency> = []
-  // GEM sections have a remote; GIT and PATH sections are not a registry.
   let section = ''
   let remote = ''
   for (const raw of text.split('\n')) {
@@ -293,7 +262,6 @@ function gemfileLock(file: string, text: string): Array<Dependency> {
   return out
 }
 
-/** The dependencies one lockfile names; an unreadable one names none. */
 export function readLockfile(path: string, text: string): Array<Dependency> {
   const name = path.split('/').pop() ?? ''
   try {
@@ -313,7 +281,6 @@ export function readLockfile(path: string, text: string): Array<Dependency> {
   return []
 }
 
-/** One of each ecosystem, name and version, keeping the first file named. */
 export function uniqueDeps(deps: Array<Dependency>): Array<Dependency> {
   const seen = new Map<string, Dependency>()
   for (const d of deps) {

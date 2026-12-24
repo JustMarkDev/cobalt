@@ -25,11 +25,6 @@ export class SecretBox {
 
   private constructor(private readonly master: CryptoKey) {}
 
-  /**
-   * The key from CB_SECRETS_KEY: 32 bytes, as base64 or hex (what `openssl
-   * rand -hex 32` prints). Anything else leaves the server without secret
-   * values, and says so in the log.
-   */
   static async fromBase64(text: string | undefined | null) {
     if (!text) return null
     const t = text.trim()

@@ -26,7 +26,6 @@ function yAxis(values: Array<number>, whole = false) {
   const scale = scaleLinear()
     .domain([0, whole ? Math.max(max, 4) : max || 1])
     .nice(4)
-  // Counts are whole: no 0.2 of a download.
   const ticks = scale.ticks(4).filter((t) => !whole || Number.isInteger(t))
   const top = scale.domain()[1]
   return { ticks, top, format: tickFormat(top) }
@@ -184,7 +183,6 @@ export function TrendChart({
   data: Array<Point>
   unit?: string
   axes?: boolean
-  /** Counts: whole ticks only. */
   whole?: boolean
   className?: string
 }) {

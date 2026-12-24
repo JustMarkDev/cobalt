@@ -1,4 +1,3 @@
-// A provider's label colour (any hex) as one of the colours labels have here.
 import type { LabelColor } from '../domain/records'
 
 export function labelColorOf(hex: string): LabelColor {
@@ -13,7 +12,6 @@ export function labelColorOf(hex: string): LabelColor {
   const d = max - min
   const l = (max + min) / 2
   const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1))
-  // Greys, near-white and near-black read as no colour at all.
   if (sat < 0.2 || l > 0.93 || l < 0.08) return 'gray'
   let h =
     max === r

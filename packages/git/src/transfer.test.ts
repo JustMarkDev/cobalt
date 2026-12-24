@@ -5,8 +5,6 @@ import { join } from 'node:path'
 import { $ } from 'bun'
 import { copyHistory } from './transfer'
 
-// Two bare repositories behind `git http-backend`, the smart-HTTP server git
-// ships with: the copy must leave the target a real, complete repository.
 const dir = mkdtempSync(join(tmpdir(), 'cb-transfer-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 

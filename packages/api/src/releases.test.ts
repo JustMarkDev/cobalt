@@ -209,7 +209,6 @@ describe('drafts, immutability and generated notes', () => {
       prerelease: false,
       immutable: false,
     })
-    // Someone who only reads does not see it.
     const outside = await h.call('GET', `${G}/releases/v0.10.0`, {
       token: null,
     })
@@ -225,7 +224,6 @@ describe('drafts, immutability and generated notes', () => {
     expect(
       (await h.call('GET', `${G}/releases/v0.10.0`, { token: null })).status,
     ).toBe(200)
-    // Published, it cannot become a draft again.
     const back = await h.call('PATCH', `${G}/releases/v0.10.0`, {
       body: { draft: true },
     })
@@ -249,7 +247,6 @@ describe('drafts, immutability and generated notes', () => {
       body: { withdrawn: 'Corrupt build' },
     })
     expect(pulled.status).toBe(200)
-    // One published before the switch is not immutable, and goes.
     expect((await h.call('DELETE', `${G}/releases/v0.9.0`)).status).toBe(204)
     expect((await h.call('GET', `${G}/releases/v0.9.0`)).status).toBe(404)
   })
@@ -266,7 +263,6 @@ describe('drafts, immutability and generated notes', () => {
     ]
     expect(all.length).toBe(n.json.changes.length)
     for (const line of all) expect(line).toMatch(/\(#\d+\)$/)
-    // #210 landed on 24 October, after v0.9.0.
     const since = await h.call('GET', `${G}/release-notes?since=v0.9.0`)
     expect(since.json.changes).toContain(210)
     expect(

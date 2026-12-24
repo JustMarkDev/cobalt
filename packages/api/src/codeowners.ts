@@ -1,13 +1,6 @@
 import { globMatcher } from './glob'
 import type { GlobMatcher } from './glob'
 
-/**
- * CODEOWNERS, as GitHub reads it: one rule per line, a path pattern and the
- * people or teams who own what it matches. The last rule that matches a file
- * wins. Shared by both stores.
- */
-
-/** Where the file is looked for, in this order; the first one found is read. */
 export const CODEOWNERS_PATHS = [
   '.github/CODEOWNERS',
   'CODEOWNERS',
@@ -19,7 +12,6 @@ export const MAX_CODEOWNERS_BYTES = 3 * 1024 * 1024
 export type CodeownersRule = {
   line: number
   pattern: string
-  /** `user` or `org/team`, without the @ */
   owners: Array<string>
 }
 
@@ -89,7 +81,6 @@ export function parseCodeowners(text: string): Codeowners {
   return { rules, errors }
 }
 
-/** The glob matchers for a CODEOWNERS pattern, with gitignore's anchoring. */
 function matchersOf(pattern: string): Array<GlobMatcher> {
   let p = pattern
   const dir = p.endsWith('/')
@@ -105,7 +96,6 @@ function matchersOf(pattern: string): Array<GlobMatcher> {
 
 export type OwnersOf = (path: string) => Array<string> | null
 
-/** Who owns a path: the owners of the last rule that matches, or null. */
 export function ownersOf(rules: ReadonlyArray<CodeownersRule>): OwnersOf {
   const compiled = rules.map((r) => ({ r, m: matchersOf(r.pattern) }))
   return (path) => {
@@ -115,10 +105,6 @@ export function ownersOf(rules: ReadonlyArray<CodeownersRule>): OwnersOf {
   }
 }
 
-/**
- * Who must approve, by file: each owned file with its owners (people, teams
- * as `org/team`). Files whose last matching rule names nobody are not owned.
- */
 export function ownedFiles(
   rules: ReadonlyArray<CodeownersRule>,
   files: Iterable<string>,
@@ -132,10 +118,6 @@ export function ownedFiles(
   return out
 }
 
-/**
- * The codeowners requirement: every owned file the change touches needs an
- * approval from one of its owners. `members` expands `org/team`.
- */
 export function codeownersRequirement(
   owned: ReadonlyArray<{ path: string; owners: Array<string> }>,
   approvals: ReadonlySet<string>,
@@ -164,7 +146,6 @@ export function codeownersRequirement(
   }
 }
 
-/** The people to ask for a review: owners of what changed, teams expanded, not the author. */
 export function reviewersFor(
   owned: ReadonlyArray<{ owners: Array<string> }>,
   members: (team: string) => ReadonlyArray<string>,
@@ -178,17 +159,14 @@ export function reviewersFor(
   return [...out].sort()
 }
 
-/** What a repository keeps of its CODEOWNERS file, read at a commit. */
 export type StoredCodeowners = {
   path: string
   sha: string
   rules: Array<CodeownersRule>
   errors: Array<CodeownersError>
-  /** Members of each `org/team` the file names, when it was read. */
   teams: Record<string, Array<string>>
 }
 
-/** Owned files and the reviewers to ask, for a change touching `files`. */
 export function ownersForChange(
   stored: Pick<StoredCodeowners, 'rules' | 'teams'> | null | undefined,
   files: Iterable<string>,

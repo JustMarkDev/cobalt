@@ -1,6 +1,3 @@
-// An organization's rule that its members sign in with a second factor.
-// Owners keep access so they can always change it; admins and members
-// without one are left out of the organization until they turn it on.
 import { v } from 'convex/values'
 import { components } from '../_generated/api'
 import { query } from '../_generated/server'
@@ -62,7 +59,6 @@ export const get = query({
   },
 })
 
-/** Read each member's second factor from their login, in case it was set before it was mirrored. */
 async function refresh(ctx: MutationCtx, person: Doc<'accounts'>) {
   if (!person.authId) return person
   let user: { twoFactorEnabled?: boolean | null } | null
@@ -72,7 +68,6 @@ async function refresh(ctx: MutationCtx, person: Doc<'accounts'>) {
       where: [{ field: '_id', operator: 'eq', value: person.authId }],
     })) as { twoFactorEnabled?: boolean | null } | null
   } catch {
-    // No login to read: keep what was mirrored.
     return person
   }
   const on = Boolean(user?.twoFactorEnabled)

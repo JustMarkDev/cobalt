@@ -46,14 +46,10 @@ type Change = {
   author: ActorRec
   base: string
   branch: string
-  /** A change from a fork: its `owner/name` and its branch there. */
   headRepoName?: string
   headBranch?: string
-  /** From a fork, by someone new here when it was opened. */
   firstTime?: boolean
-  /** Who approved its runs, when they had to wait. */
   runsApprovedBy?: string
-  /** People asked to review it: the code owners of what it touches. */
   requested?: Array<ActorRec>
   locked?: LockRec
   patchSets: Array<PatchSetRec>
@@ -113,7 +109,6 @@ export type PolicyConfig = {
   customRules?: ReadonlyArray<CustomRuleRec>
   landing?: Landing
   isMaintainer: (handle: string) => boolean
-  /** The repository's CODEOWNERS, as last read: input to the codeowners rule. */
   codeowners?: Pick<StoredCodeowners, 'rules' | 'teams'> | null
   now: number
 }
@@ -257,11 +252,6 @@ const PROVIDER_HOSTS: Record<string, string> = {
   cobalt: 'cobalt pipelines',
 }
 
-/**
- * A change imported from another host carries that host's checks
- * (`github:CI`), not a `ci/test` of ours. They count as the tests of the tree
- * when they ran on it: all must pass, and any one failing fails.
- */
 function providerChecks(c: Change, head: PatchSetRec) {
   const latest = new Map<string, CheckRec>()
   for (const k of c.checks) {
@@ -474,7 +464,6 @@ export function presentChange(a: {
         patch_set: r.patchSet,
         carries_to_head: r.carries,
       })),
-      // Asked, and not answered yet.
       ...(c.requested ?? [])
         .filter((x) => !a.reviews.some((r) => r.actor.handle === x.handle))
         .map((x) => ({

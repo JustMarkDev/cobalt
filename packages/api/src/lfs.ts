@@ -5,15 +5,9 @@ import type { Principal } from './auth'
 import type { DomainPort } from './domain/port'
 import type { LfsStore } from './stores/lfs-store'
 
-// Git LFS over HTTP: the batch API, and the "basic" transfer that goes with
-// it. A client finds this at <repository>.git/info/lfs and signs in with the
-// same token it uses for Git, so every address below is checked the way a
-// clone or a push is. https://github.com/git-lfs/git-lfs/blob/main/docs/api
-
 export type LfsOptions = {
   domain: Pick<DomainPort, 'lfsBatch' | 'lfsObject' | 'lfsStored'>
   store: LfsStore
-  /** Where clients are sent to move bytes. Defaults to where they asked. */
   origin?: string
 }
 
@@ -38,7 +32,6 @@ function originOf(req: Request): string {
   return `${proto}://${host}`
 }
 
-// What the domain refuses with, in the words an LFS client prints.
 function failure(e: unknown): Response {
   if (!(e instanceof ApiError)) throw e
   const hint = e.hint ? ` ${e.hint}` : ''
@@ -98,8 +91,6 @@ export function createLfs(o: LfsOptions) {
       objects: out.verdicts.map((v) => {
         if ('error' in v) return { oid: v.oid, size: v.size, error: v.error }
         if (v.act === 'have') return { oid: v.oid, size: v.size }
-        // No `authenticated`: that tells a client the address carries its own
-        // sign-in, and ours wants the token it already used for the batch.
         return {
           oid: v.oid,
           size: v.size,
@@ -188,7 +179,6 @@ export function createLfs(o: LfsOptions) {
       if (req.method === 'PUT') return upload(req, r, oid, p)
       return problem(405, 'Use GET or PUT.')
     }
-    // File locking is not offered; clients learn it from this and carry on.
     return problem(501, 'File locking is not supported.')
   }
 }

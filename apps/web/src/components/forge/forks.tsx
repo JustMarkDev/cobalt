@@ -15,7 +15,6 @@ import { op, useOp, useWrite } from '~/lib/forge'
 import { compact } from '~/lib/model/data'
 import { timeAgo } from '~/lib/repo'
 
-/** The Fork button: a dialog that makes the fork in an account you manage. */
 export function ForkButton({ repo }: { repo: Repo }) {
   const { data: session } = authClient.useSession()
   const gate = useSignInGate()
@@ -150,7 +149,6 @@ function ForkForm({ repo, onDone }: { repo: Repo; onDone: () => void }) {
   )
 }
 
-/** "Forked from …" under the repository name, with sync and detach. */
 export function ForkedFrom({ repo }: { repo: Repo }) {
   const [open, setOpen] = React.useState(false)
   if (!repo.fork) return null
@@ -263,7 +261,6 @@ function ForkActions({ repo }: { repo: Repo }) {
   )
 }
 
-/** The Forks sheet: who forked this repository. */
 export function ForksSheet({
   repo,
   open,

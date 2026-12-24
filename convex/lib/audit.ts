@@ -2,8 +2,6 @@ import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 import type { Actor } from './actor'
 
-// Everything an organization's audit log can say happened. Kept short and
-// stable: an export or a SIEM keys on these.
 export type AuditAction =
   | 'organization.created'
   | 'organization.updated'
@@ -66,7 +64,6 @@ export async function audit(
   })
 }
 
-// The organization that owns a repository, when the owner is one.
 export async function orgOfRepo(
   ctx: Pick<MutationCtx, 'db'>,
   repo: Pick<Doc<'repos'>, 'ownerId'>,

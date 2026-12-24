@@ -7,16 +7,10 @@ import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { repoParams } from './common'
 
-/** A file this big is edited with git, not in the browser. */
 export const FILE_PUT_MAX = 1 << 20
 
 const SHA = /^[0-9a-f]{40}$/
 
-/**
- * A repository path as git stores it: relative, `/`-separated, no empty,
- * `.` or `..` segment, nothing under `.git`, no control characters.
- * Null when the path is not one.
- */
 export function cleanPath(raw: string): string | null {
   if (!raw || raw.length > 1000) return null
   // eslint-disable-next-line no-control-regex
@@ -168,7 +162,6 @@ export const putFile = defineOp({
               `${path} already has this content; there is nothing to commit.`,
             )
         }
-        // Push protection: a new secret is refused unless someone let it through.
         const bypassed =
           b.content === null
             ? []

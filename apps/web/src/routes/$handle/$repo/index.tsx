@@ -6,7 +6,6 @@ export const Route = createFileRoute('/$handle/$repo/')({
     throw redirect({
       to: '/$handle/$repo/$tab',
       params: { ...params, tab: 'code' },
-      // The file asked for, and the activity sheet when it was linked to.
       search: {
         ...(typeof path === 'string' && path ? { path } : {}),
         ...(activity === true || activity === 'true' || activity === 1

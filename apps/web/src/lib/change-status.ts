@@ -8,11 +8,6 @@ export type StatusRow = {
   goto?: 'code' | 'timeline'
 }
 
-/**
- * The rows of a change's status card, from what the API says can land. A
- * rule in dry run never stands in the way; a first-time contributor's checks
- * wait for approval rather than run.
- */
 export function statusRows(
   l: Pick<Landability, 'requirements'>,
   approvedBy: Array<string>,
@@ -58,7 +53,6 @@ export function statusRows(
       state: shown(reviewed.state),
     })
 
-  // Every other rule that applies, as the API words it.
   for (const r of l.requirements) {
     if (
       ['ci-evidence', 'reviewed', 'findings', 'fork-first-time'].includes(r.id)

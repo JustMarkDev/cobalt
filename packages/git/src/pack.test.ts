@@ -35,13 +35,11 @@ function git(cwd: string, args: Array<string>, input?: Uint8Array) {
 }
 
 function lines(n: number, seed: number) {
-  // Text that deltas well and compresses, so the packs have real deltas.
   let s = ''
   for (let i = 0; i < n; i++) s += `line ${i} of file ${seed} with some words\n`
   return s
 }
 
-// A repository whose history grows one file a few times, plus a big binary.
 function history(opts: { big?: number } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'cb-pack-'))
   dirs.push(dir)
@@ -78,7 +76,6 @@ function history(opts: { big?: number } = {}) {
 const ZERO = '0'.repeat(40)
 const SHA = 'a'.repeat(40)
 
-// What git sends to receive-pack: the ref updates, a flush, then the pack.
 function request(
   pack: Uint8Array | null,
   caps = 'report-status side-band-64k',
@@ -182,7 +179,6 @@ describe('reading a real push', () => {
   })
 })
 
-// A pack made by hand, for what git will not make on demand.
 function handPack(objects: Array<Uint8Array>) {
   const head = new Uint8Array(12)
   head.set(new TextEncoder().encode('PACK'), 0)
@@ -217,7 +213,6 @@ function varint(n: number) {
   return out
 }
 
-// A delta that says it makes `made` bytes, from a base of `base`.
 const delta = (base: number, made: number) =>
   new Uint8Array([...varint(base), ...varint(made), 0x01, 0x78])
 

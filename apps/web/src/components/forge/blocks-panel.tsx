@@ -5,7 +5,6 @@ import { Input } from '~/components/ui/input'
 import { useOp, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
-/** People an account has blocked, and blocking one more. */
 export function BlocksPanel({ account }: { account: string }) {
   const list = useOp('blocks.list', { account }).data
   const write = useWrite()

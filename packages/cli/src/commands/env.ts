@@ -265,12 +265,6 @@ function gitRoot() {
   return git(['rev-parse', '--show-toplevel']).trim()
 }
 
-/**
- * `.env` files into cobalt instead of into git: every value is sealed on
- * cobalt for the environment its file is for (and sent on to the linked
- * host), the names go into .env.schema, and the files leave the index and
- * are kept out of it (.git/info/exclude, nothing to add to .gitignore).
- */
 async function commitEnv(
   ctx: Parameters<Command>[1],
   path: string,
@@ -323,7 +317,6 @@ async function commitEnv(
       }
     }
   }
-  // Names into the schema, which is committed: reviewers see a variable exists.
   const schemaPath = join(root, '.env.schema')
   const before = existsSync(schemaPath) ? readFileSync(schemaPath, 'utf8') : ''
   const { schema, added } = withNames(before, [
@@ -375,6 +368,5 @@ async function commitEnv(
         .filter(Boolean)
         .join('\n'),
   )
-  // A value that did not reach cobalt must not be lost: stop the commit.
   if (failed.length) return exit.error
 }

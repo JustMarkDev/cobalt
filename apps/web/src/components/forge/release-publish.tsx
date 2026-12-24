@@ -41,7 +41,6 @@ export function PublishRelease({
   label = 'Publish a release',
 }: {
   repo: Repo
-  /** A tag that has no release yet. */
   tag?: string
   label?: string
 }) {

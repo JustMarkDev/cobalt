@@ -58,7 +58,6 @@ export type ConvexApiOptions = {
   convexUrl: string
   jwt: { issuer: string; privateJwk: JWK }
   storeSecret?: string
-  /** Shared with the SSH service, which signs people in by key and carries git for them. */
   sshSecret?: string
   uploadSecret: string
   mount: string
@@ -71,7 +70,6 @@ export type ConvexApiOptions = {
   blobFolder: string
   gitAdmin?: GitAdmin
   gitRemotes?: GitRemotes
-  /** Where Git LFS files go; the bucket or the disk by default. */
   lfsStore?: LfsStore
   env?: Record<string, string | undefined>
   allowPrivateWebhooks?: boolean
@@ -108,7 +106,6 @@ export function createConvexApi(o: ConvexApiOptions) {
     ),
     mail: mailerFromEnv(),
     github: githubFromEnv(env, o.storeSecret ?? env.CB_SECRETS_KEY),
-    // Advisories from osv.dev; only package names and versions are sent.
     osv: env.CB_OSV === 'off' ? null : osvClient(),
   } as unknown as Attached
   const providers = providersFromEnv(env, {
@@ -128,8 +125,6 @@ export function createConvexApi(o: ConvexApiOptions) {
   const domain = Object.assign(d, {
     oauthState: new ConvexOAuthState(call),
   })
-  // A push starts the workflows it takes. Old pushes the feed replays on
-  // start are left alone; queueing is once per workflow and commit anyway.
   events.subscribe((e) => {
     if (
       (e.type === 'change.opened' ||
@@ -140,8 +135,6 @@ export function createConvexApi(o: ConvexApiOptions) {
       now() - Date.parse(e.created_at) < 10 * 60_000
     )
       void d
-        // A patch set written here becomes a commit first, so the review
-        // reads real code.
         .commitWrittenPatchSet({ repo: e.repo, number: e.subject.number })
         .catch((err: unknown) => {
           console.error('[changes] could not commit', e.repo, err)
@@ -211,8 +204,6 @@ export function createConvexApi(o: ConvexApiOptions) {
       .catch((err: unknown) =>
         console.error('[pipelines] could not start workflows', e.repo, err),
       )
-    // What got in with a secret becomes an alert (push protection stopped
-    // the rest, when the push came through here).
     const pushed = {
       ref: data.ref,
       before: data.before ?? '0'.repeat(40),
@@ -235,13 +226,10 @@ export function createConvexApi(o: ConvexApiOptions) {
       .catch((err: unknown) =>
         console.error('[secrets] could not scan', repoFull, err),
       )
-    // The default branch's dependencies, read again when it moves.
     if (data.ref.startsWith('refs/heads/'))
       void repoScan(d, repoFull).catch((err: unknown) =>
         console.error('[deps] could not scan', repoFull, err),
       )
-    // The code index follows the default branch (the store checks which
-    // branch it reads; another branch's push finds nothing new).
     if (data.ref.startsWith('refs/heads/'))
       void indexRepo(d, e.repo)
         .then((r) => {
@@ -327,7 +315,6 @@ export function createConvexApi(o: ConvexApiOptions) {
         run: () => stores.drain(),
       })
     }
-    // Repositories never indexed, or indexed by an older version.
     const backfill = () =>
       indexAllPending(d, 50, false)
         .catch((err: unknown) => console.error('[code] backfill', err))

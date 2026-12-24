@@ -46,19 +46,8 @@ export type Landing = {
   strategy: 'squash' | 'rebase' | 'merge'
   fresh_approvals: boolean
   resolve: 'author' | 'any_reviewer'
-  /**
-   * `before` (the default): a change lands once its `wait_checks` pass, so
-   * what is on the base has been checked. `after`: it lands when its rules
-   * are met and the `wait_checks` are verified on what landed. For repositories
-   * where changes land faster than a check can run, and a failure is fixed
-   * forward instead of holding everything behind it.
-   */
   verify: 'before' | 'after'
   steps: Array<LandingStep>
-  /**
-   * What a change must show on the tree that lands (`trust.require` in the
-   * file), kept with landing so it travels wherever landing does.
-   */
   trust?: TrustRequire
 }
 
@@ -113,7 +102,6 @@ export function policyYaml(
   ].join('\n')
 }
 
-/** Landing as the file writes it: trust has a key of its own. */
 function withoutTrust(l: Landing): Omit<Landing, 'trust'> {
   const out: Partial<Landing> = { ...l }
   delete out.trust
@@ -582,7 +570,6 @@ export function editPolicy(
         [string, unknown]
       >)
         if (value !== undefined) l.set(key, d.createNode(value))
-      // trust has a top-level key of its own in the file.
       if (trust !== undefined) {
         if (Object.keys(trust).length)
           root.set('trust', d.createNode({ require: trust }))
@@ -704,7 +691,6 @@ export function landingWaits(
   }>,
   head: { tree: string },
 ) {
-  // Under `verify: after` the checks are not a gate: see `landingVerification`.
   if (landing.verify === 'after') return []
   const out = []
   for (const step of landing.steps) {
@@ -739,11 +725,6 @@ export type Verification = {
   checks: Array<{ name: string; state: 'pass' | 'fail' | 'pending' }>
 }
 
-/**
- * Where a change stands on the checks it is verified by after landing: each
- * `wait_checks` name, on the newest patch set's tree. `null` when the
- * repository verifies before landing, or names no checks.
- */
 export function landingVerification(
   landing: Landing,
   checks: ReadonlyArray<{

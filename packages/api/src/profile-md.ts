@@ -1,8 +1,3 @@
-/**
- * profile.md: a profile written as a file. YAML frontmatter for the fields,
- * markdown for the rest. The file is the source of truth; name and bio on the
- * account follow it. Shared by both stores and the web editor.
- */
 import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 
 export const PROFILE_MAX_BYTES = 16 * 1024
@@ -12,7 +7,6 @@ export const MAX_NAME = 100
 export const MAX_BIO = 300
 export const MAX_STATUS = 80
 export const MAX_LINK_LABEL = 40
-/** Hosts images may come from, besides this site's own uploads. */
 export const IMAGE_HOSTS = ['img.shields.io'] as const
 
 const KEYS = [
@@ -39,12 +33,10 @@ export type ProfileProblem = { pointer: string; code: string; message: string }
 
 const FENCE = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/
 
-/** The file for an account that never wrote one: what the account says now. */
 export function defaultProfile(f: { name: string; bio: string }): string {
   return `---\n${stringify({ name: f.name, ...(f.bio ? { bio: f.bio } : {}), show_achievements: true }).trimEnd()}\n---\n`
 }
 
-/** A copy of the file with name and bio replaced, keeping the rest. */
 export function withNameAndBio(
   source: string,
   f: { name: string; bio: string },
@@ -63,7 +55,6 @@ const problem = (pointer: string, message: string, code = 'invalid') => ({
   message,
 })
 
-/** Line numbers of the markdown that are not inside code. */
 function proseLines(markdown: string): Array<[number, string]> {
   const out: Array<[number, string]> = []
   let fenced: string | null = null
@@ -80,7 +71,6 @@ function proseLines(markdown: string): Array<[number, string]> {
   return out
 }
 
-/** Is this image address one profiles may show? */
 export function imageAllowed(src: string): boolean {
   if (/^\/uploads\/[\w-]+$/.test(src)) return true
   try {
@@ -148,11 +138,6 @@ const text = (
   return s || null
 }
 
-/**
- * Parse and check a profile.md. Every problem has a pointer: `/frontmatter/…`
- * for a field, `/markdown` for the body (the message names the line), or
- * `/source` for the file as a whole.
- */
 export function parseProfile(
   source: string,
 ):

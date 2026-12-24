@@ -3,11 +3,6 @@ import type { GitData } from './git'
 const MAX_FILES = 300
 const MAX_BYTES = 1_000_000
 
-/**
- * A patch set's files, whole, read from git: what `sha` changes since it
- * split from `base`, as a host shows a pull request. Null when git cannot
- * say, or the change is too big to show here. Shared by both stores.
- */
 export async function patchSetFilesFromGit(
   git: GitData,
   full: string,
@@ -18,7 +13,6 @@ export async function patchSetFilesFromGit(
   base: string | null
   content: string | null
 }> | null> {
-  // From where the change split off its base: the base may have moved since.
   const compared = await git.compare(full, base, sha).catch(() => null)
   const diff = compared
     ? {

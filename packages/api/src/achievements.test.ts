@@ -6,7 +6,6 @@ import type { Fact } from './achievements'
 const R = '/repos/dana/gitfs'
 type H = ReturnType<typeof harness>
 
-/** Open a change on a new branch and land it on green checks. */
 async function land(
   h: H,
   branch: string,
@@ -47,7 +46,6 @@ describe('achievements', () => {
       title: 'First land',
       how: 'Landed a first change.',
     })
-    // Reading again changes nothing: same badges, same dates.
     expect((await badges(h, 'dana')).data).toEqual(got)
   })
 

@@ -52,13 +52,9 @@ export type AccountRec = {
   members: Map<string, Role>
   invites: Map<string, InviteRec>
   plan?: PlanId
-  /** People blocked from this account's repositories. */
   blocked?: Map<string, { by: string; at: number }>
-  /** Every profile.md written, oldest first. */
   profile?: Array<{ version: number; source: string; by: string; at: number }>
-  /** A person signs in with a second factor. */
   twoFactor?: boolean
-  /** An organization lets only members with a second factor in (owners always). */
   requireTwoFactor?: boolean
 }
 
@@ -139,11 +135,8 @@ export type FindingRec = {
   suggestion?: SuggestionRec
   prompt?: string
   via?: ViaRec
-  /** What kind of problem, by whoever raised it. */
   category?: FindingCategory
-  /** The scanner's rule or a CWE, such as CWE-89. */
   rule?: string
-  /** The tool that raised it, such as semgrep or an AI reviewer. */
   tool?: string
 }
 export type CheckRec = {
@@ -156,20 +149,16 @@ export type CheckRec = {
   created: number
   updated: number
   cases?: Array<TestCaseRec>
-  /** What it measures, when the reporter said: coverage, proof details. */
   quality?: CheckQuality
 }
-/** Landing by itself: once it can (`auto`), or in turn in its base's queue. */
 export type AutoMergeRec = { by: string; at: number; mode: 'auto' | 'queue' }
 
 export type ChangeRec = {
   id: string
   number: number
   autoMerge?: AutoMergeRec | null
-  /** Why it was taken out of the queue, last time. */
   queueLeft?: { reason: string; at: number } | null
   landFailed?: { reason: string; at: number } | null
-  /** Landed with every commit signed by a key an account here added. */
   signed?: boolean
   title: string
   description: string
@@ -178,7 +167,6 @@ export type ChangeRec = {
   author: ActorRec
   base: string
   branch: string
-  /** A change from a fork: the fork's id, `owner/name` and its branch there. */
   headRepo?: string
   headRepoName?: string
   headBranch?: string
@@ -252,10 +240,8 @@ export type IssueRec = {
   labels: Array<string>
   assignees?: Array<ActorRec>
   closedAs?: 'completed' | 'not_planned' | 'duplicate' | null
-  /** The issue it is a sub-issue of. */
   parent?: number
   locked?: LockRec
-  /** The number of its milestone, if it has one */
   milestone?: number | null
   comments?: Array<CommentRec>
   evidence?: Array<EvidenceRec>
@@ -328,7 +314,6 @@ export type RepoRec = {
   starTimes: Array<number>
   starsTodayBase: number
   forks: number
-  /** The CODEOWNERS file, as last read from the default branch. */
   codeowners?: StoredCodeowners | null
   interactionLimit?: LimitRec
   secretAlerts?: Array<SecretAlertRec>
@@ -343,13 +328,9 @@ export type RepoRec = {
     resolvedBy: string | null
     at: number
   }>
-  /** Reactions by subject (`issue:N`, `change:N/comment:ID`…). */
   reactions?: Map<string, Array<{ reaction: string; handle: string }>>
-  /** Bumped when a trigger run already listed changes state. */
   triggerRunsRev?: number
-  /** The repository this one was forked from; undefined for a root. */
   forkedFrom?: string
-  /** The root of its fork network; undefined for a root. */
   networkRoot?: string
   upstream: {
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea'
@@ -368,16 +349,11 @@ export type RepoRec = {
   docsUrl: string | null
   declinedModels?: Array<string>
   autoLand?: { by: string } | null
-  /** On unless false. */
   githubBotWrites?: boolean
-  /** osv.dev lookups for its lockfiles; undefined is on. */
   dependencyLookups?: boolean
-  /** Delete a change's own branch once it lands. */
   deleteBranchOnLand?: boolean
-  /** Releases published from now on cannot be edited or deleted, only withdrawn. */
   immutableReleases?: boolean
   queueSpeculation?: boolean
-  /** Who approves jobs for each environment, and from which branches. */
   deployEnvs?: EnvSettings
   vouched?: Array<string>
   denounced?: Array<{ handle: string; reason: string }>
@@ -391,7 +367,6 @@ export type RepoRec = {
   collaborators: Set<string>
   maintainers: Set<string>
   maintainerGrants: Set<string>
-  /** People invited to write here, until they accept. */
   invites?: Array<RepoInviteRec>
   changes: Map<number, ChangeRec>
   issues: Map<number, IssueRec>
@@ -506,7 +481,6 @@ export type Attached = {
   github?: Github | null
   providers?: ProviderSync | null
   health?: Health
-  /** Advisories for dependencies (osv.dev); none when it is turned off. */
   osv?: Osv | null
 }
 
@@ -540,7 +514,6 @@ export type AssetRec = {
   downloads: number
   sha256: string
   uploadId?: string
-  /** Where the file is kept when it is not stored here. */
   sourceUrl?: string
 }
 export type ReleaseRec = {
@@ -549,7 +522,6 @@ export type ReleaseRec = {
   channel: ReleaseChannel
   title: string
   notes: { added: Array<string>; changed: Array<string>; fixed: Array<string> }
-  /** The notes as written, when they came from a provider. */
   body?: string
   signed: boolean
   commit: string | null
@@ -579,7 +551,6 @@ export type TriggerRunRec = {
   state: 'started' | 'failed' | 'capped' | 'waiting'
   error: string | null
   at: number
-  /** A run that waits for approval: the change it is for. */
   change?: number
 }
 
@@ -610,15 +581,12 @@ export type PipelineRunRec = {
   trigger: 'push' | 'change' | 'tag' | 'schedule' | 'manual' | 'event'
   runsOnPending?: boolean
   runsOnFrom?: number
-  /** Started by a trigger before the workflow ever ran: its jobs are read from its file at `sha`. */
   planPending?: boolean
   actor: string
   started: number
   finished: number | null
   file: string
-  /** What it was started with by hand (`workflow_dispatch` inputs). */
   inputs?: Record<string, string>
-  /** Files its jobs kept, for a short time. */
   artifacts?: Array<ArtifactRec>
   annotations: Array<{
     level: 'error' | 'warn'
@@ -632,11 +600,9 @@ export type PipelineRunRec = {
     status: PipelineStatus | 'skipped'
     duration: number
     runsOn?: Array<string>
-    /** Names of the jobs this one waits for (GitHub Actions `needs`). */
     needs?: Array<string>
     runnerId?: string | null
     lease?: number | null
-    /** Where it deploys: its values are given to it, once approved when protected. */
     environment?: DeployEnvironment | null
     approval?: JobApproval | null
     steps: Array<{

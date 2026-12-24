@@ -121,7 +121,6 @@ test('an issue from GitHub brings its close reason and its milestone, matched by
     [first.milestone, 'v1.0', '2027-01-15', 0, 0],
   ])
 
-  // A provider without milestones leaves ours alone.
   await system.mutation(
     api.forge.issues.importIssue,
     issue({ updated: 5, milestone: v1 }),

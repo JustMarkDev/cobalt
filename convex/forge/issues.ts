@@ -90,7 +90,6 @@ type InMilestone = {
   state: 'open' | 'closed'
 } | null
 
-/** Keep a milestone's counts as an issue enters, leaves or changes state. */
 async function moveMilestone(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -113,10 +112,6 @@ async function moveMilestone(
   if (b !== null && now) await bump(b, now.state, 1)
 }
 
-/**
- * Our milestone for one a provider names, matched by title: made when we
- * have none by that title, otherwise brought in line with theirs.
- */
 async function milestoneFromProvider(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -172,7 +167,6 @@ async function milestoneFromProvider(
 
 type InParent = { parent?: number; state: 'open' | 'closed' } | null
 
-/** A sub-issue joined, left or changed state: its parent's counts follow. */
 async function moveParent(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -1030,11 +1024,6 @@ const importedActor = v.union(
   v.object({ id: v.string(), login: v.string() }),
 )
 
-/**
- * The labels of the provider a repository is linked to, with the nearest
- * colour here. On the first import the default labels nobody used yet make
- * way for the provider's own.
- */
 export const importLabels = mutation({
   args: {
     repo: v.string(),
@@ -1100,7 +1089,6 @@ export const importLabels = mutation({
         .query('labels')
         .withIndex('by_repoId_and_key', (q) => q.eq('repoId', repo._id))
         .take(600)) {
-        // Seeded with the repository and never used: not the provider's.
         if (
           theirs.has(l.key) ||
           l.created !== repo.created ||
@@ -1195,7 +1183,6 @@ export const importIssue = mutation({
         .unique()
       if (change) return out('taken')
     }
-    // Undefined: the provider has no milestones, so ours stays as it is.
     const milestone =
       a.milestone === undefined
         ? had?.milestone
@@ -1271,7 +1258,6 @@ export const importIssue = mutation({
         )
         .unique()
       if (old) {
-        // Someone who linked their account since is shown as themselves.
         const by = await who(c.author)
         if (old.updated !== c.updated || old.author.handle !== by.handle)
           await ctx.db.patch('issueComments', old._id, {

@@ -169,12 +169,6 @@ const REVOKES: Partial<Record<string, SecurityAction>> = {
 
 const SIGN_IN = new Set(['/sign-in/email', '/sign-in/username'])
 
-/**
- * Writes the security log. A plugin, placed after two-factor, so a sign-in
- * that still waits for its code (the two-factor hook drops its session) is
- * not logged as one. A new session made for someone already signed in (on
- * turning two-factor on, or changing the password) is not a sign-in.
- */
 const securityLog = (ctx: GenericCtx<DataModel>) =>
   ({
     id: 'cobalt-security-log',

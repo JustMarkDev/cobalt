@@ -4,7 +4,7 @@ title: Runners
 description: Your own machines, or a provider's, taking pipeline jobs by label.
 ---
 
-cobalt runs no job itself. A **runner** is a machine that does: a Mac mini under a desk, a Linux build server, or a hosted provider. You register it, and cobalt routes jobs to it and keeps what it reports.
+cobalt runs no job itself. A **runner** is a machine that does: your own, or a hosted provider's. cobalt routes jobs to it and keeps what it reports.
 
 ## Register one
 
@@ -18,52 +18,52 @@ The answer shows the runner's token once (`cbr_…`). On the machine:
 CB_RUNNER_TOKEN=cbr_… cb runner start
 ```
 
-It sends a heartbeat every 30 seconds, claims jobs, fetches the repository at the job's commit through the API, runs each step's `run:` and reports it. It needs nothing but the API and a working directory. A person registers runners for themself; an organization's owner or admin for the organization (**Settings, Runners**). `repos` limits a runner to some of the account's repositories; without it, it serves all of them, now and later.
+The runner claims jobs, fetches the repository at the job's commit, runs each step and reports it. A person registers runners for themself, and an owner or admin for an organization (**Settings, Runners**). It serves all of the account's repositories unless `repos` limits it.
 
 ## Which job goes where
 
-A run a trigger starts is made in the same write that lands the change, where the workflow file cannot be read. Its jobs wait, marked `runs_on_pending`, until the API has read `runs-on` from the workflow file at the run's own commit, right after the land and in any case before any runner may claim them. If the file cannot be read, the last run's labels are used and the run says so.
+A job asks for labels with `runs-on`, a label or a list. A runner takes it when it has every label asked for, case ignored. A job with no `runs-on` goes to any runner.
 
-A job asks for labels with `runs-on` in its workflow file, a label or a list. A runner takes a job when every label the job asks for is one of the runner's, case ignored: a runner with `macos`, `arm64` and `xcode-16` takes a job asking for `macos`, or for `[macos, xcode-16]`, and never one asking for `linux`. A job with no `runs-on` goes to any runner.
+A job no runner can take stays queued and says what it waits for ("Waiting for a runner with: macos, xcode-16").
 
-A job no runner can take stays queued and says what it waits for ("Waiting for a runner with: macos, xcode-16"), on the run page, in repository settings and in the inbox of whoever started the run.
+A runner holds at most `concurrency` jobs at once (1 by default), counting jobs that wait on someone. A claimed job is leased for 15 minutes, extended by every report and heartbeat (one every 30 seconds). A runner silent for 90 seconds is shown offline, and when its lease runs out the job goes back to the queue.
 
-A runner holds at most `concurrency` jobs at once (1 by default), counting jobs that wait on someone. A claimed job is leased for 15 minutes; every report and heartbeat extends it. A runner silent for 90 seconds is shown offline, and when its lease runs out its job goes back to the queue with a note on the run.
+A run started by a trigger reads `runs-on` from the workflow file at its own commit. If the file cannot be read, it uses the last run's labels and says so.
 
 ## Hosted providers
 
-A provider such as Blacksmith or Depot registers the same way, as `kind: hosted` with `provider: blacksmith` and the labels it offers. Its adapter claims a job with the runner token, asks the provider to run it, and reports the result. There is no provider-specific table or endpoint.
+A provider such as Blacksmith registers the same way, as `kind: hosted` with `provider: blacksmith` and its labels. Its adapter claims jobs with the runner token and reports the results.
 
 ## What a runner token can do
 
-Read the repositories the runner serves, claim their jobs and report them. It cannot push, open changes, read issues or secret values, manage runners or make tokens. Revoking the runner disables it and its token in the same write; its next request is refused.
+Read the repositories the runner serves, claim their jobs and report them. It cannot push, open changes, read issues, manage runners or make tokens, and it reads secret values only for a [deployment job](#environments) it holds. Revoking the runner disables its token at once.
 
-Labels are what the machine says it offers; nobody checks them. A runner that takes a job it cannot run fails it, as in any CI. If code from outside your team runs on a runner, give it a machine or container of its own.
+Nobody checks the labels a machine offers. If code from outside your team runs on a runner, give it a machine or container of its own.
 
 ## Steps that wait
 
-A step can pause for a person, an approval, or an outside agent, and resume with how it ended:
+A step can pause for a person, an approval or an outside agent:
 
 ```bash
 cb pipeline wait 1839 --job 1 --step 3 --kind agent --reason "Update the docs"
 cb pipeline resume 1839 --job 1 --step 3 --status success --note "docs updated"
 ```
 
-A runner can pause the step it is running itself, with its own token (`POST /v1/runners/wait`), but only on a job it holds; answering the wait takes a login with `repo:write`, so a runner never approves its own step. A waiting job keeps its runner, has no lease to run out, and is never handed to another. A person it waits on is told in their inbox. A wait ends at `expires_at`, 7 days by default and 30 at most; if nobody resumes it by then, the step and the run fail. `cb handoff run:1839` hands a waiting run to an orchestrator with the exact resume command in its prompt. The agent resumes it under the login of the machine it runs on; no token travels in the prompt.
+A runner can pause its own step (`POST /v1/runners/wait`), but answering takes a login with `repo:write`, so it never approves itself. A waiting job keeps its runner. A wait ends at `expires_at`, 7 days by default and 30 at most; then the step and the run fail. `cb handoff run:1839` hands a waiting run to an orchestrator with the resume command in its prompt.
 
 ## Start a workflow by hand
 
-A workflow with `on: workflow_dispatch` takes `inputs`. **Run workflow** on the Pipelines tab (or `POST /v1/repos/{owner}/{repo}/pipelines` with `inputs`) reads the file on the branch you pick and asks for them: a choice offers its options, a boolean is a box, a required one must be filled. Unknown, missing or ill-typed inputs are refused before anything is queued. The job reads them as `${{ inputs.name }}`. `GET …/workflows` lists which workflows take which inputs.
+A workflow with `on: workflow_dispatch` takes `inputs`. **Run workflow** on the Pipelines tab (or `POST /v1/repos/{owner}/{repo}/pipelines` with `inputs`) asks for them. Wrong or missing inputs are refused before anything is queued. The job reads them as `${{ inputs.name }}`. `GET …/workflows` lists which workflows take which inputs.
 
 ## Environments
 
 A job with `environment: development`, `preview` or `production` (`staging` and `prod` mean preview and production) deploys there. In **Settings → Secrets and environments** each one can name:
 
-- **Reviewers.** The job waits until one of them approves it on the run page, with an optional comment; rejected, it fails. A run started again is approved again.
-- **Branches.** Patterns such as `main` or `release/*`. From any other branch the job fails at once.
+- **Reviewers.** The job waits until one of them approves it on the run page. Rejected, it fails. A run started again is approved again.
+- **Branches.** Patterns such as `main` or `release/*`. From any other branch the job fails.
 
-Once approved, the runner holding the job reads that environment's values (`GET …/jobs/{job}/env`, with its runner token) and they are scrubbed from every log line it reports. Production values go to a job only once production has reviewers, and a run for a change never gets values, since a change can come from anyone's branch. Each read is in the secrets audit log.
+Once approved, the runner reads that environment's values (`GET …/jobs/{job}/env`), and they are scrubbed from its logs. Production values need reviewers to be set, and a run for a change never gets values. Each read is in the secrets audit log.
 
 ## Artifacts
 
-`uses: actions/upload-artifact@v4` with a `name` and a `path` keeps a file, or a folder packed as `.tar.gz`, on the run: 7 days unless `retention-days` says otherwise, 30 at most, 50 MB each, 50 a run. Anyone who can read the repository downloads them from the run page until they expire; then they are deleted.
+`uses: actions/upload-artifact@v4` with a `name` and a `path` keeps a file, or a folder as `.tar.gz`, on the run. Kept 7 days (`retention-days`, 30 at most), 50 MB each, 50 a run. Anyone who can read the repository can download them.

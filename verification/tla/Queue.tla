@@ -1,42 +1,22 @@
 ---------------------------- MODULE Queue ----------------------------
-\* The merge queue, as cobalt runs it with "Test queued changes together".
-\*
-\* What a branch holds is modelled as the set of changes in it. CI is a
-\* function of that content: it fails when the content holds all of one of
-\* the Bad sets (two changes that each pass alone and break together).
-\*
-\* Together = FALSE is the queue before speculation: a change is tested on
-\* its own branch, made from the base as it was when the change was opened
-\* (here: the empty base). Together = TRUE is the queue with speculation:
-\* the first Depth changes are each merged with the base and every change
-\* ahead of them, CI runs on that, and a change lands only when its merged
-\* commit passed. A change that lands is merged into git afterwards; until
-\* then the queue chains on its merged commit, and no other change lands
-\* while its merge is pending (the landing fix in Landing.tla).
-\*
-\* The base only changes through the queue: no pushes straight to it.
-\*
-\* NoBrokenBase: the base never holds a combination that fails.
-\* LandedAsTested: the merge puts into the base exactly the content the
-\* change's checks passed on.
 
 EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS
-    Changes,   \* e.g. {"a", "b", "c"}
-    Bad,       \* sets of changes that fail together, e.g. {{"a", "b"}}
-    Depth,     \* how many changes are merged ahead of time
-    Together   \* TRUE: speculation on; FALSE: each change tested alone
+    Changes,
+    Bad,
+    Depth,
+    Together
 
 VARIABLES
-    queue,     \* the changes waiting, in order
-    base,      \* the changes merged into the base
-    pending,   \* the change marked landed whose merge has not run, or {}
-    pendingAt, \* the content of its merged commit
-    spec,      \* the merged commits: a sequence of [c, content]
-    landed,    \* the changes that landed
-    left,      \* the changes taken out of the queue
-    with       \* Change -> the content it landed with (or {})
+    queue,
+    base,
+    pending,
+    pendingAt,
+    spec,
+    landed,
+    left,
+    with
 
 vars == <<queue, base, pending, pendingAt, spec, landed, left, with>>
 
@@ -61,8 +41,6 @@ Enqueue(c) ==
     /\ queue' = Append(queue, c)
     /\ UNCHANGED <<base, pending, pendingAt, spec, landed, left, with>>
 
-\* Rebuild the merged commits: on the landed commit while its merge is
-\* pending, else on the base, each one on top of the one before.
 Start == IF pending # {} THEN pendingAt ELSE base
 
 Speculate ==
@@ -72,7 +50,6 @@ Speculate ==
                    content |-> Start \cup {queue[j] : j \in 1..i}]]
     /\ UNCHANGED <<queue, base, pending, pendingAt, landed, left, with>>
 
-\* What CI ran on for the change first in the queue.
 Tested(c) ==
     IF Together
     THEN IF Len(spec) > 0 /\ spec[1].c = c THEN spec[1].content ELSE {}
@@ -80,8 +57,6 @@ Tested(c) ==
 
 Remove(s, c) == SelectSeq(s, LAMBDA x : x # c)
 
-\* The first lands when what it was tested on passed. No other landing
-\* while a merge is pending.
 Land ==
     /\ Len(queue) > 0
     /\ pending = {}
@@ -96,7 +71,6 @@ Land ==
         /\ spec' = IF Together /\ Len(spec) > 0 THEN Tail(spec) ELSE spec
     /\ UNCHANGED <<base, left>>
 
-\* The merge into git, some time after the land.
 Merge ==
     /\ pending # {}
     /\ base' = base \cup pending
@@ -104,7 +78,6 @@ Merge ==
     /\ pendingAt' = {}
     /\ UNCHANGED <<queue, spec, landed, left, with>>
 
-\* The first fails: it leaves the queue.
 FrontFails ==
     /\ Len(queue) > 0
     /\ LET c == Head(queue) IN
@@ -115,7 +88,6 @@ FrontFails ==
     /\ spec' = <<>>
     /\ UNCHANGED <<base, pending, pendingAt, landed, with>>
 
-\* A later one fails while everything ahead of it passed: it leaves at once.
 LaterFails ==
     /\ Together
     /\ \E k \in 2..Len(spec) :
@@ -128,7 +100,6 @@ LaterFails ==
     /\ spec' = <<>>
     /\ UNCHANGED <<base, pending, pendingAt, landed, with>>
 
-\* Someone takes a change out by hand.
 Leave(c) ==
     /\ c \in Range(queue)
     /\ queue' = Remove(queue, c)

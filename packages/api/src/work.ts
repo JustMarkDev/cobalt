@@ -3,13 +3,6 @@ import type { z } from 'zod'
 import type { SearchDoc } from './search'
 import type * as S from './schemas'
 
-/**
- * The work queue: one list in three sections. `needs` is the inbox (what
- * waits on you, ranked), `everything` is open work that involves you across
- * the repositories you can read, `notifications` is what happened. This
- * module only shapes and filters; the operation loads the records.
- */
-
 export type WorkItem = z.output<typeof S.WorkItem>
 export type WorkSection = WorkItem['section']
 export type WorkType = WorkItem['type']
@@ -111,18 +104,12 @@ export function workFromNotification(
 }
 
 export type Watched = {
-  /** `owner/name` lower-cased → level set for the repository */
   repos: ReadonlyMap<string, 'all' | 'participating' | 'none'>
-  /** `owner/name#issue:N` lower-cased → level set for that subject */
   subjects: ReadonlyMap<string, 'all' | 'participating' | 'none'>
 }
 
 export const noWatches: Watched = { repos: new Map(), subjects: new Map() }
 
-/**
- * Open work that involves `me`: theirs, assigned to them, in their accounts,
- * or in something they watch at `all`. What they set to `none` is left out.
- */
 export function involves(
   doc: SearchDoc,
   me: string,
@@ -163,10 +150,6 @@ export function matches(x: WorkItem, f: WorkFilter): boolean {
 
 const rank = Object.fromEntries(inboxSeverities.map((s, i) => [s, i]))
 
-/**
- * The order a section is listed in, as a string that sorts ascending:
- * needs by how costly, then newest; the others newest first.
- */
 export function sortKey(x: WorkItem): string {
   const newest = String(9e15 - Date.parse(x.updated_at)).padStart(16, '0')
   return x.section === 'needs'
