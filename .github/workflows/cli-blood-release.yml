@@ -75,9 +75,9 @@ jobs:
           bare() { docker run --rm -v "$PWD/dist/cli-blood/stage:/cb:ro" ubuntu:22.04 "$@"; }
           bare /cb/cb --version
           bare /cb/cb-tools/varlock --version
-          said="$(bare /cb/cb upgrade --dry-run --json 2>&1 || true)"
+          said="$(bare /cb/cb upgrade --to 0.0.0 --json 2>&1 || true)"
           echo "$said"
-          echo "$said" | grep -E '"no_release"|"upgraded"|"dryRun"'
+          echo "$said" | grep -F 'cli-blood-v0.0.0' | grep -F '(404)'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cb-blood-${{ matrix.toolchain }}
