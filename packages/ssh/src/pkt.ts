@@ -30,7 +30,6 @@ export function concat(parts: Array<Uint8Array>): Uint8Array {
   return out
 }
 
-/** pkt-lines from a byte stream, one at a time, keeping what it has not yet been asked for. */
 export class PktReader {
   private buf: Uint8Array = new Uint8Array(0)
   private readonly it: AsyncIterator<Uint8Array>

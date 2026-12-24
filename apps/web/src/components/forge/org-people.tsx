@@ -14,10 +14,6 @@ import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 
 type Role = 'owner' | 'admin' | 'member'
 
-/**
- * Whether members must sign in with a second factor, and who does not yet.
- * Owners keep access either way, so they can always change it.
- */
 export function TwoFactorRule({
   handle,
   role,
@@ -101,10 +97,6 @@ export function TwoFactorRule({
   )
 }
 
-/**
- * Teams of the organization, on the same screen as its people: who is in
- * each, and which repositories it reads or writes.
- */
 export function TeamsPanel({
   handle,
   people,

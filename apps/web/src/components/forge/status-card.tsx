@@ -46,7 +46,6 @@ export function StatusCard({
   note: string
   onLand: () => void
   onGoto?: (tab: 'code' | 'timeline') => void
-  /** What the card says once the change has landed. */
   landedText?: string
 }) {
   return (

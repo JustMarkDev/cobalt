@@ -1,4 +1,3 @@
-/** How each store refuses: the API throws ApiError, Convex a ConvexError. */
 export type Fail = (
   code: 'invalid_request' | 'invalid_state' | 'not_found',
   detail: string,
@@ -7,12 +6,6 @@ export type Fail = (
     errors?: ReadonlyArray<{ pointer: string; code: string; message: string }>
   },
 ) => never
-
-/**
- * What the two stores share about milestones and the close reason, so they
- * answer alike. A milestone counts the issues in it; one with issues in it
- * cannot be deleted, only closed.
- */
 
 export type MilestoneFacts = {
   id: string
@@ -50,7 +43,6 @@ export function presentMilestone(
   }
 }
 
-/** A real calendar day, `YYYY-MM-DD`, or a 400. */
 export function dueOn(
   fail: Fail,
   v: string | null | undefined,
@@ -70,7 +62,6 @@ export function dueOn(
   return v
 }
 
-/** Why an issue is closed after an update, or a 400 when it makes no sense. */
 export function closedAsAfter(
   fail: Fail,
   was: {

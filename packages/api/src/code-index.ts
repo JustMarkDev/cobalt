@@ -5,11 +5,6 @@ import type { DomainPort } from './domain/port'
 const BATCH = 15
 const EMPTY = '0'.repeat(40)
 
-/**
- * Bring a repository's code index to the tip of its default branch: only
- * the files a push changed, or every file on a first or asked-for pass.
- * Null when it was already there.
- */
 export async function indexRepo(d: DomainPort, full: string) {
   const git = d.svc.git
   const st = await d.codeIndexState(full)
@@ -41,7 +36,6 @@ export async function indexRepo(d: DomainPort, full: string) {
         else read.push(f.path)
       }
     } catch {
-      // The old commit is gone (a forced push): read everything.
       read = all
     }
   }
@@ -73,7 +67,6 @@ export async function indexRepo(d: DomainPort, full: string) {
   return { sha: head, files: all.length, read: read.length }
 }
 
-/** Index a few repositories that were never indexed or asked for again. */
 export async function indexPending(
   d: DomainPort,
   limit: number,

@@ -1,19 +1,3 @@
-// A repository that exists only on cobalt, with every agent-native feature in
-// use: no GitHub link, nothing mirrored, so what cobalt does that GitHub
-// cannot is what you see.
-//
-//   bun scripts/dev/seed-native.ts             # mark/cobalt-native-lab
-//   bun scripts/dev/seed-native.ts --fresh     # delete it and start again
-//   bun scripts/dev/seed-native.ts --as mark --name other-lab
-//   bun scripts/dev/seed-native.ts --fresh --external-runner   # your runner runs the jobs
-//
-// Changes (draft, patch sets that address comments, a stack, findings with
-// suggestions and agent prompts, a reading guide, checks bound to the tree,
-// evidence, presence, a landed change that fires a trigger), policies with a
-// path rule and an exception, an access rule, declined models and vouching,
-// secrets per environment, receipts with tool and model, issues with
-// screenshots, a hand-off, labels, a release, a webhook, a runner that runs
-// the workflows, and a step that waits for a person.
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -96,7 +80,6 @@ const cb = async (args: Array<string>, cwd = repoDir, stdin?: string) => {
   }
 }
 
-// --- The repository --------------------------------------------------------
 const exists = await api('GET', `/repos/${full}`, undefined, { quiet: true })
 if (exists && !process.argv.includes('--fresh')) {
   console.log(`${full} exists. Pass --fresh to delete it and seed it again.`)
@@ -104,7 +87,6 @@ if (exists && !process.argv.includes('--fresh')) {
 }
 if (exists)
   await api('DELETE', `/repos/${full}?confirm=${encodeURIComponent(full)}`)
-// Runners outlive a deleted repository: the lab's go with it.
 const runners = await api('GET', '/runners', undefined, { quiet: true })
 for (const r of runners?.data ?? [])
   if (String(r.name).startsWith(`${name}-`))
@@ -272,7 +254,6 @@ await commit('chore: the lab, with every kind of file')
 await push('main')
 const base = await head()
 
-// --- Settings, labels, rules, secrets ---------------------------------------
 await api('PATCH', `/repos/${full}`, {
   category: 'Developer tools',
   website: 'https://cobaltforge.dev',
@@ -292,7 +273,6 @@ await api('PUT', `/repos/${full}/access-rules/finance`, {
   patterns: ['finance/**'],
   readers: [who],
 })
-// The policy and the triggers come from the files just pushed: wait for them.
 for (let i = 0; i < 30; i++) {
   const pol = await api('GET', `/repos/${full}/policy`, undefined, {
     quiet: true,
@@ -322,7 +302,6 @@ await api('POST', `/repos/${full}/webhooks`, {
   description: 'Lab webhook (goes nowhere)',
 })
 
-// --- Issues -----------------------------------------------------------------
 const shot = join(work, 'crash.png')
 writeFileSync(shot, PNG)
 const bug = await cb([
@@ -368,7 +347,6 @@ if (agentIssue?.number)
     to: 't3',
   })
 
-// --- Changes ----------------------------------------------------------------
 const branch = async (
   ref: string,
   from: string,
@@ -384,7 +362,6 @@ const branch = async (
 const change = (b: Record<string, unknown>) =>
   api('POST', `/repos/${full}/changes`, b, { model: MODEL })
 
-// A draft
 await branch(
   'feat/pagination',
   base,
@@ -401,8 +378,6 @@ await change({
   draft: true,
 })
 
-// Two patch sets, the second addressing a comment; guide, findings, checks,
-// evidence, a review and presence
 const ps1 = await branch(
   'fix/divide',
   base,
@@ -434,7 +409,6 @@ if (n) {
   await commit('fix(math): throw on zero, with a test')
   await push('fix/divide')
   const ps2 = await head()
-  // The push is the new patch set; it says which comment it answers.
   await Bun.sleep(1500)
   if (c?.id)
     await api(
@@ -516,7 +490,6 @@ if (n) {
   })
 }
 
-// A stack of two
 await branch(
   'stack/kv-ttl',
   base,
@@ -542,7 +515,6 @@ await change({
   title: 'feat(store): count hits',
 })
 
-// A docs change that lands and fires the docs trigger
 await branch(
   'docs/architecture',
   base,
@@ -576,7 +548,6 @@ if (docs?.number) {
   })
 }
 
-// A change from a declined model
 await branch(
   'chore/old-model',
   base,
@@ -596,7 +567,6 @@ await api(
   ),
 )
 
-// --- A release --------------------------------------------------------------
 await api('POST', `/repos/${full}/releases`, {
   tag: 'v0.1.0',
   title: 'Lab 0.1.0',
@@ -607,8 +577,6 @@ await api('POST', `/repos/${full}/releases`, {
   },
 })
 
-// --- A runner runs the workflows; one step then waits for a person ----------
-// --external-runner: a `cb runner start` already running takes the jobs.
 const runner = process.argv.includes('--external-runner')
   ? null
   : await api('POST', '/runners', {
@@ -634,8 +602,6 @@ if (runner?.secret) {
     console.log(`  runner: ${out.replace(/\s+/g, ' ').slice(0, 120)}`)
   }
 }
-// The deploy gate: a second runner takes the deploy job, runs its first
-// step and pauses the second until a person says go.
 const gate = await api('POST', '/runners', {
   name: `${name}-deploy-gate`,
   labels: ['deploy-gate'],

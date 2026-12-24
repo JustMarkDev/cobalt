@@ -22,10 +22,6 @@ export async function readLandedTriggers(
   await readTriggerSource(ctx, repo, head, by)
 }
 
-/**
- * Trigger files as a commit has them. With `complete`, `contents` holds every
- * trigger file there is (the default branch, read from git), so the others go.
- */
 export async function readTriggerSource(
   ctx: MutationCtx,
   repo: Doc<'repos'>,

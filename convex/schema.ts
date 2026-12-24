@@ -51,9 +51,7 @@ export default defineSchema({
     aclRev: v.number(),
     deletionRequested: v.optional(v.number()),
     purgeAt: v.optional(v.number()),
-    /** A person signs in with a second factor (mirrored from the login). */
     twoFactor: v.optional(v.boolean()),
-    /** An organization lets only members with a second factor in (owners always). */
     requireTwoFactor: v.optional(v.boolean()),
   })
     .index('by_handle', ['handle'])
@@ -107,8 +105,6 @@ export default defineSchema({
     pushBytes: v.number(),
   }).index('by_accountId_and_month', ['accountId', 'month']),
 
-  // Git LFS files, by the sha-256 a client names them with. A row is pending
-  // from the batch request until the bytes arrive and hash to the id.
   lfsObjects: defineTable({
     repoId: v.id('repos'),
     oid: v.string(),
@@ -117,7 +113,6 @@ export default defineSchema({
     created: v.number(),
   }).index('by_repoId_and_oid', ['repoId', 'oid']),
 
-  // What a repository holds in LFS, so a limit never sums a table.
   repoLfs: defineTable({
     repoId: v.id('repos'),
     bytes: v.number(),
@@ -183,9 +178,7 @@ export default defineSchema({
     stars: v.number(),
     starsTodayBase: v.number(),
     forks: v.number(),
-    /** The repository this one was forked from; absent for a root. */
     forkedFrom: v.optional(v.id('repos')),
-    /** The root of its fork network; absent for a root. */
     networkRoot: v.optional(v.id('repos')),
     upstream: v.union(
       v.null(),
@@ -227,13 +220,10 @@ export default defineSchema({
     ),
     declinedModels: v.optional(v.array(v.string())),
     autoLand: v.optional(v.union(v.null(), v.object({ by: v.string() }))),
-    /** On a repository mirrored to GitHub: people without a linked GitHub account write through the app. On unless set to false. */
     githubBotWrites: v.optional(v.boolean()),
     dependencyLookups: v.optional(v.boolean()),
     deleteBranchOnLand: v.optional(v.boolean()),
-    /** JSON: who approves jobs for each environment, and from which branches. */
     deployEnvs: v.optional(v.string()),
-    /** Releases published from now on can only be withdrawn. */
     immutableReleases: v.optional(v.boolean()),
     queueSpeculation: v.optional(v.boolean()),
     ownerSince: v.optional(v.number()),
@@ -296,7 +286,6 @@ export default defineSchema({
     .index('by_full', ['full'])
     .index('by_key', ['key']),
 
-  /** Someone outside the account invited to write to one repository. */
   repoInvites: defineTable({
     repoId: v.id('repos'),
     publicId: v.string(),
@@ -322,7 +311,6 @@ export default defineSchema({
     pending: v.array(v.object({ number: v.number(), at: v.number() })),
   }).index('by_repoId_and_base', ['repoId', 'base']),
 
-  /** OAuth applications an account registered. */
   oauthApps: defineTable({
     accountId: v.id('accounts'),
     clientId: v.string(),
@@ -337,14 +325,12 @@ export default defineSchema({
     .index('by_accountId', ['accountId'])
     .index('by_clientId', ['clientId']),
 
-  /** A level someone set for a repository (`subject: ''`) or one issue or change. */
   savedViews: defineTable({
     accountId: v.id('accounts'),
     publicId: v.string(),
     scope: v.union(v.literal('issues'), v.literal('work')),
     repo: v.union(v.null(), v.string()),
     name: v.string(),
-    /** The filters, as JSON. */
     query: v.string(),
     created: v.number(),
     updated: v.number(),
@@ -363,7 +349,6 @@ export default defineSchema({
     .index('by_fingerprint', ['fingerprint'])
     .index('by_publicId', ['publicId']),
 
-  /** The signing subkeys of an OpenPGP key row, so a signature by one finds its account. */
   keyAliases: defineTable({
     accountId: v.id('accounts'),
     keyId: v.string(),
@@ -383,7 +368,6 @@ export default defineSchema({
     detail: v.union(v.null(), v.string()),
   }).index('by_accountId_and_at', ['accountId', 'at']),
 
-  /** People blocked from an account's repositories. */
   achievementFacts: defineTable({
     handle: v.string(),
     kind: v.union(
@@ -452,7 +436,6 @@ export default defineSchema({
     'handle',
   ]),
 
-  /** Who has had a change land in a repository: not new there any more. */
   landers: defineTable({
     repoId: v.id('repos'),
     handle: v.string(),
@@ -471,17 +454,14 @@ export default defineSchema({
     .index('by_repoId_and_subject_and_level', ['repoId', 'subject', 'level'])
     .index('by_handle_and_repoId_and_subject', ['handle', 'repoId', 'subject']),
 
-  /** One file of a repository's default branch, for code search. */
   codeFiles: defineTable({
     repoId: v.id('repos'),
-    /** Lowercased, so `org:` filters in the index. */
     owner: v.string(),
     visibility: v.union(v.literal('public'), v.literal('private')),
     path: v.string(),
     lang: v.union(v.null(), v.string()),
     size: v.number(),
     tokens: v.string(),
-    /** Trigrams of the file, for quoted substrings; absent on entries from before them. */
     grams: v.optional(v.string()),
     symbols: v.array(v.string()),
   })
@@ -495,17 +475,13 @@ export default defineSchema({
       filterFields: ['repoId', 'owner', 'visibility'],
     }),
 
-  /** How far a repository's code is indexed. */
   codeIndexes: defineTable({
     repoId: v.id('repos'),
     branch: v.string(),
-    /** The commit indexed, or null while the first index runs. */
     sha: v.union(v.null(), v.string()),
     files: v.number(),
     updated: v.number(),
-    /** Asked for again: the next pass reads every file. */
     wanted: v.boolean(),
-    /** What the entries hold (CODE_INDEX_VERSION); older ones are read again. */
     version: v.optional(v.number()),
   })
     .index('by_repoId', ['repoId'])
@@ -544,7 +520,6 @@ export default defineSchema({
     .index('by_repoId_and_fingerprint', ['repoId', 'fingerprint'])
     .index('by_publicId', ['publicId']),
 
-  /** The last dependency scan of a repository's default branch: DependencyScan JSON. */
   dependencyScans: defineTable({
     repoId: v.id('repos'),
     sha: v.string(),
@@ -647,7 +622,6 @@ export default defineSchema({
     openIssues: v.number(),
   }).index('by_repoId_and_key', ['repoId', 'key']),
 
-  /** Issues grouped toward a goal. Counts are kept on the row as issues move. */
   milestones: defineTable({
     repoId: v.id('repos'),
     publicId: v.string(),
@@ -675,7 +649,6 @@ export default defineSchema({
     author: actorRef,
     labels: v.array(v.string()),
     assignees: v.array(actorRef),
-    /** Why it was closed, when that was said (imported from a provider). */
     closedAs: v.optional(
       v.union(
         v.literal('completed'),
@@ -683,10 +656,7 @@ export default defineSchema({
         v.literal('duplicate'),
       ),
     ),
-    /** The number of its milestone; absent on issues from before milestones */
-    /** The issue it is a sub-issue of. */
     parent: v.optional(v.number()),
-    /** On a parent: how many sub-issues it has, and how many are closed. */
     subTotal: v.optional(v.number()),
     subClosed: v.optional(v.number()),
     locked: v.optional(
@@ -753,7 +723,6 @@ export default defineSchema({
     author: actorRef,
     base: v.string(),
     branch: v.string(),
-    /** A change from a fork: the fork, its `owner/name`, and its branch there. */
     headRepoId: v.optional(v.id('repos')),
     headRepoName: v.optional(v.string()),
     headBranch: v.optional(v.string()),
@@ -780,9 +749,7 @@ export default defineSchema({
     created: v.number(),
     updated: v.number(),
     landed: v.union(v.null(), v.number()),
-    /** Landed with every commit signed by a key an account here added. */
     signed: v.optional(v.boolean()),
-    /** Lands by itself once it can, or in turn in its base's queue. */
     autoMerge: v.optional(
       v.union(
         v.null(),
@@ -793,18 +760,15 @@ export default defineSchema({
         }),
       ),
     ),
-    /** Set while it waits in a queue: its base, and since when. */
     queueBase: v.optional(v.string()),
     queueAt: v.optional(v.number()),
     autoBase: v.optional(v.string()),
-    /** Why it was last taken out of the queue. */
     queueLeft: v.optional(
       v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
     ),
     landFailed: v.optional(
       v.union(v.null(), v.object({ reason: v.string(), at: v.number() })),
     ),
-    /** Merging a landed change in git: claimed by one API server, then done. */
     gitMerge: v.optional(
       v.object({
         state: v.union(v.literal('claimed'), v.literal('done')),
@@ -872,8 +836,6 @@ export default defineSchema({
     token: v.string(),
   }).index('by_room', ['room']),
 
-  // What changed in an organization and who changed it. Business shows it to
-  // owners and admins; every organization records it. Kept for a year.
   auditEvents: defineTable({
     organizationId: v.id('accounts'),
     at: v.number(),
@@ -886,8 +848,6 @@ export default defineSchema({
     .index('by_organizationId_and_at', ['organizationId', 'at'])
     .index('by_at', ['at']),
 
-  // Rules an organization on Business sets once for its repositories. They
-  // join each repository's own rules, and a repository cannot weaken them.
   orgPolicies: defineTable({
     organizationId: v.id('accounts'),
     rules: v.string(),
@@ -903,7 +863,6 @@ export default defineSchema({
     sourceSha: v.optional(v.string()),
     sourceText: v.optional(v.string()),
     errors: v.optional(v.string()),
-    /** CODEOWNERS as last read from the default branch: StoredCodeowners JSON. */
     codeowners: v.optional(v.string()),
   }).index('by_repoId', ['repoId']),
 
@@ -940,7 +899,6 @@ export default defineSchema({
     ),
     error: v.union(v.null(), v.string()),
     at: v.number(),
-    /** A run that waits for approval: the change it is for. */
     change: v.optional(v.number()),
   })
     .index('by_repoId_and_triggerId_and_eventSequence', [
@@ -1030,7 +988,6 @@ export default defineSchema({
     published: v.number(),
     json: v.string(),
     version: v.number(),
-    /** Not published yet: only people who can write see it. */
     draft: v.optional(v.boolean()),
   })
     .index('by_repoId_and_published', ['repoId', 'published'])

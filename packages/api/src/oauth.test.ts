@@ -1087,7 +1087,6 @@ describe('applications an account registers', () => {
     expect(list.json.data.map((a: { name: string }) => a.name)).toEqual([
       'Tide bot',
     ])
-    // Nobody else sees or changes it.
     const other = await h.call('PATCH', `/user/apps/${made.json.id}`, {
       token: h.tokens.hollis,
       body: { name: 'Mine now' },

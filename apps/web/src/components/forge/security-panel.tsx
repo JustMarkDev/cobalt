@@ -524,7 +524,6 @@ function SshKeysSection() {
   )
 }
 
-/** "Firefox on macOS" from a user agent, or the start of it. */
 export function deviceOf(ua: string | null): string {
   if (!ua) return 'Unknown device'
   const browser = /Edg\//.test(ua)

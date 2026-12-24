@@ -1,5 +1,3 @@
-/** Reactions and locks, shared by both stores. */
-
 export const REACTIONS = [
   '+1',
   '-1',
@@ -22,7 +20,6 @@ export type LockReason = (typeof LOCK_REASONS)[number]
 
 export type LockRec = { reason: LockReason; by: string; at: number }
 
-/** `issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID`. */
 export const SUBJECT =
   /^(issue|change):([1-9]\d{0,9})(?:\/comment:([A-Za-z0-9_-]{1,64}))?$/
 
@@ -44,7 +41,6 @@ export function parseSubject(s: string): Subject | null {
   return { kind, number: Number(n), comment: comment ?? null }
 }
 
-/** Counts by reaction, in the fixed order, and which are yours. */
 export function presentReactions(
   subject: string,
   rows: ReadonlyArray<{ reaction: string; handle: string }>,
@@ -71,7 +67,6 @@ type Fail = (
   more?: Record<string, unknown>,
 ) => never
 
-/** A locked conversation takes comments only from people who can write. */
 export function assertUnlocked(
   fail: Fail,
   lock: LockRec | null | undefined,

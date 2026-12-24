@@ -7,7 +7,6 @@ export type CommitInfo = {
   committerName: string
   committerEmail: string
   date: Date
-  /** On a single commit: its armored signature and the exact bytes it signs. */
   signature?: string
   payload?: string
 }
@@ -59,7 +58,6 @@ export type ListCommitsOptions = {
 }
 
 export type MergeOptions = {
-  /** The branch to merge from, at exactly this commit. */
   source: string
   sha: string
   target: string
@@ -69,7 +67,6 @@ export type MergeOptions = {
 }
 
 export type CommitFilesOptions = {
-  /** Made from `base` when it does not exist yet. */
   branch: string
   base: string
   files: Array<{ path: string; content: string | null }>
@@ -79,7 +76,6 @@ export type CommitFilesOptions = {
 
 export type Ref = { name: string; sha: string }
 
-/** Every branch and tag; tags point at the commit, also when annotated. */
 export type Refs = { branches: Array<Ref>; tags: Array<Ref> }
 
 export interface GitRepo {
@@ -96,34 +92,23 @@ export interface GitRepo {
     nextCursor?: string
   }>
   getCommit: (opts: { sha: string }) => Promise<{ commit: CommitInfo }>
-  /** Branches and tags, by name. */
   listRefs?: () => Promise<Refs>
-  /** Land `source` on `target` in the store; the commit `target` now points at. */
   merge?: (
     opts: MergeOptions,
   ) => Promise<{ sha: string; before: string | null }>
-  /** Point a branch at `sha`, only while it still points at `expected`. */
   resetBranch?: (opts: {
     branch: string
     sha: string
     expected: string
   }) => Promise<void>
-  /** Remove a branch that is not the default. */
   deleteBranch?: (opts: { branch: string }) => Promise<void>
-  /** A commit of these files on `branch`; its sha. */
   commitFiles?: (opts: CommitFilesOptions) => Promise<string>
-  /** Against the first parent, or with `base` from where `sha` and `base` split (`git diff base...sha`). */
   getCommitDiff: (opts: { sha: string; base?: string }) => Promise<{
     sha: string
     baseSha?: string
     files: Array<FileDiff>
   }>
-  /** Who last touched each line of a file (`git blame`), computed by the store. */
   blame: (opts: { path: string; ref?: string }) => Promise<Blame>
-  /**
-   * What `head` changed since it split from `base` (`git diff base...head`).
-   * `mergeBaseSha` is the commit where the two histories split.
-   */
   compare: (opts: {
     base: string
     head: string

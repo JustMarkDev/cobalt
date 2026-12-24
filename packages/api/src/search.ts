@@ -13,7 +13,6 @@ export type SearchDoc = {
   state: string
   author: string
   labels: Array<string>
-  /** Handles of the people working on it (issues); not in the public result */
   assignees?: Array<string>
   updated: number
   url: string
@@ -270,7 +269,6 @@ export class SearchIndex {
     return this.live
   }
 
-  /** Every document as it stands now, events included. */
   *all(): Iterable<SearchDoc> {
     this.ensure()
     for (const d of this.slots) if (d) yield d

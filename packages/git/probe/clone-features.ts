@@ -4,14 +4,6 @@ import { join } from 'node:path'
 import { Pierre } from '@pierre/sdk'
 import { remoteUrl } from '@pierre/sdk/git'
 
-// Which clone features does code.storage's git endpoint offer?
-//
-//   railway run -- bun packages/git/probe/clone-features.ts
-//
-// It creates a scratch store, pushes three commits, then tries each way of
-// fetching them that would make a checkout cheaper, and deletes the store.
-// Nothing here is read from the docs: every line is what git itself said.
-
 const org = process.env.PIERRE_ORG
 const privateKey = process.env.PIERRE_PRIVATE_KEY
 if (!org || !privateKey) {

@@ -1,6 +1,3 @@
-// What a repository made here is written in and under which license, read
-// from its own files (an imported one takes both from its provider).
-
 const LANGUAGES: Record<string, string> = {
   ts: 'TypeScript',
   tsx: 'TypeScript',
@@ -57,7 +54,6 @@ const LANGUAGES: Record<string, string> = {
   tf: 'HCL',
 }
 
-/** The language a file is written in, by its extension, or null. */
 export function languageOf(path: string): string | null {
   const ext = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase()
   return (
@@ -66,14 +62,9 @@ export function languageOf(path: string): string | null {
   )
 }
 
-/** Folders that hold other people's code or build output, not the project's. */
 const VENDORED =
   /(^|\/)(node_modules|vendor|third_party|dist|build|target|out|\.next|coverage)\//
 
-/**
- * The languages of a repository by how much of it each makes up (bytes when
- * known, else files), largest first, in percent with one decimal.
- */
 export function languagesOf(
   files: ReadonlyArray<{ path: string; bytes?: number }>,
 ): Array<[string, number]> {
@@ -92,11 +83,9 @@ export function languagesOf(
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 }
 
-/** Files a license is kept in, most usual first. */
 export const LICENSE_FILES =
   /^(licen[cs]e|copying|unlicense)(\.(md|txt|markdown|rst))?$/i
 
-/** The SPDX id of a license text, or null when it is not one we know. */
 export function licenseOf(text: string): string | null {
   const t = text.replace(/\s+/g, ' ').toLowerCase()
   const has = (s: string) => t.includes(s)

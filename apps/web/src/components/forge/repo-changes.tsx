@@ -307,7 +307,6 @@ const togetherLabel = {
   untestable: 'not testable together',
 } as const
 
-/** What waits in the default branch's queue, in order, when anything does. */
 function QueueStrip({ repo }: { repo: Repo }) {
   const branch = useOp('repos.get', {
     owner: repo.owner,
@@ -682,8 +681,6 @@ function ChangeDetail({
 
   const landability = useOpMaybe('changes.landability', at)
   const canWrite = useCanWrite(repo)
-  // Landability reads git, so it comes from the API, not live. The change
-  // itself is live: when its head, reviews or checks move, read it again.
   const client = useQueryClient()
   const moved = JSON.stringify([
     api.head.sha,
@@ -695,7 +692,6 @@ function ChangeDetail({
     void client.invalidateQueries({
       queryKey: ['cb', 'changes.landability', at],
     })
-    // `at` is rebuilt each render; the number and repository are in `moved`'s change.
   }, [moved, client])
   const items: Array<StatusItem> = [
     ...(landability
@@ -941,8 +937,6 @@ function ChangeDetail({
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
           <div className="min-w-0 space-y-6">
             <StatusCard
-              // Landed on the provider it came from: what this repository
-              // would require of it now says nothing.
               items={change.mirror && change.state === 'landed' ? [] : items}
               landedText={
                 change.mirror && change.state === 'landed'

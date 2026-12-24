@@ -111,8 +111,6 @@ describe('an anonymous caller', () => {
 })
 
 describe('what Convex bundles', () => {
-  // Convex functions run outside Node: no module they import, however far
-  // down, may import a Node built-in (type-only imports are erased).
   test('no Node built-in is imported, directly or through the API package', () => {
     const convex = new URL('../../../convex/', import.meta.url).pathname
     const api = new URL('./', import.meta.url).pathname
@@ -142,7 +140,6 @@ describe('what Convex bundles', () => {
     for (const f of new Bun.Glob('**/*.ts').scanSync(convex)) {
       if (f.startsWith('_generated/') || f.includes('.test.')) continue
       const src = readFileSync(`${convex}${f}`, 'utf8')
-      // Files that run in Node say so.
       if (/^['"]use node['"]/m.test(src)) continue
       visit(`${convex}${f}`, f)
     }

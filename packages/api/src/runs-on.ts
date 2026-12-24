@@ -4,7 +4,6 @@ import type { Planned } from './actions'
 import type { DomainPort } from './domain/port'
 import type { PipelineRunRec } from './domain/records'
 
-/** The workflow files of a repository at a commit, at most 30. */
 async function workflowFiles(d: DomainPort, full: string, sha: string) {
   const listed = await d.svc.git
     .files(full, sha)
@@ -17,11 +16,6 @@ async function workflowFiles(d: DomainPort, full: string, sha: string) {
   return files
 }
 
-/**
- * Runs started by an event read their workflow file at their commit before
- * a runner takes them: runs-on labels, and for a workflow that never ran,
- * its jobs.
- */
 export async function settleRunsOn(d: DomainPort) {
   const pending = await d.pendingRunsOn()
   for (const p of pending) {

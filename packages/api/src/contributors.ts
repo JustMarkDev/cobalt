@@ -1,7 +1,3 @@
-// Who wrote the commits, as people rather than email addresses: one person
-// commits as `Mark <123+JustMarkDev@users.noreply.github.com>` from the web and
-// as `JustMarkDev <me@example.com>` from a laptop, and bots are not people.
-
 export type CommitAuthor = { name: string; email: string; date: string }
 
 export type ContributorGroup = {
@@ -9,7 +5,6 @@ export type ContributorGroup = {
   email: string
   commits: number
   last: string
-  /** GitHub logins this person is known by, from no-reply emails and names. */
   logins: Array<string>
 }
 
@@ -18,7 +13,6 @@ const LOGIN = /^[a-z\d](?:[a-z\d-]{0,38})$/i
 const BOT_NAMES =
   /^(?:github-actions|actions-user|renovate|dependabot|semantic-release|release-please|web-flow|copilot-swe-agent)$/i
 
-/** A GitHub login read from a no-reply address, or null. */
 export function loginOfEmail(email: string): string | null {
   const m = NOREPLY.exec(email.trim())
   return m && !m[1].endsWith('[bot]') ? m[1] : null
@@ -53,11 +47,6 @@ export function isBot(a: { name: string; email: string }): boolean {
   )
 }
 
-/**
- * People who wrote these commits, most commits first. One person's addresses
- * are one entry when a no-reply address names the login another entry uses as
- * its name. Bots are left out.
- */
 export function groupAuthors(
   authors: ReadonlyArray<CommitAuthor>,
 ): Array<ContributorGroup> {
@@ -83,8 +72,6 @@ export function groupAuthors(
     if (a.date > g.last) g.last = a.date
     g.names.set(a.name, (g.names.get(a.name) ?? 0) + 1)
   }
-  // `JustMarkDev <me@example.com>` is the person behind
-  // `123+JustMarkDev@users.noreply.github.com`.
   for (const [key, g] of byKey) {
     if (key.startsWith('@')) continue
     const top = [...g.names.keys()].find(
@@ -98,7 +85,6 @@ export function groupAuthors(
   return [...byKey.values()].map(finish).sort(byCommits)
 }
 
-/** Merge groups that turned out to be one account (`handleOf` by login). */
 export function mergeByHandle(
   groups: ReadonlyArray<ContributorGroup>,
   handleOf: (g: ContributorGroup) => string | null,
@@ -122,7 +108,6 @@ export function mergeByHandle(
   return [...out.values()].sort(byCommits)
 }
 
-/** Candidate logins of a group: its no-reply logins and login-shaped names. */
 export function loginsOf(g: ContributorGroup): Array<string> {
   return [...new Set([...g.logins, ...(LOGIN.test(g.name) ? [g.name] : [])])]
 }
@@ -134,7 +119,6 @@ function mergeInto(
   into.commits += g.commits
   if (g.last > into.last) into.last = g.last
   for (const [n, k] of g.names) into.names.set(n, (into.names.get(n) ?? 0) + k)
-  // Keep a real address over the no-reply one.
   into.email = g.email
 }
 

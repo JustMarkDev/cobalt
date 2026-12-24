@@ -44,7 +44,6 @@ export abstract class DomainReleases extends DomainNotifications {
     }
   }
 
-  /** Drafts are for people who can write here. */
   private seesDrafts(repo: RepoRec, p: Viewer) {
     return this.canWrite(repo, p)
   }

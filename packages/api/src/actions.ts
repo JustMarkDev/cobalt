@@ -1,7 +1,3 @@
-// GitHub Actions workflows (.github/workflows/*.yml) as cobalt pipelines: a
-// push starts every workflow whose `on:` takes it, and a runner (cb runner
-// start) runs each job's `run:` steps. What a runner cannot do, such as
-// `uses:` actions other than checkout, is said on the run, not hidden.
 import { parse } from 'yaml'
 import { globMatcher } from './glob'
 import { newId } from './ids'
@@ -43,11 +39,6 @@ const strings = (x: unknown): Array<string> | null =>
 
 export type Matrix = Record<string, unknown>
 
-/**
- * The combinations of a job's `strategy.matrix` (with `include` and
- * `exclude`), or one empty combination when it has none. The runner works
- * them out the same way to know the values of the job it took.
- */
 export function matrixOf(job: Record<string, unknown>): Array<Matrix> {
   const strategy = job.strategy
   const m =
@@ -59,7 +50,6 @@ export function matrixOf(job: Record<string, unknown>): Array<Matrix> {
   const keys = Object.keys(spec).filter(
     (k) => k !== 'include' && k !== 'exclude' && Array.isArray(spec[k]),
   )
-  // Only `include`: the combinations are exactly those.
   let combos: Array<Matrix> = keys.length ? [{}] : []
   for (const [k, v] of Object.entries(spec)) {
     if (k === 'include' || k === 'exclude' || !Array.isArray(v)) continue
@@ -79,7 +69,6 @@ export function matrixOf(job: Record<string, unknown>): Array<Matrix> {
     for (const inc of spec.include as Array<unknown>) {
       if (!inc || typeof inc !== 'object') continue
       const add = inc as Matrix
-      // An include that matches the original keys extends those combinations.
       const base = Object.keys(spec).filter(
         (k) => k !== 'include' && k !== 'exclude',
       )
@@ -95,7 +84,6 @@ export function matrixOf(job: Record<string, unknown>): Array<Matrix> {
   return combos.length ? combos : [{}]
 }
 
-/** `Build (macos-latest, 20)`: the job and its matrix values, as GitHub names it. */
 export function jobName(base: string, m: Matrix): string {
   const values = Object.values(m).filter(
     (v) =>
@@ -106,14 +94,12 @@ export function jobName(base: string, m: Matrix): string {
   return `${base} (${values.join(', ')})`
 }
 
-/** `${{ matrix.os }}` with its value. */
 export function substituteMatrix(text: string, m: Matrix): string {
   return text.replace(/\$\{\{\s*matrix\.([\w-]+)\s*\}\}/g, (_, k: string) =>
     k in m ? String(m[k]) : '',
   )
 }
 
-/** Whether `on:` takes a push of `ref`. Path filters are not applied. */
 export function takesPush(
   on: unknown,
   ref: string,
@@ -158,7 +144,6 @@ export function takesPush(
   return { yes, note }
 }
 
-/** A workflow file's name: its `name:`, else the file name. */
 export function workflowName(file: string, doc: Obj) {
   return typeof doc.name === 'string' && doc.name
     ? doc.name
@@ -200,10 +185,6 @@ function planOne(
   }
 }
 
-/**
- * The runs a push starts: one per workflow file whose `on:` takes it, each
- * job with its steps and runs-on labels, queued for a runner.
- */
 export function planPush(
   files: Record<string, string>,
   push: PushEvent,
@@ -216,7 +197,6 @@ export function planPush(
     if (!isWorkflowFile(file)) continue
     const doc = readWorkflow(text)
     if (!doc) continue
-    // `on` reads as `true` in YAML 1.1; the yaml package keeps it as "on".
     const on = doc.on ?? (doc as Record<string, unknown>)['true']
     const takes = takesPush(on, push.ref)
     if (!takes.yes) continue
@@ -239,11 +219,6 @@ export function planPush(
   return out
 }
 
-/**
- * One workflow, named by its `name:` or its file name, planned at a commit
- * whatever its `on:` says: a trigger asked for it. Null when no workflow file
- * has that name or it has no jobs.
- */
 export function planNamed(
   files: Record<string, string>,
   workflow: string,
@@ -262,7 +237,6 @@ export function planNamed(
   return null
 }
 
-/** A reusable workflow a job calls, as the runner and the planner find it. */
 export function calledWorkflow(
   uses: string,
   files: Record<string, string>,
@@ -272,11 +246,6 @@ export function calledWorkflow(
   return files[uses] ?? null
 }
 
-/**
- * The jobs of a workflow, each matrix combination its own job. A job that
- * calls a reusable workflow (jobs.<id>.uses) is that workflow's jobs, named
- * `Caller / job` as GitHub names them, after what the caller needs.
- */
 function planJobs(
   all: Record<string, unknown>,
   o: {
@@ -294,8 +263,6 @@ function planJobs(
       isObj(raw) && typeof raw.name === 'string' && raw.name ? raw.name : key
     return `${o.prefix}${b}`
   }
-  // What a needed job is called once planned: its matrix names, or for a
-  // reusable call, every job it expands to.
   const planned = new Map<string, Array<string>>()
   const namesOf = (key: string): Array<string> =>
     planned.get(key) ??
@@ -388,7 +355,6 @@ function planJobs(
   return jobs
 }
 
-/** A queued run of a planned workflow, numbered `number`. */
 export function runOf(
   p: Planned,
   a: { number: number; actor: string; at: number },

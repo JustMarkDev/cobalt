@@ -1,12 +1,6 @@
 import * as React from 'react'
 
-/**
- * Appearance, chosen on this device: the theme (the system's, light or
- * dark) and motion (the system's, or reduced). Kept in localStorage, read
- * before the first paint so the page never flashes the other theme.
- */
 const query = '(prefers-color-scheme: dark)'
-// The key next-themes (the docs) keeps its choice under, so both agree.
 const THEME_KEY = 'theme'
 const MOTION_KEY = 'cb-motion'
 
@@ -70,13 +64,10 @@ export function useIsDark(): boolean {
 export function setThemeChoice(t: ThemeChoice) {
   try {
     localStorage.setItem(THEME_KEY, t)
-    // next-themes listens for this to follow a change made elsewhere.
     window.dispatchEvent(
       new StorageEvent('storage', { key: THEME_KEY, newValue: t }),
     )
-  } catch {
-    // Private mode: it holds for this page only.
-  }
+  } catch {}
   apply()
   emit()
 }
@@ -85,9 +76,7 @@ export function setMotionChoice(m: MotionChoice) {
   try {
     if (m === 'system') localStorage.removeItem(MOTION_KEY)
     else localStorage.setItem(MOTION_KEY, m)
-  } catch {
-    // Private mode: it holds for this page only.
-  }
+  } catch {}
   apply()
   emit()
 }
@@ -106,7 +95,6 @@ export function useAppearance() {
   return { theme, motion }
 }
 
-/** Whether motion should be reduced: the system says so, or this device does. */
 export function prefersLessMotion() {
   return (
     motionChoice() === 'reduce' ||

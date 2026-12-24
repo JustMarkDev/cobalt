@@ -1,10 +1,3 @@
-/**
- * Markdown issue templates, read from `.github/ISSUE_TEMPLATE/` and
- * `.cobalt/ISSUE_TEMPLATE/`. Only `.md` files: front matter with name,
- * about, title, labels and assignees, then the body. Issue forms (YAML) are
- * not read.
- */
-
 export const TEMPLATE_DIRS = [
   '.cobalt/ISSUE_TEMPLATE/',
   '.github/ISSUE_TEMPLATE/',

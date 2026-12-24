@@ -128,7 +128,6 @@ const DEFAULT_LABELS: Array<[string, string, string]> = [
   ['help wanted', 'orange', 'The maintainers would welcome a hand'],
 ]
 
-/** Whether a label is one every repository here starts with. */
 export const isDefaultLabel = (key: string) =>
   DEFAULT_LABELS.some(([name]) => name === key)
 

@@ -52,7 +52,6 @@ import type { MutationCtx, QueryCtx } from '../_generated/server'
 export type RepoPolicy = {
   ruleModes: Map<string, RuleMode>
   customRules: Array<CustomRuleRec>
-  // Set by the organization that owns the repository; never saved with it.
   orgRules: Array<CustomRuleRec>
   exceptions: Array<PolicyExceptionRec>
   landing: Landing
@@ -306,7 +305,6 @@ function changeFields(rec: ChangeRec) {
     autoMerge: rec.autoMerge ?? undefined,
     queueLeft: rec.queueLeft ?? undefined,
     landFailed: rec.landFailed ?? undefined,
-    // Indexed while it waits its turn.
     ...(rec.autoMerge?.mode === 'queue' &&
     (rec.state === 'open' || rec.state === 'draft')
       ? { queueBase: rec.base, queueAt: rec.autoMerge.at }
@@ -425,8 +423,6 @@ export class ChangeView {
   private get config(): PolicyConfig {
     const maintainers = new Set(this.repo.maintainers)
     return (this.cfg ??= {
-      // A repository cannot turn off, or make an exception to, a rule its
-      // organization sets.
       modes: new Map(
         [...this.policy.ruleModes].filter(([id]) => !isOrgRule(id)),
       ),
@@ -581,7 +577,6 @@ export async function viewFor(
   )
 }
 
-/** The files a patch set touches, as the API reads them from git. */
 export const fileStatsValidator = v.array(
   v.object({ path: v.string(), add: v.number(), del: v.number() }),
 )

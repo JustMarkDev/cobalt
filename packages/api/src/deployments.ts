@@ -1,9 +1,3 @@
-/**
- * What a pipeline job deploys to, and what it takes in: a job's
- * `environment:` is one of the three environments secrets already have, a
- * protected one waits for a reviewer before a runner may take it, and a
- * workflow with `on: workflow_dispatch` is started by hand with its inputs.
- */
 import { parse } from 'yaml'
 import { globMatcher } from './glob'
 
@@ -14,7 +8,6 @@ export const DEPLOY_ENVIRONMENTS = [
 ] as const
 export type DeployEnvironment = (typeof DEPLOY_ENVIRONMENTS)[number]
 
-/** Who must approve a job for an environment, and from which branches it may run. */
 export type EnvProtection = {
   reviewers: Array<string>
   branches: Array<string>
@@ -31,7 +24,6 @@ export type JobApproval = {
   comment: string | null
 }
 
-/** Names GitHub workflows use that mean one of ours. */
 const ALIASES: Record<string, DeployEnvironment> = {
   development: 'development',
   dev: 'development',
@@ -41,7 +33,6 @@ const ALIASES: Record<string, DeployEnvironment> = {
   prod: 'production',
 }
 
-/** A job's `environment:` (a name, or `{ name }`), as one of ours. */
 export function environmentOf(
   raw: unknown,
 ): { env: DeployEnvironment } | { unknown: string } | null {
@@ -95,11 +86,6 @@ type GateJob = {
   }>
 }
 
-/**
- * Before a runner may take a run's queued jobs: a job whose environment
- * does not allow the branch fails, and one whose environment has reviewers
- * waits for one. True when something changed.
- */
 export function gateJobs(
   r: {
     branch: string
@@ -139,11 +125,9 @@ export function gateJobs(
   return changed
 }
 
-/** May a runner take this queued job now. */
 export const approvedToRun = (j: { approval?: JobApproval | null }) =>
   !j.approval || j.approval.state === 'approved'
 
-/** A run whose every job is over is over too. */
 export function settleAfterGate(r: {
   status: string
   jobs: Array<{ status: string }>
@@ -153,10 +137,6 @@ export function settleAfterGate(r: {
   r.status = r.jobs.some((j) => j.status === 'failure') ? 'failure' : 'success'
 }
 
-/**
- * A reviewer answers a job waiting for its environment. Rejected, the job
- * fails and its steps are skipped. Returns why it is refused, or null.
- */
 export function decideApproval(
   r: { status: string; jobs: Array<GateJob & { name: string }> },
   job: number,
@@ -216,8 +196,6 @@ export function presentJobEnvironment(j: {
   }
 }
 
-// ---------- dispatch ----------
-
 export type DispatchInput = {
   name: string
   description: string
@@ -230,10 +208,6 @@ export type DispatchInput = {
 const isObj = (x: unknown): x is Record<string, unknown> =>
   Boolean(x) && typeof x === 'object' && !Array.isArray(x)
 
-/**
- * The inputs of a workflow that can be started by hand (`on:
- * workflow_dispatch`), or null when it cannot.
- */
 export function dispatchInputs(text: string): Array<DispatchInput> | null {
   let doc: unknown
   try {
@@ -282,7 +256,6 @@ export function dispatchInputs(text: string): Array<DispatchInput> | null {
   })
 }
 
-/** The inputs given, checked against the workflow's, with defaults filled in. */
 export function checkInputs(
   defs: Array<DispatchInput>,
   given: Record<string, string | number | boolean>,
@@ -338,8 +311,6 @@ export function checkInputs(
   return errors.length ? { errors } : { values }
 }
 
-// ---------- artifacts ----------
-
 export const ARTIFACT_RETENTION_DAYS = 7
 export const ARTIFACT_RETENTION_MAX_DAYS = 30
 export const MAX_ARTIFACTS = 50
@@ -363,12 +334,6 @@ export const ARTIFACT_TYPES = [
   'text/plain',
 ] as const
 
-/**
- * Whether the runner holding job `job` may read the values of its
- * environment: the job runs there now, it was approved when the
- * environment has reviewers, production always has reviewers, and a run
- * for a change (which can come from anyone's branch) never gets values.
- */
 export function jobEnvironmentRefusal(
   r: {
     number: number
@@ -421,7 +386,6 @@ export function jobEnvironmentRefusal(
   return { environment: j.environment }
 }
 
-/** Reviewers and branch patterns, checked. */
 export function protectionProblem(p: EnvProtection): string | null {
   if (p.reviewers.length > MAX_REVIEWERS)
     return `At most ${MAX_REVIEWERS} reviewers.`

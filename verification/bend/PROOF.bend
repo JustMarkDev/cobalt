@@ -2,10 +2,6 @@ import Base
 import ./main.bend as R
 import ./LAWS.bend as Laws
 
-# Proofs are by case analysis over the closed sums. In each branch both
-# sides of the law reduce to the same Bool constructor, so reflexivity
-# ({==}) closes the goal.
-
 def Laws.owner_writes_valid_refs(ref):
   match ref:
     case R.Main{}:

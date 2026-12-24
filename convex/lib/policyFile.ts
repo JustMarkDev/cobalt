@@ -17,7 +17,6 @@ export async function readLandedPolicy(
   await readPolicySource(ctx, repo, head, by)
 }
 
-/** The policy file as a commit has it: a landed change's, or the default branch's. */
 export async function readPolicySource(
   ctx: MutationCtx,
   repo: Doc<'repos'>,

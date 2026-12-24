@@ -122,7 +122,6 @@ export async function runWithEnv(opts: {
     env: {
       ...process.env,
       ...read.values,
-      // Only the varlock in front of the command: the command itself runs as it is.
       ...(argv !== opts.command ? varlockEnv : {}),
     },
     stdout: 'pipe',
@@ -143,11 +142,6 @@ export async function runWithEnv(opts: {
   }
 }
 
-/**
- * Run through Varlock when the repository has a .env.schema: it checks the
- * values against the schema (required, types) before the command starts,
- * and redacts sensitive ones in what the command prints.
- */
 export function withVarlock(
   command: Array<string>,
   skip = false,

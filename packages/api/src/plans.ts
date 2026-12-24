@@ -10,9 +10,6 @@ export const planOrder: ReadonlyArray<PlanId> = [
 
 export const GB = 1_000_000_000
 
-// What an account may hold or move in a month. Team 5x and Team 10x are sold
-// by the seat: an account has the plan's base pool plus one seat's pool for
-// every seat, shared by every member.
 export type Pool = {
   storageGb: number
   transferGb: number
@@ -20,23 +17,13 @@ export type Pool = {
 }
 
 export type PlanLimits = Pool & {
-  /** The largest repository's Git history. LFS has its own limits below. */
   repoGb: number
-  /** The largest single Git object in a push. */
   objectMb: number
-  /** LFS storage in one repository. */
   lfsGb: number
-  /** The largest single LFS file. */
   lfsFileMb: number
-  /** How many times the base API rate limits this login gets. */
   apiRate: number
 }
 
-// Sizes are decimal: 1 GB is a billion bytes, 1 MB a million.
-//
-// The stored ids are older than the plans they name: `team` is Team 5x and
-// `business` is Team 10x. Renaming them would mean migrating subscriptions
-// and the webhook's metadata for no gain.
 export const planLimits: Record<PlanId, PlanLimits> = {
   free: {
     storageGb: 0.5,
@@ -82,7 +69,6 @@ export const planLimits: Record<PlanId, PlanLimits> = {
 
 const noSeat: Pool = { storageGb: 0, transferGb: 0, pushGb: 0 }
 
-// Added once for every seat, on the plans sold by the seat.
 export const seatPool: Record<PlanId, Pool> = {
   free: noSeat,
   solo: noSeat,
@@ -112,16 +98,10 @@ export function limitsFor(plan: PlanId, seats = 1): PlanLimits {
   }
 }
 
-// The limits that apply to one push or one file, in bytes. They are the
-// same whatever the seats. An account with no limits at all has none (null).
 export type Caps = {
-  /** The most Git history a repository may hold. */
   repoBytes: number
-  /** The largest single Git object in a push. */
   objectBytes: number
-  /** The most LFS storage one repository may hold. */
   lfsRepoBytes: number
-  /** The largest single LFS file. */
   lfsFileBytes: number
 }
 
@@ -137,7 +117,6 @@ export const capsOf = (plan: PlanId): Caps => {
   }
 }
 
-/** The multiple of the base API rate limits a plan gets. */
 export const apiRateOf = (plan: PlanId): number => planLimits[plan].apiRate
 
 export const isPlanId = (x: unknown): x is PlanId =>
@@ -145,13 +124,8 @@ export const isPlanId = (x: unknown): x is PlanId =>
 
 export type AccountKind = 'person' | 'organization'
 
-// Private repositories on a person's Free plan are free while cobalt is in
-// its public beta. Turn this off when the beta ends and a person needs Pro for
-// them, as an organization already needs Team 5x or Team 10x.
 export const FREE_PRIVATE_BETA = true
 
-// A person may keep private repositories on Free, inside its allowance, for as
-// long as the beta lasts. An organization needs Team 5x or Team 10x for them.
 export const allowsPrivate = (plan: PlanId, kind: AccountKind): boolean =>
   (kind === 'person' && FREE_PRIVATE_BETA) || plan !== 'free'
 

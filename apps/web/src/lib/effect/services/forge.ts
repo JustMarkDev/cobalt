@@ -53,7 +53,7 @@ export class Callers {
     })
   }
 
-  // oxlint-disable-next-line require-await -- a promise, as callers have always awaited
+  // oxlint-disable-next-line require-await
   async for(user: CurrentUser | null): Promise<Client> {
     if (!user) return (this.visitor ??= this.client())
     const have = this.held.get(user.handle)

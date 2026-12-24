@@ -6,11 +6,6 @@ import { isSensitivePath } from './sensitive'
 import { markLanded, specVerdict, speculate } from './speculation'
 import type { DomainPort } from './domain/port'
 
-/**
- * Land a change by itself when it can: the repository lands everything
- * (auto_land), or someone asked for this one (auto-merge or the queue).
- * Then the queue of its base moves on.
- */
 export async function tryAutoLand(
   d: DomainPort,
   owner: string,
@@ -22,7 +17,6 @@ export async function tryAutoLand(
   return landed
 }
 
-/** The rules a store cannot read, for a candidate; the first that stops it. */
 async function gitStops(
   d: DomainPort,
   ready: NonNullable<Awaited<ReturnType<DomainPort['autoLandCandidate']>>>,
@@ -66,7 +60,6 @@ async function gitStops(
     : null
 }
 
-/** Someone asked for it to land and it conflicts: their agent resolves it. */
 async function handConflicts(
   d: DomainPort,
   ready: { full: string; by: string; explicit?: boolean },
@@ -90,7 +83,6 @@ async function landOne(
     const inputs = await d.speculationInputs?.(ready.full, ready.base)
     if (inputs?.enabled && inputs.queue.some((c) => c.number === Number(ref)))
       return false
-    // Nobody looked at this change: never what runs CI or holds the policy.
     if (
       !ready.explicit &&
       (await touchesProtected(d, ready.full, ready.base, ready.sha))
@@ -124,11 +116,6 @@ async function landOne(
   }
 }
 
-/**
- * The queue of the base `ref`'s change is on: its first change lands when it
- * can; one that cannot for good (a rule failed, it conflicts) is taken out,
- * with why, and the next is tried. One still waiting holds the rest.
- */
 export async function advanceQueue(
   d: DomainPort,
   owner: string,

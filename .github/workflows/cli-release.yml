@@ -1,8 +1,5 @@
 name: CLI release
 
-# A merge to main that changes the CLI's version releases it: binaries for
-# every platform on the GitHub release cli-v<version>, which
-# https://cobaltforge.dev/install.sh downloads.
 on:
   push:
     branches: [main]

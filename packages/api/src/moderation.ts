@@ -1,5 +1,3 @@
-/** Minimal moderation, shared by both stores: blocks, limits, reports. */
-
 export const LIMIT_LEVELS = [
   'existing_users',
   'contributors',
@@ -21,13 +19,8 @@ export type LimitRec = { level: LimitLevel; expires: number; by: string }
 export const REPORT_REASONS = ['spam', 'abuse', 'off-topic', 'other'] as const
 export type ReportReason = (typeof REPORT_REASONS)[number]
 
-/** How old an account must be to count as an existing user. */
 export const NEW_ACCOUNT_MS = 86_400_000
 
-/**
- * Why someone may not open, comment or react here, or null. People with
- * write access are never limited or blocked here.
- */
 export function interactionRefusal(f: {
   repo: string
   owner: string

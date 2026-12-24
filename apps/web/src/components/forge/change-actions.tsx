@@ -31,7 +31,6 @@ function ErrorLine({ error }: { error: string | null }) {
   )
 }
 
-/** Open a change from a branch that is already pushed. */
 export function NewChangeForm({
   repo,
   onCancel,
@@ -245,7 +244,6 @@ function ChangeFormFrom({
   )
 }
 
-/** Whether the viewer may edit the change: the API says so in `actions`. */
 export function canEditChange(api: Change) {
   const a = api.actions
   if (!a) return false
@@ -254,7 +252,6 @@ export function canEditChange(api: Change) {
   )
 }
 
-/** Title and description, edited in place. */
 export function EditChange({
   at,
   api,
@@ -316,7 +313,6 @@ export function EditChange({
   )
 }
 
-/** Mark ready, abandon and restore, each shown only when the API allows it. */
 const LOCK_REASONS = ['off-topic', 'too heated', 'resolved', 'spam'] as const
 
 export function LifecycleButtons({
@@ -439,7 +435,6 @@ const verdicts = [
   ['changes', 'Request changes'],
 ] as const
 
-/** Approve, ask for changes or comment on the newest patch set. */
 export function ReviewForm({ at, api }: { at: At; api: Change }) {
   const me = useMe()
   const write = useWrite()
@@ -539,10 +534,6 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
   )
 }
 
-/**
- * A first-time contributor's change from a fork: its runs wait. Someone who
- * can write approves them here.
- */
 export function FirstTimeBanner({ at }: { at: At }) {
   const l = useOpMaybe('changes.landability', at)
   const perm = useOpMaybe('repos.permission', {

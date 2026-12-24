@@ -88,7 +88,6 @@ export abstract class DomainAccounts extends DomainEvents {
     if (dry) return this.presentAccount({ ...a, ...next }, p)
     a.name = next.name
     a.bio = next.bio
-    // The file is the source of truth: keep it saying the same.
     const last = a.profile?.at(-1)
     if (last)
       a.profile!.push({
@@ -187,8 +186,6 @@ export abstract class DomainAccounts extends DomainEvents {
       .map(([login, role]) => this.presentMember(a, login, role))
   }
 
-  // The base limits times the best plan this login has, its own or an
-  // organization's it belongs to. A sample account with no plan is on Free.
   async apiRate(p: Viewer) {
     if (!p) return 1
     let best = apiRateOf(this.accounts.get(p.handle)?.plan ?? 'free')

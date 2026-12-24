@@ -11,7 +11,6 @@ import { Segmented } from '~/components/ui/tabs'
 import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
-/** Where a problem is, in words: the field, or the line of the body. */
 const where = (p: FieldProblem) =>
   p.pointer === '/markdown'
     ? 'body'
@@ -20,7 +19,6 @@ const where = (p: FieldProblem) =>
       : p.pointer.replace(/^\/frontmatter\/?/, '').replace(/\//g, '.') ||
         'frontmatter'
 
-/** profile.md, written by hand: checked as you type, saved as a new version. */
 export function ProfileMdEditor({ handle }: { handle: string }) {
   const doc = useOp('profile_md.get', { handle })
   const write = useWrite()
@@ -37,7 +35,6 @@ export function ProfileMdEditor({ handle }: { handle: string }) {
   const [saved, setSaved] = React.useState<number | null>(null)
   const [error, setError] = React.useState<string | null>(null)
 
-  // Check the file a moment after typing stops: a dry run of the save.
   React.useEffect(() => {
     let live = true
     const t = setTimeout(() => {

@@ -8,10 +8,6 @@ import { useMe } from '~/lib/auth/accounts'
 import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
-/**
- * People outside the account who can write to this repository, and the
- * ones invited who have not answered. Owners and admins invite and remove.
- */
 export function CollaboratorsPanel({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const list = useOp('collaborators.list', at).data
@@ -112,7 +108,6 @@ export function CollaboratorsPanel({ repo }: { repo: Repo }) {
   )
 }
 
-/** Repositories someone invited you to write to, waiting for an answer. */
 export function RepoInvitations() {
   const me = useMe()
   const list =

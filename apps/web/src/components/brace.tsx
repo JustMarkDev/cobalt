@@ -2,10 +2,6 @@ import * as React from 'react'
 import { cn } from 'cn'
 import { prefersLessMotion } from '~/lib/theme'
 
-/** Brace is the mascot: a sphere of cobalt still hot from the forge. She
- * is the o of the wordmark and, alone, the app icon. She never leaves her
- * place: only her face, her heat and her shape change. */
-
 const R = 50
 const INK = '#0B1640'
 const HOT = '#FF5A1F'
@@ -127,8 +123,6 @@ function Eyes({
   )
 }
 
-/** The eyes that can look around (`useFollow` moves them), and the rest of
- * the face. */
 function Face({ mood }: { mood: Mood }) {
   const look = (children: React.ReactNode) => (
     <g className="brace-look">{children}</g>
@@ -198,8 +192,6 @@ function Face({ mood }: { mood: Mood }) {
   }
 }
 
-/** Changes from one face to the next with a short cross-fade; slower when
- * she is falling asleep or waking up. */
 export function FaceSwap({ mood }: { mood: Mood }) {
   const [faces, setFaces] = React.useState([{ mood, key: 0 }])
   const next = React.useRef(1)
@@ -234,8 +226,6 @@ export function FaceSwap({ mood }: { mood: Mood }) {
   ))
 }
 
-/** Moves the eyes towards the pointer, a few units at most. The offset is
- * a CSS variable on the SVG, so a face that replaces another keeps it. */
 export function useFollow(
   svg: React.RefObject<SVGSVGElement | null>,
   on: boolean,
@@ -272,8 +262,6 @@ export function useFollow(
   }, [on, svg])
 }
 
-/** A still Brace: the wordmark, icons and anywhere she only needs to look
- * alive (she blinks and, with `follow`, watches the pointer). */
 export function BraceMark({
   mood = 'happy',
   face = true,
@@ -317,8 +305,6 @@ export const level = (clicks: number) =>
             ? 4
             : 5
 
-/** The wordmark: cobalt in Geist Mono 800, with Brace as the o. `disc` is
- * the one-colour version (footer, print, plain text): a flat dot instead. */
 export function Wordmark({
   variant = 'brace',
   follow = false,

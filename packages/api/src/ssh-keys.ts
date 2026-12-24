@@ -1,14 +1,6 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { isPgpPublicKey, parsePgpKey } from './pgp'
 
-/**
- * SSH public keys, shared by both stores. A key is the one line from
- * `~/.ssh/id_ed25519.pub`: type, base64 blob, optional comment. The blob is
- * read only far enough to check that it is what the line says it is, and
- * how long an RSA modulus is; the fingerprint is OpenSSH's
- * `SHA256:<base64 of the blob's hash>`.
- */
-
 export const sshKeyTypes = [
   'ssh-ed25519',
   'sk-ssh-ed25519@openssh.com',
@@ -28,10 +20,8 @@ const MIN_RSA_BITS = 2048
 
 export type ParsedKey = {
   type: KeyType
-  /** `type blob`, without the comment; the armored block for OpenPGP */
   key: string
   fingerprint: string
-  /** OpenPGP only: the fingerprints of its signing subkeys */
   subkeys?: Array<string>
 }
 
@@ -51,7 +41,6 @@ function toB64(bytes: Uint8Array): string {
   return btoa(bin)
 }
 
-/** Length-prefixed fields of an SSH wire blob, or null if it is malformed. */
 function fields(blob: Uint8Array, count: number): Array<Uint8Array> | null {
   const out: Array<Uint8Array> = []
   let at = 0
@@ -82,7 +71,6 @@ export function fingerprintOf(blob: Uint8Array): string {
   return `SHA256:${toB64(sha256(blob)).replace(/=+$/, '')}`
 }
 
-/** Parses one public key line, or refuses with a reason a person can act on. */
 export function parseSshKey(line: string, fail: Fail): ParsedKey {
   const text = line.trim()
   if (/PRIVATE KEY/.test(text))
@@ -109,7 +97,6 @@ export function parseSshKey(line: string, fail: Fail): ParsedKey {
   }
 }
 
-/** An SSH public key line or an armored OpenPGP public key block. */
 export function parseKey(text: string, fail: Fail): ParsedKey {
   if (isPgpPublicKey(text) || /BEGIN PGP/.test(text)) {
     const p = parsePgpKey(text, fail)

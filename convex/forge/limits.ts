@@ -5,10 +5,6 @@ import { actorOf } from '../lib/actor'
 import { accountByHandle } from '../lib/access'
 import { planOf } from '../lib/plan'
 
-// How many times the base API rate limits a login gets: the best of its own
-// plan and the plan of every organization it belongs to, because an
-// organization pays a seat for each of its people. Someone with no account
-// plan, or a login Convex does not know, has the base limits.
 export const apiRate = query({
   args: {},
   returns: v.number(),

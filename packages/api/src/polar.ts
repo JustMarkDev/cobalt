@@ -110,10 +110,6 @@ export async function verifyStandardWebhook(
   return ok ? null : 'The signature does not match.'
 }
 
-// Pro is one product. Team 5x and Team 10x are read from the environment
-// (`POLAR_PRODUCT_TEAM_5X`, `POLAR_PRODUCT_TEAM_10X`) so the prices live in
-// Polar, and a deployment that has not created them says so instead of
-// charging an old price. Billing is monthly only.
 export const polarProSolo = 'b89a02d5-8e24-4def-85a5-d1b68e11fc13'
 
 export { perSeat } from './plans'

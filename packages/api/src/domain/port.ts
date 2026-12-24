@@ -55,7 +55,6 @@ import type {
 
 type Out<TSchema extends z.ZodType> = z.output<TSchema>
 
-/** A change waiting in a queue. */
 export type QueueEntry = {
   number: number
   title: string
@@ -63,7 +62,6 @@ export type QueueEntry = {
   author: string
   by: string
   since: number
-  /** The policy as it stands: met, pending or blocked. */
   policy: 'met' | 'pending' | 'blocked'
 }
 
@@ -132,7 +130,6 @@ export interface DomainPort {
   readonly svc: Attached
   readonly accessRevision: number
   sweepOperations: () => void | Promise<void>
-  /** Record commits that reached the store without a git push (web edits). */
   recordPushes?: (
     at: { full: string; storeId: string; by?: string },
     updates: ReadonlyArray<{ ref: string; before: string; after: string }>,
@@ -242,7 +239,6 @@ export interface DomainPort {
     p: Principal,
     dry: Dry,
   ) => Promise<Out<typeof S.Member>>
-  /** The multiple of the base rate limits this login gets, from its plans. */
   apiRate: (p: Viewer) => Promise<number>
   repoVersion: (owner: string, name: string, p: Viewer) => Promise<string>
   gitAccess: (
@@ -253,13 +249,8 @@ export interface DomainPort {
   ) => Promise<{
     storeId: string
     defaultBranch: string
-    /** What a push may bring in; null where nothing is limited. */
     pushLimits: { maxObjectBytes: number; maxPackBytes: number } | null
   }>
-  /**
-   * Git LFS: what may move for these files, and what the repository holds.
-   * An upload asks to write; both fail the way a push or a clone would.
-   */
   lfsBatch: (
     owner: string,
     name: string,
@@ -267,7 +258,6 @@ export interface DomainPort {
     operation: 'upload' | 'download',
     objects: ReadonlyArray<LfsObject>,
   ) => Promise<{ storeId: string; verdicts: Array<LfsVerdict> }>
-  /** One file about to move. A download counts against the account. */
   lfsObject: (
     owner: string,
     name: string,
@@ -280,7 +270,6 @@ export interface DomainPort {
     size: number
     ready: boolean
   }>
-  /** The file arrived and its hash is its id. False when there is no room. */
   lfsStored: (
     owner: string,
     name: string,
@@ -316,12 +305,10 @@ export interface DomainPort {
       description?: string
       visibility: 'public' | 'private'
       maintainers?: Array<string>
-      /** `owner/name` this repository is a fork of: its history is copied. */
       forkOf?: string
     },
     dry: Dry,
   ) => Promise<{ repo: Out<typeof S.Repo>; created: boolean }>
-  /** Forks of a repository you can read, newest first. */
   listForks: (
     owner: string,
     name: string,
@@ -331,14 +318,12 @@ export interface DomainPort {
     items: Array<Out<typeof S.Repo>>
     next: CursorPosition | null
   }>
-  /** Stop being a fork: the repository keeps its history and stands alone. */
   detachFork: (
     owner: string,
     name: string,
     p: Principal,
     dry: Dry,
   ) => Promise<Out<typeof S.Repo>>
-  /** The fork's parent, for syncing: its `owner/name` and default branch. */
   forkParent: (
     owner: string,
     name: string,
@@ -539,7 +524,6 @@ export interface DomainPort {
     level: WatchLevel | null,
     dry: Dry,
   ) => Promise<{ repo: WatchLevel | null; subject: WatchLevel | null }>
-  /** Every level you set, in repositories you can read. */
   listWatches: (
     p: Viewer,
   ) => Promise<Array<{ repo: string; subject: string; level: WatchLevel }>>
@@ -647,7 +631,6 @@ export interface DomainPort {
     },
     dry: Dry,
   ) => Promise<Out<typeof S.Release>>
-  /** A draft, or a release that is not immutable. */
   deleteRelease: (
     owner: string,
     name: string,
@@ -700,13 +683,11 @@ export interface DomainPort {
     body: {
       workflow: string
       branch?: string
-      /** Planned from the workflow file at the branch's head; without one the last run is copied. */
       plan?: Planned | null
       inputs?: Record<string, string>
     },
     dry: Dry,
   ) => Promise<Out<typeof S.PipelineRun>>
-  /** Who approves jobs for each environment, and from which branches. */
   environments: (owner: string, name: string, p: Viewer) => Promise<EnvSettings>
   setEnvironment: (
     owner: string,
@@ -716,7 +697,6 @@ export interface DomainPort {
     body: EnvProtection,
     dry: Dry,
   ) => Promise<EnvSettings>
-  /** A reviewer approves or rejects a job waiting for its environment. */
   decidePipelineJob: (
     owner: string,
     name: string,
@@ -727,7 +707,6 @@ export interface DomainPort {
     comment: string | null,
     dry: Dry,
   ) => Promise<Out<typeof S.PipelineRun>>
-  /** For the runner holding a job: the environment whose values it may read. */
   pipelineJobEnvironment: (
     owner: string,
     name: string,
@@ -859,7 +838,6 @@ export interface DomainPort {
       sha: string
       workflow: string
       branch: string
-      /** Its jobs are still to be planned from the workflow file. */
       plan: boolean
     }>
   >
@@ -871,11 +849,9 @@ export interface DomainPort {
       jobs: Record<string, Array<string>>
       warnings: Array<string>
     } | null,
-    /** For a run still to be planned: the plan, or null when the file is not there. */
     plan?: Planned | null,
   ) => Promise<void>
 
-  /** Queue a hand-off for the person's own agent (a runner labelled t3). */
   startHandoff: (
     owner: string,
     name: string,
@@ -1020,7 +996,6 @@ export interface DomainPort {
     dry: Dry,
   ) => Promise<Out<typeof S.RepoIntegration>>
 
-  /** Accounts that proved these logins theirs, keyed by lowercased login. */
   handlesOfLogins: (
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea',
     logins: ReadonlyArray<string>,
@@ -1035,7 +1010,6 @@ export interface DomainPort {
     p: Viewer,
     body: { login: string; instance?: string },
   ) => Promise<Out<typeof S.LinkedAccount>>
-  /** One login on the host, or every linked account there when `login` is left out. */
   unlinkAccount: (
     handle: string,
     host: 'github' | 'gitlab' | 'codeberg' | 'gitea',
@@ -1169,7 +1143,6 @@ export interface DomainPort {
     dry: Dry,
   ) => Promise<ViewRec>
   deleteView: (p: Viewer, id: string, dry: Dry) => Promise<void>
-  /** Whether an organization requires a second factor, and who has none. */
   orgSecurity: (handle: string, p: Viewer) => Promise<Out<typeof S.OrgSecurity>>
   setOrgSecurity: (
     handle: string,
@@ -1177,7 +1150,6 @@ export interface DomainPort {
     requireTwoFactor: boolean,
     dry: Dry,
   ) => Promise<Out<typeof S.OrgSecurity>>
-  /** Who may write here from outside the account, and who is invited to. */
   listCollaborators: (
     owner: string,
     name: string,
@@ -1197,7 +1169,6 @@ export interface DomainPort {
     p: Viewer,
     dry: Dry,
   ) => Promise<void>
-  /** Invitations to repositories waiting for the signed-in person. */
   myRepoInvites: (p: Viewer) => Promise<Array<RepoInviteRec>>
   answerRepoInvite: (
     p: Viewer,
@@ -1205,7 +1176,6 @@ export interface DomainPort {
     accept: boolean,
     dry: Dry,
   ) => Promise<void>
-  /** OAuth applications the signed-in account registered. */
   listApps: (p: Viewer) => Promise<Array<AppRec>>
   createApp: (
     p: Viewer,
@@ -1229,7 +1199,6 @@ export interface DomainPort {
     dry: Dry,
   ) => Promise<AppRec>
   deleteApp: (p: Viewer, id: string, dry: Dry) => Promise<void>
-  /** System: a registered app by its client id, for the OAuth server. */
   appClient: (clientId: string) => Promise<AppRec | null>
   listSshKeys: (p: Viewer) => Promise<Array<Out<typeof S.SshKey>>>
   addSshKey: (
@@ -1238,7 +1207,6 @@ export interface DomainPort {
     dry: Dry,
   ) => Promise<Out<typeof S.SshKey>>
   removeSshKey: (p: Viewer, id: string, dry: Dry) => Promise<void>
-  /** A person's public keys, for anyone; null when there is no such person. */
   publicSshKeys: (
     handle: string,
   ) => Promise<Array<Out<typeof S.PublicSshKey>> | null>
@@ -1442,21 +1410,12 @@ export interface DomainPort {
       message?: string
       addresses?: Array<{ comment: string; note?: string }>
       dry_run?: boolean
-      /**
-       * A change from a fork: its branch there. `branch` is then where its
-       * commits were copied in this repository, and the caller only needs to
-       * read this repository.
-       */
       fromFork?: { repo: string; branch: string }
     },
   ) => Promise<{
     change: Out<typeof S.Change>
     outcome: 'created' | 'patch_set_added' | 'unchanged'
   }>
-  /**
-   * A maintainer lets a first-time contributor's change from a fork run its
-   * pipelines; the runs that waited start.
-   */
   approveRuns: (
     owner: string,
     name: string,
@@ -1464,13 +1423,11 @@ export interface DomainPort {
     p: Principal,
     dry: Dry,
   ) => Promise<Out<typeof S.Change>>
-  /** The CODEOWNERS file a repository keeps, as last read; null for none. */
   getCodeowners: (
     owner: string,
     name: string,
     p: Viewer,
   ) => Promise<StoredCodeowners | null>
-  /** Keep what was read from git: derived from the code, so a reader may. */
   putCodeowners: (
     owner: string,
     name: string,
@@ -1492,7 +1449,6 @@ export interface DomainPort {
     p: Principal,
     dry: Dry,
   ) => Promise<Out<typeof S.Reactions>>
-  /** Lock or unlock an issue's or change's conversation. Owners and admins. */
   setLock: (
     owner: string,
     name: string,
@@ -1502,7 +1458,6 @@ export interface DomainPort {
     reason: LockReason | null,
     dry: Dry,
   ) => Promise<void>
-  /** Why `p` may not open, comment or react here, or null. */
   interactionRefusal: (
     owner: string,
     name: string,
@@ -1547,24 +1502,16 @@ export interface DomainPort {
     state: 'resolved' | 'dismissed',
     dry: Dry,
   ) => Promise<Out<typeof S.Report>>
-  /**
-   * The memory store indexes code when it is searched; the Convex store on
-   * push and in the background.
-   */
   readonly codeIndexOnSearch: boolean
-  /** System: how far a repository's code is indexed. */
   codeIndexState: (full: string) => Promise<CodeIndexState>
-  /** System: the repository settings work in the background reads. */
   repoSettings: (full: string) => Promise<{
     dependencyLookups: boolean
     deleteBranchOnLand: boolean
   }>
-  /** System: the paths indexed, a page at a time. */
   codeIndexPaths: (
     full: string,
     after: string | null,
   ) => Promise<{ paths: Array<string>; next: string | null }>
-  /** System: write part of a pass; `done` ends it. */
   putCodeIndex: (
     full: string,
     o: {
@@ -1573,7 +1520,6 @@ export interface DomainPort {
       done: { sha: string; branch: string; files: number } | null
     },
   ) => Promise<void>
-  /** System: repositories never indexed or asked for again. */
   codeIndexPending: (limit: number, wanted?: boolean) => Promise<Array<string>>
   getCodeIndex: (
     owner: string,
@@ -1586,26 +1532,20 @@ export interface DomainPort {
     p: Viewer,
     dry: boolean,
   ) => Promise<CodeIndexState>
-  /** Files that match, in repositories the viewer can read, ranked. */
   searchCode: (
     q: CodeQuery,
     p: Viewer,
     limit: number,
   ) => Promise<Array<CodeHit>>
 
-  /** System: the person who added the SSH key with this fingerprint. */
   sshKeyOwner: (fingerprint: string) => Promise<string | null>
   pgpKey: (
     fingerprint: string,
   ) => Promise<{ handle: string; key: string } | null>
-  /** System: a landed change's commits were all signed by known keys. */
   markSignedLanding: (full: string, number: number) => Promise<void>
-  /** System: the last dependency scan of the default branch, if any. */
   getDependencyScan: (full: string) => Promise<DependencyScan | null>
   putDependencyScan: (full: string, scan: DependencyScan) => Promise<void>
-  /** The DomainPort's clock, for records made outside a store. */
   now: () => number
-  /** System: record secrets found in a push; how many were new. */
   recordSecretAlerts: (
     full: string,
     hits: Array<SecretHit>,
@@ -1644,10 +1584,6 @@ export interface DomainPort {
     body: { fingerprint: string; reason: string },
     dry: boolean,
   ) => Promise<ReturnType<typeof presentBypass>>
-  /**
-   * System: the fingerprints allowed through, each with who allowed it: a
-   * bypass that has not expired, or an alert resolved as not a real secret.
-   */
   secretAllowances: (
     full: string,
     fingerprints: Array<string>,
@@ -1661,7 +1597,6 @@ export interface DomainPort {
     handle: string,
     p: Viewer,
   ) => Promise<Out<typeof S.ProfileDocument>>
-  /** Throws invalid_request with a pointer per problem; name and bio follow. */
   putProfileDocument: (
     handle: string,
     p: Principal,
@@ -1673,7 +1608,6 @@ export interface DomainPort {
     handle: string,
     p: Principal,
   ) => Promise<Array<Out<typeof S.ProfileVersion>>>
-  /** The id of the root of a repository's fork network (its own for a root). */
   networkOf: (owner: string, name: string, p: Viewer) => Promise<string>
   updateChange: (
     owner: string,
@@ -1703,20 +1637,13 @@ export interface DomainPort {
     branch: string
     sha: string
     trust?: TrustRequire
-    /** Asked for on this change by a person, not by the repository's setting. */
     explicit?: boolean
   } | null>
-  /**
-   * A change set to land that conflicts with its base, handed to the agent
-   * of whoever set it (a runner labelled t3), once per head. Stores without
-   * agents leave it to a person.
-   */
   handConflictsToAgent?: (
     full: string,
     number: number,
     by: string,
   ) => Promise<boolean>
-  /** Land this change by itself once it can, or in turn in its base's queue; null stops. */
   setAutoMerge: (
     owner: string,
     name: string,
@@ -1725,23 +1652,17 @@ export interface DomainPort {
     mode: 'auto' | 'queue' | null,
     dry: Dry,
   ) => Promise<Out<typeof S.Change>>
-  /** The queue of a base branch, in order. */
   listQueue: (
     owner: string,
     name: string,
     base: string,
     p: Viewer,
   ) => Promise<Array<QueueEntry>>
-  /**
-   * System: the first change in the queue of the base `ref`'s change is on,
-   * and what stops it for good (a failed rule, a closed change), if anything.
-   */
   queueHead: (
     owner: string,
     name: string,
     ref: string,
   ) => Promise<{ number: number; base: string; failed: string | null } | null>
-  /** System: take a change out of its queue, saying why. */
   leaveQueue: (
     owner: string,
     name: string,

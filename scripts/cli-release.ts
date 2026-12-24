@@ -1,7 +1,3 @@
-// Builds cb for every platform into dist/cli, with SHA256SUMS: the files a
-// CLI release (tag cli-v<version>) carries and install.sh downloads.
-//   bun scripts/cli-release.ts            all targets
-//   bun scripts/cli-release.ts --host     only this machine's, for a local try
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

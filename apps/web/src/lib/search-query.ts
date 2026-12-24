@@ -6,7 +6,6 @@ export const searchTabs = [
   'people',
 ] as const
 export type SearchTab = (typeof searchTabs)[number]
-/** The tabs `search.query` answers. */
 export type EntityTab = Exclude<SearchTab, 'people' | 'code'>
 
 const typeOf: Record<EntityTab, string> = {
@@ -15,7 +14,6 @@ const typeOf: Record<EntityTab, string> = {
   issues: 'issue',
 }
 
-/** The query as typed, with the tab's type added unless it names one. */
 export function withType(q: string, tab: EntityTab) {
   return /(^|\s)(type|is):(repo|change|issue)s?(\s|$)/i.test(q)
     ? q

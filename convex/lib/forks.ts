@@ -1,7 +1,6 @@
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 
-/** `repo` stops being a fork; it becomes the root of what was forked from it. */
 export async function unlinkFork(ctx: MutationCtx, repo: Doc<'repos'>) {
   const oldRoot = repo.networkRoot
   await ctx.db.patch('repos', repo._id, {
@@ -27,10 +26,6 @@ export async function unlinkFork(ctx: MutationCtx, repo: Doc<'repos'>) {
   }
 }
 
-/**
- * Before a repository is deleted: its forks are their owners', so they stay
- * and stand alone, and its parent counts one fork less.
- */
 export async function forgetForkLinks(ctx: MutationCtx, repo: Doc<'repos'>) {
   for (const f of await ctx.db
     .query('repos')

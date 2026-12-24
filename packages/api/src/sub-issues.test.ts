@@ -81,7 +81,6 @@ describe('who opens issues', () => {
     })
     expect(sorted.status).toBe(403)
     expect(sorted.json.detail).toContain('set labels, assignees')
-    // A private repository it cannot read stays hidden.
     expect(
       (
         await asPerson(h, 'stranger', 'POST', '/repos/dana/notes/issues', {

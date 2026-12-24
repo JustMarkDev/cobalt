@@ -121,10 +121,6 @@ export function presentClaimedJob(
   }
 }
 
-/**
- * A run a trigger started for a workflow that never ran: no jobs yet. They
- * are planned from the workflow file at `sha` before a runner can take it.
- */
 export function plannedLater(
   workflow: string,
   a: { number: number; actor: string; at: number; branch: string; sha: string },
@@ -164,7 +160,6 @@ export function queuedCopy(
     started: a.at,
     finished: null,
     annotations: [],
-    // A run again is approved again, and keeps its own files.
     artifacts: [],
     jobs: from.jobs.map((j) => ({
       ...j,

@@ -175,7 +175,6 @@ async function commit(
     true,
     event.via,
   )
-  // Landing dispatches by itself, after it reads the trigger file it lands.
   if (event.type !== 'change.landed' && startsRuns(event.type, event.changes))
     await dispatchTriggers(ctx, fresh, l.rec, {
       type: event.type,
@@ -195,7 +194,6 @@ async function autoLandReady(
   if (!repo) return null
   const doc = await findChange(ctx, repo, ref)
   if (!doc) return null
-  // The change's own setting first, then the repository's.
   const by = doc.autoMerge?.by ?? repo.autoLand?.by
   if (!by) return null
   if (doc.autoMerge?.mode === 'queue') {
@@ -247,7 +245,6 @@ async function autoLandReady(
   }
 }
 
-/** The first open change waiting in a base branch's queue. */
 async function queueFirst(ctx: QueryCtx, repoId: Id<'repos'>, base: string) {
   for (const x of await ctx.db
     .query('changes')
@@ -292,7 +289,6 @@ export const setAutoMerge = mutation({
         ? null
         : {
             by: p.handle,
-            // Changing between auto and queue keeps the place it had.
             at: c.autoMerge?.mode === a.mode ? c.autoMerge.at : Date.now(),
             mode: a.mode,
           }
@@ -846,17 +842,13 @@ export const create = mutation({
     addresses: v.optional(
       v.array(v.object({ comment: v.string(), note: v.optional(v.string()) })),
     ),
-    /** What the branch changes against its base, read from git by the API. */
     stats: v.optional(fileStatsValidator),
-    /** A change from a fork, whose branch the API copied to `branch` here. */
     fromFork: v.optional(v.object({ repo: v.string(), branch: v.string() })),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
-    // From a fork, reading this repository is enough: that is how people
-    // outside it propose changes.
     const repo = await resolve(
       ctx,
       a.owner,
@@ -941,8 +933,6 @@ export const create = mutation({
           note: 'Initial version',
           author: by,
           created: at,
-          // Without git (the sample), a stand-in file.
-          // What git says the branch changes; nothing when git cannot say.
           files: real ?? {},
           kind: 'initial',
           via,
@@ -1391,8 +1381,6 @@ export const raiseFinding = mutation({
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
-    // A reviewer runner (labelled reviewer, so its token has pulls:comment)
-    // writes nothing but findings, on changes of its own account.
     const reviewer = Boolean(p.runnerId) && p.scopes.has('pulls:comment')
     const repo = await resolve(
       ctx,
@@ -1422,8 +1410,6 @@ export const raiseFinding = mutation({
           ],
         },
       )
-    // A reviewer runner signs as itself (`mac-mini[bot]`), not as the
-    // account that registered it.
     const bot = reviewer
       ? await ctx.db
           .query('runners')
@@ -1842,7 +1828,6 @@ async function doLand(
     fail('invalid_state', `#${c.number} is ${c.state}; it cannot land.`)
   c.state = 'landed'
   c.landed = Date.now()
-  // Landed: nothing left to land by itself.
   c.autoMerge = null
   c.landFailed = null
   touch(c)
@@ -2941,8 +2926,6 @@ export const importPull = mutation({
         body: c.body.slice(0, 60_000),
         created: c.created,
       })
-    // Verdicts, and summaries worth reading: a bare "commented" review only
-    // holds line comments, which come below.
     for (const r of (a.reviews ?? []).slice(0, 300))
       if (r.state !== 'commented' || r.body.trim())
         reviews.push({
@@ -2955,7 +2938,6 @@ export const importPull = mutation({
           created: r.created,
         })
     reviews.sort((x, y) => x.created - y.created)
-    // Line comments are settled once the pull request is.
     const settled = a.state === 'landed' || a.state === 'abandoned'
     const lineId = (id: string) => `cmt_${a.host}_${id}`.slice(0, 64)
     const lineComments: Array<ReviewCommentRec> = []
@@ -2984,7 +2966,6 @@ export const importPull = mutation({
       const head = c.patchSets[c.patchSets.length - 1]
       const known = new Set(c.reviews.map((r) => r.id))
       const fresh = reviews.filter((r) => !known.has(r.id))
-      // Someone who linked their account since is shown as themselves.
       const byId = new Map(reviews.map((r) => [r.id, r.actor]))
       let renamed = false
       for (const r of c.reviews) {
@@ -3069,8 +3050,6 @@ export const importPull = mutation({
       c.updated = Math.max(c.updated, a.updated)
       c.version++
       await commit(ctx, repo, l, was, null)
-      // What changed on the provider is an event here too: reviews,
-      // automations and webhooks see a new patch set or a closed change.
       const changed = [
         ...(head.sha !== a.headSha ? ['head.patch_set'] : []),
         ...(to !== was ? ['state'] : []),
@@ -3133,7 +3112,6 @@ export const importPull = mutation({
     await reserveNumber(ctx, repo, a.number)
     const l = { rec, parts: new Map() } as unknown as Loaded
     await commit(ctx, repo, l, null, null)
-    // Only a change that is open now: an import of old history is quiet.
     if (a.state === 'open' || a.state === 'draft')
       await emit(
         ctx,
@@ -3230,11 +3208,6 @@ async function systemChange(
   return doc ? { repo, l: await hydrate(ctx, doc) } : null
 }
 
-/**
- * The newest patch set of a change whose files were written here (an edit in
- * the browser, a policy proposal), for the API to commit to git: its branch,
- * base and the files as they stand. Null when it came from git.
- */
 export const headSource = query({
   args: { owner: v.string(), name: v.string(), number: v.number() },
   returns: v.string(),
@@ -3257,7 +3230,6 @@ export const headSource = query({
   },
 })
 
-/** The commit the API made in git for a patch set written here. */
 export const setPatchSetSha = mutation({
   args: {
     owner: v.string(),
@@ -3284,10 +3256,6 @@ export const setPatchSetSha = mutation({
   },
 })
 
-/**
- * Open changes whose commits come from a fork's branch, for the API to copy
- * a push to that branch into each repository the changes are proposed to.
- */
 export const fromFork = query({
   args: { storeId: v.string(), branch: v.string() },
   returns: v.string(),
@@ -3319,7 +3287,6 @@ export const fromFork = query({
   },
 })
 
-/** Whether someone has had a change land here: they are not new. */
 export async function hasLanded(
   ctx: QueryCtx,
   repo: Doc<'repos'>,
@@ -3334,7 +3301,6 @@ export async function hasLanded(
       .first()
   )
     return true
-  // Changes that landed before landers were kept: the newest are enough.
   for (const c of await ctx.db
     .query('changes')
     .withIndex('by_repoId_and_updated_and_publicId', (q) =>
@@ -3387,15 +3353,8 @@ export const approveRuns = mutation({
   },
 })
 
-/** How long a claim to merge a landed change holds before another may retry. */
 const MERGE_CLAIM_MS = 5 * 60_000
 
-/**
- * Merging a landed change in git happens once, whichever API server reads the
- * event, and however often the feed replays it. `claim` answers whether this
- * caller merges; `done` records what it merged to; `release` gives a failed
- * claim back so a later delivery can retry.
- */
 export const gitMerge = mutation({
   args: {
     owner: v.string(),
@@ -3468,12 +3427,6 @@ export const gitMerge = mutation({
   },
 })
 
-/**
- * After a landing: the change's branch, when the repository deletes branches
- * that landed and nothing else needs it. Never a fork's branch (its copy here
- * is deleted anyway), the base or the default branch, nor one another open
- * change is on or builds on.
- */
 async function branchToDelete(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -3504,7 +3457,6 @@ async function branchToDelete(
   return c.branch
 }
 
-/** Every commit of a landed change was signed by a known key (from the API server). */
 export const markSigned = mutation({
   args: { owner: v.string(), name: v.string(), number: v.number() },
   returns: v.string(),

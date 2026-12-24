@@ -1,7 +1,3 @@
-// What the agent on someone's machine does with the jobs cobalt gives it
-// (cb runner start with the labels t3 and reviewer, once for every
-// repository of the account): open a T3 Code thread for a hand-off, and
-// review a change with a local coding agent, posting what it finds.
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -16,7 +12,6 @@ import type { ApiClient } from './client'
 
 type Line = { text: string; level: string | null }
 
-/** A hand-off from the web: the T3 Code thread, in a clone on this machine. */
 export async function handOffHere(
   api: ApiClient,
   repo: string,
@@ -68,11 +63,9 @@ export type Finding = {
   title: string
   body?: string
   category?: (typeof CATEGORIES)[number]
-  /** A CWE for a security problem, such as CWE-89. */
   cwe?: string
 }
 
-/** The findings an agent wrote between <findings> and </findings>. */
 export function findingsOf(text: string): Array<Finding> {
   const m = /<findings>([\s\S]*?)<\/findings>/.exec(text)
   if (!m) return []
@@ -128,11 +121,6 @@ Review it like a careful senior engineer and a security reviewer: correctness bu
 
 ${a.structured ? 'Answer with a short summary and the findings, each' : 'Answer with a short summary, then the findings as JSON between <findings> and </findings>: an array of'} {"severity": "high" | "medium" | "low", "category": "security" | "correctness" | "reliability" | "performance" | "quality" | "tests", "cwe": "CWE-89" (security findings only, when one fits), "file": "path in the repository", "line": line number in the new version, "title": "one line", "body": "what is wrong and how to fix it"}. High means it must not land as is. An empty array when there is nothing worth raising.`
 
-/**
- * An AI review of a change: the diff of its newest patch set to a local
- * agent (opencode by default, or CB_REVIEW_COMMAND), and its findings posted
- * on the change.
- */
 export async function reviewHere(
   api: ApiClient,
   repo: string,
@@ -159,7 +147,6 @@ export async function reviewHere(
   ).stdout.toString()
   if (!diff.trim())
     return [{ text: 'The change has no diff to review.', level: 'info' }]
-  // A large diff goes in a file the agent reads, inside .git so it is never committed.
   let shown = diff
   if (diff.length > 60_000) {
     const file = join(dir, '.git', 'cobalt-review.diff')
@@ -195,7 +182,6 @@ export async function reviewHere(
       level: 'info',
     },
   ]
-  // What an earlier review raised and is still open is not raised again.
   const open =
     (
       (
@@ -406,10 +392,6 @@ async function reviewInT3(
 const words = (t: string) =>
   new Set(t.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [])
 
-/**
- * The same problem as one already raised: same file, and a nearby line or a
- * title that says mostly the same thing.
- */
 export function sameFinding(
   a: { file: string; line: number; title: string },
   b: { file: string; line: number; title: string },

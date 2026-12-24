@@ -71,10 +71,6 @@ function SectionHead({
   )
 }
 
-/**
- * One page of a section, then the next on request. Each page is its own
- * query, so loading more never refetches what is already shown.
- */
 function Pages({
   section,
   filters,
@@ -465,10 +461,6 @@ export function NotificationsSection({
   )
 }
 
-/**
- * `j` and `k` move between rows, `x` selects a notification, Enter opens what
- * has focus. Keys are ignored while typing.
- */
 export function useWorkKeys(root: React.RefObject<HTMLElement | null>) {
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

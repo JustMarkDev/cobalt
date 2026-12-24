@@ -9,9 +9,6 @@ import { sampleTokens } from './sample'
 import { harness } from './testing'
 import type { GitRemotes } from '@cobaltforge/git/remote'
 
-// A real `git push` through the real proxy, with a pretend Code Storage behind
-// it that takes whatever reaches it. What matters is what never gets there.
-
 const dirs: Array<string> = []
 afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true })
@@ -257,13 +254,11 @@ test('a gzipped request is read too', async () => {
     { sideband: true },
   )
   try {
-    // One blob of 2 MB of zeros, in a hand-made pack.
     const data = new Uint8Array(2_000_000)
     const head = new Uint8Array(12)
     head.set(enc.encode('PACK'), 0)
     head[7] = 2
     head[11] = 1
-    // type 3 (blob), size 2,000,000 as git's variable-length header.
     const size: Array<number> = []
     let n = Math.floor(2_000_000 / 16)
     size.push((3 << 4) | (2_000_000 & 15) | 0x80)

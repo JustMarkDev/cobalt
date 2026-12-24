@@ -108,7 +108,6 @@ describe.skipIf(onConvex)('GitHub through the App', () => {
       },
     })
     await sync(h).beforeGit('dana/dotfiles', true)
-    // The app writes for people without a GitHub account unless turned off.
     const on = (await h.call('GET', '/repos/dana/dotfiles')).json
     expect(on.github_bot_writes).toBe(true)
     const off = await h.call('PATCH', '/repos/dana/dotfiles', {
@@ -348,7 +347,6 @@ describe.skipIf(onConvex)('GitLab in generic mode', () => {
     const items = sync(h).items as unknown as {
       hasCommit: (full: string, sha: string) => Promise<boolean>
     }
-    // The store has no default branch yet: the git sync is still running.
     items.hasCommit = () => Promise.resolve(false)
     await sync(h).tick()
     const store = sync(h).store
@@ -356,7 +354,6 @@ describe.skipIf(onConvex)('GitLab in generic mode', () => {
     expect((await linkOf())!.state).toBe('syncing')
     expect(await store.itemsDue(now() + 59_000, 5)).toHaveLength(0)
     expect(await store.itemsDue(now() + 61_000, 5)).toHaveLength(1)
-    // It settles: the next look says so, without a push to wake it.
     items.hasCommit = () => Promise.resolve(true)
     now.advance(61_000)
     await sync(h).tick()
@@ -364,7 +361,6 @@ describe.skipIf(onConvex)('GitLab in generic mode', () => {
     expect(
       (await h.call('GET', '/repos/dana/zine/mirrors')).json.data[0].state,
     ).toBe('in-sync')
-    // A missed webhook costs at most a day.
     const day = 24 * 60 * 60_000
     expect(await store.itemsDue(now() + day - 60_000, 5)).toHaveLength(0)
     expect(await store.itemsDue(now() + day + 60_000, 5)).toHaveLength(1)

@@ -1,19 +1,6 @@
-/**
- * Watching, shared by both stores. A person watches a repository, an issue
- * or a change at one of three levels:
- *
- * - `all`: every new issue, change, comment, review, landing and close.
- * - `participating` (the default): only what is about you — your changes,
- *   issues assigned to you, threads you are in, mentions.
- * - `none`: nothing, except an @mention, which always reaches you.
- *
- * An issue's or change's own level wins over the repository's.
- */
-
 export const watchLevels = ['all', 'participating', 'none'] as const
 export type WatchLevel = (typeof watchLevels)[number]
 
-/** `''` is the repository itself; otherwise `issue:N` or `change:N`. */
 export type WatchSubject = '' | `issue:${number}` | `change:${number}`
 
 export const WATCH_SUBJECT = /^(?:(?:issue|change):[1-9]\d{0,9})?$/
@@ -42,7 +29,6 @@ export function effectiveLevel(
   return subjectLevel ?? repoLevel ?? 'participating'
 }
 
-/** Whether a notification that is about you (`kind`) still reaches you. */
 export function reaches(level: WatchLevel, kind: string): boolean {
   return level !== 'none' || kind === 'mention'
 }
@@ -57,11 +43,6 @@ type Facts = {
   issueTitle?: string
 }
 
-/**
- * What an `all` watcher hears about an event, or null when the event is not
- * one they hear about. The kind is one of the existing notification kinds,
- * so preferences apply as they do to the rest.
- */
 export function watchNotice(f: Facts): {
   kind: 'issue' | 'review'
   title: string

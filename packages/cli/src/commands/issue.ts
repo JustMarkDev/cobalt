@@ -18,14 +18,12 @@ const MEDIA: Record<string, { type: string; kind: 'image' | 'recording' }> = {
   '.webm': { type: 'video/webm', kind: 'recording' },
 }
 
-/** `--screenshot a.png,b.png` */
 const filesOf = (v: string | undefined) =>
   (v ?? '')
     .split(',')
     .map((f) => f.trim())
     .filter(Boolean)
 
-/** Upload a screenshot or recording and attach it to an issue as evidence. */
 export async function attachEvidence(
   api: ApiClient,
   path: string,

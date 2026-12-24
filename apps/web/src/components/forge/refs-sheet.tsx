@@ -19,10 +19,6 @@ import { useOp } from '~/lib/forge'
 const short = (ref: string) =>
   /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref
 
-/**
- * The branch switcher: opens the Refs sheet, where you pick a branch or a tag
- * to read the code at, or compare a branch with the default one.
- */
 export function RefsButton({
   repo,
   gitRef,

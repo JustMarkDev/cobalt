@@ -466,7 +466,6 @@ export const update = mutation({
         aclRev: fresh.aclRev + (aclChanged ? 1 : 0),
       })
       if (aclChanged) await bumpAccess(ctx)
-      // The code index files each entry under its visibility.
       if (changed.includes('visibility')) await wantCodeIndex(ctx, repo._id)
       if (maintainersChanged) {
         const c = await counters(ctx, repo)
@@ -698,7 +697,6 @@ export const remove = mutation({
     if (acct) await bumpAcl(ctx, acct)
     await audit(ctx, acct, p, 'repo.deleted', full)
     await dropRepoHooks(ctx, repo._id)
-    // Its link to another host goes too, or the sync keeps reading it.
     for (const r of await ctx.db
       .query('remoteRepos')
       .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
@@ -1385,7 +1383,6 @@ export const getCodeowners = query({
   },
 })
 
-/** Keep CODEOWNERS as the API read it from git. Only the API writes it. */
 export const putCodeowners = mutation({
   args: { owner: v.string(), name: v.string(), value: v.string() },
   returns: v.null(),
@@ -1413,7 +1410,6 @@ export const putCodeowners = mutation({
         exceptions: '[]',
         ...(value ? { codeowners: value } : {}),
       })
-    // Requirements are read again.
     const c = await counters(ctx, repo)
     await ctx.db.patch('repoCounters', c._id, {
       policyRev: c.policyRev + 1,

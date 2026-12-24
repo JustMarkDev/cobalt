@@ -1,10 +1,5 @@
 export const SUPPORT_EMAIL = 'support@cobaltforge.dev'
 
-/**
- * cobalt's accounts elsewhere. Planned: none exists yet, so each is null
- * and the footer shows only the ones with an address. Fill in `href` when
- * the account is made.
- */
 export const socials: ReadonlyArray<{
   id: 'x' | 'discord' | 'youtube' | 'github'
   label: string

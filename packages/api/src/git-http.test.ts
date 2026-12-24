@@ -7,7 +7,6 @@ import { harness } from './testing'
 import { concat, pkt } from '@cobaltforge/git/transfer'
 import type { GitRemotes } from '@cobaltforge/git/remote'
 
-// A push that only deletes a branch: commands and no pack.
 const deleteOnly = concat([
   pkt(`${'a'.repeat(40)} ${'0'.repeat(40)} refs/heads/old\0 report-status\n`),
   new TextEncoder().encode('0000'),
@@ -154,7 +153,6 @@ test('push protection: a refused ref comes back as ng, with why on the progress 
     ),
     pack,
   ])
-  // The store took both refs.
   const stored =
     line(
       '\u0001' +
@@ -240,7 +238,6 @@ test('a person signed in over SSH reads and pushes where they may, and nowhere e
   const notes = (service: string) =>
     `/dana/notes.git/info/refs?service=git-${service}-pack`
   expect((await as('dana', notes('upload'))).status).toBe(200)
-  // A stranger sees public code, but a private repository does not exist for them.
   expect((await as('stranger', refs)).status).toBe(200)
   expect((await as('stranger', notes('upload'))).status).toBe(404)
   expect(

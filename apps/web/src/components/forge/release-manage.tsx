@@ -23,11 +23,6 @@ const lines = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean)
 
-/**
- * What someone who can write does with a release: publish a draft, edit
- * it, withdraw or restore it, delete it. An immutable one can only be
- * withdrawn, and says so.
- */
 export function ReleaseControls({
   repo,
   release,
@@ -312,7 +307,6 @@ function EditRelease({
   )
 }
 
-/** Tags in git, and which have no release yet: one can be drafted from each. */
 export function TagsPanel({
   repo,
   canPublish,

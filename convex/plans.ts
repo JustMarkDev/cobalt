@@ -57,7 +57,6 @@ export const mine = query({
   },
 })
 
-// An organization's plan, as its owners and admins see it on its settings.
 export const ofOrganization = query({
   args: { handle: v.string() },
   returns: v.string(),

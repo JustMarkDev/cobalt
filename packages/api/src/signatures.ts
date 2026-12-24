@@ -2,7 +2,6 @@ import { REASONS, verifyCommit } from './commit-signature'
 import type { Verification } from './commit-signature'
 import type { DomainPort } from './domain/port'
 
-/** Verifications by commit: a commit and its signature never change. Keys can, so not for long. */
 const seen = new Map<string, { v: Verification; at: number }>()
 const KEEP_MS = 10 * 60_000
 
@@ -28,7 +27,6 @@ export async function verificationOf(
 
 const COMMITS_MAX = 100
 
-/** The commits a change adds to its base, newest first, at most 100. */
 export async function changeCommits(
   d: DomainPort,
   full: string,
@@ -46,7 +44,6 @@ export async function changeCommits(
   return out
 }
 
-/** Whether each commit of a change is signed by a key an account here added. */
 export async function changeSignatures(
   d: DomainPort,
   full: string,
@@ -58,7 +55,6 @@ export async function changeSignatures(
   )
 }
 
-/** `trust.require.signed`: every commit of the change is verified. */
 export async function signedRequirement(
   d: DomainPort,
   full: string,
@@ -96,11 +92,6 @@ export async function signedRequirement(
   }
 }
 
-/**
- * After a change lands: when every commit it brought was signed by a known
- * key, the landing counts as signed (the Verified badge). Never fails the
- * landing it follows.
- */
 export async function noteSignedLanding(
   d: DomainPort,
   full: string,
@@ -110,7 +101,5 @@ export async function noteSignedLanding(
     const all = await changeSignatures(d, full, c)
     if (all.length && all.every((x) => x.v.state === 'verified'))
       await d.markSignedLanding(full, c.number)
-  } catch {
-    // Nothing to note when the commits cannot be read.
-  }
+  } catch {}
 }

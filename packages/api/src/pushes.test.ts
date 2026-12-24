@@ -257,7 +257,6 @@ test('a push that adds a patch set counts once in each counter, not twice', asyn
   )
   expect(await res.text()).toBe('patch_set_added')
   const after = await counters(t, storeId)
-  // Two events (the change updated, the repository pushed), each one step.
   expect(after.seq - before.seq).toBe(2)
   expect(after.rev - before.rev).toBe(2)
   expect(after.changeRev - before.changeRev).toBe(1)
@@ -280,7 +279,6 @@ test('a burst of pushes rewrites the repository row once, not once each', async 
   for (let i = 2; i <= 6; i++)
     await deliver(t, storeId, `refs/heads/b${i}`, String(i).repeat(40))
   expect(await rows()).toBe(first)
-  // Every one of them is still an event, in order.
   const c = await counters(t, storeId)
   expect(c.seq).toBeGreaterThanOrEqual(6)
 

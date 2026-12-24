@@ -57,7 +57,6 @@ export type RemotePull = {
   state: 'open' | 'closed' | 'merged'
   draft: boolean
   author: ExternalActor | null
-  /** Label names, as the provider shows them. */
   labels?: Array<string>
   head: { ref: string; sha: string; fromFork: boolean }
   base: { ref: string }
@@ -75,9 +74,7 @@ export type RemoteIssue = {
   state: 'open' | 'closed'
   author: ExternalActor | null
   labels: Array<string>
-  /** Why it was closed, where the provider says. */
   closedAs?: IssueClosedAs | null
-  /** Its milestone, matched to ours by title. Undefined where the provider has none. */
   milestone?: RemoteMilestone | null
   assignees?: Array<ExternalActor>
   created: number
@@ -92,7 +89,6 @@ export type RemoteMilestone = {
   title: string
   description: string
   state: 'open' | 'closed'
-  /** `YYYY-MM-DD`, or null */
   due: string | null
 }
 
@@ -107,48 +103,38 @@ export type RemoteRelease = {
   created: number
   published: number | null
   url: string
-  /** The files attached to it, kept on the provider. */
   assets?: Array<RemoteAsset>
 }
 
 export type RemoteAsset = {
   name: string
   size: number
-  /** How many times the provider served it. */
   downloads: number
-  /** Where the provider serves it. */
   url: string
-  /** Hex, when the provider computed one. */
   sha256: string | null
 }
 
-/** A label as the provider defines it. */
 export type RemoteLabel = {
   name: string
-  /** Hex without `#`, such as `d73a4a`. */
   color: string
   description: string
 }
 
-/** A review of a pull request: a verdict with an optional summary. */
 export type RemoteReview = {
   id: string
   author: ExternalActor | null
   state: 'approved' | 'changes' | 'commented'
   body: string
-  /** The commit it was given on. */
   sha: string | null
   created: number
 }
 
-/** A comment on a line of a pull request's diff. */
 export type RemoteReviewComment = {
   id: string
   author: ExternalActor | null
   body: string
   path: string
   line: number | null
-  /** The comment of the thread it answers. */
   replyTo: string | null
   created: number
   updated: number
@@ -244,10 +230,6 @@ export interface ForgeProvider {
   installationOf?: (slug: string) => Promise<number | null>
   gitCredential: (auth: ProviderAuth, login: string) => GitCredential | null
 
-  /**
-   * Make an empty repository `owner/name` as the signed-in user, under their
-   * own account or an organization of theirs. Only with a user token.
-   */
   createRepo?: (
     auth: ProviderAuth,
     o: { owner: string; name: string; private: boolean; description: string },
@@ -270,10 +252,6 @@ export interface ForgeProvider {
     slug: string,
     o: { cursor?: string | null; etag?: Etag },
   ) => Promise<Listed<RemotePull> & { next: string | null }>
-  /**
-   * Open a pull request for `head`, or answer the open one there already is
-   * for it.
-   */
   createPull?: (
     auth: ProviderAuth,
     slug: string,
@@ -285,22 +263,16 @@ export interface ForgeProvider {
       draft: boolean
     },
   ) => Promise<RemotePull>
-  /**
-   * Write a secret's value there, encrypted for the provider; in one of its
-   * environments, or for the whole repository when `environment` is null.
-   */
   setSecret?: (
     auth: ProviderAuth,
     slug: string,
     secret: { name: string; value: string; environment: string | null },
   ) => Promise<void>
-  /** Open an issue there (as the app, on GitHub). */
   createIssue?: (
     auth: ProviderAuth,
     slug: string,
     issue: { title: string; body: string; labels: Array<string> },
   ) => Promise<RemoteIssue>
-  /** Open issues `login` opened since `since`, newest first (to not open one twice). */
   recentIssuesBy?: (
     auth: ProviderAuth,
     slug: string,
@@ -321,9 +293,7 @@ export interface ForgeProvider {
       body?: string
       labels?: Array<string>
       state?: 'open' | 'closed'
-      /** Only with `state: 'closed'`, or for an issue that is closed. */
       closedAs?: IssueClosedAs
-      /** Matched by title; made on the provider when it has none by that title. */
       milestone?: RemoteMilestone | null
     },
   ) => Promise<RemoteIssue>
@@ -349,15 +319,12 @@ export interface ForgeProvider {
     number: number,
     on?: 'issue' | 'pull',
   ) => Promise<Array<RemoteComment>>
-  /** The repository's labels. */
   listLabels?: (auth: ProviderAuth, slug: string) => Promise<Array<RemoteLabel>>
-  /** A pull request's reviews, oldest first. */
   listReviews?: (
     auth: ProviderAuth,
     slug: string,
     number: number,
   ) => Promise<Array<RemoteReview>>
-  /** A pull request's comments on diff lines, oldest first. */
   listReviewComments?: (
     auth: ProviderAuth,
     slug: string,

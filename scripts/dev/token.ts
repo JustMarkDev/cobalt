@@ -1,11 +1,3 @@
-// Mint an API token for a handle on the development deployment, so an agent
-// can drive the local app (API, `cb`, MCP) without a password or a browser.
-//
-//   bun scripts/dev/token.ts mark            # prints cb_pat_...
-//   bun scripts/dev/token.ts mark --ttl 3600 # seconds, default one day
-//
-// Reads `.env.local` and `apps/web/.env.local`. Refuses anything that is not a
-// `dev:` or `local:` deployment: production tokens come from the settings page.
 import { allScopes } from '@cobaltforge/api/auth'
 import { convexHttpCall } from '@cobaltforge/api/stores/convex-http'
 import { run } from '@cobaltforge/api/domain/convex'

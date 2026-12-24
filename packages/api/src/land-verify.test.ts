@@ -55,7 +55,6 @@ describe('the landing policy says where checks are verified', () => {
       landingVerification(after, [{ ...checks[0], state: 'pass' }], { tree })
         ?.state,
     ).toBe('passed')
-    // A result for another tree says nothing about this one.
     expect(
       landingVerification(after, [{ ...checks[0], tree: 'other' }], { tree })
         ?.state,
@@ -69,8 +68,6 @@ describe('the landing policy says where checks are verified', () => {
 describe('through the API', () => {
   type H = ReturnType<typeof harness>
 
-  // The rules move into the policy file with the first proposal; the file
-  // applies once that change lands, like any other.
   async function applyLanding(h: H, body: object) {
     const made = await h.call('POST', `${R}/policy/proposals`, {
       body: { edits: [{ op: 'set_landing', ...body }] },

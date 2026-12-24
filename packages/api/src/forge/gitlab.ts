@@ -514,7 +514,6 @@ const releaseOf = (r: GlRelease): RemoteRelease => ({
   created: toMs(r.created_at) ?? 0,
   published: toMs(r.released_at),
   url: r._links?.self ?? '',
-  // GitLab keeps no size or count for release links.
   assets: (r.assets?.links ?? []).map((l) => ({
     name: l.name,
     size: 0,

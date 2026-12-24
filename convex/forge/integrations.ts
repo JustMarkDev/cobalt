@@ -296,7 +296,6 @@ const presentLink = (l: {
   linked_at: iso(l.linked),
 })
 
-/** Verified links for these logins on a host: who wrote a commit, by login. */
 export const handlesOfLogins = query({
   args: { host: v.string(), logins: v.array(v.string()) },
   returns: v.string(),
@@ -356,7 +355,6 @@ export const link = mutation({
           },
         ],
       })
-    // Several accounts on one host may be linked; the same login once.
     const had = (
       await ctx.db
         .query('links')
@@ -393,7 +391,6 @@ export const markVerified = mutation({
           )
           .take(50)
       ).find((x) => x.login.toLowerCase() === a.login.toLowerCase()) ?? null
-    // Whoever proves a login theirs has it: it leaves any other account.
     for (const other of await ctx.db
       .query('links')
       .withIndex('by_host_and_login', (q) =>
@@ -415,8 +412,6 @@ export const markVerified = mutation({
     if (had) await ctx.db.replace('links', had._id, l)
     else await ctx.db.insert('links', l)
     await bump(ctx, `~${a.handle}`)
-    // What was imported before they proved the login theirs shows them as
-    // `login@github`: their linked repositories are read again in full.
     if (!had?.verified || had.login !== a.login)
       for (const r of await ctx.db
         .query('remoteRepos')
@@ -463,7 +458,6 @@ export const unlink = mutation({
   returns: v.string(),
   handler: async (ctx, a) => {
     await self(ctx, a.handle, await signedIn(ctx))
-    // One login, or every account on the host when none is named.
     for (const had of await ctx.db
       .query('links')
       .withIndex('by_handle_and_host', (q) =>

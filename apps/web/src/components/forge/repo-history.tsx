@@ -104,8 +104,6 @@ export function HistoryView({
   })
   const people = useQuery(opQuery('repos.contributors', at)).data?.data ?? []
   const all = pages.data.pages.flatMap((p) => p.data)
-  // The contributors' total counts the default branch, whole: only right
-  // without a path or another ref. Otherwise count what is listed.
   const whole = !path && !gitRef
   const total = whole ? people.reduce((n, c) => n + c.commits, 0) : all.length
   const more = !whole && pages.hasNextPage
@@ -397,7 +395,6 @@ function DiffFiles({ files }: { files: Array<DiffFile> }) {
   )
 }
 
-/** What `head` changed since it split from `base`, from the Refs sheet. */
 export function CompareView({
   repo,
   base,

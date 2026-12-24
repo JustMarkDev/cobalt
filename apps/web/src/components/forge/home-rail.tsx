@@ -19,7 +19,6 @@ export type Health = {
   updated: string
 }
 
-/** Who you are acting as, with the way to your public page. */
 export function RailTop({ account }: { account: Account }) {
   const org = account.kind === 'organization'
   return (
@@ -47,7 +46,6 @@ export function RailTop({ account }: { account: Account }) {
   )
 }
 
-/** Every repository you can push to, grouped by the account that owns it. */
 export function RepoBrowser({
   health,
   className,

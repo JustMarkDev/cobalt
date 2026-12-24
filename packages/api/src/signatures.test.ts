@@ -21,13 +21,11 @@ const str = (b: Uint8Array | string) => {
 const cat = (...parts: Array<Uint8Array>) =>
   Uint8Array.from(parts.flatMap((p) => [...p]))
 
-/** An ed25519 key as git and ssh-keygen would use it. */
 function sshKey() {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
   const raw = Buffer.from(publicKey.export({ format: 'jwk' }).x!, 'base64url')
   const blob = cat(str('ssh-ed25519'), str(raw))
   const line = `ssh-ed25519 ${Buffer.from(blob).toString('base64')} dana@laptop`
-  /** `ssh-keygen -Y sign -n git`, by hand. */
   const signPayload = (payload: string) => {
     const digest = createHash('sha512').update(payload).digest()
     const signed = cat(
@@ -101,7 +99,6 @@ describe('SSH commit signatures', () => {
   })
 })
 
-/** A git store whose commits on `signed` carry a signature over their message. */
 function signingGit(
   signPayload: (p: string) => string,
   signed: Set<string>,
@@ -132,7 +129,6 @@ describe('through the API', () => {
       ).status,
     ).toBe(201)
 
-    // The policy first, landed like any change.
     const made = await h.call('POST', `${R}/policy/proposals`, {
       body: { edits: [{ op: 'set_landing', trust: { signed: true } }] },
       headers: idem(),
@@ -162,7 +158,6 @@ describe('through the API', () => {
         message,
         author: { name: 'dana', email: 'dana@users.cobaltforge.dev' },
       })
-    /** Open a change from a branch, approved and green. */
     const open = async (branch: string) => {
       const c = await h.call('POST', `${R}/changes`, { body: { branch } })
       const n = c.json.number as number
@@ -184,7 +179,6 @@ describe('through the API', () => {
       }
     }
 
-    // Unsigned: held back, and the commit is named.
     const plain = await commit('plain-work', 'plain')
     const a = await open('plain-work')
     expect(a.req.state).toBe('fail')
@@ -197,7 +191,6 @@ describe('through the API', () => {
       ).status,
     ).toBe(409)
 
-    // Signed: the commit says who signed it, and the change lands.
     const one = await commit('signed-work', 'one')
     const two = await commit('signed-work', 'two')
     signed.add(one)

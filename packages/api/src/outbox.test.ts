@@ -22,8 +22,6 @@ type Sent = {
   key: string | null
   body: unknown
 }
-// 202 accepts; a number refuses with that status (429 and 5xx retryable,
-// as Nightmail marks them); 'down' is no answer at all.
 type Reply = number | 'down'
 let sent: Array<Sent>
 let replies: Array<Reply>

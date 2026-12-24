@@ -1,10 +1,3 @@
-/**
- * SARIF 2.1.0, the format scanners share (CodeQL, Semgrep, Bandit, gosec,
- * ESLint, Trivy and more), read into findings: file, line, severity, the
- * rule and what to do. Scanners plug in by running in a pipeline and
- * sending their SARIF; there is no scanning engine of ours.
- */
-
 export const CATEGORIES = [
   'security',
   'correctness',
@@ -33,7 +26,6 @@ const isObj = (x: unknown): x is Obj =>
 const str = (x: unknown) => (typeof x === 'string' ? x : null)
 const arr = (x: unknown) => (Array.isArray(x) ? (x as Array<unknown>) : [])
 
-/** A CWE named by a rule's tags (`external/cwe/cwe-89`, `CWE-89`). */
 function cweOf(tags: Array<string>) {
   for (const t of tags) {
     const m = /cwe[-/]?(\d+)/i.exec(t)
@@ -42,13 +34,11 @@ function cweOf(tags: Array<string>) {
   return null
 }
 
-/** `security-severity` (CVSS-like, 0–10) first, then the result's level. */
 function severityOf(level: string | null, score: number | null) {
   if (score !== null) return score >= 7 ? 'high' : score >= 4 ? 'medium' : 'low'
   return level === 'error' ? 'high' : level === 'warning' ? 'medium' : 'low'
 }
 
-/** A path from a SARIF location, relative to the repository root. */
 function pathOf(uri: string, base: string | null) {
   let p = decodeURIComponent(uri.replace(/^file:\/\//, ''))
   if (base)
@@ -59,10 +49,6 @@ function pathOf(uri: string, base: string | null) {
   return p.replace(/^\.?\//, '')
 }
 
-/**
- * The findings in a SARIF log, and why any result was left out. Paths are
- * made relative to the repository with `%SRCROOT%` and `file://` removed.
- */
 export function readSarif(log: unknown): {
   findings: Array<NormalFinding>
   skipped: Array<string>

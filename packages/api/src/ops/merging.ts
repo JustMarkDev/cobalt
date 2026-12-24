@@ -155,7 +155,6 @@ export const resolveChangeConflicts = defineOp({
     }),
 })
 
-/** A branch name for the revert that is not taken yet. */
 async function freeBranch(d: DomainPort, full: string, want: string) {
   const taken = new Set(
     ((await d.svc.git.refs?.(full))?.branches ?? []).map((b) => b.name),
@@ -232,7 +231,6 @@ export const revertChange = defineOp({
             .blob(full, f.path, tip)
             .then((b) => (b === null ? null : new TextDecoder().decode(b)))
             .catch(() => null)
-          // What the change made, what is there now, what was there before.
           if (now === f.content) {
             files.push({ path: f.path, content: f.base })
             continue
@@ -366,7 +364,6 @@ const stopOp = (mode: 'auto' | 'queue') =>
             null,
             ctx.dryRun,
           )
-          // The next in the queue may go now.
           if (!ctx.dryRun && mode === 'queue')
             await tryAutoLand(d, owner, repo, number)
           return out

@@ -195,9 +195,6 @@ async function start(
   }
   try {
     for (;;) {
-      // A long-running runner outlives a failed claim or job: the server
-      // restarting, or a repository deleted while its job ran. It says so
-      // and goes on. With --once the error is the answer.
       const r = await api.post('/runners/claim').catch((e: unknown) => {
         if (opts.once) throw e
         ctx.err(`claim failed, retrying: ${errText(e)}`)
@@ -240,7 +237,6 @@ async function start(
 
 const CHECKOUT_PARALLEL = 16
 
-/** Run `work` over `items`, at most `limit` at a time; the first failure stops it. */
 export async function inParallel<T>(
   items: ReadonlyArray<T>,
   limit: number,
@@ -255,12 +251,6 @@ export async function inParallel<T>(
   )
 }
 
-/**
- * The repository at `sha` in `dir`: a git clone through cobalt with the
- * runner's token when the server is reachable, else the files one by one,
- * fetched in parallel (the commit id is fixed, so every read is of something
- * that never changes).
- */
 export async function checkout(
   api: ApiClient,
   repo: string,
@@ -294,7 +284,6 @@ export async function checkout(
       0
     )
       throw new Error(`commit ${sha.slice(0, 7)} is not in ${repo}`)
-    // The token stays out of the clone's remote.
     git(['remote', 'set-url', 'origin', `${origin}/${repo}.git`], dir)
     return
   }
@@ -371,7 +360,6 @@ async function runJob(
     return 'failure'
   }
   const text = await workflowText(api, repo, job)
-  // A reusable workflow: from the checkout (./…), or from GitHub.
   const load = async (uses: string) => {
     const local = /^\.\/(.+)$/.exec(uses)
     if (local)
@@ -423,8 +411,6 @@ async function runJob(
     context.github.event_name = 'workflow_dispatch'
     context.github.event = { inputs: job.inputs }
   }
-  // A job with an environment gets its values, once approved; they never
-  // reach a report as they are.
   let hidden: Array<string> = []
   if (job.environment) {
     try {
@@ -553,7 +539,6 @@ async function runJob(
   return context.job.status === 'failure' ? 'failure' : 'success'
 }
 
-/** A job for the agent on this machine: a hand-off or an AI review. */
 async function runAgentJob(
   api: ApiClient,
   ctx: Ctx,

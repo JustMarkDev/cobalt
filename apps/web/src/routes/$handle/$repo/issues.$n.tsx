@@ -1,6 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-// The API's `html_url` for one issue: the page is the issues tab with `?n=`.
 export const Route = createFileRoute('/$handle/$repo/issues/$n')({
   beforeLoad: ({ params }) => {
     throw redirect({

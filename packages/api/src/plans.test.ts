@@ -251,8 +251,6 @@ describe('the allowance', () => {
   })
 })
 
-// The page that tells people what each plan allows is written by hand, so it
-// is held to the table the code enforces.
 describe('the large files page', () => {
   const mb = (n: number) => (n >= 1000 ? `${n / 1000} GB` : `${n} MB`)
   const gb = (n: number) => (n < 1 ? `${n * 1000} MB` : `${n} GB`)
@@ -268,7 +266,6 @@ describe('the large files page', () => {
         import.meta.url,
       ),
     ).text()
-    // The formatter pads table cells, so compare with the padding squeezed.
     const squeezed = page.replace(/ +/g, ' ')
     for (const row of rows) expect(squeezed, row).toContain(row)
   })

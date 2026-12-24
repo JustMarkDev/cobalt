@@ -39,8 +39,6 @@ function builtFile(pathname: string) {
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
-  // Wide open here; `limitBody` holds everything but pushes and LFS files to
-  // the old default.
   maxRequestBodySize: BIG_BODY,
   async fetch(incoming) {
     const checked = isBigBody(new URL(incoming.url), incoming.method)

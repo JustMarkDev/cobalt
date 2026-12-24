@@ -1,8 +1,5 @@
-// .env files: which environment each one is for, and what is in it.
-
 export type Environment = 'development' | 'preview' | 'production'
 
-/** Files that hold values, as opposed to the schema or an example. */
 export function isValuesFile(path: string): boolean {
   const name = path.split('/').at(-1) ?? ''
   return (
@@ -11,7 +8,6 @@ export function isValuesFile(path: string): boolean {
   )
 }
 
-/** `.env.production.local` is production; `.env` and `.env.local` development. */
 export function environmentOf(path: string): Environment {
   const name = path.split('/').at(-1) ?? ''
   const parts = name
@@ -24,11 +20,6 @@ export function environmentOf(path: string): Environment {
   return 'development'
 }
 
-/**
- * The variables of a .env file: `KEY=value`, `export KEY=value`, single,
- * double and multi-line double quotes, `#` comments. Empty values are left
- * out (there is nothing to keep).
- */
 export function parseDotenv(text: string): Array<[string, string]> {
   const out: Array<[string, string]> = []
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
@@ -54,7 +45,6 @@ export function parseDotenv(text: string): Array<[string, string]> {
   return out
 }
 
-/** Names the schema already has. */
 export function schemaNames(schema: string): Set<string> {
   return new Set(
     [
@@ -63,7 +53,6 @@ export function schemaNames(schema: string): Set<string> {
   )
 }
 
-/** The schema with these names added, as secrets, values left out. */
 export function withNames(schema: string, names: ReadonlyArray<string>) {
   const have = schemaNames(schema)
   const add = names.filter((n) => !have.has(n))

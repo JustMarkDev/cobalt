@@ -24,7 +24,6 @@ type Reaction = keyof typeof EMOJI
 
 type At = { owner: string; repo: string }
 
-/** Reactions to one subject: counts to toggle, and a picker for the rest. */
 export function ReactionBar({ at, subject }: { at: At; subject: string }) {
   const { data: session } = authClient.useSession()
   const gate = useSignInGate()
@@ -103,7 +102,6 @@ const REPORT_REASONS = [
 ] as const
 type ReportReason = (typeof REPORT_REASONS)[number][0]
 
-/** Tell the maintainers something here is wrong. */
 export function ReportButton({ at, subject }: { at: At; subject: string }) {
   const [open, setOpen] = React.useState(false)
   const [reason, setReason] = React.useState<ReportReason>('spam')
@@ -196,7 +194,6 @@ export function ReportButton({ at, subject }: { at: At; subject: string }) {
 
 const REASONS = ['off-topic', 'too heated', 'resolved', 'spam'] as const
 
-/** The banner on a locked conversation. */
 export function LockedBanner({
   locked,
 }: {
@@ -217,7 +214,6 @@ export function LockedBanner({
   )
 }
 
-/** Lock or unlock, for owners and admins. */
 export function LockButton({
   at,
   kind,

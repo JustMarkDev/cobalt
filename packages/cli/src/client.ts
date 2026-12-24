@@ -19,7 +19,6 @@ export type Reply = {
 type Init = {
   query?: Record<string, string | number | boolean | undefined>
   body?: unknown
-  /** Bytes sent as they are, with their content type. */
   raw?: { bytes: Uint8Array; type: string }
   headers?: Record<string, string>
   dryRun?: boolean
@@ -130,7 +129,6 @@ export class ApiClient {
     )
   }
 
-  /** Send bytes to an address the API handed out (an upload's `upload_url`). */
   send(url: string, init: RequestInit) {
     return this.transport(new Request(url, init))
   }

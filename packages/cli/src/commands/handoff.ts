@@ -104,11 +104,6 @@ export const handoff: Command = async ({ rest: [subject], flags }, ctx) => {
   )
 }
 
-/**
- * Start a T3 Code thread in this folder's project, in a new worktree on
- * `base`, with `prompt` on stdin. A folder T3 Code does not know yet is added
- * as a project first.
- */
 export function t3Links(
   slug: string,
   kind: 'issues' | 'changes',
@@ -247,9 +242,7 @@ export async function startT3Thread(
   try {
     const j = JSON.parse(r.out) as { id?: string; threadId?: string }
     thread = j.threadId ?? j.id ?? thread
-  } catch {
-    // Plain output is the id.
-  }
+  } catch {}
   return { thread, project: root, added }
 }
 
@@ -267,11 +260,6 @@ async function exec(cmd: Array<string>, stdin: string) {
   return { out, err, code }
 }
 
-/**
- * The prompt for an agent to work on `subject` (an issue or change number, or
- * run:N): its text, its screenshots and what to do. Also used by the agent
- * runner that takes hand-offs from the web.
- */
 export async function handoffPrompt(
   api: ApiClient,
   repo: { slug: string; path: string },
@@ -435,7 +423,6 @@ export async function handoffPrompt(
       found.html_url ? `It is at ${found.html_url}.` : '',
       found.html_url ? t3Links(repo.slug, kind, n, found.html_url) : '',
       `Open a draft change. If you have not used cb, run "cb skill" first, then "cb context" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.`,
-      // A local or self-hosted server: the agent's cb must talk to the same one.
       process.env.CB_API
         ? `Use this cobalt server: CB_API=${process.env.CB_API}`
         : '',
@@ -461,7 +448,6 @@ export type ConflictsRead = {
   }>
 }
 
-/** What an agent needs to resolve a change's conflicts by itself. */
 export function conflictsPrompt(
   slug: string,
   n: number,

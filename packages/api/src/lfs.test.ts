@@ -12,9 +12,6 @@ import type { MemoryDomain } from './domain'
 import type { PlanId } from './plans'
 import type { GitRemotes } from '@cobaltforge/git/remote'
 
-// Git LFS through the real handler: the protocol by hand, then a real
-// `git lfs` client against it.
-
 const dirs: Array<string> = []
 afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true })
@@ -143,7 +140,6 @@ describe('the batch API and the basic transfer', () => {
       })
       expect(short.status).toBe(422)
       expect(s.store.objects.size).toBe(0)
-      // The right bytes still go through afterwards.
       const ok = await fetch(`${s.base}/objects/${oid}`, {
         method: 'PUT',
         headers: s.auth(),
@@ -217,8 +213,6 @@ describe('the batch API and the basic transfer', () => {
     }
   })
 
-  // The sample accounts hold a Business grant under Convex; the limits of
-  // each plan are covered against it in deletion.test.ts.
   test.skipIf(onConvex)(
     'the limits of the plan come back as errors on the files they stop',
     async () => {
@@ -236,7 +230,6 @@ describe('the batch API and the basic transfer', () => {
             error?: { code: number; message: string }
           }>
         }
-        // Free: 256 MB a file, 500 MB of LFS in a repository.
         expect(out.objects[0].error).toMatchObject({ code: 422 })
         expect(out.objects[0].error!.message).toContain('256')
         expect(out.objects[1].actions).toBeDefined()
@@ -285,7 +278,6 @@ describe('the batch API and the basic transfer', () => {
   })
 })
 
-// A real client. It needs git-lfs; a machine without it skips these.
 const lfsBin =
   Bun.which('git-lfs') ??
   (process.env.GIT_LFS_BIN ? join(process.env.GIT_LFS_BIN, 'git-lfs') : null)
@@ -338,7 +330,6 @@ describe.skipIf(!lfsBin)('with a real git lfs', () => {
       writeFileSync(join(dir, 'b.bin'), b)
       await run(dir, ['add', '-A'])
       expect((await run(dir, ['commit', '-q', '-m', 'files'])).code).toBe(0)
-      // What Git itself keeps is a pointer, a hundred bytes or so.
       const pointer = (await run(dir, ['show', 'HEAD:a.bin'])).out
       expect(pointer).toContain('version https://git-lfs.github.com/spec/v1')
       expect(pointer).toContain(`oid sha256:${sha(a)}`)
@@ -352,7 +343,6 @@ describe.skipIf(!lfsBin)('with a real git lfs', () => {
           .sort(),
       )
 
-      // Gone from this machine, then fetched from the server.
       rmSync(join(dir, '.git', 'lfs', 'objects'), {
         recursive: true,
         force: true,
@@ -379,7 +369,6 @@ describe.skipIf(!lfsBin)('with a real git lfs', () => {
         await run(dir, ['init', '-q', '-b', 'main'])
         await run(dir, ['lfs', 'install', '--local'])
         await run(dir, ['lfs', 'track', '*.bin'])
-        // A sparse file: 300 MB on paper, nothing on disk until it is read.
         const f = Bun.file(join(dir, 'huge.bin'))
         await Bun.write(f, new Uint8Array(0))
         const { truncateSync } = await import('node:fs')

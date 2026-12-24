@@ -33,7 +33,6 @@ describe('saved views', () => {
       'Windows bugs',
     ])
     expect((await h.call('GET', '/user/views')).json.data).toHaveLength(2)
-    // Someone else sees only their own.
     expect(
       (await asPerson(h, 'stranger', 'GET', '/user/views')).json.data,
     ).toEqual([])

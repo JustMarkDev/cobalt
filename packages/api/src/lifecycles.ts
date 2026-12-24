@@ -434,7 +434,6 @@ export const grantLifecycle = machine<GrantState>('grant', {
   revoked: [],
 })
 
-/** A new change's title: the one given, else its commit's subject, else its branch. */
 export function changeTitle(
   title: string | undefined,
   message: string | undefined,

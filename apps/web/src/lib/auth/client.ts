@@ -155,7 +155,6 @@ export const authClient = {
     },
   },
 
-  /** The second step of a sign-in that needs a code. */
   async verifyCode(input: {
     code: string
     recovery: boolean
@@ -268,7 +267,6 @@ export const authClient = {
       return { error: error ? toError(error) : null }
     },
 
-    /** Starts two-factor: a secret to scan and recovery codes. Not on until a code is checked. */
     async startTwoFactor(
       password: string,
     ): Promise<
@@ -356,7 +354,6 @@ export type SessionInfo = {
   userAgent: string | null
 }
 
-/** The error code of a sign-in that waits for a two-factor code. */
 export const TWO_FACTOR = 'TWO_FACTOR_REQUIRED'
 
 export function verifiedUrl(redirect?: string): string {

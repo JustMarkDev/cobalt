@@ -4,9 +4,6 @@ import { pools as defaults } from './limiter'
 import type { MemoryDomain } from './domain'
 import type { PlanId } from './plans'
 
-// The API rate limits grow with the plan: 1x on Free, 2x on Pro, 5x on Team 5x
-// and 10x on Team 10x. Those are the numbers the pricing page promises.
-
 const base = {
   read: { limit: 5, windowMs: 60_000 },
   write: { limit: 5, windowMs: 60_000 },
@@ -22,8 +19,6 @@ const plan = (d: MemoryDomain, handle: string, p: PlanId) => {
 const policyOf = (h: Awaited<ReturnType<ReturnType<typeof harness>['call']>>) =>
   h.headers.get('ratelimit-policy')
 
-// The memory domain is seeded by hand here; the Convex domain has its own
-// test below, against the real functions.
 describe.skipIf(onConvex)('API rate limits by plan', () => {
   test('a login with no plan gets the base limits', async () => {
     const h = harness({ pools: base })
@@ -46,7 +41,6 @@ describe.skipIf(onConvex)('API rate limits by plan', () => {
       pools: base,
       seed: (d) => plan(d, 'northwind', 'team'),
     })
-    // dana owns northwind, hollis is a member of it, stranger is not.
     expect(policyOf(await h.call('GET', '/repos'))).toBe('"read";q=25;w=60')
     expect(
       policyOf(await h.call('GET', '/repos', { token: h.tokens.hollis })),
@@ -79,7 +73,6 @@ describe.skipIf(onConvex)('API rate limits by plan', () => {
     const denied = await h.call('GET', '/repos')
     expect(denied.status).toBe(429)
     expect(denied.json).toMatchObject({ pool: 'read', limit: 25 })
-    // Free would already have stopped at 5.
     const free = await h.call('GET', '/repos', { token: h.tokens.stranger })
     expect(policyOf(free)).toBe('"read";q=5;w=60')
   })
@@ -114,7 +107,6 @@ describe.skipIf(onConvex)('API rate limits by plan', () => {
     })
     const me = await h.call('GET', '/auth/principal')
     expect(me.json.rate_multiplier).toBe(2)
-    // The principal and the limits list the built-in pools, as they always did.
     expect(me.json.pools).toContainEqual({
       name: 'read',
       limit: defaults.read.limit * 2,

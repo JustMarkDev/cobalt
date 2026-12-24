@@ -71,7 +71,6 @@ describe('checks by kind', () => {
       'cov reports 72.5% on tree T; the policy wants 80%.',
     )
     expect(reqs[4].detail).toBe('spec: 4 of 4 properties proved on tree T.')
-    // A proof by another prover does not count when the policy names one.
     expect(
       trustRequirements(
         { proof: ['lean'] },
@@ -117,7 +116,6 @@ describe('checks by kind', () => {
 })
 
 describe('through the API', () => {
-  /** Land a proposal that sets trust.require, as the policy owners would. */
   async function requireTrust(h: H, trust: object) {
     const made = await h.call('POST', `${R}/policy/proposals`, {
       body: { edits: [{ op: 'set_landing', trust }] },

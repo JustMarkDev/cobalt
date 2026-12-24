@@ -156,8 +156,6 @@ describe('the API documentation', () => {
       pages: Array<string>
     }
     const refOnDisk = readdirSync(join(root, 'api/reference'))
-      // index.mdx is the folder's own page; the folder links to it and it has
-      // no separate entry in the sidebar.
       .filter((f) => f.endsWith('.mdx') && f !== 'index.mdx')
       .map((f) => f.replace('.mdx', ''))
     expect(ref.pages.sort()).toEqual(refOnDisk.sort())

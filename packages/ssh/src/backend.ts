@@ -4,16 +4,13 @@ export type Repo = { owner: string; name: string }
 export type Service = 'git-upload-pack' | 'git-receive-pack'
 
 export type Backend = {
-  /** The handle that holds the SSH key with this fingerprint, if any. */
   authenticate: (fingerprint: string) => Promise<string | null>
-  /** The ref advertisement of a repository, as the HTTP endpoint serves it. */
   refs: (
     user: string,
     repo: Repo,
     service: Service,
     protocol: string | null,
   ) => Promise<Response>
-  /** One request of the protocol, answered as the HTTP endpoint answers it. */
   rpc: (
     user: string,
     repo: Repo,
@@ -24,7 +21,6 @@ export type Backend = {
 }
 
 export type BackendOptions = {
-  /** The address of the web app, such as `https://cobaltforge.dev`. */
   base: string
   secret: string
   fetch?: typeof fetch

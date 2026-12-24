@@ -85,7 +85,6 @@ export type Client = {
   name: string
   redirectUris: ReadonlyArray<string>
   createdAt: number
-  /** For an app an account registered: whose it is, and its home page. */
   owner?: string
   homepage?: string | null
 }
@@ -146,7 +145,6 @@ export type OAuthOptions = {
   userScopes?: (handle: string) => ReadonlyArray<Scope>
   now?: () => number
   guard?: Guard
-  /** Apps accounts registered here (cla_ ids), besides dynamic clients. */
   apps?: (clientId: string) => Promise<Client | undefined>
 }
 
@@ -385,7 +383,6 @@ export class OAuthServer {
     return this.sweep()
   }
 
-  /** A dynamically registered client, or an app an account registered. */
   private async clientOf(id: string): Promise<Client | undefined> {
     if (!id) return undefined
     return (
@@ -863,7 +860,6 @@ ${pending.client.owner ? `<p class="muted">Registered by <strong>${esc(pending.c
       return bad()
     const a = await this.o.auth.getAuthorization(r.authorizationId)
     if (!a || a.revokedAt !== null) return bad()
-    // An app its account deleted signs nobody in again.
     if (r.clientId.startsWith('cla_') && !(await this.clientOf(r.clientId))) {
       await this.o.auth.revokeAuthorization(a.id)
       return bad()

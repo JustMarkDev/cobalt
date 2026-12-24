@@ -45,7 +45,6 @@ const rehypePlugins: Options['rehypePlugins'] = [
   rehypeRaw,
   [rehypeSanitize, schema],
 ]
-/** For text people may not put HTML in: raw HTML is dropped, not rendered. */
 const noHtml: Options['rehypePlugins'] = [[rehypeSanitize, schema]]
 
 type Align = 'left' | 'center' | 'right' | 'justify'
@@ -288,7 +287,6 @@ export function MarkdownBody({
   source: string
   className?: string
   compact?: boolean
-  /** false drops raw HTML instead of rendering it */
   html?: boolean
 }) {
   return (

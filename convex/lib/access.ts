@@ -30,8 +30,6 @@ export async function roleIn(
     )
     .unique()
   if (!m) return null
-  // An organization that requires a second factor leaves out admins and
-  // members without one; owners keep access so they can always fix it.
   if (m.role !== 'owner' && !person.twoFactor) {
     const doc =
       typeof org === 'string' ? await ctx.db.get('accounts', org) : org
@@ -40,7 +38,6 @@ export async function roleIn(
   return m.role
 }
 
-/** Someone's role whatever the second-factor rule says, to manage members. */
 export async function listedRoleIn(
   ctx: Ctx,
   org: Id<'accounts'>,

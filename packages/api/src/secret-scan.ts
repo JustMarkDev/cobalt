@@ -1,9 +1,3 @@
-/**
- * Secret scanning: rules for credentials that should never be committed,
- * run on pushes, on API writes and on the diff of a change. A secret is
- * named by its rule, file and line, and known by a fingerprint (a hash of
- * the value); the value itself is never stored, logged or shown.
- */
 import { sha256 } from '@noble/hashes/sha2.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
 
@@ -13,7 +7,6 @@ export type SecretRule = {
   re: RegExp
 }
 
-/** Specific shapes only: each rule names a kind of credential. */
 export const SECRET_RULES: ReadonlyArray<SecretRule> = [
   {
     id: 'aws_access_key',
@@ -88,9 +81,7 @@ export type SecretHit = {
   name: string
   path: string
   line: number
-  /** sha256 of the value, hex: the same secret anywhere has the same one. */
   fingerprint: string
-  /** The first four characters, then dots: enough to recognise it, not to use it. */
   hint: string
 }
 
@@ -99,10 +90,8 @@ export const fingerprintOf = (value: string) =>
 
 const hintOf = (value: string) => `${value.slice(0, 4)}…`
 
-/** Lines in these files are examples and tests far more often than secrets. */
 const SKIPPED = /(^|\/)(node_modules|vendor|dist)\/|\.(lock|lockb|min\.js|map)$/
 
-/** Every secret in one text; `lines` limits which lines count (1-based). */
 export function scanText(
   path: string,
   text: string,
@@ -117,9 +106,7 @@ export function scanText(
     for (const r of SECRET_RULES) {
       r.re.lastIndex = 0
       for (const m of l.matchAll(r.re)) {
-        // Every rule captures the value as its first group.
         const value = m[1]
-        // A private key's header alone is not the secret; the block is.
         const secret =
           r.id === 'private_key' ? all.slice(i, i + 3).join('\n') : value
         out.push({
@@ -136,7 +123,6 @@ export function scanText(
   return out
 }
 
-/** The lines a unified diff adds, by their number in the new file. */
 export function addedLines(patch: string): Map<number, string> {
   const out = new Map<number, string>()
   let n = 0
@@ -155,7 +141,6 @@ export function addedLines(patch: string): Map<number, string> {
   return out
 }
 
-/** Secrets that a diff adds, file by file. */
 export function scanDiff(
   files: ReadonlyArray<{ path: string; state: string; patch: string }>,
 ): Array<SecretHit> {
@@ -164,7 +149,6 @@ export function scanDiff(
     if (f.state === 'deleted') continue
     const added = addedLines(f.patch)
     if (!added.size) continue
-    // Scan the added lines as a text, keeping their numbers.
     const max = Math.max(...added.keys())
     const text = Array.from(
       { length: max },
@@ -175,6 +159,5 @@ export function scanDiff(
   return out
 }
 
-/** One line each, as a person reads it: never the value. */
 export const describeHit = (h: SecretHit) =>
   `${h.name} in ${h.path} line ${h.line} (${h.hint}, fingerprint ${h.fingerprint.slice(0, 12)})`

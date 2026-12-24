@@ -47,7 +47,6 @@ export type Job = {
   steps: Array<Step>
   runsOn: Array<string>
   waitingFor: Array<string> | null
-  /** The environment it waits for a reviewer of. */
   approval?: string | null
 }
 

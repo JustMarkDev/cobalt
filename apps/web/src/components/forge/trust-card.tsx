@@ -18,13 +18,8 @@ const KIND_LABEL: Record<NonNullable<CheckRun['kind']>, string> = {
 const state = (s: string) =>
   s === 'pass' ? 'pass' : s === 'fail' ? 'fail' : s === 'na' ? 'na' : 'pending'
 
-/**
- * Can this change be trusted? What stands behind its newest tree: checks by
- * kind, findings by kind, secrets, dependencies, signatures, and who wrote it.
- */
 export function TrustCard({ api }: { at: At; api: Change }) {
   const tree = api.head.tree
-  // The newest run of each check on the tree that lands.
   const latest = new Map<string, CheckRun>()
   for (const k of api.check_runs ?? [])
     if (k.tree === tree) {

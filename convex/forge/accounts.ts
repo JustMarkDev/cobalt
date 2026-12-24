@@ -114,7 +114,6 @@ export async function editable(ctx: QueryCtx, handle: string, p: Actor) {
 
 async function memberOf(ctx: QueryCtx, handle: string, p: Actor) {
   const a = await accountByHandle(ctx, handle)
-  // Someone the second-factor rule keeps out can still leave.
   if (
     !a ||
     a.kind !== 'organization' ||
@@ -235,7 +234,6 @@ export const update = mutation({
       updated: Date.now(),
       version: a.version + 1,
     })
-    // The file is the source of truth: keep it saying the same.
     const last = await lastProfile(ctx, a._id)
     if (last)
       await ctx.db.insert('profileVersions', {

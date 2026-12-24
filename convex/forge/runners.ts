@@ -482,7 +482,6 @@ export const claim = mutation({
     for (const { repo, doc } of offered) {
       const run = await load(ctx, doc)
       if (run.runsOnPending) continue
-      // A job whose needed job failed never runs: it is skipped.
       let skipped = false
       for (const j of run.jobs)
         if (j.status === 'queued' && needsState(j, run.jobs) === 'blocked') {
@@ -635,10 +634,6 @@ export const wait = mutation({
   },
 })
 
-/**
- * Whether an account has a runner that takes jobs with this label (not
- * revoked): an AI review or a hand-off is only queued when one would take it.
- */
 export const hasLabel = query({
   args: { account: v.string(), label: v.string() },
   returns: v.string(),

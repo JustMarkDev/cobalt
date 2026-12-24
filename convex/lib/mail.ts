@@ -76,8 +76,6 @@ async function sendNightmail(
   }
 }
 
-// The SDK throws Nightmail's JSON error body ({ error: { code, message,
-// retryable, requestId } }), or fetch's own error when there is no answer.
 function nightmailError(e: unknown) {
   const err = (e as { error?: unknown } | null)?.error as
     | {

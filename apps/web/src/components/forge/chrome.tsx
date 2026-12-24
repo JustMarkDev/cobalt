@@ -680,7 +680,6 @@ export function SiteHeader() {
     let pending = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const onKey = (e: KeyboardEvent) => {
-      // Scalar owns the keyboard on the API reference, ⌘K included.
       if (window.location.pathname === '/api/openapi') return
       const typing =
         e.target instanceof HTMLElement &&

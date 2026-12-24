@@ -97,7 +97,6 @@ export type NeedsFacts = {
     expires: number
     since: number
   }>
-  /** Open secret alerts, per repository of yours. */
   secrets?: Array<{ repo: string; open: number; newest: number }>
   noRunner?: Array<{
     repo: string

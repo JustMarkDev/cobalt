@@ -1,10 +1,3 @@
-/**
- * SSH commit signatures (`git config gpg.format ssh`): the SSHSIG format of
- * OpenSSH's PROTOCOL.sshsig, checked against the public key it carries, and
- * that key matched to an account here by its fingerprint. OpenPGP signatures
- * (`gpg.format openpgp`, the default) are checked against the public key block
- * an account added, by the issuer fingerprint they carry.
- */
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { PgpError, parsePgpRing, parseSignature } from './pgp'
 import type { PgpKey } from './pgp'
@@ -71,14 +64,11 @@ const sshString = (data: Uint8Array) => {
 }
 const enc = (s: string) => new TextEncoder().encode(s)
 const b64url = (b: Uint8Array) => Buffer.from(b).toString('base64url')
-/** An SSH mpint as unsigned big-endian bytes. */
 const unsigned_ = (b: Uint8Array) => (b[0] === 0 ? b.subarray(1) : b)
 
-/** OpenSSH's fingerprint of a public key blob: `SHA256:<base64, no padding>`. */
 export const sshFingerprint = (blob: Uint8Array) =>
   `SHA256:${createHash('sha256').update(blob).digest('base64').replace(/=+$/, '')}`
 
-/** A node KeyObject for an SSH public key blob, or null for types we do not check. */
 function keyOf(blob: Uint8Array) {
   const r = new Reader(blob)
   const type = r.text()
@@ -122,7 +112,6 @@ function keyOf(blob: Uint8Array) {
   return null
 }
 
-/** An SSH ECDSA signature (two mpints) as the DER node expects. */
 function ecdsaDer(sig: Uint8Array) {
   const r = new Reader(sig)
   const int = (x: Uint8Array) => {
@@ -273,11 +262,6 @@ async function verifyPgp(
   }
 }
 
-/**
- * Check a commit's signature over its payload, and name the account that
- * holds the key. `ownerOf` maps an SSH key fingerprint to a handle, and
- * `pgpKey` an OpenPGP (sub)key fingerprint to the handle and public key block.
- */
 export async function verifyCommit(
   signature: string | undefined,
   payload: string | undefined,
@@ -360,7 +344,6 @@ export async function verifyCommit(
   return { state: 'verified', reason: null, signer, fingerprint }
 }
 
-/** The words a person reads for a verification state. */
 export const REASONS: Record<Exclude<Verification['reason'], null>, string> = {
   malformed: 'The signature could not be read.',
   bad_signature: 'The signature does not match the commit.',

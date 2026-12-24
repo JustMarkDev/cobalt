@@ -21,7 +21,6 @@ describe('git.blame', () => {
     expect(r.json.ref).toBe(tip)
     const lines = r.json.lines as Array<{ line: number; summary: string }>
     expect(lines.length).toBeGreaterThan(5)
-    // `pub struct Refs {` predates the negative cache; the neg field is new.
     expect(lines[0].summary).toBe('Project skeleton')
     expect(lines.find((l) => l.line === 3)?.summary).toBe(
       'Cache negative ref lookups',
@@ -255,7 +254,6 @@ describe('a listing of many pages is put together once per commit', () => {
     expect(first.complete).toBe(true)
     expect(first.ref).toBe(sha('a'))
     expect(first.paths).toHaveLength(6)
-    // The branch moves while the pages are read: they stay one listing.
     expect(calls.map((c) => c.ref)).toEqual(['main', sha('a'), sha('a')])
     expect(new Set(first.paths.map((p) => p[0]))).toEqual(new Set(['a']))
 
@@ -263,10 +261,8 @@ describe('a listing of many pages is put together once per commit', () => {
     tip.sha = sha('b')
     const again = await git.files('dana/gitfs', sha('a'))
     expect(again.paths).toEqual(first.paths)
-    // One page to learn what commit it is; the other two come from memory.
     expect(calls).toHaveLength(1)
 
-    // A caller changing its copy does not change the next one.
     again.paths.length = 0
     expect((await git.files('dana/gitfs', sha('a'))).paths).toHaveLength(6)
 

@@ -19,10 +19,6 @@ export async function codeownersOf(
     : null
 }
 
-/**
- * Ask the code owners of what the change touches to review it, once each:
- * people the repository's CODEOWNERS names, teams expanded. The caller saves.
- */
 export async function askOwners(
   ctx: MutationCtx,
   repo: Doc<'repos'>,

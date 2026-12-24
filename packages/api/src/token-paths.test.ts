@@ -5,7 +5,6 @@ import { gitWith, harness } from './testing'
 
 const R = '/repos/dana/gitfs'
 
-/** A real branch off main that adds one file, as git would have it. */
 async function branchWith(
   h: ReturnType<typeof harness>,
   branch: string,

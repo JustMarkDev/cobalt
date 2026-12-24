@@ -1,7 +1,3 @@
-// Which computer a release file is for, read from its name. Files that are
-// not something a person installs (signatures, checksums, updater manifests
-// and updater bundles) are for no one and are left on the provider.
-
 export type AssetTarget = {
   platform: 'macos' | 'windows' | 'linux'
   arch: string
@@ -34,7 +30,6 @@ export function assetTarget(name: string): AssetTarget | null {
           : null
   if (!platform) return null
   let arch = archOf(n)
-  // A Mac file with no architecture named runs on both.
   if (!arch) arch = platform === 'macos' ? 'universal' : 'x64'
   return { platform, arch }
 }

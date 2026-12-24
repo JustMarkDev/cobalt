@@ -130,10 +130,8 @@ const SHAPE_PATHS: Record<string, string> = {
   'providers.audit': '/providers/audit',
 }
 const SHAPE_DYNAMIC = [
-  // Need a job running on a runner: deploy.test.ts reads them.
   'pipelines.env',
   'pipelines.artifacts.get',
-  // Needs a change with commits in git: merging.test.ts reads it.
   'changes.conflicts.get',
   'milestones.get',
   'git.compare',

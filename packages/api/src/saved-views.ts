@@ -1,13 +1,6 @@
-/**
- * Saved views: a named set of filters, kept per account, for the issues of
- * one repository or for the Work queue. Only the filters are kept; what they
- * show is read again each time.
- */
-
 export const VIEW_SCOPES = ['issues', 'work'] as const
 export type ViewScope = (typeof VIEW_SCOPES)[number]
 
-/** The filters each kind of view can hold, as the list it opens takes them. */
 export const VIEW_KEYS: Record<ViewScope, ReadonlyArray<string>> = {
   issues: ['state', 'label', 'assignee', 'author', 'milestone', 'sort'],
   work: ['repo', 'type', 'state', 'author', 'label'],
@@ -18,7 +11,6 @@ export const MAX_VIEWS = 50
 export type ViewRec = {
   id: string
   scope: ViewScope
-  /** `owner/name` for an issues view; null for Work. */
   repo: string | null
   name: string
   query: Record<string, string>
@@ -26,7 +18,6 @@ export type ViewRec = {
   updated: number
 }
 
-/** Why a view's filters are refused, or null. */
 export function viewProblem(
   scope: ViewScope,
   repo: string | null | undefined,

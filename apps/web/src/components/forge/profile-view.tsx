@@ -93,7 +93,6 @@ export function ProfileView({
 }: {
   embedded?: boolean
   handle: string
-  /** An old tab link: the section it named is scrolled to. */
   section?: 'repositories' | 'activity'
 }) {
   const { data } = useQuery(convexQuery(api.profiles.get, { handle }))
@@ -114,7 +113,6 @@ export function ProfileView({
   const followers = profile?.followers ?? 0
 
   const listed = useOpMaybe('repos.list', { owner: handle, limit: 100 })
-  // Scrolled to once what it names has loaded.
   const loaded = listed !== undefined
   React.useEffect(() => {
     if (section && loaded)
@@ -400,7 +398,6 @@ const BADGE_ICONS = {
   fork_bridge: GitForkIcon,
 } as const
 
-/** A repository pinned in profile.md; it may belong to anyone. */
 function PinnedRepo({ full }: { full: string }) {
   const [owner, repo] = full.split('/')
   const r = useOpMaybe('repos.get', { owner, repo })

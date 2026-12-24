@@ -4,12 +4,8 @@ import type { CustomRuleRec } from './changeTypes'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
 
-// A rule an organization sets for its repositories. `teams` narrows it to the
-// repositories those teams are given; empty means every repository.
 export type OrgRuleRec = CustomRuleRec & { teams: Array<string> }
 
-// Every rule an organization sets is shown and evaluated with this prefix, so
-// a repository can tell it apart and cannot name one of its own the same way.
 export const ORG_RULE = 'org.'
 
 export const isOrgRule = (id: string) => id.startsWith(ORG_RULE)
@@ -27,8 +23,6 @@ export async function orgRules(
   return doc ? (JSON.parse(doc.rules) as Array<OrgRuleRec>) : []
 }
 
-// The organization's rules that bind one repository, as repository rules. An
-// organization off Business keeps its rules but they stop applying.
 export async function orgRulesFor(
   ctx: Pick<QueryCtx, 'db'>,
   repo: Pick<Doc<'repos'>, '_id' | 'ownerId'>,

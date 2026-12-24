@@ -19,11 +19,6 @@ import { Select, SelectItem } from '~/components/ui/select'
 import { useOp, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
-/**
- * Can I trust this repository? One sheet over whatever tab is open, opened
- * by `?trust=1`: what every change must show, secrets found and stopped,
- * dependencies with advisories, and who wrote what.
- */
 export function TrustSheet({ repo }: { repo: Repo }) {
   const search: { trust?: true } = useSearch({ strict: false })
   const navigate = useNavigate()
@@ -133,7 +128,6 @@ const REQUIRED: Array<[keyof TrustRequire, (v: unknown) => string]> = [
   ['signed', () => 'Every commit is signed'],
 ]
 
-/** `trust.require` from the policy file, as the server reads it. */
 function Required({ repo }: { repo: Repo }) {
   const set = useOp('policy.rules', { owner: repo.owner, repo: repo.name })
   const trust = trustOfPolicy(set.yaml)
@@ -324,7 +318,6 @@ function DependencyRow({
   )
 }
 
-/** Who wrote what lands here: patch sets by the model their tool declared. */
 function Provenance({ repo }: { repo: Repo }) {
   const i = useOp('repos.insights', { owner: repo.owner, repo: repo.name })
   const total = i.commits.by_model.reduce((n, m) => n + m.count, 0)

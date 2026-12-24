@@ -277,9 +277,6 @@ function Pricing() {
   )
 }
 
-// A plan is nine rows of the page's grid (name, price, blurb, button, five
-// limits), so the same row sits at the same height in every card, whatever
-// wraps or is missing in another one.
 function PlanCard({
   name,
   price,

@@ -21,10 +21,6 @@ export abstract class DomainAccess extends DomainState {
     return !!acc && (handle === who || this.roleIn(acc, who) !== undefined)
   }
 
-  /**
-   * Someone's role in an account, as it counts for access: an organization
-   * that requires a second factor leaves out admins and members without one.
-   */
   protected roleIn(acc: AccountRec | undefined, who: string) {
     const role = acc?.members.get(who)
     if (!acc || !role) return undefined

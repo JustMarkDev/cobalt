@@ -53,7 +53,6 @@ test.skipIf(!onConvex)(
       title: 'Zine 0.3',
       body: 'Footnotes, and a faster build.',
     })
-    // Installers only, kept on the provider; checksums stay there.
     expect(rel[0].assets).toEqual([
       expect.objectContaining({
         name: 'zine-0.3.0-x86_64.AppImage',
@@ -64,7 +63,6 @@ test.skipIf(!onConvex)(
           'https://gitlab.com/dana.okafor/zine/-/releases/v0.3.0/downloads/zine-0.3.0-x86_64.AppImage',
       }),
     ])
-    // The provider's labels, in the nearest colour; unused defaults are gone.
     const labels = (await h.call('GET', '/repos/dana/zine/labels')).json.data
     const byName = Object.fromEntries(
       labels.map((l: { name: string; color: string }) => [l.name, l.color]),
@@ -75,7 +73,6 @@ test.skipIf(!onConvex)(
     expect(issue.assignees.map((a: { handle: string }) => a.handle)).toEqual([
       'dana.okafor@gitlab',
     ])
-    // The provider's description, not a placeholder.
     expect((await h.call('GET', '/repos/dana/zine')).json.description).toBe(
       'A small static site generator for zines.',
     )

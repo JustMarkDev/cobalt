@@ -351,7 +351,6 @@ export abstract class DomainPresent extends DomainAccess {
     { rev: number; counts: Map<number, { total: number; closed: number }> }
   >()
 
-  /** Progress of an issue's sub-issues, counted once per issue revision. */
   protected subIssuesOf(repo: RepoRec, n: number) {
     let memo = this.subCounts.get(repo)
     if (memo?.rev !== repo.issueRev) {

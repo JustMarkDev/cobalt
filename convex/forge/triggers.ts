@@ -137,7 +137,6 @@ export async function dispatchTriggers(
   })
 }
 
-/** After a maintainer approves runs for a change: start the ones that waited. */
 export async function startWaitingRuns(
   ctx: MutationCtx,
   repo: Doc<'repos'>,

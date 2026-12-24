@@ -1,16 +1,7 @@
-/**
- * The commands a repository page offers for installing the project.
- *
- * They come from the owners first (the repository's `install` field, one
- * command per line), then from the README's code blocks. Nothing is made up:
- * a desktop app with no package anywhere shows no commands at all.
- */
-
 export type Install = { label: string; command: string }
 
 const MAX = 6
 
-/** A command that installs the project itself, and the tab it goes under. */
 const KINDS: Array<[string, RegExp]> = [
   ['brew', /^brew\s+(install|tap)\s+\S/],
   ['npm', /^npm\s+(install|i)\s+(-g|--global)\s+\S/],
@@ -36,7 +27,6 @@ const KINDS: Array<[string, RegExp]> = [
   ['script', /^(iwr|irm|Invoke-RestMethod|Invoke-WebRequest)\s.*\|\s*iex\b/i],
 ]
 
-/** Headings whose code blocks are for people working on the code, not using it. */
 const FOR_CONTRIBUTORS =
   /contribut|develop|build|from source|hacking|testing|local setup|release process/i
 
@@ -49,7 +39,6 @@ const clean = (line: string) =>
     .replace(/^(\$|>|PS>)\s+/, '')
     .trim()
 
-/** Commands the owners typed, one per line. Unknown tools get their first word. */
 export function ownerInstalls(text: string | null | undefined): Array<Install> {
   const out: Array<Install> = []
   for (const raw of (text ?? '').split('\n')) {
@@ -61,7 +50,6 @@ export function ownerInstalls(text: string | null | undefined): Array<Install> {
   return unique(out)
 }
 
-/** Install commands found in a README's fenced code blocks. */
 export function readmeInstalls(markdown: string): Array<Install> {
   const out: Array<Install> = []
   let skipping = false
@@ -88,7 +76,6 @@ export function readmeInstalls(markdown: string): Array<Install> {
   return unique(out)
 }
 
-/** The owners' commands when they set any, otherwise the README's. */
 export function installsFor(
   install: string | null | undefined,
   readme: string,
@@ -97,7 +84,6 @@ export function installsFor(
   return own.length > 0 ? own : readmeInstalls(readme)
 }
 
-/** One command per tab, so two `brew` lines don't make two `brew` tabs. */
 function unique(list: Array<Install>): Array<Install> {
   const seen = new Set<string>()
   const out: Array<Install> = []

@@ -65,19 +65,15 @@ export function resolveRepo(flag: string | undefined): RepoRef {
   return { slug, owner, name, path: `/repos/${owner}/${name}` }
 }
 
-/** Hosts whose remotes are this cobalt: the public one and the one cb talks to. */
 function serverHosts(): Array<string> {
   const out = new Set(['cobaltforge.dev'])
   for (const v of [resolve('api').value, resolve('host').value])
     try {
       if (v) out.add(new URL(v).host)
-    } catch {
-      // Not a URL: nothing to add.
-    }
+    } catch {}
   return [...out]
 }
 
-/** `owner/name` from a remote on one of `hosts`, over HTTPS or SSH. */
 export function slugOfRemote(
   url: string,
   hosts: ReadonlyArray<string>,

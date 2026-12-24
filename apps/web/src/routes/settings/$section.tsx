@@ -53,7 +53,6 @@ const sections = [
 
 type SectionId = (typeof sections)[number][0]
 
-/** Sections that were merged into others. Old links land in the new place. */
 const moved: Partial<Record<string, SectionId>> = {
   accounts: 'connections',
   integrations: 'connections',

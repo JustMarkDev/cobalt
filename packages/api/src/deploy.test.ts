@@ -72,7 +72,6 @@ async function setup() {
   return { h, secret: runner.json.secret as string }
 }
 
-/** Take queued jobs with the runner until it is given this run's job. */
 async function claim(h: H, secret: string, run: number, job?: string) {
   for (let i = 0; i < 20; i++) {
     const c = await h.call('POST', '/runners/claim', { token: secret })
@@ -167,7 +166,6 @@ describe('environments', () => {
     const run = (
       await h.call('POST', `${R}/pipelines`, { body: { workflow: 'Release' } })
     ).json
-    // build runs; ship waits for hollis.
     expect(await claim(h, secret, run.number, 'ship')).toBeNull()
     const held = (await h.call('GET', `${R}/pipelines/${run.number}`)).json
     expect(held.jobs[1].environment).toMatchObject({
@@ -194,13 +192,11 @@ describe('environments', () => {
     })
     const job = await claim(h, secret, run.number, 'ship')
     expect(job).toMatchObject({ name: 'ship', environment: 'production' })
-    // Run again, it waits for a reviewer again.
     const again = await h.call('POST', `${R}/pipelines/${run.number}/rerun`)
     expect(again.json.jobs[1].environment.approval).toMatchObject({
       state: 'pending',
     })
     expect(again.json.artifacts).toEqual([])
-    // Approved and running on this runner: it reads production's values.
     const env = await h.call(
       'GET',
       `${R}/pipelines/${run.number}/jobs/${job.job}/env`,
@@ -208,7 +204,6 @@ describe('environments', () => {
     )
     expect(env.status).toBe(200)
     expect(env.json.environment).toBe('production')
-    // Nobody else does, not even dana with her own token.
     expect(
       (await h.call('GET', `${R}/pipelines/${run.number}/jobs/${job.job}/env`))
         .status,
@@ -329,7 +324,6 @@ describe('artifacts', () => {
     expect(got.text).toBe('TN:\nend_of_record\n')
     expect(got.headers.get('content-disposition')).toContain('lcov.info')
 
-    // Not the runner's job: refused.
     const other = await h.call(
       'PUT',
       `${R}/pipelines/${run.number}/jobs/${job.job}/artifacts/x`,

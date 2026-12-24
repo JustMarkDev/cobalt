@@ -4,7 +4,6 @@ import { asPerson, gitWith, harness } from './testing'
 const R = '/repos/dana/gitfs'
 const author = { name: 'Dana Okafor', email: 'dana@users.cobaltforge.dev' }
 
-/** What the web does, in order: the calls behind the change screens. */
 describe('a change, from the browser', () => {
   test('open from a branch, edit, ready, review, close and reopen', async () => {
     const git = gitWith({})

@@ -423,7 +423,6 @@ function ruleOf(pol: RepoPolicy, id: string) {
   return r
 }
 
-// A rule the organization sets is changed in the organization, not here.
 function notFromOrg(repo: Doc<'repos'>, id: string) {
   if (isOrgRule(id))
     fail(

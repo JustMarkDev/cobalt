@@ -11,10 +11,6 @@ type Manifest = {
 }
 type License = string | { type?: string } | undefined
 
-/**
- * Packages whose published package.json leaves out the license their
- * source declares. Each names where the license was read.
- */
 const undeclared: Record<string, { license: string; source: string }> = {
   '@nightmail/sdk': {
     license: 'MIT',

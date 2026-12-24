@@ -7,7 +7,6 @@ import type { DomainPort } from './domain'
 const R = '/repos/dana/gitfs'
 type H = ReturnType<typeof harness>
 
-// Built from parts so this file does not look like it holds a key.
 const AWS = ['AKIA', 'Z7QW4XKRN2TPLM3V'].join('')
 const GH = ['ghp_', 'a'.repeat(18), 'B'.repeat(18)].join('')
 
@@ -103,7 +102,6 @@ describe('push protection on git pushes', () => {
     const h = harness({ git: gitWith({}) })
     const d = port(h)
     const before = await tip(h)
-    // As if the store had just taken a push of these commits.
     const bad = await d.svc.git.commitFiles!('dana/gitfs', {
       branch: 'main',
       base: 'main',
@@ -173,7 +171,6 @@ describe('push protection on git pushes', () => {
       state: 'open',
     })
 
-    // Removed means gone from the default branch, which is checked.
     const early = await h.call(
       'POST',
       `${R}/secret-alerts/${open[0].id}/resolve`,

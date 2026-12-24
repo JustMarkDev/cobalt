@@ -437,7 +437,6 @@ function IssueRows({
   )
 }
 
-/** A new issue, from a template when the repository has some. */
 function NewIssue({
   repo,
   canWrite,
@@ -512,8 +511,6 @@ function NewIssue({
       body: {
         title: draft.title.trim(),
         body: draft.body,
-        // Labels and assignees are for people who can write; a template's
-        // are left for a maintainer otherwise.
         ...(canWrite && draft.labels.length ? { labels: draft.labels } : {}),
         ...(canWrite && draft.assignees.length
           ? { assignees: draft.assignees }
@@ -894,7 +891,6 @@ export function InsightsPage({ repo }: { repo: Repo }) {
   const people = useOp('repos.contributors', at).data.slice(0, 8)
   const release = latestStable(repo)
   const topCommits = Math.max(1, ...people.map((c) => c.commits))
-  // Both series end today, oldest first: name each point by its date.
   const day = (back: number) =>
     new Date(Date.now() - back * 86_400_000).toLocaleDateString('en', {
       month: 'short',
@@ -905,7 +901,6 @@ export function InsightsPage({ repo }: { repo: Repo }) {
     value,
   }))
   const weekly = ins.commits.by_week.map((value, i, all) => ({
-    // Rolling 7-day windows that end now: named by the day each ends.
     label: day((all.length - 1 - i) * 7),
     value,
   }))

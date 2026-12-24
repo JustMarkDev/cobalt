@@ -59,27 +59,17 @@ export interface GitData {
     from?: { ref?: string; path?: string },
   ) => Promise<Array<GitCommit>>
   commit: (repo: string, sha: string) => Promise<GitCommit>
-  /** Every branch and tag with the commit it points at. */
   refs?: (repo: string) => Promise<Refs>
-  /** The commit a branch points at, or null when it has none. */
   head?: (repo: string, branch: string) => Promise<string | null>
-  /**
-   * The branches here are the truth: one that is not here does not exist.
-   * False for the sample store, whose changes stand for pushes never made.
-   */
   readonly authoritative?: boolean
-  /** Commit files on a branch in the store; the new commit's sha. */
   commitFiles?: (repo: string, o: CommitFilesOptions) => Promise<string>
-  /** Remove a branch that is not the default. */
   deleteBranch?: (repo: string, branch: string) => Promise<void>
-  /** Point a branch back at `sha`, only while it points at `expected`. */
   resetBranch?: (
     repo: string,
     branch: string,
     sha: string,
     expected: string,
   ) => Promise<void>
-  /** Land a branch on another in the store. */
   merge?: (
     repo: string,
     o: MergeOptions,
@@ -101,12 +91,7 @@ export interface GitData {
     path?: string,
   ) => Promise<GitCompared>
   setRepo?: (repo: string, storeId: string) => void
-  /** Make `storeId` a copy of repository `from`: every branch and tag. */
   fork?: (from: string, storeId: string, defaultBranch: string) => Promise<void>
-  /**
-   * Point `branch` in repository `to` at `sha`, a commit of repository
-   * `from`, bringing what it needs. The caller checks it is a fast-forward.
-   */
   syncBranch?: (
     from: string,
     to: string,
@@ -258,9 +243,6 @@ export class StoreGit implements GitData {
     return this.open(await this.storeIdOf(full))
   }
 
-  // Whole file listings of repositories that take several pages to list, by
-  // commit. A listing of a commit never changes, and putting one together costs
-  // a call per page, so the newest few are kept.
   private readonly listings = new Map<string, Promise<Listing>>()
 
   files(repo: string, ref?: string) {
@@ -269,8 +251,6 @@ export class StoreGit implements GitData {
       const first = await store.listFiles({ ref, recursive: true })
       if (!first.hasMore || !first.nextCursor)
         return { ref: first.ref, paths: first.paths, complete: true }
-      // The rest is read at the commit the first page answered for, so the
-      // pages are one listing even if the branch moves in between.
       const pinned = FULL_SHA.test(first.ref)
       const at = pinned ? first.ref : ref
       const rest = () => this.restOfListing(store, at, first)
@@ -456,12 +436,6 @@ export class StoreGit implements GitData {
   }
 }
 
-/**
- * A push moves a branch, so what the read cache believes about where the
- * branches point is stale. Every server process hears the push on its own copy
- * of the event feed and forgets it. Content read by commit id stays: it never
- * changes.
- */
 export function invalidateOnPush(
   events: Pick<EventLog, 'subscribe'>,
   git: Pick<GitData, 'storeOf'>,

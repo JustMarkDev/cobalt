@@ -24,7 +24,6 @@ import type { DependencyScan } from '../dependency-scan'
 import type { Principal } from '../auth'
 import type { AccountRec, RepoRec, Viewer } from './records'
 
-/** Secret alerts and bypasses, kept in memory. */
 export abstract class DomainTrust extends DomainCode {
   private views = new Map<string, Array<ViewRec>>()
 
@@ -379,7 +378,6 @@ export abstract class DomainTrust extends DomainCode {
     const now = this.now()
     let added = 0
     for (const h of hits) {
-      // The same secret in the same file is one alert while it is open.
       if (
         all.some(
           (a) =>

@@ -58,7 +58,6 @@ export type ApiOptions = {
   trustedProxyHops?: number
   bodyCache?: number
   pools?: Record<string, Policy>
-  /** Scale the pools by the caller's plan. On unless false. */
   planRates?: boolean
 }
 
@@ -223,9 +222,6 @@ export function createApi(options: ApiOptions) {
   storeSweeper.unref()
   const domain = options.domain
   const policyHeaders: Record<string, string> = {}
-  // The multiple of the base limits a login gets from its plans, kept a minute
-  // so a request does not cost a read. A failed lookup keeps the last answer,
-  // or the base limits: a plan outage never locks anyone out.
   const rates = new Map<string, { n: number; until: number }>()
   const rateOf = async (p: Principal | null): Promise<number> => {
     if (!p || options.planRates === false) return 1

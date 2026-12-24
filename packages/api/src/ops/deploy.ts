@@ -27,7 +27,6 @@ const jobParams = runParams.extend({
 const environment = z.enum(DEPLOY_ENVIRONMENTS)
 const iso = (t: number) => new Date(t).toISOString()
 
-/** The workflow files at `ref`'s newest commit, and that commit. */
 export async function workflowFiles(d: DomainPort, full: string, ref?: string) {
   const sha = (
     await d.svc.git.commits(full, 1, ref ? { ref } : undefined).catch(() => [])
@@ -301,7 +300,6 @@ export const jobValues = defineOp({
     }),
 })
 
-/** Where the bytes are kept: the blob store takes `prefix_alnum` keys. */
 const blobKey = (repoId: string, run: number, name: string) =>
   `art_${createHash('sha256').update(`${repoId}\0${run}\0${name}`).digest('hex').slice(0, 40)}`
 
@@ -384,7 +382,6 @@ export const putArtifact = defineOp({
           created: now,
           expires: now + days * 86_400_000,
         }
-        // The run says first that the job is this runner's, then the bytes are kept.
         await d.addPipelineArtifact(
           owner,
           repo,

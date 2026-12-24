@@ -1,12 +1,3 @@
-/** Brace's body drawn by the GPU: a ball of molten cobalt whose colour runs
- * from cold blue to white-hot, whose surface shimmers while it is hot, and
- * which can melt into a puddle and pull itself back together. The face is
- * not drawn here: it stays an SVG laid over the canvas.
- *
- * Coordinates match the SVG face: y down, the ball centred at 0,0 with a
- * radius of 50. Each draw says which part of that plane the canvas shows.
- * Loaded only by the landing page, on its own chunk. */
-
 const vertex = `#version 300 es
 void main() {
   vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
@@ -171,8 +162,6 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   return null
 }
 
-/** Null when the browser has no WebGL2 or the shader does not build: the
- * caller keeps the SVG ball then. */
 export function createBraceRenderer(
   canvas: HTMLCanvasElement,
 ): BraceRenderer | null {
@@ -201,8 +190,6 @@ export function createBraceRenderer(
 
   return {
     resize(width, height) {
-      // Two pixels per CSS pixel smooth the edges; a big window gets fewer,
-      // so a full screen of molten metal stays cheap to draw.
       const dpr = Math.min(
         2,
         Math.sqrt(3_000_000 / Math.max(1, width * height)),

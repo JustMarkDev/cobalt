@@ -23,7 +23,6 @@ const commit = (
 
 const tide = 'high water\nlow water\nslack\nspring tide\n'
 
-/** main and a change that both edit the third line of notes/tide.md. */
 async function conflicting(h: H) {
   await commit(h, 'main', 'main', { 'notes/tide.md': tide })
   await commit(h, 'neap', 'main', {
@@ -45,7 +44,6 @@ describe('conflicts', () => {
     const at = `${R}/changes/${c.number}`
 
     const r = (await h.call('GET', `${at}/conflicts`)).json
-    // The published shape, exactly (the shape test cannot make a conflict).
     expect(S.ChangeConflicts.safeParse(r).success).toBe(true)
     expect(r).toMatchObject({
       object: 'change_conflicts',
@@ -65,7 +63,6 @@ describe('conflicts', () => {
     expect(req).toMatchObject({ state: 'fail' })
     expect(req.detail).toContain('notes/tide.md')
 
-    // Markers left in, or a file that does not conflict: refused.
     const bad = await h.call('POST', `${at}/conflicts`, {
       body: {
         expected_head: c.head.sha,
@@ -143,7 +140,6 @@ describe('revert', () => {
         })
       ).status,
     ).toBe(200)
-    // What the store does on landing; then an unrelated edit on top.
     await commit(h, 'main', 'main', {
       'notes/tide.md': 'high water\nlow water\nebb\nspring tide\nneap\n',
       'notes/ebb.md': 'ebb\n',
@@ -161,7 +157,6 @@ describe('revert', () => {
       const b = await port(h).svc.git.blob('dana/gitfs', path, head)
       return b === null ? null : new TextDecoder().decode(b)
     }
-    // Its own line goes back; the later one stays.
     expect(await read('notes/tide.md')).toBe(`${tide}neap\n`)
     expect(await read('notes/ebb.md')).toBeNull()
 

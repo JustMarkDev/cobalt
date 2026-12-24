@@ -718,7 +718,6 @@ header[data-open] {
     transition: none;
   }
 }
-/* Reduced motion chosen on this device, whatever the system says. */
 .reduce-motion *,
 .reduce-motion *::before,
 .reduce-motion *::after {
@@ -820,8 +819,6 @@ header[data-open] {
   }
 }
 
-/* Brace, the mascot: blinking, breathing in her sleep, a halo that pulses
-   when she is white hot, steam when she has had enough. */
 .brace-blink {
   transform-box: fill-box;
   transform-origin: center;
@@ -872,8 +869,6 @@ header[data-open] {
     transform: translateY(-10px);
   }
 }
-/* Her eyes follow the pointer (--look, set by useFollow); faces cross-fade;
-   z's rise while she sleeps. */
 .brace-look {
   transform: var(--look, none);
   transition: transform 0.18s ease-out;

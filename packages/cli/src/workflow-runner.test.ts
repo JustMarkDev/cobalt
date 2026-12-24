@@ -76,7 +76,6 @@ test('a reviewer answer becomes findings, bad ones left out', () => {
     { severity: 'high', file: 'src/a.ts', line: 7, title: 'SQL injection' },
   ])
   expect(findingsOf('no tags at all')).toEqual([])
-  // A category and a CWE come through when they are ones we know.
   const [f] = findingsOf(
     '<findings>[{"severity":"high","category":"security","cwe":"CWE-89","file":"a.ts","line":2,"title":"t"},{"severity":"low","category":"style","cwe":"89","file":"a.ts","line":3,"title":"u"}]</findings>',
   )
@@ -132,7 +131,6 @@ test.skipIf(process.platform === 'win32')(
     const root = mkdtempSync(join(tmpdir(), 'cb-docker-'))
     const bin = join(root, 'bin')
     mkdirSync(bin)
-    // A stand-in docker that records what it is asked to run.
     writeFileSync(
       join(bin, 'docker'),
       `#!/bin/sh\necho "$@" >> ${join(root, 'calls')}\n`,

@@ -36,12 +36,6 @@ export const runnerScopes: ReadonlyArray<Scope> = [
   'runners:report',
 ]
 
-/**
- * What a runner's token may do, by its labels: every runner reads code and
- * takes jobs; one labelled `reviewer` also reads changes and writes
- * findings (the AI review), one labelled `t3` reads issues and changes to
- * hand them off.
- */
 export function scopesForRunner(
   labels: ReadonlyArray<string> | null | undefined,
 ): Array<Scope> {

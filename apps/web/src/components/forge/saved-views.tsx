@@ -13,10 +13,6 @@ const same = (a: Query, b: Query) => {
   return ka.length === kb.length && ka.every((k) => a[k] === b[k])
 }
 
-/**
- * Named filters kept on your account: pick one to apply it, save the
- * filters shown now under a name, delete one you no longer use.
- */
 export function SavedViews({
   scope,
   repo,
@@ -25,7 +21,6 @@ export function SavedViews({
 }: {
   scope: 'issues' | 'work'
   repo?: string
-  /** The filters shown now, as the list takes them. */
   current: Query
   onApply: (q: Query) => void
 }) {

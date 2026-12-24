@@ -9,10 +9,6 @@ import {
 } from './access-rules'
 import type { AccessRule, RuleViewer } from './access-rules'
 
-// Deterministic property tests for the pure access-rule core. The existing
-// integration tests cover HTTP behaviour; these check the laws every rule
-// must obey, over generated rules, viewers, refs and paths.
-
 const HANDLES = ['dana', 'ines', 'hollis', 'mika']
 const TEAMS = ['core', 'release', 'security']
 const READERS = [...HANDLES, ...TEAMS.map((t) => `team:${t}`)]

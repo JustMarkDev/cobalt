@@ -46,8 +46,6 @@ test('blame names the commit that last wrote each line', async () => {
   expect(index.sha).toBe(tip)
   const by = new Map(index.lines.map((l) => [l.line, l.sha]))
   expect(index.lines.length).toBeGreaterThan(5)
-  // `export type Job` was written in the first commit and never touched; the
-  // retry import and the retry call were added in the second.
   expect(index.lines.find((l) => l.line === 1)?.sha).toBe(retry)
   expect(index.lines.find((l) => l.line === 3)?.sha).toBe(root)
   expect(by.get(index.lines.length)).toBe(root)
@@ -82,7 +80,6 @@ test('compare reports the merge base and what head changed since', async () => {
     'src/retry.ts',
   ])
 
-  // The other way round, head is the older commit: nothing changed on it.
   const back = await repo.compare({ base: tip, head: retry })
   expect(back.mergeBaseSha).toBe(retry)
   expect(back.files).toEqual([])

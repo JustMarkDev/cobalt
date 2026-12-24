@@ -68,9 +68,7 @@ type TabSearch = {
   view?: 'history' | 'compare' | 'edit' | 'new'
   ref?: string
   base?: string
-  /** Opens the repository's Activity sheet. */
   activity?: true
-  /** Opens the repository's Trust sheet. */
   trust?: true
 }
 

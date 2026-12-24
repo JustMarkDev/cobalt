@@ -32,10 +32,8 @@ describe.if(onConvex)('landing in git', () => {
     const d = (h.api as unknown as { port: ConvexDomain }).port
     const event = { repo: 'dana/gitfs', number: c.json.number, by: 'dana' }
 
-    // A failed merge gives its claim back, so the next delivery retries.
     await expect(d.landInGit(event)).rejects.toThrow('the store is down')
     expect(await d.landInGit(event)).toMatchObject({ sha: 'f'.repeat(40) })
-    // Replayed, or read by a second server: nothing more happens.
     expect(await d.landInGit(event)).toBeNull()
     expect(await d.landInGit(event)).toBeNull()
     expect(merges).toEqual(['once', 'once'])
@@ -144,7 +142,6 @@ describe.if(onConvex)('deleting a branch once it lands', () => {
       await d.landInGit({ repo: 'dana/gitfs', number: n, by: 'dana' })
     }
 
-    // Off (the default): the branch stays.
     await branch('kept', 'main')
     await landIt('kept')
     expect(await branches()).toContain('kept')
@@ -160,7 +157,6 @@ describe.if(onConvex)('deleting a branch once it lands', () => {
     await landIt('gone')
     expect(await branches()).not.toContain('gone')
 
-    // Another open change builds on it: it stays.
     await branch('parent', 'main')
     await branch('child', 'parent')
     await h.call('POST', `${R}/changes`, {

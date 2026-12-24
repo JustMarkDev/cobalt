@@ -10,10 +10,6 @@ import { addUsage, usageOf } from '../lib/usage'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 
-// Git LFS keeps big files outside the Git history. The HTTP side lives in
-// packages/api; these are the records it asks for: what a repository has, what
-// it may still take, and what a transfer costs the account.
-
 const MAX_OBJECTS = 1000
 
 async function lfsRow(ctx: MutationCtx, repo: Doc<'repos'>, oid: string) {
@@ -90,8 +86,6 @@ export const batch = mutation({
   },
 })
 
-// One file, about to move. A download is counted against the account's
-// transfer the moment it starts; an upload only has to be expected.
 export const object = mutation({
   args: {
     owner: v.string(),
@@ -124,8 +118,6 @@ export const object = mutation({
   },
 })
 
-// The bytes arrived and hash to the id. They count now, unless the repository
-// or the account filled up while they were on their way.
 export const stored = mutation({
   args: { owner: v.string(), name: v.string(), oid: v.string() },
   returns: v.string(),

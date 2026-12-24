@@ -1,7 +1,3 @@
-/**
- * Outside collaborators: someone outside the account invited to one
- * repository, with write access once they accept. Invitations last a week.
- */
 export const INVITE_TTL_MS = 7 * 86_400_000
 export const MAX_PENDING_INVITES = 50
 

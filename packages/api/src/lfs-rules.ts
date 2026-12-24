@@ -1,8 +1,5 @@
 import { bytesText } from './size'
 
-// What Git LFS may store, decided in one place. The in-memory domain and the
-// Convex one both ask it, so a plan limit cannot mean two things.
-
 export type LfsObject = { oid: string; size: number }
 
 export type LfsStored = { size: number; ready: boolean }
@@ -16,12 +13,9 @@ export const isOid = (s: string): boolean => /^[0-9a-f]{64}$/.test(s)
 export type LfsJudgement = {
   operation: 'upload' | 'download'
   objects: ReadonlyArray<LfsObject>
-  /** What this repository already has, by oid. */
   stored: ReadonlyMap<string, LfsStored>
   caps: { fileBytes: number; repoBytes: number }
-  /** LFS bytes this repository already holds. */
   repoBytes: number
-  /** How much more the account may store, over everything it has. */
   roomBytes: number
 }
 
@@ -61,7 +55,6 @@ function judgeOne(o: LfsObject, j: LfsJudgement, added: number): LfsVerdict {
     if (!have?.ready) return refuse(o, 404, 'This object does not exist.')
     return { oid: o.oid, size: have.size, act: 'download' }
   }
-  // Git LFS never sends an empty file, and there is nothing to keep of one.
   if (o.size === 0) return { oid: o.oid, size: 0, act: 'have' }
   if (have?.ready) {
     if (have.size !== o.size)

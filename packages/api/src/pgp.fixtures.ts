@@ -1,4 +1,3 @@
-/* Generated with gpg 2.5: keys and detached signatures over `payload`. */
 export const payload =
   'tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nauthor A <a@example.com> 1796995700 +0000\ncommitter A <a@example.com> 1796995700 +0000\n\nsigned commit\n'
 export const rsaKey =

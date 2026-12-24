@@ -47,9 +47,7 @@ export type EvidenceRec = {
 export type ChangeRec = {
   id: string
   number: number
-  /** Lands by itself once it can, or in turn in its base's queue. */
   autoMerge?: { by: string; at: number; mode: 'auto' | 'queue' } | null
-  /** Why it was last taken out of the queue. */
   queueLeft?: { reason: string; at: number } | null
   landFailed?: { reason: string; at: number } | null
   title: string
@@ -59,7 +57,6 @@ export type ChangeRec = {
   author: ActorRec
   base: string
   branch: string
-  /** A change from a fork: the fork's id, `owner/name` and its branch there. */
   headRepo?: string
   headRepoName?: string
   headBranch?: string

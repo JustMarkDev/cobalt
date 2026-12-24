@@ -40,7 +40,6 @@ export const list = query({
 })
 
 async function noteDoc(ctx: MutationCtx, doc: Doc<'changes'>) {
-  // Facts come from landings and reviews: skip the rest without reading it.
   if (doc.state !== 'landed') {
     const review = await ctx.db
       .query('changeParts')
@@ -55,10 +54,6 @@ async function noteDoc(ctx: MutationCtx, doc: Doc<'changes'>) {
   await noteChange(ctx, repo, (await hydrate(ctx, doc)).rec)
 }
 
-/**
- * Read every change once and award what it shows, a page at a time, for a
- * deployment that had changes before achievements. Safe to run again.
- */
 export const backfill = internalMutation({
   args: { paginationOpts: paginationOptsValidator },
   returns: v.null(),
