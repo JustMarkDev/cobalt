@@ -15,19 +15,19 @@ import { dirname, join } from 'node:path'
 const alpine =
   'alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf'
 const varlock = {
-  version: '1.25.0',
+  version: '1.26.0',
   files: {
     'darwin-arm64': [
       'varlock-macos-arm64.tar.gz',
-      '7d75d56356537f12f7d52bc5f0a4318936e6d1699df3bc9c733825ad9de00d19',
+      '76f668c4776f7481b3545cf6b148ae6f0643a75a2f54c12dfcc20175e0c0e849',
     ],
     'linux-arm64': [
       'varlock-linux-arm64.tar.gz',
-      '900dfc310a8d94023bc74bfe034903fe5580ac69809740e5baf03b96998d9d71',
+      '304f51828ba941c03d24efa77c4a4bcff0998237ba67a819f27996c32d5551cd',
     ],
     'linux-x64': [
       'varlock-linux-x64.tar.gz',
-      '46c8bc6bce98878afe70ec3bfe16c8b56cd48a41687ea5418c8ec88844c0d073',
+      '8800bc47a14b7e4372295ff079b943ee73c5ff95da48be1b08afdcb9b6ceba03',
     ],
   } as Record<string, [string, string] | undefined>,
 }
