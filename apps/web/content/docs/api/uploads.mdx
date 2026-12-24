@@ -4,9 +4,7 @@ title: Uploads and evidence
 description: Send a file to a signed address, attach it to a change, and show a reviewer what the change does.
 ---
 
-A diff says what the code does. It does not say what a person will see. **Evidence** is a file attached to a change: before and after images, a recording, an interactive preview, or test results. Each says who made it.
-
-Files do not go through the JSON API. You announce a file, send the bytes to a signed address, then attach it.
+**Evidence** is a file attached to a change: before and after images, a recording, an interactive preview, or test results. You announce a file, send the bytes to a signed address, then attach it.
 
 ## 1. Announce
 
@@ -37,12 +35,12 @@ You need the `repo:write` scope. You can have 50 uploads waiting for their file.
 curl -X PUT "<upload_url>" -H "Content-Type: image/png" --data-binary @after.png
 ```
 
-No token. The address is the credential, and it is narrow:
+No token: the address is the credential.
 
 - It works **once**, for **an hour**.
-- For exactly the **type** and **size** you declared. A different `Content-Type` is `415`; a different size is `400`.
-- The first bytes are checked against the type. A script sent as `image/png` is refused (`400`, "not a valid image/png"). The same goes for video, JSON and text.
-- An unknown id, a wrong signature and an expired address all answer `403 signature_invalid`, so nothing is revealed about which uploads exist.
+- It takes exactly the **type** and **size** you declared. A different `Content-Type` is `415`; a different size is `400`.
+- The content is checked against the type. A script sent as `image/png` is refused with `400`.
+- An unknown id, a wrong signature and an expired address all answer `403 signature_invalid`.
 
 The response is the upload with `state: "uploaded"`, its `sha256`, and a `content_url`.
 
@@ -54,7 +52,7 @@ curl -X POST "$CB/repos/dana/gitfs/changes/216/evidence" \
   -d '{"upload":"upl_01m6dqs9m0g7q74420","kind":"image","caption":"After: the cache stats line"}'
 ```
 
-The upload must be yours and finished. Its type must fit the kind. A file attaches once. The change's `evidence_count` goes up and a `change.updated` event is written.
+The upload must be yours and finished, and its type must fit the kind. A file attaches once.
 
 | `kind`         | Accepts                                              |
 | -------------- | ---------------------------------------------------- |
@@ -77,13 +75,8 @@ SVG is not accepted: it can carry script.
 
 ## Reading a file back
 
-`GET /uploads/{id}/content`. You can read your own uploads with a token that has `repo:read`; without that scope the read answers `403 insufficient_scope`. Once a file is attached to a change, **anyone who can read that repository can read it**, including people with no token on a public repository. Until then nobody else can.
+`GET /uploads/{id}/content`. You can read your own uploads with `repo:read`. Once a file is attached to a change, **anyone who can read that repository can read it**, including people with no token on a public repository.
 
-The file is served with:
+The file is served with `nosniff` and a sandboxing Content-Security-Policy, as an attachment unless it is an image or video. Its `ETag` is the file's SHA-256, and the content never changes.
 
-- `X-Content-Type-Options: nosniff`, so a browser does not guess a different type,
-- `Content-Security-Policy: sandbox; default-src 'none'`, so a preview page cannot run scripts or reach anything,
-- `Content-Disposition: attachment` for everything except images and video, which display inline,
-- an `ETag` that is the file's SHA-256, `Cache-Control: private, max-age=31536000, immutable`, and `304` for `If-None-Match`. The content never changes.
-
-An interactive preview is a download, not a page on our origin. The web app shows it in a sandboxed frame.
+The web app shows an interactive preview in a sandboxed frame.

@@ -4,19 +4,19 @@ title: API
 description: Everything the web app does, over HTTP. Stable, fast, one shape for everything, and readable by an agent that has never seen it.
 ---
 
-The cobalt API is plain HTTP and JSON at `https://api.cobaltforge.dev/v1`. The `cb` command line and the MCP server are clients of it, with the caller's own token, so they can do no more than the token allows. The web app is meant to be the third: no second, private API behind the screens.
+The cobalt API is plain HTTP and JSON at `https://api.cobaltforge.dev/v1`. The `cb` command line and the MCP server are clients of it, with the caller's own token.
 
 ## Find the endpoints
 
-| Where                                                               | What it is                                                                                                                                          |
-| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [API reference](/api/openapi)                                       | Every operation, generated from the OpenAPI document the server runs. Search, read the schemas, and send a real request with the **Try it** button. |
-| [Reference pages](/docs/api/reference)                              | The same operations, grouped by area, each with its safety, scopes, rate-limit cost, the errors it returns and a real response.                     |
-| [OpenAPI 3.1 document](https://api.cobaltforge.dev/v1/openapi.json) | The source both are built from. Feed it to a generator, or read it directly.                                                                        |
+| Where                                                               | What it is                                                                          |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [API reference](/api/openapi)                                       | Every operation, with schemas and a **Try it** button.                              |
+| [Reference pages](/docs/api/reference)                              | The same operations by area, with safety, scopes, cost, errors and a real response. |
+| [OpenAPI 3.1 document](https://api.cobaltforge.dev/v1/openapi.json) | The source both are built from.                                                     |
 
 ## Make a first call
 
-Call it with a token from Settings. To try it without an account, run the app (`bun run dev`) and use the sample tokens, which work only on your own machine; see [Authentication](/docs/api/authentication#sample-tokens).
+Use a token from Settings. Without an account, run the app (`bun run dev`) and use a [sample token](/docs/api/authentication#sample-tokens), which works only on your own machine:
 
 ```bash
 export CB=http://localhost:3000/api/v1
@@ -25,27 +25,17 @@ export CB_TOKEN=cbp_dana_full_access_0001
 curl "$CB/repos/dana/gitfs/context" -H "Authorization: Bearer $CB_TOKEN"
 ```
 
-`context` returns the open changes and what blocks each one, open issues, a policy summary and the env schema, in one request. It is what an agent calls first.
+`context` returns the open changes and what blocks each, open issues, policy and the env schema.
 
 ## What every request shares
 
 - **A token**, sent as `Authorization: Bearer …` and never in a URL. Public data needs none. [Authentication](/docs/api/authentication)
-- **A version when you write.** Send the `ETag` you read as `If-Match`; if the object moved, you get `412 version_mismatch` and the current object back. [Writes](/docs/api/writes#editing-without-overwriting-someone-else)
-- **A key when you retry.** `Idempotency-Key` makes a repeat return the first answer instead of doing the work twice. [Idempotency](/docs/api/writes#idempotency-keys)
-- **A cursor when you list.** Pass `next` as `after`, and stop when it is `null`. [Pagination](/docs/api/pagination-and-filters)
-- **A code when it fails.** Errors are `application/problem+json` with a stable `code`; branch on that, never on `detail`. A private object answers `404`, the same as one that does not exist. [Errors](/docs/api/errors)
-
-## What you can count on
-
-- Within v1 we only add. A check in the build fails if a field is removed or changes type. [Versioning](/docs/api/versioning)
-- Every object has the same shape, so one parser reads all of them. [Requests and responses](/docs/api/requests-and-responses)
-- Conditional requests cost nothing, and a list carries what you would otherwise fetch per item. [Performance](/docs/api/performance)
-- Every limit is published, and every response says how much is left. [Rate limits](/docs/api/rate-limits)
-- Errors say what to do next, objects say what you can do now, and every operation says whether it is safe before you call it. [Agents](/docs/api/agents)
+- **A version when you write.** Send the `ETag` you read as `If-Match`; if the object moved, you get `412 version_mismatch`. [Writes](/docs/api/writes#editing-without-overwriting-someone-else)
+- **A key when you retry.** `Idempotency-Key` makes a repeat return the first answer. [Idempotency](/docs/api/writes#idempotency-keys)
+- **A cursor when you list.** Pass `next_cursor` as `cursor`, and stop when `has_more` is `false`. [Pagination](/docs/api/pagination-and-filters)
+- **A code when it fails.** Branch on `code`, never on `detail`. A private object answers `404`. [Errors](/docs/api/errors)
 
 ## The shape of a response
-
-Every object says what it is, where it lives and which version it is.
 
 ```json
 {
@@ -67,7 +57,7 @@ Every object says what it is, where it lives and which version it is.
 }
 ```
 
-(Trimmed. [The full object](/docs/api/reference/changes#changesget).) Two things to notice. `checks` and `policy` are on the change itself, so a list of changes with their CI and policy state is one request, not one per item. And `actions` answers "can I land this?" without reading the policy first.
+(Trimmed. [The full object](/docs/api/reference/changes#changesget).) `checks` and `policy` are on the change itself, and `actions` answers "can I land this?".
 
 ## Where to go next
 
@@ -85,5 +75,8 @@ Every object says what it is, where it lives and which version it is.
 | Write without fear of a retry               | [Writes: retries, edits and long work](/docs/api/writes)   |
 | Stop polling                                | [Events and sync](/docs/api/events-and-sync)               |
 | Build an agent on it                        | [Agents](/docs/api/agents)                                 |
+| Know what may change in v1                  | [Versioning](/docs/api/versioning)                         |
+| Know the limits                             | [Rate limits](/docs/api/rate-limits)                       |
+| See how fast it is                          | [Performance](/docs/api/performance)                       |
 | Look up an operation                        | [Reference](/docs/api/reference)                           |
 | See how it differs from other hosts' APIs   | [Compared with other hosts](/docs/api/compared)            |

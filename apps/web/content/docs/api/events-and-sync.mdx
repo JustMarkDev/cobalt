@@ -4,7 +4,7 @@ title: Events and sync
 description: Stop polling. Wait for a change, stream the event log, or keep a local copy up to date with one call.
 ---
 
-Polling a list to see what changed costs you requests and costs us load, and it is always a little late. There are four ways to do better. They all read from one event log.
+Instead of polling, read from one event log in four ways:
 
 | You want                                   | Use                                     |
 | ------------------------------------------ | --------------------------------------- |
@@ -25,15 +25,14 @@ curl -i "$CB/repos/dana/gitfs/changes/216?wait=20" \
   -H "If-None-Match: W/\"3-q9X…\"" -H "Authorization: Bearer $CB_TOKEN"
 ```
 
-The request is held until the ETag would change or `wait` seconds pass (0 to 30). Changed: `200` with the new object. Not changed: `304`. Then ask again. It works on single objects, lists, the policy of a change, and operations.
+The request is held until the object changes (`200`) or `wait` seconds pass, 0 to 30 (`304`). Then ask again. It works on single objects, lists, the policy of a change, and operations.
 
-- It waits on the **repository**, so an event elsewhere does not wake it. Two thousand clients waiting on one change are woken by one event and answered in tens of milliseconds, and nothing is left behind when they leave.
-- A `304` costs **no rate-limit units**, so a held request that ends in `304` is free.
-- `wait` without `If-None-Match` is an error. It has nothing to compare.
+- A `304` costs **no rate-limit units**.
+- `wait` without `If-None-Match` is an error.
 
 ## The event log
 
-Everything that happens in a repository you can see is an event, in order.
+Everything that happens in a repository you can read is an event, in order.
 
 ```json
 {
@@ -54,7 +53,7 @@ Everything that happens in a repository you can see is an event, in order.
 }
 ```
 
-- **`data` is the object a `GET` returns** after the event, so a handler parses events with the code it uses for reads. The one difference: `actions` is `null`, because what you may do depends on who is asking. Fetch the object for that.
+- **`data` is the object a `GET` returns** after the event, except that `actions` is `null`, because it depends on who is asking.
 - **`changes`** lists what changed, as paths into `data`.
 - **`sequence`** has no gaps. The log keeps a bounded window of recent events.
 
@@ -62,7 +61,7 @@ Everything that happens in a repository you can see is an event, in order.
 curl "$CB/events?repo=dana/gitfs&type=change.*&limit=100" -H "Authorization: Bearer $CB_TOKEN"
 ```
 
-Types so far: `issue.created`, `issue.updated`, `issue.closed`, `change.opened`, `change.updated`, `change.reviewed`, `change.landed`, `change.abandoned`, `finding.resolved`, `check.reported`, `ci.failed`, `operation.finished`, `repo.updated`, `repo.deleted`, `run.started`, `run.finished`, `webhook.disabled`. `type` takes a comma list, and `change.*` matches the family. Private repositories' events are shown only to people who can read them.
+Types include `issue.created`, `issue.updated`, `issue.closed`, `change.opened`, `change.updated`, `change.reviewed`, `change.landed`, `change.abandoned`, `finding.resolved`, `check.reported`, `ci.failed`, `operation.finished`, `repo.updated`, `repo.deleted`, `run.started`, `run.finished` and `webhook.disabled`. `type` takes a comma list, and `change.*` matches the family.
 
 ## The stream
 
@@ -70,7 +69,7 @@ Types so far: `issue.created`, `issue.updated`, `issue.closed`, `change.opened`,
 curl -N "$CB/events/stream?repo=dana/gitfs" -H "Authorization: Bearer $CB_TOKEN"
 ```
 
-Server-Sent Events. Each event is sent with its `sequence` as the SSE `id`, so when the connection drops, reconnect with `Last-Event-ID` and carry on without a gap, inside the retention window. A comment line is sent every 15 seconds to keep proxies from closing it. Without `Last-Event-ID` you start from now.
+Server-Sent Events, starting from now. Each event's `sequence` is the SSE `id`: reconnect with `Last-Event-ID` to carry on without a gap, inside the retention window. A comment line every 15 seconds keeps the connection open.
 
 ```
 id: 48212
@@ -92,11 +91,9 @@ curl "$CB/sync?repo=dana/gitfs&cursor=e_rep_01m3kkw4m0zvf3zfc9_4811" -H "Authori
 ```
 
 - A large snapshot is paged: while `has_more` is true, call again with the new `cursor`.
-- Each object appears once, in its newest state, however many times it changed.
-- If the cursor is older than the retained log, or from the future, you get `reset: true` and a fresh snapshot. Replace your copy.
+- Each object appears once, in its newest state.
+- If the cursor is older than the retained log, you get `reset: true` and a fresh snapshot. Replace your copy.
 - Combine it with `wait` to be told the moment something changes.
-
-An agent that keeps a repository's context in memory should use this instead of re-listing changes and issues.
 
 ## Webhooks
 

@@ -4,7 +4,7 @@ title: Accounts and organizations
 description: People, organizations, one login for all of them, and how to switch.
 ---
 
-Everything on cobalt belongs to an **account**. An account is either a **person** or an **organization**, and both live in one namespace: `cobaltforge.dev/<address>`. A name can never mean two things.
+Everything on cobalt belongs to an **account**: a **person** or an **organization**. Both share one namespace, `cobaltforge.dev/<address>`.
 
 | Detail  | Person                 | Organization                        |
 | ------- | ---------------------- | ----------------------------------- |
@@ -15,14 +15,14 @@ Everything on cobalt belongs to an **account**. An account is either a **person*
 
 ## One login, any account
 
-You sign in once, as yourself. That login can act as your own account and as every organization you belong to, one at a time. Nobody needs a second login, a second password or a second token, and switching is instant.
+You sign in once, as yourself. That login can act as you and as every organization you belong to, one at a time.
 
-- **On the web**, the account menu in the header lists them. Pick one and the dashboard, the new repository form and the settings follow it. `⌘K` has "Switch to ..." too.
+- **On the web**, pick one in the account menu, or with `⌘K`. The dashboard, new repositories and settings follow it.
 - **In the CLI**, `cb account switch northwind`, or `-A northwind` for a single command. See [Accounts in the CLI](/docs/cli/authentication#accounts).
 
 ## Creating an organization
 
-Any signed-in person can create one from the account menu ("New organization"). The creator becomes its first **owner**, and the organization, not the person, owns what is created in it. If the creator leaves, the repositories stay.
+Choose **New organization** in the account menu. You become its first **owner**. The organization owns what is created in it, so its repositories stay if you leave.
 
 ## Roles
 
@@ -32,12 +32,12 @@ Any signed-in person can create one from the account menu ("New organization"). 
 | Admin  | Edit the organization, invite people, remove members. Cannot touch owners or other admins. |
 | Member | Work in its repositories. Cannot create repositories or manage people.                     |
 
-An organization always needs an owner. The last owner cannot be demoted, removed or leave: make someone else an owner first, then step down. That is also how you hand an organization over.
+The last owner cannot be demoted, removed or leave. To hand an organization over, make someone else an owner first.
 
 ## Addresses
 
-A new account gets a generated address, like `quiet-otter-482`. It says nothing about who or what the account is, so nobody can sign up as someone else's name or a company's. People see names, not addresses: a repository shows its owner's full name or the organization's name, and the address appears small on the profile with a button to copy it.
+A new account gets a generated address, like `quiet-otter-482`, so nobody can sign up as someone else. Repositories show the owner's name; the address is on the profile.
 
-You can change it in settings. The old address keeps working: links to it redirect to the new one, and nobody else can take it. Taking back your own old address ends its redirect.
+You can change it in settings. The old address redirects to the new one, and nobody else can take it.
 
-A few names are never available, because they are pages or belong to us: `admin`, `settings`, `organizations`, `new`, `docs` and similar.
+Some names are never available, such as `admin`, `settings`, `new` and `docs`.

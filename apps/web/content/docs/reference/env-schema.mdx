@@ -29,7 +29,7 @@ The format follows [Varlock](https://varlock.dev/getting-started/introduction/)'
 
 ## Values
 
-Values are not in the repository, encrypted or otherwise, so a clone carries none. They live on cobalt, sealed, and only the repository's team reads them:
+Values live on cobalt, sealed, and only the repository's team reads them:
 
 ```bash
 printf %s "$VALUE" | cb env set DATABASE_URL - --env production

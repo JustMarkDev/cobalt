@@ -10,11 +10,11 @@ Send a token in the `Authorization` header. Never in a URL.
 Authorization: Bearer cbp_…
 ```
 
-Public data (public repositories, the OpenAPI document, the error list) needs no token. Everything else does. A private repository answers `404` to anyone who cannot see it, so its existence does not leak.
+Public data needs no token. A private repository answers `404` to anyone who cannot see it.
 
 ## Tokens
 
-The prefix says what a token is, so secret scanners can find a leaked one and you can tell at a glance what you are holding.
+The prefix says what a token is:
 
 | Prefix | Is                                                                                 | Lives                                         |
 | ------ | ---------------------------------------------------------------------------------- | --------------------------------------------- |
@@ -22,11 +22,11 @@ The prefix says what a token is, so secret scanners can find a leaked one and yo
 | `cbo_` | An OAuth access token: `cb auth login`, MCP clients, [OAuth](/docs/api/oauth) apps | 1 hour, renewed with a refresh token (`cbf_`) |
 | `cbr_` | A runner's token, made by `POST /v1/runners` and shown once                        | 1 year, or until the runner is revoked        |
 
-Tokens are stored as hashes and shown once. A token may be limited to named repositories, and inside one repository to paths. There is no separate kind of token for agents: an agent works under the login of the machine it runs on, or under a narrower personal token you made for it.
+Tokens are stored as hashes and shown once. A token may be limited to named repositories, and inside one repository to paths.
 
 ## Log in once per machine
 
-`cb auth login` signs this machine in with the device flow. The approval page names the machine and, because a machine login can read secret values, says so. Approve it only if you started it yourself, a moment ago. After that, every agent you run on the machine uses the same login: no keys to paste, nothing that expires in the middle of a task. Its writes carry a receipt naming the machine.
+`cb auth login` signs this machine in with the device flow. The approval page names the machine and says that it can read secret values: approve it only if you started it yourself. Every agent you run on the machine then uses the same login.
 
 ## Create, list and revoke
 
@@ -35,16 +35,15 @@ curl -X POST "$CB/tokens" -H "Authorization: Bearer $CB_TOKEN" -H "Content-Type:
   -d '{"name":"ci","scopes":["repo:read","pulls:read"],"expires_in_days":30,"repos":["dana/gitfs"]}'
 ```
 
-The response is the only time `secret` is shown. It needs the `tokens:manage` scope. These rules hold, and are tested:
+The response is the only time `secret` is shown. It needs the `tokens:manage` scope.
 
-- **A token can never have a scope its creator lacks**, and never outlives a year.
-- `device` names the machine the token lives on. Receipts show it; without it they show the token's name.
+- **A token can never have a scope its creator lacks**, and lasts at most a year.
+- `device` names the machine the token lives on, for receipts.
 - **A token limited to repositories can only create tokens limited to the same ones.**
-- `paths` limits a token inside its one repository: `["docs/**"]` makes a token that changes nothing outside `docs/`. The globs are the ones policy rules use (`src/**` does not match `src` itself). A change made with it that touches, edits or deletes anything else is `403 forbidden`, and the hint names the first paths. It covers the API, `cb` and MCP. A `git push` carries no token, so it is not covered: the `allowed_paths` policy rule is, for everyone ([Policies](/docs/concepts/policies)). A token limited to paths can only create tokens limited to some of them.
-- Runner tokens (`cbr_`) are not listed here: they belong to [runners](/docs/api/reference/pipelines) and are revoked with them.
+- `paths` limits a token inside its one repository: `["docs/**"]` changes nothing outside `docs/`. Anything else is `403 forbidden`. It covers the API, `cb` and MCP, but not a `git push`, which carries no token: use the `allowed_paths` [policy rule](/docs/reference/policy-file) for that. Such a token can only create tokens limited to some of its paths.
+- Runner tokens (`cbr_`) belong to [runners](/docs/api/reference/pipelines) and are revoked with them.
 - You can have 100 active tokens.
-- `GET /v1/tokens` lists yours without secrets, with `last_used_at` (updated at most once a minute, so reading a token never becomes a write per request). `DELETE /v1/tokens/{id}` revokes at once: the next request with it is `401 token_revoked`.
-- Someone else's token answers `404`, as if it did not exist.
+- `GET /v1/tokens` lists yours without secrets, with `last_used_at`. `DELETE /v1/tokens/{id}` revokes at once.
 
 Applications you have authorized with OAuth are listed at `GET /v1/authorizations`; revoking one ends every token it holds.
 
@@ -54,7 +53,7 @@ Applications you have authorized with OAuth are listed at `GET /v1/authorization
 curl $CB/auth/principal -H "Authorization: Bearer $CB_TOKEN"
 ```
 
-It returns the login, the account the request acts as, the machine (`device`), the scopes, the repositories the token is limited to, and when it expires. It is never rate limited, so call it whenever you are unsure.
+It returns the login, the account, the machine (`device`), the scopes, the repositories and the expiry. It is never rate limited.
 
 ## Scopes
 
@@ -80,9 +79,9 @@ It returns the login, the account the request acts as, the machine (`device`), t
 | `runners:claim`   | A runner's own: send heartbeats and claim jobs. Never granted to people                                                        |
 | `runners:report`  | A runner's own: report the steps of jobs it holds. Never granted to people                                                     |
 
-`pulls:*` is the scope family for changes. The names match the ones shown in **Settings, Agents**.
+`pulls:*` is the scope family for changes.
 
-Every operation lists its scopes in [the reference](/docs/api/reference/changes) and in the OpenAPI document (`x-cb-scopes`). A missing scope is `403 insufficient_scope`, and the body lists `required_scopes` and `token_scopes` so you can see the gap:
+[The reference](/docs/api/reference/changes) lists each operation's scopes. A missing one is `403 insufficient_scope`:
 
 ```json
 {
@@ -93,30 +92,27 @@ Every operation lists its scopes in [the reference](/docs/api/reference/changes)
 }
 ```
 
-Scopes narrow what a token can do. They never widen what its owner may do: reading a private repository still needs access to it, and changing one needs a role there.
+Scopes narrow what a token can do. They never widen what its owner may do.
 
 ## Acting as an organization
 
-One login covers you and every organization you belong to. By default a request acts as you. To act as an organization, send `Cb-Account`:
+A request acts as you by default. To act as an organization you belong to, send `Cb-Account`:
 
 ```bash
 curl $CB/auth/principal -H "Authorization: Bearer $CB_TOKEN" -H "Cb-Account: northwind"
 ```
 
-You must belong to it, otherwise `403 forbidden`. `GET /v1/accounts` lists every account you can act as and your role in each. This is the same as `cb -A northwind`.
+Otherwise it is `403 forbidden`. `GET /v1/accounts` lists every account you can act as and your role in each.
 
 ## Agents work under your login
 
-There is one kind of account. An agent on your machine is you, as far as access goes: it can do what your login can, under the same [policies](/docs/concepts/policies). What it writes is yours, and each write keeps a receipt with the machine, the tool (`Cb-Tool`) and the model (`Cb-Model`), so the timeline shows how every part got there. See [Agents](/docs/api/agents).
+An agent on your machine can do what your login can, under the same [policies](/docs/concepts/policies), and each write keeps a receipt. Whoever opened a change cannot approve it, from any machine. To give an agent less, make it a personal token with fewer scopes or repositories. See [Agents](/docs/api/agents).
 
-- Whoever opened a change cannot approve it, from any machine.
-- A repository can decline changes declared with given models, and denounce accounts.
-- Secret values go only to the repository's team. Production values also need you to confirm the login from a signed-in page; until you do, the answer is `403 confirmation_required` with the link.
-- To give an agent less than you have, make it a personal token with fewer scopes or fewer repositories, and name its machine.
+Production values also need you to confirm the login from a signed-in page; until then the answer is `403 confirmation_required` with the link.
 
 ## Sample tokens
 
-For local development only. They are in `packages/api/src/sample.ts` and work when you run the app yourself, or set `CB_API_SAMPLE_TOKENS=1`. A deployed server refuses them, so nobody can write into shared sample data, and its OAuth page offers no sample accounts.
+For local development only: they work when you run the app yourself, or set `CB_API_SAMPLE_TOKENS=1`. A deployed server refuses them.
 
 | Token                       | Is                                                                           | Try                                    |
 | --------------------------- | ---------------------------------------------------------------------------- | -------------------------------------- |

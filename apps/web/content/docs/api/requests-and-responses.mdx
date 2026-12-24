@@ -17,7 +17,7 @@ description: The rules every endpoint follows, so you learn them once.
 | Empty values | `null` or `[]`, never left out. A response always has the same shape. |
 | State        | One `state` enum, not a pile of booleans                              |
 
-**Clients must ignore members they do not know.** That is what lets us add fields without a new version.
+**Clients must ignore members they do not know**, so we can add fields without a new version.
 
 ## Every object says what it is
 
@@ -31,13 +31,13 @@ description: The rules every endpoint follows, so you learn them once.
 }
 ```
 
-- `object` names the type. A list, an event and a webhook body all use the same object shapes.
+- `object` names the type.
 - `url` is the canonical address. `html_url` is the page for people.
-- `version` counts edits to objects that can be edited. It is also the base of the object's `ETag`.
+- `version` counts edits, and is the base of the object's `ETag`.
 
 ## Identifiers
 
-One ID system. Every object has an immutable, typed ID, and IDs sort in the order things were created.
+Every object has an immutable, typed ID. IDs sort in the order things were created.
 
 | Prefix | Object     | Prefix | Object    |
 | ------ | ---------- | ------ | --------- |
@@ -46,8 +46,6 @@ One ID system. Every object has an immutable, typed ID, and IDs sort in the orde
 | `chg_` | Change     | `stk_` | Stack     |
 | `iss_` | Issue      | `op_`  | Operation |
 | `fnd_` | Finding    | `evt_` | Event     |
-
-IDs are ours. They are stored beside the database's own and never derived from it, so a change of storage never changes an ID you saved.
 
 ## Addresses
 
@@ -59,32 +57,32 @@ A human address works wherever an ID does:
 /repos/dana/gitfs/changes/chg_01m6dqs9m0g7q74420 same change, by id
 ```
 
-Changes and issues share one counter in a repository, so `#216` is never ambiguous. `GET /repos/dana/gitfs/numbers/216` says which it is.
+Changes and issues share one counter. `GET /repos/dana/gitfs/numbers/216` says which one a number is.
 
-**Renames never break a caller.** A renamed repository answers at its old address with `308`, a `Location` header with the new one, and `Cb-Renamed-From`. `308` keeps the method and body, so a `POST` is not turned into a `GET`. Store the `id`, not the name.
+**Renames never break a caller.** The old address answers `308` with the new one in `Location`, which keeps the method and body. Store the `id`, not the name.
 
 ## Shaping a response
 
-| Parameter | Does                                                                                                                                                                          |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fields`  | Only these members: `fields=number,title,head.tree`. `object` and `id` always stay. On a list it applies to each item. An unknown field is a `400` that lists the known ones. |
-| `expand`  | Inline a relation or a heavy member. On a change: `repo`, `findings`, `check_runs`. Without it a heavy member is `null`.                                                      |
-| `wait`    | Hold the request until it would change. See [Events and sync](/docs/api/events-and-sync#waiting-instead-of-polling).                                                          |
-| `dry_run` | On writes. See [Writes](/docs/api/writes#dry-run).                                                                                                                            |
+| Parameter | Does                                                                                                                                         |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fields`  | Only these members, plus `object` and `id`: `fields=number,title,head.tree`. On a list it applies to each item. An unknown field is a `400`. |
+| `expand`  | Inline a relation or a heavy member. On a change: `repo`, `findings`, `check_runs`. Without it a heavy member is `null`.                     |
+| `wait`    | Hold the request until it would change. See [Events and sync](/docs/api/events-and-sync#waiting-instead-of-polling).                         |
+| `dry_run` | On writes. See [Writes](/docs/api/writes#dry-run).                                                                                           |
 
-An unknown query parameter is a `400`, not ignored. A misspelled filter that quietly returned everything would be worse than an error, especially for an agent.
+An unknown query parameter is a `400`, not ignored.
 
 ## Headers
 
 Every response carries:
 
-| Header                          | Meaning                                                                                                                                    |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Cb-Request-Id`                 | Quote it when you report a problem. It is also `request_id` in an error body.                                                              |
-| `Cb-Version`                    | The API version that answered. See [Versioning](/docs/api/versioning).                                                                     |
-| `Server-Timing`                 | Where the time went: `handler`, `cache`, `total`. Use it to see whether slow is you or us.                                                 |
-| `ETag`                          | On cacheable reads; live streams and `git.raw` do not carry one. Upload content carries its SHA-256 ETag. Send it back as `If-None-Match`. |
-| `RateLimit`, `RateLimit-Policy` | What is left and the limit. See [Rate limits](/docs/api/rate-limits).                                                                      |
+| Header                          | Meaning                                                                                |
+| ------------------------------- | -------------------------------------------------------------------------------------- |
+| `Cb-Request-Id`                 | Quote it when you report a problem. It is also `request_id` in an error body.          |
+| `Cb-Version`                    | The API version that answered. See [Versioning](/docs/api/versioning).                 |
+| `Server-Timing`                 | Where the time went: `handler`, `cache`, `total`.                                      |
+| `ETag`                          | On cacheable reads, not on live streams or `git.raw`. Send it back as `If-None-Match`. |
+| `RateLimit`, `RateLimit-Policy` | What is left and the limit. See [Rate limits](/docs/api/rate-limits).                  |
 
 Some responses add `Cb-Outcome` (what a repeat-safe create did: `created`, `unchanged`, `patch_set_added`, `updated`), `Cb-Replayed` (the answer came from an idempotency key), `Cb-Dry-Run`, and `Cb-Limit-Applied` (your `limit` was clamped).
 
@@ -114,8 +112,8 @@ Request headers: `Authorization`, `Content-Type`, `Idempotency-Key`, `If-Match`,
 
 ## CORS
 
-Browsers may call the API with a token in `Authorization`. We allow any origin and no cookies, so a page cannot act on a visitor's behalf. Preflights are answered, and the headers above are exposed.
+Browsers may call the API with a token in `Authorization`, from any origin. Cookies are not accepted.
 
 ## One call instead of several
 
-`POST /v1/batch` sends up to 25 requests and returns the answers in order, each with its own status. Each is authorised and rate limited as if sent alone. See [the reference](/docs/api/reference/meta#apibatch).
+[`POST /v1/batch`](/docs/api/writes#several-requests-in-one) sends up to 25 requests at once.

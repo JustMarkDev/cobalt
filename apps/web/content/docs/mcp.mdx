@@ -4,13 +4,11 @@ title: MCP server
 description: Connect any agent to cobalt over MCP. Same tools as the CLI, same answers as the web page.
 ---
 
-cobalt ships a Model Context Protocol server (and an [HTTP API](/docs/api) for everything else), so agents that speak MCP can read changes, check policy and open issues without a shell. Every tool runs the matching [`cb`](/docs/cli) command, so what an agent gets is exactly what a person sees: the same blockers, the same error codes and the same hints.
+Agents that speak MCP can use cobalt without a shell. Every tool runs the matching [`cb`](/docs/cli) command, with the same answers, error codes and hints.
 
-The same token works here and on the [HTTP API](/docs/api), and every tool is checked against that token's scopes.
+The same token works here and on the [HTTP API](/docs/api), and every tool is checked against its scopes.
 
 ## Connect
-
-There are two ways in. Both expose the same tools.
 
 ### Hosted endpoint
 
@@ -37,13 +35,13 @@ For clients that read a JSON config:
 
 ### Signing in with OAuth
 
-A client that supports MCP authorization finds everything it needs from the server. An unauthenticated request answers `401` with `WWW-Authenticate: Bearer resource_metadata="https://cobaltforge.dev/.well-known/oauth-protected-resource/mcp"`, which names the authorization server. The client registers itself, sends you to a consent page, and gets a token that refreshes. See [OAuth](/docs/api/oauth).
+A client that supports MCP authorization does this by itself: a `401` names the authorization server, the client registers, you approve on a consent page, and it gets a token that refreshes. See [OAuth](/docs/api/oauth).
 
-The token is the same kind the API accepts. One sign-in covers both, unless the client asked for one with the `resource` parameter.
+The token also works on the API, unless the client asked for one with the `resource` parameter.
 
 ### Local command
 
-If the agent starts a local command instead, run `cb` as the server over stdio:
+Or run `cb` as the server over stdio:
 
 ```bash
 claude mcp add cb -- cb mcp
@@ -74,7 +72,7 @@ Read-only tools never change anything. Tools that change state accept `dry_run`.
 
 ### Every other operation
 
-The named tools cover the daily work. Two more reach the rest of the [HTTP API](/docs/api), every operation it has:
+Two more tools reach the rest of the [HTTP API](/docs/api):
 
 | Tool                | Does                                                                                                  | Changes state |
 | ------------------- | ----------------------------------------------------------------------------------------------------- | ------------- |
@@ -89,13 +87,13 @@ The named tools cover the daily work. Two more reach the rest of the [HTTP API](
 }
 ```
 
-The answer is `{ "status": 201, "data": { … } }`, and a refusal is the same error object the API returns. Three rules hold here that the API leaves to you:
+The answer is `{ "status": 201, "data": { … } }`, or the same error object the API returns.
 
-- A destructive operation (deleting, landing, revoking) needs `confirm: true`, unless `dry_run` is set. Run it dry first.
-- An operation whose answer carries a secret, such as creating a token or a webhook, is listed but not callable: MCP never returns a secret value. Use `cb` or the API.
+- A destructive operation (deleting, landing, revoking) needs `confirm: true`, unless `dry_run` is set.
+- An operation whose answer carries a secret is listed but not callable. Use `cb` or the API.
 - An operation that takes raw bytes, such as an upload, is listed but not callable.
 
-Each tool carries MCP annotations: `readOnlyHint`, `idempotentHint` and `destructiveHint`, so a client can decide what to confirm.
+Each tool carries `readOnlyHint`, `idempotentHint` and `destructiveHint`, so a client can decide what to confirm.
 
 ## Resources
 
@@ -118,17 +116,13 @@ A failed call sets `isError` and returns the same object the CLI prints:
 }
 ```
 
-Branch on `code`. A `policy_blocked` landing is a stop, not a retry: an agent cannot approve its own change.
-
-## What the token limits
-
-A tool calls the API as the token that connected, so it can do what that token's scopes allow and nothing more. A bot installed for issues only can `create_issue` and gets `insufficient_scope` from `land_change`, with the same error object the API returns.
+Branch on `code`. `policy_blocked` is a stop, not a retry.
 
 ## What an agent never gets
 
-- **Secret values.** `get_context` and `list_env` return names and kinds only. Values reach a command through `cb env run`, under the login of the machine, and production waits for you to confirm.
-- **Scopes it was not given.** A token belongs to a bot. A bot's scopes can shrink while it is installed and never grow. See [Agents](/docs/concepts/agents).
+- **Secret values.** Tools return names and kinds only. Values reach a command through `cb env run`, and production waits for you to confirm.
+- **Scopes it was not given.** A call outside the token's scopes answers `insufficient_scope`. See [Agents](/docs/concepts/agents).
 
-## How it works
+## Protocol
 
-Both transports speak the 2026-07-28 revision of MCP and still answer clients on a 2025 revision. On 2026-07-28 there is no session: every request carries the protocol version in `_meta` and its method in the `Mcp-Method` header, so any server can answer any request. A 2025 client is served without a session too. Each HTTP request gets its own server instance, so there is nothing to lose and nothing to clean up. The server instructions tell the agent to call `get_context` first and to read the `hint` on any error.
+Both transports speak the 2026-07-28 revision of MCP and still answer clients on a 2025 revision. There are no sessions.

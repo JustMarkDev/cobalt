@@ -4,9 +4,8 @@ title: Policy file
 description: The format of .source/policy/main.yml.
 ---
 
-The rules a repository lands changes under live in `.source/policy/main.yml`,
-next to its code. A change that edits the file is reviewed like any other, and
-the rules change when it lands.
+The rules for landing changes live in `.source/policy/main.yml`. An edit is
+reviewed like any other change and applies when it lands.
 
 ```yaml
 rules:
@@ -71,9 +70,8 @@ ignored if an older file still names them.
 | `max_lines`     | `400`                                | At most this many lines added and removed                       |
 | `allowed_paths` | `["docs/**", "*.md"]`                | The change touches nothing else; deleting a file is touching it |
 
-`allowed_paths` applies to every change, however it arrived: through the API,
-`cb`, MCP or a plain `git push`. A token's own `paths` limit covers only the
-calls made with it, so use this rule for what must hold for everyone.
+`allowed_paths` applies to every change, however it arrived. A token's own
+`paths` limit covers only the calls made with it.
 
 ## Exception
 
@@ -96,17 +94,13 @@ calls made with it, so use this rule for what must hold for everyone.
 | `verify`          | `before`, `after`           | Where `wait_checks` are checked. Default `before`: they gate landing. `after`: the change lands when its rules are met, and the checks are verified on what landed |
 | `steps`           | list                        | In order: `wait_checks: [...]`, `run_pipeline: name`, `webhook: https://…`                                                                                         |
 
-With `verify: after`, `wait_checks` stop holding a change back and report on it
-instead: `GET /repos/{owner}/{repo}/changes/{n}/landability` answers a
-`verification` of `pending`, `passed` or `failed` with each check's state, and
-a check that fails raises `ci.failed` as before. Use it when changes land faster
-than a check can run, and a failure is fixed forward (or reverted) after the
-fact rather than held in a queue. Required checks in `rules` still gate
-landing. Landing does not revert anything by itself.
+With `verify: after`, `wait_checks` report on a change instead of holding it
+back: `GET /repos/{owner}/{repo}/changes/{n}/landability` answers a
+`verification` of `pending`, `passed` or `failed`, and a check that fails raises
+`ci.failed`. Nothing is reverted by itself. Required checks in `rules` still gate
+landing.
 
-Approvals and required checks stay in `rules`. `GET
-/repos/{owner}/{repo}/changes/{n}/landability` says what stops a change now,
-landing steps included.
+The same endpoint says what stops a change now, landing steps included.
 
 ## trust
 
@@ -132,23 +126,20 @@ trust:
 | `vulnerabilities` | `high`, `any`                | No dependency in the lockfiles of the tree that lands has an OSV advisory: of high or critical severity, or of any |
 | `signed`          | `true`, `false`              | Every commit the change adds is signed with an SSH key someone added to their account here                         |
 
-Each becomes a requirement (`trust:tests`, `trust:lint`, `trust:typecheck`, `trust:coverage`, `trust:proof`, `trust:vulnerabilities`, `trust:signed`) with a mode and exceptions like any rule. A check says what it is with `kind` when it reports (`POST /repos/{owner}/{repo}/changes/{n}/checks`, with `coverage` for a coverage check and `proof` for a proof); without one, its key and name are read (`eslint` is lint, `tsc` is typecheck, `codecov` is coverage, `apalache` and `kani` are proofs). Proofs run in your pipelines with your prover; cobalt keeps the result and the evidence you upload, and verifies nothing itself.
+Each becomes a requirement (`trust:tests`, `trust:lint`, and so on) with a mode and exceptions like any rule.
+
+A check says what it is with `kind` when it reports (`POST /repos/{owner}/{repo}/changes/{n}/checks`), with `coverage` or `proof` where it applies. Without one, its key and name are read: `eslint` is lint, `tsc` is typecheck, `codecov` is coverage, `apalache` and `kani` are proofs. Proofs run in your pipelines; cobalt keeps the result and verifies nothing itself.
 
 ## Protecting the rules
 
-A change under `.source/policy/` always needs a human maintainer's approval,
-and a file that reads. It is not a rule a repository can turn off or bend.
-
-If a file that does not read lands anyway, the last valid rules stay in force
-and the policy page says "Policy file has errors".
+A change under `.source/policy/` always needs a human maintainer's approval and
+a file that reads. This cannot be turned off. If a broken file lands anyway, the
+last valid rules stay in force.
 
 ## Editing from the settings page or the API
 
-Once the rules live in the file, the settings page and the policy endpoints
-propose instead of apply: saving opens a change to the file (or adds a patch
-set to your open one), and the API answers `202` with a `PolicyProposal`.
-Nothing applies until the change lands. The edit keeps the file's comments and
-layout. Before the move, the endpoints apply at once and answer `200`.
-
-The first proposal in a repository whose rules are still settings is the move
-itself: the file written from the settings, with the edit made.
+Once the rules live in the file, saving in settings or calling the policy
+endpoints opens a change to it (or adds a patch set to your open one), and the
+API answers `202` with a `PolicyProposal`. Comments and layout are kept. Before
+that, edits apply at once and answer `200`; the first proposal moves the rules
+into the file.

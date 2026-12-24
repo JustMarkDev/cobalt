@@ -4,7 +4,7 @@ title: Agents
 description: How to build an agent on the API. Discovery, planning, safe retries, and what to do on each failure.
 ---
 
-No model has seen this API. The API is built so one that has not can still use it well: it describes itself, says what is safe before you call, says what to do after a failure, and lets you check an action before you take it.
+No model has seen this API, so it describes itself: what is safe before you call, and what to do after a failure.
 
 ## Learn it from the API
 
@@ -29,11 +29,9 @@ Every operation in the OpenAPI document says, before you call it:
 | `x-cb-errors`            | The error codes it can return                        |
 | `x-cb-async`             | Whether it may answer `202` and an operation         |
 
-An agent can decide what to confirm, what to retry and what to budget from this alone.
-
 ## Ask for text
 
-A change, an issue and the start-up bundle can come back as short Markdown instead of JSON, with the same facts in a fraction of the tokens:
+A change, an issue and the start-up bundle can come back as short Markdown, with the same facts in fewer tokens:
 
 ```bash
 curl -H "Authorization: Bearer $CB_TOKEN" -H "Accept: text/markdown" $CB/repos/dana/gitfs/changes/216
@@ -49,11 +47,11 @@ Patch set 2 (tree `9c4d7e1`) · 3 files, +84 −12 · checks pending (0 passed, 
 …
 ```
 
-The Markdown is built from the JSON, so the two cannot disagree. Each form has its own `ETag`, `If-None-Match` works in both, and the response says `Vary: Accept`. Errors are always `application/problem+json`. Operations that have a readable form list `text/markdown` in the OpenAPI document.
+Each form has its own `ETag`. Errors are always `application/problem+json`. Operations with a readable form list `text/markdown` in the OpenAPI document.
 
 ## Say who you are: the receipt
 
-An agent works under a person's login: the one on the machine it runs on (`cb auth login`), or a narrower token the person made for it. There is no separate kind of account for agents. What it writes is the person's, and every write keeps a receipt:
+An agent works under a person's login (`cb auth login`), or a narrower token the person made for it. Every write keeps a receipt:
 
 | Part      | From                                                                 |
 | --------- | -------------------------------------------------------------------- |
@@ -66,16 +64,16 @@ curl -X POST $CB/repos/dana/gitfs/changes -H "Authorization: Bearer $CB_TOKEN" \
   -H "Cb-Tool: T3 Code" -H "Cb-Model: Claude Opus 5.5" -d '{"branch":"fix-cache"}'
 ```
 
-Tool and model are declarations: cobalt hosts no model and cannot check them, so they grant nothing. A repository may decline changes declared with a given model (`declined_models`), which answers `403 model_declined`. Labels that are not plain text are dropped, not stored. A `git push` reads the model from the commit message: `Assisted-by: <tool>:<model>`, or a `Co-Authored-By` with a model vendor's no-reply address.
+Tool and model are declared, not verified, so they grant nothing. A repository may decline a model (`declined_models`), which answers `403 model_declined`. A `git push` reads the model from the commit message: `Assisted-by: <tool>:<model>`, or a `Co-Authored-By` with a model vendor's no-reply address.
 
 ## A loop that works
 
-1. **Start with one request.** `GET /repos/{owner}/{repo}/context` returns open changes and what blocks each, open issues, a policy summary and the env schema. No secret values are ever in it.
+1. **Start with one request.** `GET /repos/{owner}/{repo}/context` returns open changes and what blocks each, open issues, policy and the env schema.
 2. **Keep it current without polling.** Use the `cursor` it returns with [`GET /sync`](/docs/api/events-and-sync#sync), or wait on an object with `wait`.
 3. **Read `actions` before acting.** A change says whether you can `land`, `abandon`, `restore` or `mark_ready` and gives `reasons` when you cannot.
-4. **Plan.** `POST …/policy/simulate` answers "if this check passes and that finding is resolved, can it land?" and writes nothing.
-5. **Check.** Repeat the write with `?dry_run=true`. You get the real answer or the real error.
-6. **Act, safely.** Send an `Idempotency-Key`, `If-Match` for edits, and `expected_tree` to land. Then you may retry anything.
+4. **Plan.** `POST …/policy/simulate` answers "if this check passes, can it land?" and writes nothing.
+5. **Check.** Repeat the write with `?dry_run=true` to get the real answer or the real error.
+6. **Act.** Send an `Idempotency-Key`, `If-Match` for edits, and `expected_tree` to land. Then a retry is safe.
 7. **Follow up.** `wait` on the change or the operation. Read `policy` for what is still missing.
 
 ## What to do on each failure
@@ -99,26 +97,19 @@ Branch on `code`, never on text.
 | `not_found`                           | Check the path. Private things also answer this.                                   |
 | `invalid_request`                     | Fix what `errors` lists. It names each field.                                      |
 
-`retryable` is a boolean so a generic retry loop is one `if`.
-
 ## Rules the API holds for you
 
-- **One kind of account.** The same rules for everyone; no looser path for automation, and no stricter one to work around.
 - **Approvals never come from the author.** Whoever opened a change cannot approve it, from any machine.
-- **Secret values appear in one response only**, `env.values`, to the repository's team, and never in an event, a context or a page.
-- **Every write keeps a receipt**: the machine, tool and model, next to the account responsible.
-- **Landing is a person's act**, or the repository's auto-land, which only takes a change whose checks are green and that touches nothing that protects the repository.
+- **Secret values appear in one response only**, `env.values`, to the repository's team.
+- **Landing is a person's act**, or the repository's auto-land.
 
 ## Keeping cost down
 
-Agents pay for every token they read. The API helps:
-
 - `fields=number,title,policy` returns only those. On a list it applies to each item.
-- `context` replaces a dozen calls with one.
-- Lists carry `checks` and `policy` per item, so you do not fetch each change to find the red one.
+- `context` replaces a dozen calls with one, and `GET /sync` returns only what changed.
+- Lists carry `checks` and `policy` per item.
 - `304` costs nothing and returns no body.
-- `GET /sync` returns only what changed.
 
 ## The CLI and MCP
 
-`cb` and the [MCP server](/docs/mcp) speak the same language: the same error codes, the same exit codes, the same operation names (`changes.land` here, `land_change` there). They are clients of this API: with `CB_API` and a token (or after `cb auth login`) every command and tool is an API call made with your token, so scopes, rate limits and policy apply to them exactly as they do to curl. Without them they run the same code on sample data in-process.
+`cb` and the [MCP server](/docs/mcp) are clients of this API, with the same error codes, scopes, rate limits and policy. Before you sign in, in the cobalt repository, they run on sample data.

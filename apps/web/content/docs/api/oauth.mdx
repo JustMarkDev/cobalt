@@ -4,11 +4,9 @@ title: OAuth
 description: Sign in applications, agents and the CLI with the authorization code flow, PKCE and the device flow.
 ---
 
-Applications that act for a person sign in with OAuth. The server implements the **OAuth 2.1 profile**: OAuth 2.0 ([RFC 6749](https://www.rfc-editor.org/rfc/rfc6749), [6750](https://www.rfc-editor.org/rfc/rfc6750)) with the practices that have since become mandatory. Any 2.0 client that does PKCE works. (OAuth 2.1 is still an IETF draft; this is the part of it that is settled.)
+Applications that act for a person sign in with OAuth. The server implements the **OAuth 2.1 profile**; any OAuth 2.0 client that does PKCE works.
 
 ## What it refuses
-
-These are the rules, each covered by a test.
 
 | It does not allow                                  | Instead                                                                                                                   |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +30,7 @@ A client needs only the address of the server.
 | `/.well-known/oauth-protected-resource`     | What protects the API (RFC 9728)          |
 | `/.well-known/oauth-protected-resource/mcp` | What protects the [MCP server](/docs/mcp) |
 
-A `401` from the API or from MCP carries `WWW-Authenticate: Bearer resource_metadata="…"` pointing at the right one, so a client that has never heard of cobalt can find the way in.
+A `401` from the API or MCP points at the right document in `WWW-Authenticate: Bearer resource_metadata="…"`.
 
 ## 1. Register
 
@@ -73,7 +71,7 @@ GET $CB/oauth/authorize
   &resource=https://cobaltforge.dev/api/v1
 ```
 
-The person signs in, sees which application is asking and what it may do, and approves or denies. Either way they are sent back to your redirect URI with `state` and `iss` (RFC 9207, so a client can tell which server answered):
+The person approves or denies, and is sent back to your redirect URI with `state` and `iss` (RFC 9207):
 
 ```
 http://127.0.0.1:8123/callback?code=oac_…&state=af0ifjsldkj&iss=https://cobaltforge.dev
@@ -102,7 +100,7 @@ curl -X POST "$CB/oauth/token" -H "Content-Type: application/x-www-form-urlencod
 }
 ```
 
-Responses carry `Cache-Control: no-store`. The access token lasts an hour. Use it like any other token: `Authorization: Bearer cbo_…`.
+The access token lasts an hour. Send it as `Authorization: Bearer cbo_…`.
 
 ## 4. Refresh
 
@@ -110,7 +108,7 @@ Responses carry `Cache-Control: no-store`. The access token lasts an hour. Use i
 curl -X POST "$CB/oauth/token" -d grant_type=refresh_token -d refresh_token=cbf_… -d client_id=cl_…
 ```
 
-Every refresh returns a **new** refresh token and retires the old one. Save the new one before you use the new access token. If a refresh token is ever used twice, the server assumes it was copied and revokes the whole grant. A refresh may ask for fewer scopes with `scope`, never more. Refresh tokens last 30 days from last use and at most 180 days from the first sign-in.
+Every refresh returns a **new** refresh token and retires the old one. Save it before you use the new access token: using a refresh token twice revokes the whole grant. A refresh may ask for fewer scopes with `scope`, never more. Refresh tokens last 30 days from last use and at most 180 days from the first sign-in.
 
 ## The device flow, for the CLI and for machines with no browser
 
@@ -145,7 +143,7 @@ curl -X POST "$CB/oauth/token" \
 | `access_denied`         | The person said no                                 |
 | `expired_token`         | 15 minutes passed. Start again                     |
 
-The user code uses only consonants, so it cannot spell a word, and guesses are limited to 10 per address per 15 minutes. `cb auth login` does all of this for you.
+`cb auth login` does all of this for you.
 
 ## Revoke
 
@@ -153,11 +151,11 @@ The user code uses only consonants, so it cannot spell a word, and guesses are l
 curl -X POST "$CB/oauth/revoke" -d token=cbf_…
 ```
 
-Always answers `200`, so the caller learns nothing about which tokens exist. Revoking a refresh token revokes the grant. People can see and revoke what they have authorized with [`GET /v1/authorizations`](/docs/api/reference/tokens) and `DELETE /v1/authorizations/{id}`. Revocation takes effect at once, on the next request.
+Always answers `200`, and takes effect on the next request. Revoking a refresh token revokes the grant. People can see and revoke what they authorized with [`GET /v1/authorizations`](/docs/api/reference/tokens) and `DELETE /v1/authorizations/{id}`.
 
 ## Errors
 
-Token-endpoint errors follow RFC 6749, not the API's problem format, because OAuth clients expect them: `{"error": "invalid_grant", "error_description": "…"}` with `400` (or `401` for `invalid_client`, `429` for the rate limit).
+Token-endpoint errors follow RFC 6749, not the API's problem format: `{"error": "invalid_grant", "error_description": "…"}` with `400` (or `401` for `invalid_client`, `429` for the rate limit).
 
 | Endpoint                      | Limit, per client address |
 | ----------------------------- | ------------------------- |
@@ -168,4 +166,4 @@ Token-endpoint errors follow RFC 6749, not the API's problem format, because OAu
 
 ## Scopes
 
-The scopes you can ask for are in [Authentication](/docs/api/authentication#scopes). You can delegate only what you hold: a member of an organization cannot hand an application `repo:write` for it. What the application gets is the intersection of what it asked for, what you approved, and what you hold.
+See [Authentication](/docs/api/authentication#scopes). An application gets the intersection of what it asked for, what you approved, and what you hold.
