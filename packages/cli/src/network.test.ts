@@ -319,10 +319,12 @@ describe('signing in with a code', () => {
   })
 
   test('against the real server: the whole device flow, then the saved token works and refreshes', async () => {
+    let ahead = 0
     const real = createSampleApi({
       mount: '/v1',
       base: 'http://placeholder/v1',
       ephemeralSecrets: true,
+      now: () => Date.now() + ahead,
     })
     const srv = Bun.serve({
       port: 0,
@@ -378,7 +380,7 @@ describe('signing in with a code', () => {
               approved = true
               await approve(c.err[0])
             }
-            await new Promise((r) => setTimeout(r, Math.max(ms, 5200)))
+            ahead += Math.max(ms, 5200)
           },
         },
       )

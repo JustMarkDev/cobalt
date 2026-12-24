@@ -14,37 +14,82 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    name: CI
+  check:
+    name: Check and build
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
-          cache: true
+          cache: false
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - run: bun run check
+      - run: bun run --cwd apps/web build
+
+  formal:
+    name: Formal models
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+        with:
+          cache: false
           run-install: |
             - args: ['--frozen-lockfile']
       - run: bun run formal
-      - run: bun run check
-      - run: bun run build
-      - run: bun test
 
-  convex:
-    name: Convex
+  unit:
+    name: Unit tests
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
         with:
-          cache: true
+          cache: false
           run-install: |
             - args: ['--frozen-lockfile']
-      - run: bun run test:convex
+      - run: bun run test
+
+  convex:
+    name: Convex tests (${{ matrix.shard }}/2)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@f73b5bad028718b08aaee25279c97aecd73644b3 # v1.23.2
+        with:
+          cache: false
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - run: bun run test:convex --shard=${{ matrix.shard }}/2
+
+  ci:
+    name: CI
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    needs: [check, formal, unit, convex]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
+    steps:
+      - run: test "$FAILED" = "false"

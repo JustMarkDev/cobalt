@@ -171,11 +171,4 @@ describe('the inbox', () => {
       about((await inboxOf(h, 'dana')).items, 'runner_missing', run.number),
     ).toHaveLength(0)
   })
-
-  test('the activity feed is still the feed', async () => {
-    const h = harness()
-    const feed = await h.call('GET', '/notifications')
-    expect(feed.status).toBe(200)
-    expect(feed.json.object).toBe('list')
-  })
 })

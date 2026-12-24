@@ -15,6 +15,9 @@ const root = fileURLToPath(
 )
 const read = (p: string) => readFileSync(join(root, p), 'utf8')
 
+let generated: ReturnType<typeof generateReference> | undefined
+const reference = () => (generated ??= generateReference())
+
 function mdxFiles(dir: string): Array<string> {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f)
@@ -51,7 +54,7 @@ function allEventTypes(): Array<string> {
 
 describe('the API documentation', () => {
   test('the generated reference matches the code (run: bun scripts/api-docs.ts)', async () => {
-    const files = await generateReference()
+    const files = await reference()
     expect(files.size).toBe(15)
     for (const [file, text] of files)
       expect(read(`api/${file}`), file).toBe(text)
@@ -65,7 +68,7 @@ describe('the API documentation', () => {
   })
 
   test('examples never publish a token, webhook secret or signed URL', async () => {
-    const files = await generateReference()
+    const files = await reference()
     for (const [file, text] of files) {
       expect(text, file).not.toMatch(
         /(?:cbp|cbb|cbr|cbo|cbf)_[A-Za-z0-9_+/=-]{8,}|whsec_[A-Za-z0-9_+/=-]{8,}|[?&]sig=[A-Za-z0-9_+/=-]{8,}/,

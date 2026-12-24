@@ -24,7 +24,7 @@ CI runs these:
 
 ```sh
 bun run check
-bun test
+bun run test
 bun run build
 ```
 
