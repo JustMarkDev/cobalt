@@ -1,0 +1,223 @@
+namespace cb
+
+const SCOPES: str = "repo:read repo:write issues:read issues:write issues:comment pulls:read pulls:write pulls:comment pulls:merge secrets:schema secrets:write secrets:decrypt account:write"
+
+pub fn auth_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "status")
+    match sub {
+        "status" => auth_status(mut ctx, flags)?,
+        "login" => sign_in(mut ctx, flags)?,
+        "logout" => {
+            let base = api_base()?
+            let saved = if base.is_empty() { Option<std.json.Value>.None } else { read_credentials(base) }
+            if saved is .Some(c) {
+                let _ = try post_form("$base/oauth/revoke", [("token", text(c, "refresh_token"))])
+                clear_credentials()
+            }
+            ctx.print(obj([("signedOut", jbool(saved.is_some()))]), if saved.is_some() { "signed out" } else { "you were not signed in" })
+            EXIT_OK
+        }
+        _ => fail unknown_command("auth", sub),
+    }
+}
+
+priv fn auth_status(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let api = setting("api")?
+    let network = api.from != "default"
+    let saved = if network { read_credentials(drop_suffix(api.value, "/")) } else { Option<std.json.Value>.None }
+    let given = env_text("CB_TOKEN")
+    let signed_in = if std.sys.Env.var("CB_TOKEN") is .Some(t) { !t.is_empty() } else { saved.is_some() }
+    let account: std.json.Value = .Null
+    let login: std.json.Value = .Null
+    let scopes: std.json.Value = .Null
+    if signed_in {
+        account = key(active_account(mut ctx, flags)?, "handle")
+        if network {
+            let who = whoami(mut ctx)?
+            login = key(who, "login")
+            scopes = key(who, "scopes")
+        }
+    }
+    let host = if network { api.value.clone() } else { setting_value("host")? }
+    let via = if !given.is_empty() { "CB_TOKEN" } else if saved.is_some() { "credentials" } else { "" }
+    let data = obj([
+        ("host", jstr(host)),
+        ("authenticated", jbool(signed_in)),
+        ("via", if via.is_empty() { .Null } else { jstr(via) }),
+        ("account", account),
+        ("login", login),
+        ("scopes", scopes),
+    ])
+    ctx.print(data, if signed_in { "signed in to $host with $via" } else { "not signed in to $host" })
+    if signed_in { EXIT_OK } else { EXIT_AUTH }
+}
+
+priv fn machine() -> str {
+    match std.os.target() {
+        .MacOs => "Mac",
+        .Windows => "Windows PC",
+        .Linux => "Linux machine",
+        _ => "Computer",
+    }
+}
+
+priv fn login_failed(message: str, hint: str) -> Fault { fault("login_failed", message, hint, EXIT_ERROR) }
+
+priv fn answered(a: Result<Answer, Unreachable>) -> (u64, std.json.Value) fails { Fault } {
+    match a {
+        .Ok(x) => (x.status, parse_or_null(x.words())),
+        .Err(e) => fail bug(e.reason),
+    }
+}
+
+priv fn sign_in(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let given = api_base()?
+    let api = if given.is_empty() { "${drop_suffix(setting_value("host")?, "/")}/api/v1" } else { given.clone() }
+    let hello = obj([("client_name", jstr("cb command line")), ("redirect_uris", jstrs(["http://127.0.0.1/callback"]))])
+    let (made, client) = answered(try fetch(Ask { method: "POST", url: "$api/oauth/register", headers: [("content-type", "application/json")], body: .Some(hello.encode()) }))?
+    if made != 201 {
+        fail login_failed("Could not register this tool: ${text_opt(client, "error_description") ?? "$made"}", "Try again later.")
+    }
+    let id = text(client, "client_id")
+    let scope = flags.text("scope") ?? SCOPES
+    let device = flags.text("device") ?? machine()
+    let (began, d) = answered(try post_form("$api/oauth/device_authorization", [("client_id", id.clone()), ("scope", scope), ("device_name", device)]))?
+    if began != 200 {
+        fail login_failed(text_opt(d, "error_description") ?? "The server refused.", "Check --scope.")
+    }
+    ctx.warn("Open ${text(d, "verification_uri_complete")}\nand check the code is ${text(d, "user_code")}")
+    let interval = num(d, "interval") * 1000
+    let deadline = now_ms() + num(d, "expires_in") * 1000
+    while now_ms() < deadline {
+        wait_ms(interval.to_u64())
+        let (status, t) = answered(try post_form("$api/oauth/token", [
+            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+            ("device_code", text(d, "device_code")),
+            ("client_id", id.clone()),
+        ]))?
+        if status == 200 {
+            write_credentials(obj([
+                ("api", jstr(api)),
+                ("client_id", jstr(id)),
+                ("access_token", jstr(text(t, "access_token"))),
+                ("refresh_token", jstr(text(t, "refresh_token"))),
+                ("expires_at", std.json.Value.from_i64(now_ms() + num(t, "expires_in") * 1000)),
+                ("scope", jstr(text(t, "scope"))),
+            ]))?
+            if given.is_empty() {
+                write_config("api", api)?
+            }
+            ctx.print(obj([("signedIn", jbool(true)), ("api", jstr(api)), ("scope", key(t, "scope"))]), "signed in to $api")
+            return EXIT_OK
+        }
+        let why = text(t, "error")
+        match why {
+            "authorization_pending" => (),
+            "slow_down" => {
+                interval += 5000
+            }
+            "access_denied" => fail login_failed("The request was denied.", "Run cb auth login again."),
+            "expired_token" => fail login_failed("The code expired.", "Run cb auth login again."),
+            _ => fail login_failed(text_opt(t, "error_description") ?? why, "Run cb auth login again."),
+        }
+    }
+    fail login_failed("The code expired before it was approved.", "Run cb auth login again.")
+}
+
+priv fn refused(f: Fault, kept: str) -> Fault {
+    if f.code != "invalid_request" {
+        return f.clone()
+    }
+    let lines: Vec<str> = ["profile.md was not saved:"]
+    for p in list(f.problem, "errors") {
+        lines.push("  ${text(p, "pointer")}  ${text(p, "message")}")
+    }
+    let hint = if kept.is_empty() { "Fix the file and run the command again." } else { "Your edit is in $kept. Fix it and run: cb profile edit --file $kept" }
+    fault("invalid_request", lines_of(lines), hint, EXIT_USAGE)
+}
+
+priv fn edit_here(current: str) -> (str, str) needs { Sys } fails { Fault } {
+    let visual = env_text("VISUAL")
+    let editor = if visual.is_empty() { env_text("EDITOR") } else { visual }
+    if editor.is_empty() || !std.sys.Stdio.is_tty(0) {
+        fail missing("profile edit needs an editor or a file.", "Set EDITOR, or pass --file profile.md (--file - reads stdin). cb profile view prints the current file.")
+    }
+    let kept = "${temp_dir("cb-profile")?}/profile.md"
+    save(kept, current, 0o600)?
+    let code = run_attached(["/bin/sh", "-c", "$editor \"$kept\""])?
+    if code != 0 {
+        fail fault("editor_failed", "$editor exited with $code.", "Your file is in $kept.", EXIT_ERROR)
+    }
+    (read_given(kept)?, kept)
+}
+
+pub fn temp_dir(prefix: str) -> str needs { Sys } fails { Fault } {
+    let bytes = std.sys.Random.bytes(6) catch { _ => fail bug("No random bytes here.") }
+    let path = std.path.join(std.sys.temp_dir(), "$prefix-${std.text.to_hex(bytes)}")
+    std.sys.Fs.create_dir_mode(path, 0o700) catch { std.sys.IoError { path: p, kind } => fail bug("$p: ${kind.message()}") }
+    path
+}
+
+priv fn run_attached(argv: Vec<str>) -> u8 needs { Sys } fails { Fault } {
+    let raw: Vec<std.bytes.Bytes> = []
+    for a in argv {
+        let b = std.bytes.Bytes.new()
+        b.push_str(a)
+        raw.push(b)
+    }
+    let options = std.sys.SpawnOptions { stdin: .Inherit, stdout: .Inherit, stderr: .Inherit, own_group: false, reset_sigpipe: true }
+    let e = std.sys.run_raw_inherit(std.sys.RawCommand { argv: raw, cwd: "" }, options) catch {
+        std.sys.IoError { path, kind } => fail bug("$path: ${kind.message()}"),
+    }
+    exit_code(e)
+}
+
+pub fn profile_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "view")
+    ctx.api()?
+    let handle = flags.text("account") ?? (rest.get_cloned(1) ?? "")
+    if handle.is_empty() {
+        handle = text(whoami(mut ctx)?, "login")
+    }
+    let path = "/accounts/${uri_component(handle)}/profile.md"
+    match sub {
+        "view" => {
+            let doc = ctx.get(path)?
+            let words = text(doc, "source").trim_end()
+            ctx.print(doc, words)
+        }
+        "history" => {
+            let data = key(ctx.get("$path/versions")?, "data")
+            let rows: Vec<Vec<str>> = []
+            for r in items(data) {
+                rows.push([text(r, "version"), minute(text(r, "created_at")), text(r, "by"), "${text(r, "source").len()} B"])
+            }
+            ctx.print(data, table(rows, ["VERSION", "WRITTEN", "BY", "SIZE"]))
+        }
+        "edit" => {
+            let current = ctx.get(path)?
+            let source = ""
+            let kept = ""
+            if flags.text("file") is .Some(file) {
+                source = read_given(file)?
+                kept = file
+            } else {
+                let (edited, at_path) = edit_here(text(current, "source"))?
+                if edited == text(current, "source") {
+                    ctx.print(current, "No change.")
+                    return EXIT_OK
+                }
+                source = edited
+                kept = at_path
+            }
+            let dry = flags.on("dry-run")
+            let r = ctx.send("PUT", path, obj([("source", jstr(source)), ("base_version", key(current, "version"))]), dry) catch {
+                Fault { code, message, hint, status, problem } => fail refused(Fault { code, message, hint, status, problem }, kept),
+            }
+            let version = text(r.json, "version")
+            ctx.print(r.json, if dry { "profile.md is valid; would be version $version." } else { "Saved profile.md, version $version." })
+        }
+        _ => fail fault("unknown_command", "cb profile has no $sub.", "Use view, edit or history.", EXIT_USAGE),
+    }
+    EXIT_OK
+}

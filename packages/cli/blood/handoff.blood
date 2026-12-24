@@ -1,0 +1,429 @@
+namespace cb
+
+const SKILL_FIRST: str = "If you have not used cb, run \"cb skill\" first."
+const SET_MODEL: str = "Set CB_MODEL to the model you are, so the receipt says so."
+
+pub struct AgentChoice {
+    provider: Option<str> = .None
+    model: Option<str> = .None
+    effort: Option<str> = .None
+    branch: Option<str> = .None
+}
+
+pub struct Handoff {
+    prompt: str
+    kind: str
+    title: str
+}
+
+pub struct Thread {
+    id: str
+    project: str
+    added: bool
+}
+
+pub fn AgentChoice.to_json(a: AgentChoice) -> std.json.Value {
+    obj([("provider", jopt(a.provider)), ("model", jopt(a.model)), ("effort", jopt(a.effort)), ("branch", jopt(a.branch))])
+}
+
+priv fn chosen(given: Option<str>, name: str) -> Option<str> needs { Sys } fails { Fault } {
+    if given is .Some(v) {
+        return .Some(v.clone())
+    }
+    let kept = setting_value(name)?.trim()
+    if kept.is_empty() { .None } else { .Some(kept) }
+}
+
+pub fn agent_choice(provider: Option<str>, model: Option<str>, effort: Option<str>, branch: Option<str>) -> AgentChoice needs { Sys } fails { Fault } {
+    let p = chosen(provider, "handoff.provider")?
+    let m = chosen(model, "handoff.model")?
+    if (p ?? "").is_empty() != (m ?? "").is_empty() {
+        fail fault(
+            "bad_agent",
+            "T3 Code needs a provider and a model together.",
+            "Example: --provider codex --model gpt-5.5, or cb config set handoff.provider and handoff.model.",
+            EXIT_USAGE,
+        )
+    }
+    let e: Option<str> = .None
+    if !(p ?? "").is_empty() {
+        e = chosen(effort, "handoff.effort")?
+    }
+    AgentChoice { provider: p, model: m, effort: e, branch: branch.clone() }
+}
+
+priv fn base36(n: u64) -> str {
+    let digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+    let out = ""
+    let left = n
+    while left > 0 {
+        let d = left % 36
+        let digit: str = digits[d..d + 1].clone()
+        out = "$digit$out"
+        left = left / 36
+    }
+    if out.is_empty() { "0" } else { out }
+}
+
+pub fn branch_slug(subject: str) -> str {
+    let out = ""
+    let gap = false
+    let bytes: [u8] = drop_hash(subject)
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if std.text.is_ascii_alnum(b) {
+            if gap {
+                out.push("-")
+            }
+            gap = false
+            out.push_byte(b)
+        } else {
+            gap = !out.is_empty()
+        }
+    }
+    out.lower()
+}
+
+pub fn handoff_branch(subject: str) -> str needs { Sys } { "cobalt/${branch_slug(subject)}-${base36(now_ms().to_u64())}" }
+
+pub fn t3_flags(a: AgentChoice) -> Vec<str> {
+    let out: Vec<str> = []
+    let provider = (a.provider ?? "").clone()
+    let model = (a.model ?? "").clone()
+    let effort = (a.effort ?? "").clone()
+    let branch = (a.branch ?? "").clone()
+    if !provider.is_empty() && !model.is_empty() {
+        out.push("--provider")
+        out.push(provider.clone())
+        out.push("--model")
+        out.push(model)
+    }
+    if !provider.is_empty() && !effort.is_empty() {
+        let low = provider.lower()
+        let name = if low.contains("codex") || low.contains("openai") { "reasoningEffort" } else { "effort" }
+        out.push("--option")
+        out.push("$name=$effort")
+    }
+    if !branch.is_empty() {
+        out.push("--branch")
+        out.push(branch)
+    }
+    out
+}
+
+pub fn handoff_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let repo = resolve_repo(flags)?
+    let subject = arg(rest, 0)
+    if subject.is_empty() {
+        fail missing("handoff needs an issue or change.", "Example: cb handoff 4,  cb handoff 216 --to boat,  cb handoff run:1839")
+    }
+    let target = flags.text("to") ?? setting_value("handoff.to")?
+    if target != "t3" && target != "boat" {
+        fail fault("bad_target", "$target is not somewhere to hand off to.", "Use one of: t3, boat.", EXIT_USAGE)
+    }
+    ctx.api()?
+    let h = handoff_prompt(mut ctx, repo, subject)?
+    let base = flags.text("base") ?? default_branch(mut ctx, repo)
+    let named = if subject.starts_with("run:") || subject.starts_with("conflicts:") { subject.clone() } else { "#${drop_hash(subject)}" }
+    let title = clip("${repo.slug} $named: ${h.title}", 120)
+    let agent = agent_choice(flags.text("provider"), flags.text("model"), flags.text("effort"), .Some(handoff_branch(subject)))?
+    let command = if target == "t3" {
+        let parts: Vec<str> = ["t3 thread start .", jstr(h.prompt).encode(), "--worktree $base", "--title ${jstr(title).encode()}"]
+        parts.append_move(t3_flags(agent))
+        std.text.join(parts, " ")
+    } else {
+        "boat run --repo ${repo.slug} ${jstr(h.prompt).encode()}"
+    }
+    let dry = flags.on("dry-run")
+    let data: Vec<(str, std.json.Value)> = [
+        ("to", jstr(target)),
+        ("subject", jstr(subject)),
+        ("type", jstr(h.kind)),
+        ("prompt", jstr(h.prompt)),
+        ("command", jstr(command)),
+        ("agent", agent.to_json()),
+    ]
+    if !flags.on("start") || dry {
+        data.push(("started", jbool(false)))
+        data.push(("dryRun", jbool(dry)))
+        ctx.print(obj(move data), command)
+        return EXIT_OK
+    }
+    if target != "t3" {
+        fail fault("not_supported", "cb cannot start $target itself yet.", "Run the command it prints without --start.", EXIT_USAGE)
+    }
+    let t = start_t3_thread(h.prompt, base, title, "", agent)?
+    data.push(("started", jbool(true)))
+    data.push(("thread", jstr(t.id)))
+    data.push(("project", jstr(t.project)))
+    data.push(("added", jbool(t.added)))
+    ctx.print(obj(move data), "started T3 Code thread ${t.id}${if t.added { " (added ${t.project} to T3 Code)" } else { "" }}")
+    EXIT_OK
+}
+
+pub fn or_null(mut ctx: Ctx, path: str) -> std.json.Value needs { Sys } {
+    let r = try ctx.get(path)
+    match move r {
+        .Ok(v) => v,
+        .Err(_) => .Null,
+    }
+}
+
+pub fn default_branch(mut ctx: Ctx, repo: RepoRef) -> str needs { Sys } { text_opt(or_null(mut ctx, repo.path), "default_branch") ?? "main" }
+
+priv fn t3_run(argv: Vec<str>, cwd: str, input: str) -> Done needs { Sys } fails { Fault } {
+    run_text(Run { argv: argv.clone(), cwd: cwd.clone(), input: .Some(input.clone()) })?
+}
+
+pub fn start_t3_thread(prompt: str, base: str, title: str, cwd: str, agent: AgentChoice) -> Thread needs { Sys } fails { Fault } {
+    let .Some(t3) = found_on_path("t3") else {
+        fail fault(
+            "t3_not_found",
+            "T3 Code is not installed here (no t3 command).",
+            "Install it from https://t3.codes, or run the command without --start somewhere it is.",
+            EXIT_ERROR,
+        )
+    }
+    let root = cwd.clone()
+    if root.is_empty() {
+        root = quiet(["git", "rev-parse", "--show-toplevel"], "") ?? ""
+    }
+    if root.is_empty() {
+        root = here()?
+    }
+    let argv: Vec<str> = [t3.clone(), "thread", "start", root.clone(), "-", "--worktree", base.clone(), "--title", title.clone()]
+    argv.append_move(t3_flags(agent))
+    argv.push("--json")
+    let r = t3_run(argv, "", prompt)?
+    let added = false
+    if r.code != 0 && "${r.err}${r.out}".lower().contains("project") {
+        let add = t3_run([t3, "project", "add", root.clone()], "", "")?
+        if add.code != 0 {
+            fail t3_fault("T3 Code did not add $root as a project", add)
+        }
+        added = true
+        r = t3_run(argv, "", prompt)?
+    }
+    if r.code != 0 {
+        fail t3_fault("T3 Code did not start a thread", r)
+    }
+    let answer = parse_or_null(r.out)
+    let id = text_opt(answer, "threadId") ?? text_opt(answer, "id") ?? r.out.trim()
+    Thread { id, project: root, added }
+}
+
+priv fn t3_fault(what: str, d: Done) -> Fault {
+    let said = if d.err.is_empty() { d.out.trim() } else { d.err.trim() }
+    fault("t3_failed", "$what: $said", "Is T3 Code running? Start it with t3, then try again.", EXIT_ERROR)
+}
+
+pub fn t3_links(slug: str, changes: bool, n: str, url: str) -> str {
+    let first = if changes { "${change_link(slug, n, url)};" } else { "link_issue with url $url and key $slug#$n;" }
+    std.text.join(
+        [
+            "In T3 Code, keep this thread linked:",
+            first,
+            "and every change you open, the same way (${change_link(slug, "<number>", url)}).",
+            "If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges.",
+            "Otherwise settle the thread once the change lands.",
+        ],
+        " ",
+    )
+}
+
+priv fn change_link(slug: str, n: str, url: str) -> str {
+    let to = url.clone()
+    if rfind_at(url, "/") is .Some(cut) {
+        let before: str = url[..cut].clone()
+        if all_digits(url[cut + 1..]) && (before.ends_with("/issues") || before.ends_with("/changes")) {
+            to = "${drop_suffix(drop_suffix(before, "/issues"), "/changes")}/changes/$n"
+        }
+    }
+    "link_pull_request with url $to, repository $slug, number $n, host ${host_of(url)}"
+}
+
+priv fn server_line() -> str needs { Sys } {
+    let api = env_text("CB_API")
+    if api.is_empty() { "" } else { "Use this cobalt server: CB_API=$api" }
+}
+
+priv fn numbered(subject: str, prefix: str) -> Option<str> {
+    if !subject.starts_with(prefix) {
+        return .None
+    }
+    let n = drop_prefix(subject, prefix)
+    if all_digits(n) { .Some(n) } else { .None }
+}
+
+priv fn dependency(subject: str) -> Option<(str, str)> {
+    if !subject.starts_with("dep:") {
+        return .None
+    }
+    let rest = drop_prefix(subject, "dep:")
+    let .Some(colon) = find_at(rest, ":") else { return .None }
+    let name: str = rest[colon + 1..].clone()
+    if colon == 0 || name.is_empty() || name.contains(" ") || name.contains("\t") || name.contains("\n") {
+        return .None
+    }
+    .Some((rest[..colon].clone(), name))
+}
+
+pub fn handoff_prompt(mut ctx: Ctx, repo: RepoRef, subject: str) -> Handoff needs { Sys } fails { Fault } {
+    if numbered(subject, "conflicts:") is .Some(n) {
+        let c = ctx.get("${repo.path}/changes/$n")?
+        let found = ctx.get("${repo.path}/changes/$n/conflicts")?
+        return Handoff { kind: "conflicts", title: "Resolve the conflicts of #$n", prompt: conflicts_prompt(repo.slug, n, c, found) }
+    }
+    if dependency(subject) is .Some(dep) {
+        return dependency_prompt(mut ctx, repo, dep.0, dep.1)
+    }
+    if numbered(subject, "run:") is .Some(n) {
+        return run_prompt(mut ctx, repo, subject, n)?
+    }
+    number_prompt(mut ctx, repo, subject)?
+}
+
+priv fn dependency_prompt(mut ctx: Ctx, repo: RepoRef, ecosystem: str, name: str) -> Handoff needs { Sys } {
+    let report = or_null(mut ctx, "${repo.path}/dependencies")
+    let fixed = ""
+    let places: Vec<str> = []
+    let advisories: Vec<str> = []
+    for v in list(report, "vulnerable") {
+        if text(v, "ecosystem") != ecosystem || text(v, "name") != name {
+            continue
+        }
+        let place = "${text(v, "file")} (${text(v, "version")})"
+        if !places.contains(place) {
+            places.push(place)
+        }
+        for a in list(v, "advisories") {
+            let to = text(a, "fixed")
+            advisories.push("- ${text(a, "id")}: ${text(a, "summary")}${if to.is_empty() { "" } else { " (fixed in $to)" }}")
+            if !to.is_empty() {
+                fixed = to
+            }
+        }
+    }
+    let goal = if fixed.is_empty() { "to a version with no known advisory" } else { "to $fixed or later" }
+    let where_it_is = if places.is_empty() { "" } else { "It is in ${std.text.join(places, ", ")}, with these advisories:\n${lines_of(advisories)}" }
+    let prompt = lines_of(non_empty([
+        "In ${repo.slug}, update the $ecosystem dependency $name $goal.",
+        where_it_is,
+        "Use the package manager so the lockfile and the manifest agree; if it is a dependency of a dependency, update the one that pulls it in, or pin it with the manager's override. Run the tests, then open a draft change titled \"Update $name\" with cb change create.",
+        "$SKILL_FIRST $SET_MODEL",
+        server_line(),
+    ]))
+    Handoff { kind: "dependency", title: "Update $name", prompt }
+}
+
+priv fn run_prompt(mut ctx: Ctx, repo: RepoRef, subject: str, n: str) -> Handoff needs { Sys } fails { Fault } {
+    let p = or_null(mut ctx, "${repo.path}/pipelines/$n")
+    if p is .Null {
+        fail fault("not_found", "$subject is not a pipeline run here.", "Pipeline runs are on the Pipelines tab.", EXIT_NOT_FOUND)
+    }
+    let number = text(p, "number")
+    let branch = text(p, "branch")
+    let title = text(p, "title")
+    let about = "In ${repo.slug}, pipeline run #$number (${text(p, "workflow")}, branch $branch"
+    let job: u64 = 0
+    for j in list(p, "jobs") {
+        job += 1
+        let step: u64 = 0
+        for st in list(j, "steps") {
+            step += 1
+            if text(st, "status") != "waiting" || at(st, "wait") is .Null {
+                continue
+            }
+            let resume = "cb pipeline resume $number --job $job --step $step --status success --note \"<what you did>\""
+            let prompt = "$about) is waiting at step \"${text(st, "name")}\": ${text(st, "wait.reason")}. Do that work on $branch and add a patch set with cb change create. When it is done, resume the run with exactly: $resume (use --status failure and say why if it cannot be done). $SKILL_FIRST $SET_MODEL"
+            return Handoff { kind: "pipeline", title, prompt }
+        }
+    }
+    let prompt = "$about, \"$title\") ended ${text(p, "status")}. Read its jobs and the failing step's log (cb commands lists the pipelines operations), reproduce the failure, fix it on $branch, and add a patch set with cb change create. $SKILL_FIRST $SET_MODEL"
+    Handoff { kind: "pipeline", title, prompt }
+}
+
+priv fn number_prompt(mut ctx: Ctx, repo: RepoRef, subject: str) -> Handoff needs { Sys } fails { Fault } {
+    let n = drop_hash(subject)
+    let ref = or_null(mut ctx, "${repo.path}/numbers/$n")
+    if ref is .Null {
+        fail fault("not_found", "$subject is not an issue or change here.", "cb issue list and cb change list show what exists.", EXIT_NOT_FOUND)
+    }
+    let kind = text(ref, "type")
+    let is_change = kind == "change"
+    let base = "${repo.path}/${if is_change { "changes" } else { "issues" }}/$n"
+    let found = ctx.get(base)?
+    let title = text(found, "title")
+    let said = (text_opt(found, "body") ?? text_opt(found, "description") ?? "").trim()
+    if units(said) > 6000 {
+        said = "${clip(said, 6000)}…"
+    }
+    let media: Vec<str> = []
+    if !is_change {
+        for m in list(or_null(mut ctx, "$base/evidence"), "data") {
+            let caption = text(m, "caption")
+            media.push("- ${text(m, "kind")}${if caption.is_empty() { "" } else { " \"$caption\"" }}: ${text_opt(m, "upload.content_url") ?? "(still uploading)"}")
+        }
+    }
+    let url = text(found, "html_url")
+    let prompt = lines_of(non_empty([
+        "Work on ${repo.slug} #$n: $title.",
+        if said.is_empty() { "" } else { "\n$said\n" },
+        if media.is_empty() { "" } else { "Attached to it (download with your cb token, e.g. curl -H \"Authorization: Bearer $$CB_TOKEN\"; they show the problem):\n${lines_of(media)}\n" },
+        if url.is_empty() { "" } else { "It is at $url." },
+        if url.is_empty() { "" } else { t3_links(repo.slug, is_change, n, url) },
+        "Open a draft change. If you have not used cb, run \"cb skill\" first, then \"cb context\" for policies and the env schema. $SET_MODEL",
+        server_line(),
+    ]))
+    Handoff { kind, title, prompt }
+}
+
+pub fn conflicts_prompt(slug: str, n: str, c: std.json.Value, found: std.json.Value) -> str needs { Sys } {
+    let base = text(c, "base")
+    let branch = text(c, "branch")
+    let files = list(found, "files")
+    let kinds: Vec<str> = []
+    let binary = false
+    for f in files {
+        let path = text(f, "path")
+        match text(f, "kind") {
+            "content" => kinds.push("- $path: both sides changed the same lines"),
+            "delete" => {
+                let who = if at(f, "change") is .Null { "the change deletes it" } else { "$base deleted it" }
+                kinds.push("- $path: $who and the other side edited it")
+            }
+            _ => {
+                binary = true
+                kinds.push("- $path: a binary file changed on both sides")
+            }
+        }
+    }
+    let one = files.len() == 1
+    let purpose = text(c, "description").trim()
+    lines_of(non_empty([
+        "In $slug, change #$n \"${text(c, "title")}\" (branch $branch) does not merge into $base. ${files.len()} file${if one { "" } else { "s" }} conflict${if one { "s" } else { "" }}:",
+        lines_of(kinds),
+        if purpose.is_empty() { "" } else { "\nWhat the change is for:\n${clip(purpose, 3000)}\n" },
+        "Resolve them so both sides keep working:",
+        "1. Run \"cb change conflicts $n --write\" here. It writes each conflicting file into this clone, merged with git's markers (<<<<<<< $base … ======= … >>>>>>> $branch), and remembers the head it read.",
+        "2. Edit each one: keep what $base added and what the change meant, remove every marker. Delete a file only if it should go. Read the rest of the repository for context, and run its build and tests.",
+        "3. Run \"cb change resolve $n\". It sends those files; cobalt makes one commit on top of $base and it becomes the change's next patch set. If it says the change moved, start again from step 1.",
+        if binary { "A binary file cannot be merged this way: say so, and stop." } else { "" },
+        "$SKILL_FIRST $SET_MODEL",
+        server_line(),
+    ]))
+}
+
+test "flags for the agent T3 Code runs" {
+    let codex = AgentChoice { provider: .Some("codex"), model: .Some("gpt-5.5"), effort: .Some("high"), branch: .Some("cobalt/4-x") }
+    assert std.text.join(t3_flags(codex), " ") == "--provider codex --model gpt-5.5 --option reasoningEffort=high --branch cobalt/4-x"
+    let claude = AgentChoice { provider: .Some("claude"), model: .Some("m"), effort: .Some("max") }
+    assert std.text.join(t3_flags(claude), " ") == "--provider claude --model m --option effort=max"
+    assert t3_flags(AgentChoice {}).is_empty()
+}
+
+test "a branch name from a subject" {
+    assert branch_slug("#216") == "216"
+    assert branch_slug("dep:npm:@Scope/pkg") == "dep-npm-scope-pkg"
+    assert base36(1_700_000_000_000) == "loyw3v28"
+}

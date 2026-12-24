@@ -1,0 +1,220 @@
+namespace cb
+
+const SIGN_IN: str = "Run cb auth login, or set CB_TOKEN to a token from Settings, Agents."
+
+pub struct Client {
+    base: str
+    token: str = ""
+    stored: bool = false
+    sample: bool = false
+    tool: str = "cb"
+    model: str = ""
+    memo: Map<str, Reply> = Map.new()
+}
+
+pub struct Reply {
+    status: u64 = 200
+    headers: Vec<(str, str)> = []
+    json: std.json.Value = .Null
+}
+
+pub struct Init {
+    query: Vec<(str, str)> = []
+    body: Option<std.json.Value> = .None
+    file: Option<(str, str)> = .None
+    dry: bool = false
+}
+
+pub fn Reply.header(r: Reply, name: str) -> str { header_of(r.headers, name) ?? "" }
+
+pub fn unauthenticated() -> Fault { fault("unauthenticated", "You are not signed in.", SIGN_IN, EXIT_AUTH) }
+
+pub fn api_base() -> str needs { Sys } fails { Fault } { drop_suffix(setting_value("api")?, "/") }
+
+priv fn client_at(base: str, tool: str) -> Client needs { Sys } {
+    let named = env_text("CB_TOOL")
+    Client {
+        base: base.clone(),
+        sample: base.is_empty(),
+        tool: if !named.is_empty() { named } else { tool.clone() },
+        model: env_text("CB_MODEL"),
+    }
+}
+
+pub fn make_client(tool: str) -> Client needs { Sys } fails { Fault } {
+    let base = api_base()?
+    let token = env_text("CB_TOKEN")
+    let stored = false
+    if !base.is_empty() && token.is_empty() {
+        if read_credentials(base) is .None {
+            fail unauthenticated()
+        }
+        stored = true
+    }
+    Client { token, stored, ..client_at(base, tool) }
+}
+
+pub fn runner_client(token: str) -> Client needs { Sys } fails { Fault } {
+    Client { token: token.clone(), ..client_at(api_base()?, "cb") }
+}
+
+pub fn Ctx.api(mut ctx: Ctx) needs { Sys } fails { Fault } {
+    if ctx.client is .None {
+        ctx.client = .Some(make_client(ctx.tool)?)
+    }
+}
+
+pub fn Ctx.call(mut ctx: Ctx, method: str, path: str, init: Init) -> Reply needs { Sys } fails { Fault } {
+    ctx.api()?
+    let .Some(client) = ctx.client.clone() else { fail unauthenticated() }
+    client.call(method, path, init)?
+}
+
+pub fn Ctx.get(mut ctx: Ctx, path: str) -> std.json.Value needs { Sys } fails { Fault } {
+    let r = ctx.call("GET", path, Init {})?
+    r.json.clone()
+}
+
+pub fn Ctx.query(mut ctx: Ctx, path: str, move query: Vec<(str, str)>) -> std.json.Value needs { Sys } fails { Fault } {
+    let r = ctx.call("GET", path, Init { query })?
+    r.json.clone()
+}
+
+pub fn Ctx.send(mut ctx: Ctx, method: str, path: str, move body: std.json.Value, dry: bool) -> Reply needs { Sys } fails { Fault } {
+    ctx.call(method, path, Init { body: .Some(body), dry })?
+}
+
+pub fn Ctx.once(mut ctx: Ctx, path: str) -> std.json.Value needs { Sys } fails { Fault } {
+    ctx.api()?
+    if ctx.client is .Some(c) {
+        if c.memo.get_cloned_str(path) is .Some(r) {
+            return r.json.clone()
+        }
+    }
+    let r = ctx.call("GET", path, Init {})?
+    let json = r.json.clone()
+    let .Some(client) = ctx.client.take() else { fail unauthenticated() }
+    client.memo.insert(path.clone(), r)
+    ctx.client = .Some(client)
+    json
+}
+
+priv fn bearer(c: Client) -> str needs { Sys } fails { Fault } {
+    if !c.stored {
+        return c.token.clone()
+    }
+    let .Some(saved) = read_credentials(c.base) else { return "" }
+    if num(saved, "expires_at") - now_ms() > 60_000 {
+        return text(saved, "access_token")
+    }
+    refresh(c.base, saved)?
+}
+
+pub fn post_form(url: str, pairs: Vec<(str, str)>) -> Answer needs { Sys } fails { Unreachable } {
+    fetch(Ask { method: "POST", url: url.clone(), headers: [("content-type", "application/x-www-form-urlencoded")], body: .Some(form(pairs)) })?
+}
+
+priv fn refresh(base: str, saved: std.json.Value) -> str needs { Sys } fails { Fault } {
+    let a = post_form("$base/oauth/token", [
+        ("grant_type", "refresh_token"),
+        ("refresh_token", text(saved, "refresh_token")),
+        ("client_id", text(saved, "client_id")),
+    ]) catch {
+        Unreachable { reason } => fail network_fault(base, reason),
+    }
+    if a.status < 200 || a.status > 299 {
+        clear_credentials()
+        fail fault("unauthenticated", "Your sign-in expired.", "Run cb auth login.", EXIT_AUTH)
+    }
+    let t = parse_or_null(a.words())
+    let access = text(t, "access_token")
+    write_credentials(with(saved, [
+        ("access_token", jstr(access)),
+        ("refresh_token", key(t, "refresh_token")),
+        ("expires_at", std.json.Value.from_i64(now_ms() + num(t, "expires_in") * 1000)),
+        ("scope", key(t, "scope")),
+    ]))?
+    access
+}
+
+pub fn parse_or_null(source: str) -> std.json.Value {
+    std.json.Value.parse(source) catch {
+        std.json.Bad { .. } => .Null,
+    }
+}
+
+pub fn network_fault(base: str, reason: str) -> Fault {
+    fault("network", "Could not reach $base: $reason", "Check CB_API and your connection.", EXIT_ERROR)
+}
+
+pub fn problem_fault(problem: std.json.Value) -> Fault {
+    let status = if at(problem, "exit_code") is .Number(_) { num(problem, "exit_code").to_u8() } else { EXIT_ERROR }
+    Fault {
+        code: text_opt(problem, "code") ?? "api_error",
+        message: text_opt(problem, "detail") ?? "The request failed.",
+        hint: text_opt(problem, "hint"),
+        status,
+        problem: problem.clone(),
+    }
+}
+
+pub fn Client.request(c: Client, method: str, path: str, init: Init) -> Ask needs { Sys } fails { Fault } {
+    if c.sample {
+        fail unauthenticated()
+    }
+    let query = init.query.clone()
+    if init.dry {
+        query.push(("dry_run", "true"))
+    }
+    let headers: Vec<(str, str)> = [
+        ("accept", "application/json"),
+        ("user-agent", "cb-cli/$VERSION"),
+        ("cb-tool", c.tool.clone()),
+    ]
+    if !c.model.is_empty() {
+        headers.push(("cb-model", c.model.clone()))
+    }
+    let token = bearer(c)?
+    if !token.is_empty() {
+        headers.push(("authorization", "Bearer $token"))
+    }
+    let ask = Ask { method: method.clone(), url: "${c.base}$path${if query.is_empty() { "" } else { "?${form(query)}" }}", headers: [] }
+    if init.file is .Some(f) {
+        headers.push(("content-type", f.1.clone()))
+        ask.file = .Some(f.0.clone())
+    } else if init.body is .Some(b) {
+        headers.push(("content-type", "application/json"))
+        ask.body = .Some(b.encode())
+    }
+    ask.headers = headers
+    ask
+}
+
+pub fn Client.call(c: Client, method: str, path: str, init: Init) -> Reply needs { Sys } fails { Fault } {
+    let ask = c.request(method, path, init)?
+    for _ in 0..3 {
+        let a = fetch(ask) catch {
+            Unreachable { reason } => fail network_fault(c.base, reason),
+        }
+        let to = if a.status == 308 { a.header("location") ?? "" } else { "" }
+        if !to.is_empty() {
+            let next = join_url(ask.url, to)
+            if origin_of(next) != origin_of(ask.url) {
+                fail fault("redirect_refused", "The server pointed to another host (${origin_of(next)}); cb does not send your login there.", "Check CB_API.", EXIT_ERROR)
+            }
+            ask.url = next
+            continue
+        }
+        let words = a.words()
+        let json = parse_or_null(words)
+        if a.status >= 400 {
+            if json.is_null() {
+                let shown = clip(words, 200)
+                fail problem_fault(obj([("detail", .Str(shown))]))
+            }
+            fail problem_fault(json)
+        }
+        return Reply { status: a.status, headers: a.headers.clone(), json }
+    }
+    fail fault("too_many_redirects", "The address kept moving.", "Check the repository name.", EXIT_ERROR)
+}

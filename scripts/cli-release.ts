@@ -41,6 +41,8 @@ for (const [name, target] of targets) {
       'packages/cli/src/main.ts',
       '--compile',
       '--minify',
+      '--no-compile-autoload-dotenv',
+      '--no-compile-autoload-bunfig',
       `--target=${target}`,
       '--outfile',
       join(out, file),

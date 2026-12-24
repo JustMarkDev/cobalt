@@ -1,0 +1,129 @@
+namespace cb
+
+pub fn accounts(mut ctx: Ctx) -> Vec<std.json.Value> needs { Sys } fails { Fault } { list(ctx.once("/accounts")?, "data") }
+
+pub fn whoami(mut ctx: Ctx) -> std.json.Value needs { Sys } fails { Fault } { ctx.once("/auth/principal")? }
+
+pub fn find_account(mut ctx: Ctx, handle: str) -> Option<std.json.Value> needs { Sys } fails { Fault } {
+    for a in accounts(mut ctx)? {
+        if text(a, "handle") == handle {
+            return .Some(a.clone())
+        }
+    }
+    .None
+}
+
+pub fn personal(mut ctx: Ctx) -> std.json.Value needs { Sys } fails { Fault } {
+    let login = text(whoami(mut ctx)?, "login")
+    if find_account(mut ctx, login)? is .Some(a) {
+        return a.clone()
+    }
+    fail bug("The login has no account of its own.")
+}
+
+pub fn account_not_found(handle: str) -> Fault {
+    fault("account_not_found", "You cannot act as $handle.", "cb account list shows the accounts you can act as. Ask an owner to invite you to an organization.", EXIT_NOT_FOUND)
+}
+
+priv fn acting(mut ctx: Ctx, handle: str, from: str) -> std.json.Value needs { Sys } fails { Fault } {
+    if find_account(mut ctx, handle)? is .Some(a) {
+        return with(a, [("from", jstr(from))])
+    }
+    fail account_not_found(handle)
+}
+
+pub fn active_account(mut ctx: Ctx, flags: Flags) -> std.json.Value needs { Sys } fails { Fault } {
+    let flag_account = flags.text("account") ?? ""
+    if !flag_account.is_empty() {
+        return acting(mut ctx, flag_account, "flag")?
+    }
+    let env = env_text("CB_ACCOUNT")
+    if !env.is_empty() {
+        return acting(mut ctx, env, "env")?
+    }
+    let slug = named_slug(flags)? ?? ""
+    let owner = slug.split("/")[0].clone()
+    if !owner.is_empty() && find_account(mut ctx, owner)?.is_some() {
+        return acting(mut ctx, owner, "repo")?
+    }
+    let saved = setting_value("account")?
+    if !saved.is_empty() {
+        return acting(mut ctx, saved, "config")?
+    }
+    with(personal(mut ctx)?, [("from", jstr("default"))])
+}
+
+pub fn account_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "current")
+    match sub {
+        "list" => {
+            let active = text(active_account(mut ctx, flags)?, "handle")
+            let rows: Vec<Vec<str>> = []
+            let data: Vec<std.json.Value> = []
+            for a in accounts(mut ctx)? {
+                let handle = text(a, "handle")
+                let on = handle == active
+                rows.push([if on { "*" } else { "" }, handle.clone(), text(a, "kind"), shown(a, "role"), text(a, "name")])
+                data.push(obj([
+                    ("handle", key(a, "handle")),
+                    ("name", key(a, "name")),
+                    ("kind", key(a, "kind")),
+                    ("role", key(a, "role")),
+                    ("active", jbool(on)),
+                ]))
+            }
+            ctx.print(arr(move data), table(rows, ["", "ACCOUNT", "KIND", "ROLE", "NAME"]))
+        }
+        "current" => {
+            let a = active_account(mut ctx, flags)?
+            let login = text(whoami(mut ctx)?, "login")
+            let data = obj([
+                ("handle", key(a, "handle")),
+                ("name", key(a, "name")),
+                ("kind", key(a, "kind")),
+                ("role", key(a, "role")),
+                ("from", key(a, "from")),
+                ("login", jstr(login)),
+            ])
+            ctx.print(data, "${text(a, "handle")}  ${text(a, "kind")}, ${shown(a, "role")}  (from ${text(a, "from")})\nsigned in as $login")
+        }
+        "switch" => account_switch(mut ctx, arg(rest, 1), flags)?,
+        _ => fail unknown_command("account", sub),
+    }
+    EXIT_OK
+}
+
+priv fn account_switch(mut ctx: Ctx, handle: str, flags: Flags) needs { Sys } fails { Fault } {
+    if handle.is_empty() {
+        fail missing("account switch needs a handle.", "Example: cb account switch northwind. cb account list shows yours.")
+    }
+    let .Some(target) = find_account(mut ctx, handle)? else { fail account_not_found(handle) }
+    let saved = text(read_config()?, "account")
+    let previous = if saved.is_empty() { text(personal(mut ctx)?, "handle") } else { saved.clone() }
+    let dry = flags.on("dry-run")
+    let switched = previous != handle
+    if switched && !dry {
+        write_config("account", handle)?
+    }
+    let env = env_text("CB_ACCOUNT")
+    let overridden = !env.is_empty() && env != handle
+    let data = obj([
+        ("handle", key(target, "handle")),
+        ("name", key(target, "name")),
+        ("kind", key(target, "kind")),
+        ("role", key(target, "role")),
+        ("switched", jbool(switched)),
+        ("previous", jstr(previous)),
+        ("overriddenBy", if overridden { jstr("CB_ACCOUNT") } else { .Null }),
+        ("dryRun", jbool(dry)),
+    ])
+    let words = if overridden {
+        let did = if saved == handle { "already saved" } else if !switched { "already acting" } else if dry { "would save" } else { "saved" }
+        "$did $handle, but CB_ACCOUNT is set in this shell and wins"
+    } else if switched {
+        "${if dry { "would act" } else { "now acting" }} as $handle"
+    } else {
+        "already acting as $handle"
+    }
+    ctx.print(data, words)
+}

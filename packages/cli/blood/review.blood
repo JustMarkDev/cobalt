@@ -1,0 +1,281 @@
+namespace cb
+
+const REVIEW_LIMIT_MS: u64 = 900_000
+
+struct Review {
+    tool: str
+    findings: Vec<std.json.Value>
+    out: str
+}
+
+priv fn info(b: Vec<LogLine>, words: str) -> Vec<LogLine> {
+    let out = b.clone()
+    out.push(LogLine { words: words.clone(), level: "info" })
+    out
+}
+
+pub fn hand_off_here(mut api: Ctx, repo: str, subject: str, branch: str, dir: str) -> Vec<LogLine> needs { Sys } fails { Fault } {
+    let h = handoff_prompt(mut api, repo_ref(repo), subject)?
+    let named = if subject.starts_with("run:") { subject.clone() } else if subject.starts_with("conflicts:") { "conflicts of #${drop_prefix(subject, "conflicts:")}" } else { "#$subject" }
+    let agent = agent_choice(.None, .None, .None, .Some(handoff_branch(subject)))?
+    let t = start_t3_thread(h.prompt, branch, clip("$repo $named: ${h.title}", 120), dir, agent)?
+    let lines = info([], "Started T3 Code thread ${t.id} in ${t.project}.")
+    if t.added { info(lines, "Added ${t.project} to T3 Code.") } else { lines }
+}
+
+priv fn tagged(source: str) -> Option<(str, str)> {
+    let .Some(open) = find_at(source, "<findings>") else { return .None }
+    let after: str = source[open + 10..].clone()
+    let .Some(close) = find_at(after, "</findings>") else { return .None }
+    .Some((after[..close].trim(), "${source[..open]}${after[close + 11..]}"))
+}
+
+pub fn findings_of(source: str) -> Vec<std.json.Value> {
+    let .Some(found) = tagged(source) else { return [] }
+    valid_findings(parse_or_null(found.0))
+}
+
+pub fn valid_findings(raw: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    for f in items(raw) {
+        let severity = text(f, "severity")
+        let known = severity == "high" || severity == "medium" || severity == "low"
+        let line = as_number(key(f, "line")) ?? 0.0
+        let placed = key(f, "line") is .Number(_) && line > 0.0 && line.to_i64().to_f64() == line
+        if !known || !placed || !(key(f, "file") is .Str(_)) || !(key(f, "title") is .Str(_)) || out.len() == 30 {
+            continue
+        }
+        let one: Vec<(str, std.json.Value)> = [("severity", jstr(severity)), ("file", key(f, "file")), ("line", number_of(line)), ("title", key(f, "title"))]
+        match text(f, "category") {
+            "security" | "correctness" | "reliability" | "performance" | "quality" | "tests" => one.push(("category", key(f, "category"))),
+            _ => {}
+        }
+        let cwe = text(f, "cwe")
+        let number = drop_prefix(cwe, "CWE-")
+        if number.len() < cwe.len() && number.len() < 6 && all_digits(number) {
+            one.push(("cwe", jstr(cwe)))
+        }
+        if !text(f, "body").is_empty() {
+            one.push(("body", key(f, "body")))
+        }
+        out.push(obj(move one))
+    }
+    out
+}
+
+priv fn review_prompt(structured: bool, repo: str, n: str, c: std.json.Value, diff: str) -> str {
+    let about = text(c, "description")
+    let says = if about.is_empty() { "" } else { "\nWhat its author says:\n${clip(about, 4000)}\n" }
+    let answer = if structured { "Answer with a short summary and the findings, each" } else { "Answer with a short summary, then the findings as JSON between <findings> and </findings>: an array of" }
+    lines_of([
+        "You are reviewing change #$n of $repo: \"${text(c, "title")}\".",
+        says,
+        "The working directory is the repository at the change's newest patch set. Its diff against ${text(c, "base")}:",
+        "",
+        diff.clone(),
+        "",
+        "Review it like a careful senior engineer and a security reviewer: correctness bugs, data loss, broken edge cases, missing tests for risky code, and security problems (injection, broken authentication or authorization, secrets in code, unsafe deserialization, path traversal, SSRF, missing input validation, weak cryptography). Skip style nits. Read files in the repository when you need context. Do not change any file.",
+        "",
+        "$answer {\"severity\": \"high\" | \"medium\" | \"low\", \"category\": \"security\" | \"correctness\" | \"reliability\" | \"performance\" | \"quality\" | \"tests\", \"cwe\": \"CWE-89\" (security findings only, when one fits), \"file\": \"path in the repository\", \"line\": line number in the new version, \"title\": \"one line\", \"body\": \"what is wrong and how to fix it\"}. High means it must not land as is. An empty array when there is nothing worth raising.",
+    ])
+}
+
+pub fn review_here(mut api: Ctx, repo: str, n: str, patch_set: str, dir: str) -> Vec<LogLine> needs { Sys } fails { Fault } {
+    let base = "/repos/$repo/changes/$n"
+    let c = api.get(base)?
+    let newest = text(c, "head.patch_set")
+    if newest != patch_set {
+        return info([], "Patch set $patch_set is no longer the newest ($newest): nothing to review.")
+    }
+    let d = run_text(Run { argv: ["git", "diff", "--no-color", "origin/${text(c, "base")}...HEAD"], cwd: dir.clone() })?
+    if d.out.trim().is_empty() {
+        return info([], "The change has no diff to review.")
+    }
+    let shown = d.out.clone()
+    if units(d.out) > 60_000 {
+        let file = "$dir/.git/cobalt-review.diff"
+        save(file, d.out, 0)?
+        shown = "(${grouped(units(d.out))} characters: read it from $file)"
+    }
+    let custom = env_text("CB_REVIEW_COMMAND").trim()
+    let via = if custom.is_empty() { reviewer()? } else { "custom" }
+    let prompt = review_prompt(via == "t3", repo, n, c, shown)
+    let argv: Vec<str> = match via {
+        "custom" => spaced(custom),
+        "opencode" => ["opencode", "run"],
+        _ => [],
+    }
+    let review = if via == "t3" { review_in_t3(prompt, dir, "Review $repo#$n PS$patch_set")? } else { review_with(argv, prompt, dir)? }
+    let lines = info([], "${review.tool} reviewed patch set $patch_set: ${review.findings.len()} findings.")
+    let open = list(or_null(mut api, "$base/findings"), "data")
+    open.retain { f => text(f, "state") == "open" }
+    let fresh: Vec<std.json.Value> = []
+    for f in review.findings {
+        let again = false
+        for o in open {
+            again = again || same_finding(o, f)
+        }
+        if !again {
+            fresh.push(f.clone())
+        }
+    }
+    if fresh.len() < review.findings.len() {
+        lines = info(lines, "${review.findings.len() - fresh.len()} already open from an earlier review, not raised again.")
+    }
+    for f in fresh {
+        let severity = text(f, "severity")
+        let category = text(f, "category")
+        let place = "${text(f, "file")}:${text(f, "line")}"
+        let body: Vec<(str, std.json.Value)> = [("severity", jstr(severity)), ("file", key(f, "file")), ("line", key(f, "line")), ("title", jstr(clip(text(f, "title"), 200)))]
+        if has_key(f, "body") {
+            body.push(("body", jstr(clip(text(f, "body"), 65536))))
+        }
+        if has_key(f, "category") {
+            body.push(("category", jstr(category)))
+        }
+        if has_key(f, "cwe") {
+            body.push(("rule", key(f, "cwe")))
+        }
+        body.push(("tool", jstr(clip("ai-review/${review.tool}", 100))))
+        let sent = try api.send("POST", "$base/findings", obj(move body), false)
+        match sent {
+            .Ok(_) => lines.push(LogLine {
+                words: "[$severity${if category.is_empty() { "" } else { " $category" }}] $place ${text(f, "title")}",
+                level: if severity == "high" { "warn" } else { "" },
+            }),
+            .Err(e) => lines.push(LogLine { words: "Could not post $place: ${e.message}", level: "warn" }),
+        }
+    }
+    let summary = if tagged(review.out) is .Some(t) { t.1.trim() } else { review.out.trim() }
+    if !summary.is_empty() {
+        let said = summary.split("\n")
+        for i in (if said.len() > 40 { said.len() - 40 } else { 0 })..said.len() {
+            lines.push(LogLine { words: clip(said[i], 2000) })
+        }
+    }
+    lines
+}
+
+priv fn reviewer() -> str needs { Sys } fails { Fault } {
+    let want = setting_value("review.with")?
+    if want == "t3" || want == "opencode" {
+        return want
+    }
+    for name in ["t3", "opencode"] {
+        if found_on_path(name) is .Some(_) {
+            return name.clone()
+        }
+    }
+    ""
+}
+
+priv fn agent_run(argv: Vec<str>, dir: str, input: Option<str>) -> Done needs { Sys } fails { Fault } {
+    let env = process_env()
+    env_set(mut env, "CB_RUNNER_TOKEN", "")
+    run_text(Run { argv: argv.clone(), cwd: dir.clone(), env: .Some(env), input: input.clone(), timeout_ms: REVIEW_LIMIT_MS })?
+}
+
+priv fn said_last(d: Done) -> str { tail(if d.err.is_empty() { d.out.trim() } else { d.err.trim() }, 1500) }
+
+priv fn review_with(argv: Vec<str>, prompt: str, dir: str) -> Review needs { Sys } fails { Fault } {
+    if argv.is_empty() {
+        fail bug("No reviewer here: install T3 Code (https://t3.codes) or opencode (https://opencode.ai), or set CB_REVIEW_COMMAND to a command that takes the prompt as its last argument.")
+    }
+    let full = argv.clone()
+    full.push(prompt.clone())
+    let d = agent_run(full, dir, .None)?
+    if d.code != 0 {
+        fail bug("${argv[0]} ended with ${d.code}: ${said_last(d)}")
+    }
+    Review { tool: basename(argv[0]), findings: findings_of(d.out), out: d.out.clone() }
+}
+
+priv fn review_in_t3(prompt: str, dir: str, title: str) -> Review needs { Sys } fails { Fault } {
+    let schema = "$dir/.git/cobalt-review.schema.json"
+    save(schema, REVIEW_SCHEMA, 0)?
+    let t3 = found_on_path("t3") ?? "t3"
+    let argv: Vec<str> = [t3.clone(), "thread", "start", dir.clone(), "-", "--title", title.clone()]
+    argv.append_move(t3_flags(agent_choice(.None, .None, .None, .None)?))
+    for a in ["--output-schema", schema, "--wait", "--json"] {
+        argv.push(a.clone())
+    }
+    let d = agent_run(argv, dir, .Some(prompt.clone()))?
+    if d.code != 0 && "${d.err}${d.out}".lower().contains("project") {
+        let _ = agent_run([t3, "project", "add", dir.clone()], dir, .None)?
+        d = agent_run(argv, dir, .Some(prompt.clone()))?
+    }
+    if d.code != 0 {
+        fail bug("T3 Code review ended with ${d.code}: ${said_last(d)}")
+    }
+    t3_output(d.out)?
+}
+
+pub fn t3_output(out: str) -> Review fails { Fault } {
+    let reply = parse_or_null(out)
+    if !(reply is .Object { .. }) {
+        return Review { tool: "t3", findings: findings_of(out), out: out.trim() }
+    }
+    let answer = key(reply, "output")
+    if answer is .Str(s) {
+        answer = std.json.Value.parse(s) catch {
+            std.json.Bad { .. } => fail bug("T3 Code answered with something that is not JSON: ${clip(s, 200)}"),
+        }
+    }
+    let summary = if key(answer, "summary") is .Str(s) { s.clone() } else { "" }
+    let thread = if key(reply, "threadId") is .Str(id) { "T3 Code thread $id" } else { "" }
+    Review { tool: "t3", findings: valid_findings(key(answer, "findings")), out: lines_of(non_empty([summary, thread])) }
+}
+
+priv fn long_words(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    let word = ""
+    let source = "${s.lower()} "
+    for i in 0..source.len() {
+        let b = source.byte(i)
+        if std.text.is_ascii_alnum(b) {
+            word.push_byte(b)
+            continue
+        }
+        if word.len() > 2 && !out.contains(word) {
+            out.push(word)
+        }
+        word = ""
+    }
+    out
+}
+
+pub fn same_finding(a: std.json.Value, b: std.json.Value) -> bool {
+    if text(a, "file") != text(b, "file") {
+        return false
+    }
+    let apart = num(a, "line") - num(b, "line")
+    if apart <= 2 && apart >= -2 {
+        return true
+    }
+    let x = long_words(text(a, "title"))
+    let y = long_words(text(b, "title"))
+    let both: u64 = 0
+    for w in x {
+        if y.contains(w) {
+            both += 1
+        }
+    }
+    both * 10 >= std.num.max(1, std.num.min(x.len(), y.len())) * 6
+}
+
+test "a reviewer answer becomes findings, bad ones left out" {
+    let got = findings_of("Summary.\n<findings>[{\"severity\":\"high\",\"category\":\"security\",\"cwe\":\"CWE-89\",\"file\":\"a.ts\",\"line\":7,\"title\":\"t\"},{\"severity\":\"urgent\",\"file\":\"a.ts\",\"line\":1,\"title\":\"x\"},{\"severity\":\"low\",\"category\":\"style\",\"cwe\":\"89\",\"file\":\"b.ts\",\"line\":3,\"title\":\"u\",\"body\":\"\"},{\"severity\":\"low\",\"file\":\"b.ts\",\"line\":0,\"title\":\"z\"}]</findings>")
+    assert arr(got).encode() == "[{\"severity\":\"high\",\"file\":\"a.ts\",\"line\":7,\"title\":\"t\",\"category\":\"security\",\"cwe\":\"CWE-89\"},{\"severity\":\"low\",\"file\":\"b.ts\",\"line\":3,\"title\":\"u\"}]"
+    assert findings_of("no tags at all").is_empty()
+    let r = t3_output("{\"threadId\":\"mcp:1\",\"output\":{\"summary\":\"One problem.\",\"findings\":[{\"severity\":\"low\",\"file\":\"a\",\"line\":2,\"title\":\"t\"}]}}")?
+    assert r.out == "One problem.\nT3 Code thread mcp:1" && r.findings.len() == 1
+}
+
+test "a finding an earlier review raised is not raised again" {
+    let make = "SQL injection in findUser via string interpolation"
+    let old = obj([("file", jstr("a.ts")), ("line", jnum(7)), ("title", jstr(make))])
+    assert same_finding(old, obj([("file", jstr("a.ts")), ("line", jnum(8)), ("title", jstr("Unsafe query"))]))
+    assert same_finding(old, obj([("file", jstr("a.ts")), ("line", jnum(30)), ("title", jstr("SQL injection in findUser through interpolation"))]))
+    assert !same_finding(old, obj([("file", jstr("a.ts")), ("line", jnum(30)), ("title", jstr("averageAge returns NaN"))]))
+    assert !same_finding(old, obj([("file", jstr("b.ts")), ("line", jnum(7)), ("title", jstr(make))]))
+}

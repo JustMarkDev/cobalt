@@ -1,0 +1,169 @@
+namespace cb
+
+const RELEASES: str = "https://github.com/JustMarkDev/cobalt/releases"
+const RELEASES_API: str = "https://api.github.com/repos/JustMarkDev/cobalt/releases?per_page=100"
+const RELEASE_TAG: str = "cli-blood-v"
+
+priv fn own_file() -> str needs { Sys } {
+    let found = try std.sys.Process.self_path()
+    let path = match move found {
+        .Ok(p) => p,
+        .Err(_) => return "",
+    }
+    for _ in 0..8 {
+        let link = try std.sys.Fs.read_link(path)
+        match move link {
+            .Ok(to) => {
+                path = if to.starts_with("/") { to } else { std.path.normalize("${std.path.parent(path) ?? "."}/$to") }
+            }
+            .Err(_) => return path,
+        }
+    }
+    path
+}
+
+pub fn bundled(name: str) -> Option<str> needs { Sys } {
+    let file = "${std.path.parent(own_file()) ?? "."}/cb-tools/$name"
+    if exists(file) { .Some(file) } else { .None }
+}
+
+pub fn asset_for(machine: str) -> str {
+    let os = if machine.starts_with("Darwin") { "darwin" } else { "linux" }
+    let arch = if machine.ends_with("arm64") || machine.ends_with("aarch64") { "arm64" } else { "x64" }
+    "cb-blood-$os-$arch.tar.gz"
+}
+
+pub fn is_version(s: str) -> bool {
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || b == '.' || b == '-') {
+            return false
+        }
+    }
+    !s.is_empty()
+}
+
+pub fn newest_release(releases: std.json.Value) -> Option<str> {
+    for r in items(releases) {
+        let tag = text(r, "tag_name")
+        if tag.starts_with(RELEASE_TAG) && !flag(r, "draft") {
+            let version = drop_prefix(tag, RELEASE_TAG)
+            if is_version(version) {
+                return .Some(version)
+            }
+        }
+    }
+    .None
+}
+
+pub fn sum_of(sums: str, asset: str) -> str {
+    for line in sums.split("\n") {
+        if line.ends_with("  $asset") {
+            return line.split(" ")[0].lower()
+        }
+    }
+    ""
+}
+
+priv fn download(url: str) -> Answer needs { Sys } fails { Fault } {
+    let a = fetch(Ask { url: url.clone(), follow: true }) catch {
+        Unreachable { reason } => fail download_failed("$url: $reason"),
+    }
+    if a.status < 200 || a.status > 299 {
+        fail download_failed("$url (${a.status})")
+    }
+    a
+}
+
+priv fn download_failed(what: str) -> Fault {
+    fault("download_failed", "Could not download $what.", "Check the network, or pass --to with a released version.", EXIT_ERROR)
+}
+
+priv fn move_to(from: str, to: str) needs { Sys } fails { Fault } {
+    std.sys.Fs.rename(from, to) catch {
+        std.sys.IoError { kind, .. } => fail bug("$to: ${kind.message()}"),
+    }
+}
+
+priv fn swap_in(archive: Vec<u8>, version: str, dir: str, next: str) needs { Sys } fails { Fault } {
+    make_dirs(next)?
+    write_bytes("$next/cb.tar.gz", archive)?
+    if quiet(["tar", "-xzf", "$next/cb.tar.gz", "-C", next.clone()], "") is .None {
+        fail bug("Unpacking the release failed; nothing was changed.")
+    }
+    let said = quiet(["$next/cb", "--version"], "") ?? ""
+    if said != version || !exists("$next/cb-tools/varlock") {
+        fail bug("The downloaded cb does not run here; nothing was changed.")
+    }
+    move_to("$dir/cb-tools", "$next/old-tools")?
+    let moved = try move_to("$next/cb-tools", "$dir/cb-tools")
+    let swapped = if moved is .Ok(_) { try move_to("$next/cb", own_file()) } else { move moved }
+    if swapped is .Err(f) {
+        let _ = try std.sys.Fs.rename("$dir/cb-tools", "$next/cb-tools")
+        let _ = try std.sys.Fs.rename("$next/old-tools", "$dir/cb-tools")
+        fail f.clone()
+    }
+}
+
+pub fn upgrade_command(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    if bundled("varlock") is .None {
+        fail fault(
+            "not_installed_binary",
+            "This cb is built from its Blood source, so it is updated the way it was built.",
+            "Pull the repository, then run bun run --cwd packages/cli build:blood.",
+            EXIT_USAGE,
+        )
+    }
+    let wanted = drop_prefix(flags.text("to") ?? "", "v")
+    let latest = wanted.clone()
+    if wanted.is_empty() {
+        let listed = download(RELEASES_API)?.words()
+        let releases = std.json.Value.parse(listed) catch {
+            std.json.Bad { .. } => fail download_failed(RELEASES_API),
+        }
+        latest = newest_release(releases) ?? ""
+    }
+    if !is_version(latest) {
+        fail fault("no_release", "There is no such cb release to upgrade to.", "See $RELEASES.", EXIT_ERROR)
+    }
+    if latest == VERSION && wanted.is_empty() {
+        ctx.print(obj([("version", jstr(VERSION)), ("upgraded", jbool(false))]), "cb $VERSION is the latest.")
+        return EXIT_OK
+    }
+    let asset = asset_for(quiet(["uname", "-sm"], "") ?? "")
+    if flags.on("dry-run") {
+        ctx.print(obj([("from", jstr(VERSION)), ("to", jstr(latest)), ("asset", jstr(asset)), ("dryRun", jbool(true))]), "would replace cb $VERSION with $latest")
+        return EXIT_OK
+    }
+    let base = "$RELEASES/download/$RELEASE_TAG$latest"
+    let archive = download("$base/$asset")?.body.view_of().to_vec()
+    let expected = sum_of(download("$base/SHA256SUMS")?.words(), asset)
+    let actual = std.enc.hex_str(std.crypto.sha256(archive))
+    if expected.is_empty() || expected != actual {
+        fail fault("checksum_mismatch", "The download does not match its checksum; nothing was changed.", "Try again later.", EXIT_ERROR)
+    }
+    let path = own_file()
+    let dir = std.path.parent(path) ?? "."
+    let next = "$dir/.cb-upgrade-${std.sys.Process.pid()}"
+    let done = try swap_in(archive, latest, dir, next)
+    let _ = try std.sys.Fs.remove_tree(next)
+    if done is .Err(f) {
+        fail f.clone()
+    }
+    ctx.print(obj([("from", jstr(VERSION)), ("to", jstr(latest)), ("path", jstr(path)), ("upgraded", jbool(true))]), "cb $VERSION → $latest ($path)")
+    EXIT_OK
+}
+
+test "the newest Blood release is found among the others" {
+    let list = std.json.Value.parse("[{\"tag_name\":\"cli-v0.9.0\"},{\"tag_name\":\"cli-blood-v0.4.0\",\"draft\":true},{\"tag_name\":\"cli-blood-v../x\"},{\"tag_name\":\"cli-blood-v0.3.0\"},{\"tag_name\":\"cli-blood-v0.2.0\"}]")?
+    assert newest_release(list) == .Some("0.3.0")
+    assert newest_release(arr([])) is .None
+}
+
+test "a release file is named by the machine and checked by its sum" {
+    assert asset_for("Darwin arm64") == "cb-blood-darwin-arm64.tar.gz"
+    assert asset_for("Linux aarch64") == "cb-blood-linux-arm64.tar.gz"
+    assert asset_for("Linux x86_64") == "cb-blood-linux-x64.tar.gz"
+    assert sum_of("ab  x.tar.gz\nCD  cb.tar.gz\n", "cb.tar.gz") == "cd"
+    assert sum_of("ab  x.tar.gz\n", "cb.tar.gz") == ""
+}

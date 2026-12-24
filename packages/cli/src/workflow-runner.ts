@@ -454,7 +454,7 @@ async function docker(
   return spawn(argv, { cwd: rt.workspace, env: pass, timeoutMs }, rt.log)
 }
 
-/** Run one step (a run: or a uses:). Its outputs land in ctx.steps[id]. */
+/** Run one step (a run: or a uses:). Its outputs land in ctx.steps under the step's own id. */
 export async function runStep(
   step: Obj,
   ctx: Context,
@@ -716,7 +716,7 @@ export async function runStep(
     readKeyValues(readFileSync(files.GITHUB_OUTPUT, 'utf8')),
   )
   const outcome = code === 0 ? 'success' : 'failure'
-  ctx.steps[id] = {
+  ctx.steps[typeof step.id === 'string' ? step.id : id] = {
     outputs,
     outcome,
     conclusion:

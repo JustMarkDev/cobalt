@@ -11,7 +11,7 @@ export function varlockCommand(): Array<string> {
   // Compiled: cb itself. From source: bun and this checkout's main.ts.
   return Bun.isStandaloneExecutable
     ? [process.execPath]
-    : [process.execPath, join(import.meta.dir, 'main.ts')]
+    : [process.execPath, '--no-env-file', join(import.meta.dir, 'main.ts')]
 }
 
 /** The environment that makes varlockCommand() act as varlock. */

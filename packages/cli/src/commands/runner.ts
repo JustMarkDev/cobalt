@@ -255,6 +255,21 @@ export async function inParallel<T>(
   )
 }
 
+export function gitLogin(
+  origin: string,
+  token: string,
+  env: NodeJS.ProcessEnv = process.env,
+): NodeJS.ProcessEnv {
+  const at = Number(env.GIT_CONFIG_COUNT) || 0
+  return {
+    ...env,
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_CONFIG_COUNT: String(at + 1),
+    [`GIT_CONFIG_KEY_${at}`]: `http.${origin}/.extraHeader`,
+    [`GIT_CONFIG_VALUE_${at}`]: `Authorization: Basic ${Buffer.from(`runner:${token}`).toString('base64')}`,
+  }
+}
+
 /**
  * The repository at `sha` in `dir`: a git clone through cobalt with the
  * runner's token when the server is reachable, else the files one by one,
@@ -269,14 +284,18 @@ export async function checkout(
 ) {
   if (api.mode === 'network' && Bun.which('git')) {
     const origin = api.base.replace(/\/api\/v1$/, '').replace(/\/v1$/, '')
-    const url = new URL(`${origin}/${repo}.git`)
-    url.username = 'runner'
-    url.password = process.env.CB_RUNNER_TOKEN ?? ''
+    const url = `${origin}/${repo}.git`
+    const env = gitLogin(origin, process.env.CB_RUNNER_TOKEN ?? '')
     const git = (args: Array<string>, cwd?: string) =>
-      Bun.spawnSync(['git', ...args], { cwd, stderr: 'pipe', stdout: 'pipe' })
+      Bun.spawnSync(['git', ...args], {
+        cwd,
+        env,
+        stderr: 'pipe',
+        stdout: 'pipe',
+      })
     if (!existsSync(join(dir, '.git'))) {
       mkdirSync(dir, { recursive: true })
-      if (git(['clone', '--quiet', url.href, dir]).exitCode !== 0)
+      if (git(['clone', '--quiet', url, dir]).exitCode !== 0)
         throw new Error(`git clone of ${repo} failed`)
     } else
       git(
@@ -284,7 +303,7 @@ export async function checkout(
           'fetch',
           '--quiet',
           '--tags',
-          url.href,
+          url,
           '+refs/heads/*:refs/remotes/origin/*',
         ],
         dir,
@@ -294,8 +313,6 @@ export async function checkout(
       0
     )
       throw new Error(`commit ${sha.slice(0, 7)} is not in ${repo}`)
-    // The token stays out of the clone's remote.
-    git(['remote', 'set-url', 'origin', `${origin}/${repo}.git`], dir)
     return
   }
   const tree = (
@@ -509,6 +526,7 @@ async function runJob(
   const steps = (
     Array.isArray(found.job.steps) ? found.job.steps : []
   ) as Array<Record<string, unknown>>
+  const path: Array<string> = []
   for (const step of job.steps) {
     const spec = steps[step.number - 1] ?? {}
     const id = typeof spec.id === 'string' ? spec.id : `step${step.number}`
@@ -532,7 +550,7 @@ async function runJob(
         temp,
         cache: workdir,
         env,
-        path: [],
+        path,
         log: (l) => lines.push(scrub(l)),
         upload,
       },

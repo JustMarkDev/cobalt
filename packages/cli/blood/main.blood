@@ -1,0 +1,118 @@
+namespace cb
+
+const NAMES: [str; 19] = ["repo", "import", "change", "issue", "env", "policy", "mirror", "pipeline", "runner", "handoff", "context", "config", "account", "profile", "auth", "upgrade", "skill", "mcp", "commands"]
+
+pub fn closest(word: str) -> Option<str> {
+    let best = ""
+    let least: u64 = 3
+    for name in NAMES {
+        let d = distance(word, name)
+        if d < least {
+            least = d
+            best = name.clone()
+        }
+    }
+    if best.is_empty() { .None } else { .Some(best) }
+}
+
+priv fn distance(a: str, b: str) -> u64 {
+    let row: Vec<u64> = []
+    for i in 0..b.len() + 1 {
+        row.push(i)
+    }
+    for i in 1..a.len() + 1 {
+        let prev = row[0]
+        row[0] = i
+        for j in 1..b.len() + 1 {
+            let old = row[j]
+            let swap = prev + (if a.byte(i - 1) == b.byte(j - 1) { 0 } else { 1 })
+            row[j] = std.num.min(std.num.min(old + 1, row[j - 1] + 1), swap)
+            prev = old
+        }
+    }
+    row[b.len()]
+}
+
+priv fn wordmark(flags: Flags) -> str needs { Sys } {
+    let color = std.sys.Stdio.is_tty(1) && env_text("NO_COLOR").is_empty() && !flags.on("no-color")
+    if color { WORDMARK.replace(WORDMARK_ACCENT, "\x1b[1;38;2;255;90;31m$WORDMARK_ACCENT\x1b[0m") } else { WORDMARK.clone() }
+}
+
+pub fn dispatch(mut ctx: Ctx, p: Parsed) -> u8 needs { Sys } fails { Fault } {
+    let flags = p.flags
+    let name = arg(p.positionals, 0)
+    let rest = p.positionals.slice(if p.positionals.is_empty() { 0 } else { 1 }, p.positionals.len())
+    if flags.on("version") || name == "version" {
+        ctx.say(VERSION)
+        return EXIT_OK
+    }
+    if p.positionals.is_empty() || (name == "help" && rest.is_empty()) {
+        ctx.say("${wordmark(flags)}\n\n$TOP_HELP")
+        return EXIT_OK
+    }
+    if name == "completion" {
+        let shell = arg(rest, 0)
+        let .Some(script) = completion(shell) else {
+            fail fault("bad_shell", "${if shell.is_empty() { "(none)" } else { shell }} is not a shell.", "Use bash, zsh or fish.", EXIT_USAGE)
+        }
+        ctx.say(script.trim_end())
+        return EXIT_OK
+    }
+    if name == "help" || flags.on("help") {
+        ctx.say(group_help(if name == "help" { arg(rest, 0) } else { name }) ?? TOP_HELP)
+        return EXIT_OK
+    }
+    match name {
+        "repo" => repo_command(mut ctx, rest, flags)?,
+        "import" => import_command(mut ctx, rest, flags)?,
+        "change" => change_command(mut ctx, rest, flags)?,
+        "issue" => issue_command(mut ctx, rest, flags)?,
+        "env" => env_command(mut ctx, rest, flags)?,
+        "policy" => policy_command(mut ctx, rest, flags)?,
+        "mirror" => mirror_command(mut ctx, rest, flags)?,
+        "pipeline" => pipeline_command(mut ctx, rest, flags)?,
+        "handoff" => handoff_command(mut ctx, rest, flags)?,
+        "context" => context_command(mut ctx, flags)?,
+        "config" => config_command(mut ctx, rest)?,
+        "account" => account_command(mut ctx, rest, flags)?,
+        "profile" => profile_command(mut ctx, rest, flags)?,
+        "auth" => auth_command(mut ctx, rest, flags)?,
+        "skill" => skill_command(mut ctx, rest, flags)?,
+        "mcp" => mcp_command(mut ctx),
+        "runner" => runner_command(mut ctx, rest, flags)?,
+        "upgrade" => upgrade_command(mut ctx, flags)?,
+        "commands" => {
+            ctx.say(COMMANDS)
+            EXIT_OK
+        }
+        _ => {
+            let near = closest(name)
+            let hint = "cb commands lists everything as JSON."
+            fail fault("unknown_command", "$name is not a command.", if near is .Some(n) { "Did you mean: cb $n? $hint" } else { hint }, EXIT_USAGE)
+        }
+    }
+}
+
+pub fn run(mut ctx: Ctx, argv: Vec<str>) -> u8 needs { Sys } {
+    let done = try dispatch(mut ctx, parse_args(argv))
+    match done {
+        .Ok(code) => code,
+        .Err(f) => ctx.fail_with(f),
+    }
+}
+
+pub fn main() -> u8 {
+    provide { Sys } {
+        std.sys.Process.ignore_sigpipe()
+        let argv = std.os.args()
+        let p = parse_args(argv)
+        let ctx = Ctx { json: p.flags.on("json") || !std.sys.Stdio.is_tty(1) }
+        run(mut ctx, argv)
+    }
+}
+
+test "a typo names the command that is near" {
+    assert closest("chnage") == .Some("change")
+    assert closest("isue") == .Some("issue")
+    assert closest("frobnicate") is .None
+}

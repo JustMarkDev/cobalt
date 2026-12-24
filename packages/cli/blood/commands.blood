@@ -1,0 +1,256 @@
+namespace cb
+
+priv fn session() -> str needs { Sys } fails { Fault } {
+    if std.sys.Env.var("CB_SESSION") is .Some(s) {
+        return s
+    }
+    let bytes = std.sys.Random.bytes(6) catch { _ => fail bug("No random bytes here.") }
+    let hex = std.text.to_hex(bytes)
+    "cb-${hex[..8]}-${hex[8..]}"
+}
+
+pub fn show_presence(mut ctx: Ctx, path: str, id: str, flags: Flags) needs { Sys } fails { Fault } {
+    let file = flags.text("path")
+    let leave = flags.on("leave")
+    let p = if flags.on("here") || file.is_some() || leave {
+        let body = obj([("session", jstr(session()?)), ("path", jopt(file)), ("leave", jbool(leave))])
+        let r = ctx.send("PUT", path, move body, false)?
+        r.json.clone()
+    } else {
+        ctx.get(path)?
+    }
+    let rows: Vec<Vec<str>> = []
+    for v in list(p, "viewers") {
+        let on = text_opt(v, "path") ?? "-"
+        rows.push([text(v, "actor.handle"), on, slice_units(text(v, "seen_at"), 11, 19)])
+    }
+    let words = if rows.is_empty() { "nobody is looking" } else { table(rows, ["WHO", "FILE", "LAST SEEN"]) }
+    ctx.print(with(p, [("id", jstr(id))]), words)
+}
+
+priv fn receipt(via: std.json.Value) -> str {
+    if !truthy(via) {
+        return "-"
+    }
+    let what = std.text.join(non_empty([text(via, "tool"), text(via, "model")]), " · ")
+    let machine = text(via, "machine")
+    let place = if !machine.is_empty() && machine != "browser" { " on $machine" } else { "" }
+    "${if what.is_empty() { "-" } else { what }}$place"
+}
+
+pub fn minute(stamp: str) -> str { clip(stamp, 16).replace("T", " ") }
+
+pub fn show_timeline(mut ctx: Ctx, path: str, id: str) needs { Sys } fails { Fault } {
+    let entries: Vec<std.json.Value> = []
+    let cursor = ""
+    for _ in 0..50 {
+        let query: Vec<(str, str)> = [("limit", "200")]
+        if !cursor.is_empty() {
+            query.push(("cursor", cursor.clone()))
+        }
+        let page = ctx.query(path, query)?
+        entries.append_move(list(page, "data"))
+        cursor = text(page, "next_cursor")
+        if cursor.is_empty() {
+            break
+        }
+    }
+    let rows: Vec<Vec<str>> = []
+    for e in entries {
+        rows.push([minute(text(e, "created_at")), text(e, "kind"), text_opt(e, "actor.handle") ?? "-", receipt(key(e, "via")), text(e, "summary")])
+    }
+    let words = table(rows, ["WHEN", "KIND", "WHO", "VIA", "WHAT"])
+    ctx.print(obj([("id", jstr(id)), ("entries", arr(move entries))]), words)
+}
+
+pub fn blockers(requirements: Vec<std.json.Value>) -> Vec<str> {
+    let out: Vec<str> = []
+    for r in requirements {
+        let state = text(r, "state")
+        if state == "fail" || state == "pending" {
+            out.push(text(r, "detail"))
+        }
+    }
+    out
+}
+
+pub fn drop_hash(id: str) -> str { drop_prefix(id, "#") }
+
+pub fn policy_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "check")
+    let repo = resolve_repo(flags)?
+    let id = drop_hash(rest.get_cloned(1) ?? (flags.text("change") ?? ""))
+    if id.is_empty() {
+        fail fault("change_not_found", "policy check needs a change.", "Example: cb policy check 216", EXIT_USAGE)
+    }
+    if sub != "check" && sub != "explain" {
+        fail unknown_command("policy", sub)
+    }
+    let p = ctx.get("${repo.path}/changes/$id/policy")?
+    let why = blockers(list(p, "requirements"))
+    let allowed = text(p, "state") == "met"
+    let number = text(p, "change")
+    let data = obj([("change", key(p, "change")), ("allowed", jbool(allowed)), ("requirements", jstrs(why)), ("detail", key(p, "requirements"))])
+    let bullets: Vec<str> = []
+    for w in why {
+        bullets.push("  - $w")
+    }
+    ctx.print(data, if allowed { "#$number meets every policy" } else { "#$number is blocked:\n${lines_of(bullets)}" })
+    if allowed { EXIT_OK } else { EXIT_POLICY }
+}
+
+pub fn context_command(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let repo = resolve_repo(flags)?
+    let acting = active_account(mut ctx, flags)?
+    let c = ctx.get("${repo.path}/context")?
+    let changes: Vec<std.json.Value> = []
+    for x in list(c, "changes") {
+        changes.push(obj([("number", key(x, "number")), ("title", key(x, "title")), ("blockers", key(x, "blocking"))]))
+    }
+    let issues: Vec<std.json.Value> = []
+    for x in list(c, "issues") {
+        issues.push(obj([("number", key(x, "number")), ("title", key(x, "title"))]))
+    }
+    let vars: Vec<std.json.Value> = []
+    for x in list(c, "env") {
+        vars.push(obj([("name", key(x, "name")), ("kind", key(x, "kind"))]))
+    }
+    let or_empty = at(c, "repo.declined_models")
+    let vouched = at(c, "repo.vouched")
+    let auto = at(c, "repo.auto_land")
+    let data = obj([
+        ("account", obj([("handle", key(acting, "handle")), ("kind", key(acting, "kind")), ("role", key(acting, "role"))])),
+        ("repo", jstr(repo.slug)),
+        ("defaultBranch", at(c, "repo.default_branch")),
+        ("branch", jopt(git_branch())),
+        ("openChanges", arr(move changes)),
+        ("openIssues", arr(move issues)),
+        ("rules", obj([
+            ("declinedModels", if or_empty.is_null() { arr([]) } else { or_empty }),
+            ("autoLand", if auto.is_null() { jbool(false) } else { auto }),
+            ("vouched", if vouched.is_null() { arr([]) } else { vouched }),
+            ("declare", jstr("Set CB_MODEL to the model you are; every write keeps it on its receipt.")),
+        ])),
+        ("envSchema", arr(move vars)),
+        ("envAccess", obj([
+            ("values", jstr("never returned here")),
+            ("run", jstr("cb env run --env development -- <command>")),
+            ("who", jstr("the repository's team, through the login of the machine you run on")),
+            ("production", jstr("waits until the person confirms this login on a signed-in page; cb says where")),
+        ])),
+        ("cursor", key(c, "cursor")),
+        ("note", jstr("Secret values are never included. Run commands through cb env run so values reach the process but never you.")),
+    ])
+    let words = pretty(data)
+    ctx.print(data, words)
+    EXIT_OK
+}
+
+pub fn config_command(mut ctx: Ctx, rest: Vec<str>) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "list")
+    let name = arg(rest, 1)
+    if sub == "path" {
+        ctx.print(obj([("path", jstr(config_path()))]), config_path())
+        return EXIT_OK
+    }
+    if sub == "list" {
+        let rows: Vec<Vec<str>> = []
+        let data: Vec<std.json.Value> = []
+        for k in KEYS {
+            let s = setting(k)?
+            rows.push([k.clone(), s.value.clone(), s.from.clone()])
+            data.push(obj([("key", jstr(k)), ("value", jstr(s.value)), ("from", jstr(s.from))]))
+        }
+        ctx.print(arr(move data), table(rows, ["KEY", "VALUE", "FROM"]))
+        return EXIT_OK
+    }
+    if !is_key(name) {
+        fail fault("unknown_key", "${rest.get_cloned(1) ?? "(none)"} is not a setting.", "Settings: ${key_list()}.", EXIT_USAGE)
+    }
+    if sub == "get" {
+        let s = setting(name)?
+        ctx.print(obj([("key", jstr(name)), ("value", jstr(s.value)), ("from", jstr(s.from))]), s.value)
+        return EXIT_OK
+    }
+    if sub == "set" {
+        let .Some(value) = rest.get_cloned(2) else {
+            fail missing("config set needs a key and a value.", "Example: cb config set handoff.to boat")
+        }
+        write_config(name, value)?
+        ctx.print(obj([("key", jstr(name)), ("value", jstr(value))]), "$name = $value")
+        return EXIT_OK
+    }
+    fail unknown_command("config", sub)
+}
+
+pub fn skill_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = arg(rest, 0)
+    if rest.is_empty() {
+        ctx.say(SKILL_FILE.trim_end())
+        return EXIT_OK
+    }
+    if sub != "install" {
+        fail fault("unknown_command", "skill $sub is not a command.", "cb skill prints the skill. cb skill install writes it into this repository.", EXIT_USAGE)
+    }
+    let target = flags.text("target") ?? "claude"
+    if target != "claude" && target != "agents" {
+        fail fault("bad_target", "$target is not a skill target.", "Use --target claude (.claude/skills/cb/SKILL.md) or --target agents (AGENTS.md).", EXIT_USAGE)
+    }
+    if flags.on("dry-run") {
+        ctx.print(obj([("target", jstr(target)), ("dryRun", jbool(true))]), "would install the $target skill")
+        return EXIT_OK
+    }
+    let root = here()?
+    let path = std.path.join(root, if target == "claude" { ".claude/skills/cb/SKILL.md" } else { "AGENTS.md" })
+    let prev = read_file(path)
+    let next = if target == "claude" { SKILL_FILE.clone() } else { agents_file(prev) }
+    let action = if prev is .None { "created" } else if (prev ?? "") == next { "unchanged" } else { "updated" }
+    if action != "unchanged" {
+        save(path, next, 0)?
+    }
+    ctx.print(obj([("target", jstr(target)), ("path", jstr(path)), ("action", jstr(action))]), "$action $path")
+    EXIT_OK
+}
+
+pub fn here() -> str needs { Sys } fails { Fault } {
+    std.sys.Fs.resolve(".") catch { std.sys.IoError { path, kind } => fail bug("$path: ${kind.message()}") }
+}
+
+const SKILL_BEGIN: str = "<!-- cb:begin -->"
+const SKILL_END: str = "<!-- cb:end -->"
+
+pub fn agents_file(prev: Option<str>) -> str {
+    let block = "$SKILL_BEGIN\n$SKILL_BODY$SKILL_END\n"
+    let .Some(old) = prev else { return block }
+    if old.contains(block) {
+        return old.clone()
+    }
+    if find_at(old, SKILL_BEGIN) is .Some(start) {
+        if find_at(old, SKILL_END) is .Some(stop) {
+            if stop > start {
+                let after = stop + SKILL_END.len()
+                if after < old.len() {
+                    after += 1
+                }
+                return "${old[..start]}$block${old[after..]}"
+            }
+        }
+    }
+    "${old.trim_end()}\n\n$block"
+}
+
+test "the skill block replaces an older one and keeps the rest" {
+    let first = agents_file(.Some("# Mine\n"))
+    assert first.starts_with("# Mine\n\n<!-- cb:begin -->\n")
+    assert agents_file(.Some(first.clone())) == first
+    let old = "a\n<!-- cb:begin -->\nold<!-- cb:end -->\nb\n"
+    let next = agents_file(.Some(old))
+    assert next.starts_with("a\n<!-- cb:begin -->\n# Using cb")
+    assert next.ends_with("<!-- cb:end -->\nb\n")
+}
+
+test "receipts" {
+    assert receipt(.Null) == "-"
+    assert receipt(std.json.Value.parse(r#"{"machine":"mac","tool":"cb","model":"m"}"#)?) == "cb · m on mac"
+    assert receipt(std.json.Value.parse(r#"{"machine":"browser","tool":null,"model":null}"#)?) == "-"
+}

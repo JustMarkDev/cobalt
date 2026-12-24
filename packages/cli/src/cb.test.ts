@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
 import { parse } from './args'
+import { clientFor } from './client'
 import { run } from './main'
 import { scrub } from './secrets'
 
@@ -699,6 +700,33 @@ describe('import', () => {
     expect(job).toMatchObject({ total: 1, state: 'running' })
     const again = await cb('import', 'job', job.id)
     expect(JSON.parse(again.out).items[0].slug).toBe('dana-okafor/dotfiles')
+  })
+
+  test('a batch that lost a repository exits 1 and still says how each went', async () => {
+    const job = {
+      id: 'imp_1',
+      state: 'done',
+      total: 2,
+      done: 1,
+      failed: 1,
+      items: [
+        { slug: 'dana/notes', state: 'done', repo: 'dana/notes' },
+        { slug: 'dana/zine', state: 'failed', error: 'It is empty.' },
+      ],
+    }
+    const client = clientFor('http://forge.test/v1', 'cbt_x', () =>
+      Promise.resolve(Response.json(job)),
+    )
+    let out = ''
+    const code = await run(
+      'import batch github dana/notes dana/zine --as dana --github-access gho_x --json'.split(
+        ' ',
+      ),
+      { out: (s) => (out += s), err: () => {} },
+      { client },
+    )
+    expect(code).toBe(1)
+    expect(JSON.parse(out)).toEqual(job)
   })
 })
 

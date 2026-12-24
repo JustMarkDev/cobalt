@@ -1,0 +1,131 @@
+namespace cb
+
+pub const KEYS: [str; 11] = ["host", "api", "account", "output", "handoff.to", "handoff.provider", "handoff.model", "handoff.effort", "review.with", "change.base", "change.draft"]
+
+pub struct Setting {
+    value: str
+    from: str
+}
+
+priv fn default_of(name: str) -> str {
+    match name {
+        "host" => "https://cobaltforge.dev",
+        "output" => "auto",
+        "handoff.to" => "t3",
+        "review.with" => "auto",
+        "change.base" => "main",
+        "change.draft" => "false",
+        _ => "",
+    }
+}
+
+pub fn is_key(name: str) -> bool {
+    for k in KEYS {
+        if k == name {
+            return true
+        }
+    }
+    false
+}
+
+pub fn key_list() -> str {
+    let all: Vec<str> = []
+    for k in KEYS {
+        all.push(k.clone())
+    }
+    std.text.join(all, ", ")
+}
+
+pub fn config_dir() -> str needs { Sys } {
+    if std.sys.Env.var("CB_CONFIG_DIR") is .Some(dir) {
+        return dir
+    }
+    let home = std.sys.home_dir() ?? ""
+    let root = std.sys.Env.var("XDG_CONFIG_HOME") ?? std.path.join(home, ".config")
+    std.path.join(root, "cb")
+}
+
+pub fn config_path() -> str needs { Sys } { std.path.join(config_dir(), "config.json") }
+
+pub fn read_file(path: str) -> Option<str> needs { Sys } {
+    let bytes = try std.sys.Fs.read(path)
+    if bytes is .Ok(b) { .Some(std.text.from_utf8_lossy(b)) } else { .None }
+}
+
+pub fn exists(path: str) -> bool needs { Sys } { std.sys.Fs.exists(path) ?? false }
+
+pub fn save(path: str, body: str, mode: u32) needs { Sys } fails { Fault } {
+    try {
+        std.sys.Fs.make_dir_all(std.path.parent(path) ?? ".")?
+        if mode != 0 && !std.sys.Fs.exists(path)? {
+            let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, mode)?
+            std.sys.Fs.close_quiet(move fd)
+        }
+        std.sys.write_text(path, body)?
+    } catch {
+        std.sys.IoError { path: at, kind } => fail bug("$at: ${kind.message()}"),
+    }
+}
+
+pub fn read_config() -> std.json.Value needs { Sys } fails { Fault } {
+    let path = config_path()
+    if !exists(path) {
+        return obj([])
+    }
+    let source = read_file(path) ?? ""
+    std.json.Value.parse(source) catch {
+        std.json.Bad { .. } => fail fault("config_invalid", "$path is not valid JSON.", "Fix the file or delete it. cb config path prints its location.", EXIT_ERROR),
+    }
+}
+
+pub fn write_config(name: str, value: str) needs { Sys } fails { Fault } {
+    let next = with(read_config()?, [(name.clone(), jstr(value))])
+    save(config_path(), "${pretty(next)}\n", 0)?
+}
+
+pub fn setting(name: str) -> Setting needs { Sys } fails { Fault } {
+    let var = "CB_${name.upper().replace(".", "_")}"
+    let env = env_text(var)
+    if !env.is_empty() {
+        return Setting { value: env, from: "env" }
+    }
+    let file = read_config()?
+    if has_key(file, name) {
+        return Setting { value: as_text(key(file, name)), from: "file" }
+    }
+    Setting { value: default_of(name), from: "default" }
+}
+
+pub fn setting_value(name: str) -> str needs { Sys } fails { Fault } {
+    let s = setting(name)?
+    s.value.clone()
+}
+
+priv fn credentials_path() -> str needs { Sys } { std.path.join(config_dir(), "credentials.json") }
+
+pub fn read_credentials(api: str) -> Option<std.json.Value> needs { Sys } {
+    let .Some(source) = read_file(credentials_path()) else { return .None }
+    let parsed = try std.json.Value.parse(source)
+    if parsed is .Ok(c) {
+        if text(c, "api") == api {
+            return .Some(c.clone())
+        }
+    }
+    .None
+}
+
+pub fn write_credentials(c: std.json.Value) needs { Sys } fails { Fault } {
+    let path = credentials_path()
+    remove_file(path)
+    save(path, "${pretty(c)}\n", 0o600)?
+}
+
+pub fn clear_credentials() needs { Sys } { remove_file(credentials_path()) }
+
+pub fn remove_file(path: str) needs { Sys } {
+    let _ = try std.sys.Fs.remove(path)
+}
+
+pub fn now_ms() -> i64 needs { Sys } { std.sys.Clock.wall().ns / 1_000_000 }
+
+pub fn wait_ms(ms: u64) needs { Sys } { std.sys.Clock.sleep(std.time.millis(ms.to_i64())) }

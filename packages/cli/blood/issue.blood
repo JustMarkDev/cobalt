@@ -1,0 +1,149 @@
+namespace cb
+
+priv fn media_of(file: str) -> Option<(str, str)> {
+    match (std.path.extension(file) ?? "").lower() {
+        "png" => .Some(("image/png", "image")),
+        "jpg" | "jpeg" => .Some(("image/jpeg", "image")),
+        "gif" => .Some(("image/gif", "image")),
+        "webp" => .Some(("image/webp", "image")),
+        "mp4" => .Some(("video/mp4", "recording")),
+        "webm" => .Some(("video/webm", "recording")),
+        _ => .None,
+    }
+}
+
+pub fn basename(path: str) -> str { std.path.file_name(path) ?? path.clone() }
+
+pub fn read_stdin() -> str needs { Sys } {
+    let into = std.bytes.Bytes.new()
+    loop {
+        let n = std.sys.Stdio.read_in(mut into) ?? 0
+        if n == 0 {
+            break
+        }
+    }
+    std.text.from_utf8_lossy(into)
+}
+
+pub fn read_given(file: str) -> str needs { Sys } fails { Fault } {
+    if file == "-" {
+        return read_stdin()
+    }
+    let .Some(body) = read_file(file) else { fail bug("ENOENT: no such file or directory, open '$file'") }
+    body
+}
+
+priv fn attach(mut ctx: Ctx, repo: RepoRef, n: str, file: str, caption: str) -> std.json.Value needs { Sys } fails { Fault } {
+    let .Some(media) = media_of(file) else {
+        fail fault("unsupported_file", "$file is not an image or a recording.", "Attach one of: .png, .jpg, .jpeg, .gif, .webp, .mp4, .webm.", EXIT_USAGE)
+    }
+    let bytes = std.sys.Fs.read(file) catch {
+        std.sys.IoError { .. } => fail fault("file_not_found", "Cannot read $file.", "", EXIT_USAGE),
+    }
+    let up = ctx.send("POST", "/uploads", obj([
+        ("filename", jstr(basename(file))),
+        ("content_type", jstr(media.0)),
+        ("size", jnum(bytes.len())),
+        ("purpose", jstr("evidence")),
+    ]), false)?
+    let ask = Ask { method: "PUT", url: text(up.json, "upload_url"), headers: [("content-type", media.0.clone())], file: .Some(file.clone()) }
+    let sent = fetch(ask) catch {
+        Unreachable { reason } => fail bug(reason),
+    }
+    if sent.status < 200 || sent.status > 299 {
+        fail fault("upload_failed", "Uploading $file failed (${sent.status}).", "Try again; the upload address works once, for an hour.", EXIT_ERROR)
+    }
+    let r = ctx.send("POST", "${repo.path}/issues/$n/evidence", obj([("upload", key(up.json, "id")), ("kind", jstr(media.1)), ("caption", jstr(caption))]), false)?
+    r.json.clone()
+}
+
+pub fn issue_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "list")
+    let repo = resolve_repo(flags)?
+    ctx.api()?
+    let dry = flags.on("dry-run")
+    if sub == "list" {
+        let data = key(ctx.query("${repo.path}/issues", [("state", flags.text("state") ?? "open"), ("limit", "200")])?, "data")
+        let rows: Vec<Vec<str>> = []
+        for i in items(data) {
+            rows.push(["#${text(i, "number")}", text(i, "state"), text(i, "title")])
+        }
+        ctx.print(data, table(rows, ["ISSUE", "STATE", "TITLE"]))
+        return EXIT_OK
+    }
+    if sub == "create" {
+        issue_create(mut ctx, repo, rest, flags, dry)?
+        return EXIT_OK
+    }
+    let given = arg(rest, 1)
+    let n = drop_first(given, "#")
+    if !all_digits(n) {
+        fail fault("issue_not_found", "No issue $given.", "cb issue list --state all shows every issue.", EXIT_NOT_FOUND)
+    }
+    let base = "${repo.path}/issues/$n"
+    match sub {
+        "view" => {
+            let found = ctx.get(base)?
+            let words = "#${text(found, "number")} ${text(found, "state")}  ${text(found, "title")}"
+            ctx.print(found, words)
+        }
+        "presence" => show_presence(mut ctx, "$base/presence", n, flags)?,
+        "timeline" => show_timeline(mut ctx, "$base/timeline", n)?,
+        "attach" => {
+            let files = rest.slice(2, if rest.len() > 2 { rest.len() } else { 2 })
+            files.append_move(comma_list(flags.text("screenshot") ?? ""))
+            if files.is_empty() {
+                fail missing("issue attach needs a file.", "Example: cb issue attach 12 crash.png --caption \"On an empty repo\"")
+            }
+            let out: Vec<std.json.Value> = []
+            let lines: Vec<str> = []
+            for f in files {
+                out.push(attach(mut ctx, repo, n, f, flags.text("caption") ?? "")?)
+                lines.push("attached ${basename(f)} to #$n")
+            }
+            ctx.print(arr(move out), lines_of(lines))
+        }
+        "close" => {
+            let r = ctx.send("PATCH", base, obj([("state", jstr("closed"))]), dry)?
+            ctx.print(with(r.json, [("dryRun", jbool(dry))]), "${if dry { "would close" } else { "closed" }} #${text(r.json, "number")}")
+        }
+        _ => fail unknown_command("issue", sub),
+    }
+    EXIT_OK
+}
+
+priv fn issue_create(mut ctx: Ctx, repo: RepoRef, rest: Vec<str>, flags: Flags, dry: bool) needs { Sys } fails { Fault } {
+    let title = flags.text("title") ?? std.text.join(rest.slice(1, rest.len()), " ")
+    if title.is_empty() {
+        fail missing("issue create needs a title.", "Example: cb issue create \"Crash on empty repo\" --label bug")
+    }
+    let body: Vec<(str, std.json.Value)> = [("title", jstr(title))]
+    let words = ""
+    if flags.text("body-file") is .Some(file) {
+        words = read_given(file)?
+    } else {
+        words = flags.text("body") ?? ""
+    }
+    if !words.is_empty() {
+        body.push(("body", jstr(words)))
+    }
+    if flags.text("label") is .Some(labels) {
+        body.push(("labels", jstrs(labels.split(","))))
+    }
+    let shots = comma_list(flags.text("screenshot") ?? "")
+    let r = ctx.send("POST", "${repo.path}/issues", obj(move body), dry)?
+    let created = r.header("cb-outcome") != "unchanged"
+    let n = text(r.json, "number")
+    let attached: Vec<str> = []
+    let lines: Vec<str> = [if created { "${if dry { "would create" } else { "created" }} #$n" } else { "#$n already open" }]
+    if !dry {
+        for f in shots {
+            let _ = attach(mut ctx, repo, n, f, flags.text("caption") ?? "")?
+            attached.push(basename(f))
+            lines.push("attached ${basename(f)}")
+        }
+    } else if !shots.is_empty() {
+        lines.push("would attach ${std.text.join(shots, ", ")}")
+    }
+    ctx.print(with(r.json, [("created", jbool(created)), ("attached", jstrs(attached)), ("dryRun", jbool(dry))]), lines_of(lines))
+}

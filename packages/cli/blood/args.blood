@@ -1,0 +1,114 @@
+namespace cb
+
+pub struct Flags { items: Vec<(str, Option<str>)> = [] }
+
+pub struct Parsed {
+    positionals: Vec<str>
+    flags: Flags
+}
+
+const BOOLEANS: [str; 14] = ["json", "yes", "dry-run", "help", "wait", "draft", "no-color", "version", "all", "private", "here", "leave", "no-validate", "staged"]
+
+priv fn is_boolean(name: str) -> bool {
+    for b in BOOLEANS {
+        if b == name {
+            return true
+        }
+    }
+    false
+}
+
+priv fn long_name(short: str) -> Option<str> {
+    match short {
+        "R" => .Some("repo"),
+        "A" => .Some("account"),
+        "j" => .Some("json"),
+        "y" => .Some("yes"),
+        "n" => .Some("dry-run"),
+        "h" => .Some("help"),
+        _ => .None,
+    }
+}
+
+pub fn Flags.set(mut f: Flags, name: str, move value: Option<str>) {
+    f.items.retain { x => x.0 != name }
+    f.items.push((name.clone(), value))
+}
+
+pub fn Flags.on(f: Flags, name: str) -> bool {
+    for (k, v) in f.items {
+        if k == name {
+            return v.is_none()
+        }
+    }
+    false
+}
+
+pub fn Flags.text(f: Flags, name: str) -> Option<str> {
+    for (k, v) in f.items {
+        if k == name {
+            return v.clone()
+        }
+    }
+    .None
+}
+
+pub fn parse_args(argv: Vec<str>) -> Parsed {
+    let positionals: Vec<str> = []
+    let flags = Flags {}
+    let i: u64 = 0
+    while i < argv.len() {
+        let a = argv[i].clone()
+        i += 1
+        if a == "--" {
+            while i < argv.len() {
+                positionals.push(argv[i].clone())
+                i += 1
+            }
+        } else if a.starts_with("--") {
+            let body: str = a[2..].clone()
+            if find_at(body, "=") is .Some(eq) {
+                let name: str = body[..eq].clone()
+                let value: str = body[eq + 1..].clone()
+                flags.set(name, .Some(value))
+            } else if is_boolean(body) || body.starts_with("no-") {
+                flags.set(body, .None)
+            } else if i < argv.len() && !argv[i].starts_with("-") {
+                flags.set(body, .Some(argv[i].clone()))
+                i += 1
+            } else {
+                flags.set(body, .None)
+            }
+        } else if a.starts_with("-") && units(a) == 2 {
+            let short: str = a[1..].clone()
+            if long_name(short) is .Some(name) {
+                if is_boolean(name) {
+                    flags.set(name, .None)
+                } else {
+                    flags.set(name, argv.get_cloned(i))
+                    i += 1
+                }
+            } else {
+                flags.set(short, .None)
+            }
+        } else {
+            positionals.push(a)
+        }
+    }
+    Parsed { positionals, flags }
+}
+
+pub fn arg(rest: Vec<str>, i: u64) -> str { rest.get_cloned(i) ?? "" }
+
+test "flags, shorts and the end of flags" {
+    let p = parse_args(["change", "view", "-R", "dana/gitfs", "--json", "--title=a=b", "--base", "dev", "--no-wait", "--write", "--", "--x", "-n"])
+    assert p.positionals.len() == 4
+    assert p.positionals[2] == "--x"
+    assert p.flags.text("repo") == .Some("dana/gitfs")
+    assert p.flags.on("json")
+    assert p.flags.text("title") == .Some("a=b")
+    assert p.flags.text("base") == .Some("dev")
+    assert p.flags.on("no-wait")
+    assert p.flags.on("write")
+    assert !p.flags.on("dry-run")
+}

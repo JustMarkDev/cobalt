@@ -59,6 +59,7 @@ Read the README of the area you touch first.
 | Server-side async code | `apps/web/src/lib/effect/README.md`  |
 | Convex (`convex/`)     | `convex/_generated/ai/guidelines.md` |
 | The `cb` CLI           | `packages/cli/`, with `bun test`     |
+| `cb` in Blood          | `packages/cli/blood/README.md`       |
 
 ## Code
 

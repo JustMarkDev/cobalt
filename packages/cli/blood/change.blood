@@ -1,0 +1,275 @@
+namespace cb
+
+const LAND_HINT: str = "cb change view shows each requirement. cb policy explain says which rule asked for it."
+
+priv fn find_change(mut ctx: Ctx, repo: RepoRef, id: str) -> std.json.Value needs { Sys } fails { Fault } {
+    if !id.is_empty() {
+        return ctx.get("${repo.path}/changes/${drop_hash(id)}")?
+    }
+    let branch = git_branch() ?? ""
+    if !branch.is_empty() {
+        let page = ctx.query("${repo.path}/changes", [("branch", branch), ("state", "open,draft"), ("limit", "1")])?
+        let found = list(page, "data")
+        if !found.is_empty() {
+            return found[0].clone()
+        }
+    }
+    fail fault("not_found", "No change for the current branch.", "cb change list shows open changes. cb change create makes one.", EXIT_NOT_FOUND)
+}
+
+pub fn change_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "list")
+    let repo = resolve_repo(flags)?
+    ctx.api()?
+    let dry = flags.on("dry-run")
+    if sub == "list" {
+        change_list(mut ctx, repo, flags)?
+        return EXIT_OK
+    }
+    if sub == "create" {
+        change_create(mut ctx, repo, flags, dry)?
+        return EXIT_OK
+    }
+    let c = find_change(mut ctx, repo, arg(rest, 1))?
+    let n = text(c, "number")
+    let base = "${repo.path}/changes/$n"
+    let id = ("id", jstr(n))
+    match sub {
+        "guide" => change_guide(mut ctx, base, n, flags)?,
+        "presence" => show_presence(mut ctx, "$base/presence", n, flags)?,
+        "timeline" => show_timeline(mut ctx, "$base/timeline", n)?,
+        "view" => {
+            let policy = ctx.get("$base/policy")?
+            let why = blockers(list(policy, "requirements"))
+            let lines: Vec<str> = [
+                "#$n  ${text(c, "state")}  ${text(c, "title")}",
+                "patch sets ${shown(c, "patch_set_count")}, checks ${shown(c, "checks.state")}, policy ${shown(c, "policy.state")}",
+            ]
+            for w in why {
+                lines.push("  blocked: $w")
+            }
+            ctx.print(with(c, [id, ("blockers", jstrs(why))]), lines_of(lines))
+        }
+        "ready" => {
+            let r = ctx.call("POST", "$base/ready", Init { dry })?
+            ctx.print(with(r.json, [id, ("dryRun", jbool(dry))]), "${if dry { "would mark" } else { "marked" }} #$n ready for review")
+        }
+        "land" => {
+            let _ = ctx.send("POST", "$base/land", obj([("expected_tree", at(c, "head.tree"))]), dry) catch {
+                Fault { code, message, hint, status, problem } => {
+                    if code == "policy_blocked" {
+                        fail fault(code, message, LAND_HINT, status)
+                    }
+                    fail Fault { code, message, hint, status, problem }
+                }
+            }
+            let data = obj([id, ("number", key(c, "number")), ("landed", jbool(!dry)), ("dryRun", jbool(dry))])
+            ctx.print(data, "${if dry { "would land" } else { "landed" }} #$n")
+        }
+        "conflicts" => change_conflicts(mut ctx, base, n, flags)?,
+        "resolve" => {
+            let root = clone_root()?
+            let (sha, files) = read_resolution(root, n)?
+            let paths = keys_of(files)
+            let r = ctx.send("POST", "$base/conflicts", obj([("expected_head", jstr(sha)), ("files", files)]), dry)?
+            if !dry {
+                remove_file(conflicts_file(root, n))
+            }
+            let after = if dry { "" } else { " (patch set ${text(r.json, "number")})" }
+            ctx.print(with(r.json, [id, ("dryRun", jbool(dry))]), "${if dry { "would resolve" } else { "resolved" }} #$n: ${std.text.join(paths, ", ")}$after")
+        }
+        "checkout" => ctx.print(obj([id, ("branch", key(c, "branch"))]), "git switch ${text(c, "branch")}"),
+        _ => fail unknown_command("change", sub),
+    }
+    EXIT_OK
+}
+
+priv fn change_list(mut ctx: Ctx, repo: RepoRef, flags: Flags) needs { Sys } fails { Fault } {
+    let query: Vec<(str, str)> = []
+    if flags.on("all") {
+        query.push(("state", "all"))
+    }
+    query.push(("limit", "200"))
+    let data = key(ctx.query("${repo.path}/changes", query)?, "data")
+    let rows: Vec<Vec<str>> = []
+    for c in items(data) {
+        let stack = if flag(c, "stack") { "${text(c, "stack.position")}/${text(c, "stack.size")}" } else { "-" }
+        rows.push(["#${text(c, "number")}", text(c, "state"), stack, text(c, "title")])
+    }
+    ctx.print(data, table(rows, ["CHANGE", "STATE", "STACK", "TITLE"]))
+}
+
+priv fn change_create(mut ctx: Ctx, repo: RepoRef, flags: Flags, dry: bool) needs { Sys } fails { Fault } {
+    let branch = flags.text("branch") ?? (git_branch() ?? "")
+    let title = flags.text("title") ?? (git_subject() ?? "")
+    if branch.is_empty() || title.is_empty() {
+        fail fault("missing_context", "Could not work out a branch and title.", "Run inside a clone, or pass --branch and --title.", EXIT_USAGE)
+    }
+    let base = flags.text("base") ?? setting_value("change.base")?
+    let draft = flags.on("draft") || setting_value("change.draft")? == "true"
+    let body: Vec<(str, std.json.Value)> = [("branch", jstr(branch)), ("title", jstr(title)), ("base", jstr(base)), ("draft", jbool(draft))]
+    let addresses: Vec<std.json.Value> = []
+    for x in comma_list(flags.text("addresses") ?? "") {
+        addresses.push(obj([("comment", jstr(x))]))
+    }
+    if !addresses.is_empty() {
+        body.push(("addresses", arr(move addresses)))
+    }
+    let r = ctx.send("POST", "${repo.path}/changes", obj(move body), dry)?
+    let said = r.header("cb-outcome")
+    let action = if said.is_empty() { "created" } else { said }
+    let n = text(r.json, "number")
+    let data = with(r.json, [("id", jstr(n)), ("action", jstr(action)), ("base", jstr(base)), ("repo", jstr(repo.slug)), ("dryRun", jbool(dry))])
+    let words = if action == "created" {
+        "${if dry { "would create" } else { "created" }} #$n  $title"
+    } else {
+        "#$n ${if dry { "would be" } else { "now" }} at patch set ${text(r.json, "patch_set_count")}"
+    }
+    ctx.print(data, words)
+}
+
+priv fn change_guide(mut ctx: Ctx, base: str, n: str, flags: Flags) needs { Sys } fails { Fault } {
+    let set = flags.text("set") ?? ""
+    let path = "$base/guide"
+    let g = if set.is_empty() {
+        ctx.get(path)?
+    } else {
+        let body = std.json.Value.parse(set) catch {
+            std.json.Bad { .. } => fail fault("bad_json", "--set is not JSON.", r#"Send {"summary": "...", "order": [{"path": "...", "why": "...", "risk": "low"}]}."#, EXIT_USAGE),
+        }
+        let r = ctx.send("PUT", path, move body, flags.on("dry-run"))?
+        r.json.clone()
+    }
+    let lines: Vec<str> = ["#$n guide for patch set ${text(g, "patch_set")}${if flag(g, "current") { "" } else { " (an older one)" }}", text(g, "summary")]
+    let i: u64 = 0
+    for o in list(g, "order") {
+        i += 1
+        lines.push("$i. ${text(o, "path")} [${text(o, "risk")}] ${text(o, "why")}")
+    }
+    ctx.print(with(g, [("id", jstr(n))]), lines_of(lines))
+}
+
+priv fn change_conflicts(mut ctx: Ctx, base: str, n: str, flags: Flags) needs { Sys } fails { Fault } {
+    let found = ctx.get("$base/conflicts")?
+    let wrote: Vec<str> = []
+    if flags.on("write") {
+        if !flag(found, "resolvable") {
+            fail Fault { code: "invalid_state", message: "#$n comes from a fork: resolve it there and push." }
+        }
+        wrote = write_conflicts(clone_root()?, n, found)?
+    }
+    let files = list(found, "files")
+    let into = text(found, "base")
+    let lines: Vec<str> = []
+    if files.is_empty() {
+        lines.push("#$n merges into $into without conflicts.")
+    } else {
+        lines.push("#$n conflicts with $into in ${files.len()} file${if files.len() == 1 { "" } else { "s" }}:")
+        for f in files {
+            lines.push("  ${pad(text(f, "kind"), 7)} ${text(f, "path")}")
+        }
+        lines.push(if wrote.is_empty() {
+            "\ncb change conflicts $n --write puts them in this clone to edit."
+        } else {
+            "\nWrote them here with conflict markers. Edit them, then run cb change resolve $n."
+        })
+    }
+    ctx.print(with(found, [("id", jstr(n)), ("written", jstrs(wrote))]), lines_of(lines))
+}
+
+pub fn clone_root() -> str needs { Sys } fails { Fault } {
+    let root = quiet(["git", "rev-parse", "--show-toplevel"], "") ?? ""
+    if root.is_empty() {
+        fail fault("not_a_clone", "Run this inside a clone of the repository.", "cb repo clone owner/name makes one.", EXIT_USAGE)
+    }
+    root
+}
+
+pub fn conflicts_file(root: str, n: str) -> str { "$root/.git/cobalt-conflicts-$n.json" }
+
+pub fn resolve_path(base: str, path: str) -> str {
+    if std.path.is_abs(path) { std.path.normalize(path) } else { std.path.normalize("$base/$path") }
+}
+
+pub fn inside(root: str, path: str) -> str fails { Fault } {
+    let full = resolve_path(root, path)
+    if !full.starts_with("$root/") || full.starts_with("$root/.git/") {
+        fail Fault { code: "invalid_path", message: "$path is not a path inside the repository." }
+    }
+    full
+}
+
+pub fn write_conflicts(root: str, n: str, found: std.json.Value) -> Vec<str> needs { Sys } fails { Fault } {
+    let wrote: Vec<str> = []
+    let paths: Vec<(str, std.json.Value)> = []
+    for f in list(found, "files") {
+        let kind = text(f, "kind")
+        if kind == "binary" {
+            continue
+        }
+        let path = text(f, "path")
+        let full = inside(root, path)?
+        let body = text_opt(f, if kind == "content" { "merged" } else if key(f, "change").is_null() { "base" } else { "change" })
+        if body is .Some(b) {
+            save(full, b, 0)?
+            paths.push((path.clone(), jstr(kind)))
+            wrote.push(path)
+        }
+    }
+    save(conflicts_file(root, n), pretty(obj([("head", key(found, "head_sha")), ("paths", obj(move paths))])), 0)?
+    wrote
+}
+
+priv fn has_markers(body: str) -> bool {
+    for line in body.split("\n") {
+        if line.starts_with("<<<<<<< ") || line == "=======" || line.starts_with(">>>>>>> ") {
+            return true
+        }
+    }
+    false
+}
+
+pub fn read_resolution(root: str, n: str) -> (str, std.json.Value) needs { Sys } fails { Fault } {
+    let .Some(source) = read_file(conflicts_file(root, n)) else {
+        fail fault("nothing_to_resolve", "No conflicts of #$n were written here.", "Run cb change conflicts $n --write first.", EXIT_USAGE)
+    }
+    let state = parse_or_null(source)
+    let files: Vec<(str, std.json.Value)> = []
+    let left: Vec<str> = []
+    for path in keys_of(key(state, "paths")) {
+        let body = read_file(inside(root, path)?)
+        if has_markers(body ?? "") {
+            left.push(path.clone())
+        }
+        files.push((path.clone(), jopt(body)))
+    }
+    if !left.is_empty() {
+        fail fault("markers_left", "Conflict markers are still in ${std.text.join(left, ", ")}.", "Remove every <<<<<<<, ======= and >>>>>>> line, then run this again.", EXIT_USAGE)
+    }
+    (text(state, "head"), obj(move files))
+}
+
+test "conflicts are written with markers, refused until fixed, then read back" {
+    provide { Sys } {
+        let dir = std.test.TempDir.with_prefix("cb-conflicts")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let root = dir.path()
+        let found = std.json.Value.parse(r#"{"head_sha":"abc","base":"main","files":[{"path":"docs/tides.md","kind":"content","base":"high\n","change":"low\n","merged":"<<<<<<< main\nhigh\n=======\nlow\n>>>>>>> neap\n"},{"path":"old.txt","kind":"delete","base":"kept\n","change":null,"merged":null},{"path":"logo.png","kind":"binary","base":null,"change":null,"merged":null}]}"#)?
+        let wrote = write_conflicts(root, "7", found)?
+        assert std.text.join(wrote, ",") == "docs/tides.md,old.txt"
+        let refused = try read_resolution(root, "7")
+        assert refused.is_err()
+        save("$root/docs/tides.md", "high and low\n", 0)?
+        remove_file("$root/old.txt")
+        let (sha, files) = read_resolution(root, "7")?
+        assert sha == "abc"
+        assert files.encode() == r#"{"docs/tides.md":"high and low\n","old.txt":null}"#
+    }
+}
+
+test "a path that leaves the clone is refused" {
+    assert (try inside("/w/app", "../outside.md")).is_err()
+    assert (try inside("/w/app", ".git/hooks/pre-commit")).is_err()
+    assert (try inside("/w/app", "/etc/passwd")).is_err()
+    assert inside("/w/app", "docs/a.md")? == "/w/app/docs/a.md"
+}

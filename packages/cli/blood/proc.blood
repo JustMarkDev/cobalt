@@ -1,0 +1,137 @@
+namespace cb
+
+pub struct Done {
+    code: u8
+    out: str
+    err: str
+}
+
+pub struct Run {
+    argv: Vec<str>
+    cwd: str = ""
+    env: Option<Vec<(str, str)>> = .None
+    input: Option<str> = .None
+    timeout_ms: u64 = 0
+}
+
+pub fn process_env() -> Vec<(str, str)> needs { Sys } { std.sys.Env.vars() }
+
+pub fn env_set(mut env: Vec<(str, str)>, name: str, value: str) {
+    for i in 0..env.len() {
+        if env[i].0 == name {
+            let _ = std.mem.replace(mut env[i].1, value.clone())
+            return
+        }
+    }
+    env.push((name.clone(), value.clone()))
+}
+
+pub fn env_get(env: Vec<(str, str)>, name: str) -> Option<str> {
+    for (k, v) in env {
+        if k == name {
+            return .Some(v.clone())
+        }
+    }
+    .None
+}
+
+pub fn exit_code(e: std.sys.Exit) -> u8 {
+    match e {
+        .Code(code) => code,
+        .Signal(number) => 128 + (number & 127),
+        .Unknown => 1,
+    }
+}
+
+pub fn command_of(r: Run) -> std.sys.Command {
+    let cmd = std.sys.command(r.argv[0])
+    for i in 1..r.argv.len() {
+        cmd.args.push(r.argv[i].clone())
+    }
+    cmd.cwd = r.cwd.clone()
+    cmd.timeout_ns = r.timeout_ms * 1_000_000
+    if r.env is .Some(env) {
+        let entries: Vec<str> = []
+        for (k, v) in env {
+            entries.push("$k=$v")
+        }
+        cmd.env = .Some(entries)
+    }
+    cmd
+}
+
+priv fn talk(mut child: std.sys.IoChild, input: str, mut out: std.bytes.Bytes, mut err: std.bytes.Bytes) needs { std.sys.Process } fails { std.sys.IoError } {
+    let sent = try child.write_all(input)
+    if sent is .Err(e) {
+        if !(e.kind is .BrokenPipe) {
+            fail std.sys.IoError { kind: e.kind, path: e.path.clone() }
+        }
+    }
+    child.close_stdin()
+    while child.read_stdout_some(mut out)? > 0 {}
+    while child.read_stderr_some(mut err)? > 0 {}
+}
+
+pub struct RawDone {
+    code: u8
+    out: std.bytes.Bytes
+    err: str
+}
+
+pub fn run_raw(r: Run) -> RawDone needs { std.sys.Process } fails { std.sys.IoError } {
+    let options = std.sys.SpawnOptions.piped()
+    options.own_group = false
+    if r.input is .None {
+        options.stdin = .Null
+    }
+    let out = std.bytes.Bytes.new()
+    let err = std.bytes.Bytes.new()
+    let child = std.sys.spawn_io(command_of(r), options)?
+    let input = r.input ?? ""
+    let talked = if r.input is .None { try listen(mut child, mut out, mut err) } else { try talk(mut child, input, mut out, mut err) }
+    let done = child.close()?
+    if talked is .Err(e) {
+        fail std.sys.IoError { kind: e.kind, path: e.path.clone() }
+    }
+    RawDone { code: exit_code(done.status), out, err: std.text.from_utf8_lossy(err) }
+}
+
+priv fn listen(mut child: std.sys.IoChild, mut out: std.bytes.Bytes, mut err: std.bytes.Bytes) needs { std.sys.Process } fails { std.sys.IoError } {
+    while child.read_stdout_some(mut out)? > 0 {}
+    while child.read_stderr_some(mut err)? > 0 {}
+}
+
+pub fn run_text(r: Run) -> Done needs { Sys } fails { Fault } {
+    try {
+        let d = run_raw(r)?
+        Done { code: d.code, out: std.text.from_utf8_lossy(d.out), err: d.err.clone() }
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            let what = if kind is .NotFound { "Executable not found in $$PATH: \"${r.argv[0]}\"" } else { "${r.argv[0]}: ${kind.message()}" }
+            fail bug(what)
+        }
+    }
+}
+
+pub fn quiet(argv: Vec<str>, cwd: str) -> Option<str> needs { Sys } {
+    let done = try run_text(Run { argv: argv.clone(), cwd: cwd.clone() })
+    if done is .Ok(d) {
+        if d.code == 0 {
+            return .Some(d.out.trim())
+        }
+    }
+    .None
+}
+
+pub fn found_on_path(name: str) -> Option<str> needs { Sys } { std.sys.which(name, .AllowScripts) }
+
+test "a child gets its input and both streams come back" {
+    provide { Sys } {
+        let d = run_text(Run { argv: ["sh", "-c", "cat; echo oops >&2; exit 3"], input: .Some("hello") })?
+        assert d.code == 3
+        assert d.out == "hello"
+        assert d.err == "oops\n"
+        assert quiet(["sh", "-c", "echo ' x '"], "") == .Some("x")
+        assert quiet(["false"], "") is .None
+    }
+}

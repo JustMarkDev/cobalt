@@ -1,0 +1,7 @@
+Package {
+    name: "cb"
+    version: "0.2.0"
+    entry: "cb.main"
+    toolchain: "0.0.22"
+    deps: [Dep { name: "yaml", source: .Blood }]
+}
