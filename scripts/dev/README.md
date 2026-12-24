@@ -1,43 +1,40 @@
 # Testing against real data, locally
 
-These scripts let an agent (or you) check the whole forge on your machine,
-with real GitHub data, before anything goes to Railway. They only run against
-a `local:` or `dev:` Convex deployment, never production.
+These scripts check the whole forge on your machine with real GitHub data. They
+run only against a `local:` or `dev:` Convex deployment, never production.
 
-Use the **dev GitHub App** (Cobalt Forge Sync Dev), not production's: the two
-apps have separate rate limits, so testing here never slows production's sync.
-Its keys go in `apps/web/.env.local` (`GITHUB_APP_*`), and after switching app,
-`bun scripts/dev/use-installation.ts <installation id>` points the links the
-dev deployment already has at the dev app's installation.
+## Setup
 
-Prefer the local deployment: a cloud `dev:` one spends the team's Convex quota,
-its crons included, even when nobody works on it. `bunx convex deployment
-create local --select` makes one and selects it, `bunx convex deployment select
-dev` goes back. Check that `VITE_CONVEX_SITE_URL` in `.env.local` points at the
-local port too, and set the deployment's keys again as in the main README.
+1. Set up `.env.local` and `apps/web/.env.local` as in the main README, with the
+   GitHub App and Code Storage keys and a 32-byte `CB_SECRETS_KEY`. Add
+   `CB_TOKEN_KEYS` to keep users' GitHub tokens.
+2. Use the **dev GitHub App** (Cobalt Forge Sync Dev), so tests never slow
+   production's sync. After switching app, run
+   `bun scripts/dev/use-installation.ts <installation id>`.
+3. Prefer a local deployment, because a cloud one spends the team's quota:
+   `bunx convex deployment create local --select`. Check that
+   `VITE_CONVEX_SITE_URL` points at the local port and set the keys again.
+4. Run `bun run dev`.
 
-Setup, once: `.env.local` and `apps/web/.env.local` as in the main README
-(the dev deployment, its API key, the GitHub App and Code Storage keys; a
-`CB_SECRETS_KEY` of 32 bytes, base64 or hex; `CB_TOKEN_KEYS` to keep users'
-GitHub tokens). Then `bun run dev`.
+## Scripts
 
-| Command                                                       | What it does                                                                                                                                                                                                                                                          |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun scripts/dev/token.ts mark`                               | An API token for `mark` on the dev deployment (for curl, `cb`, MCP).                                                                                                                                                                                                  |
-| `bun scripts/dev/check-import.ts mark/music-companion --sync` | Reads the repository here and on GitHub and lists every difference: about, pull requests (state, branch, head, files, landability), issues (state, comments, labels, close reason), releases, default branch head, contributors. Read only. Exits 1 on a difference.  |
-| `bun scripts/dev/cli-smoke.ts`                                | Runs every `cb` command against the local app: on a scratch repository it deletes at the end (`--keep` leaves it), and read only on `--read owner/name`.                                                                                                              |
-| `bun scripts/dev/seed-native.ts --fresh`                      | Builds `mark/cobalt-native-lab`, a repository only on cobalt (no GitHub link): changes with patch sets, a stack, findings, a guide, checks, a landed change that fires a trigger, policies, an access rule, secrets, receipts, a release, runners and a waiting step. |
+| Command                                                       | What it does                                                             |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `bun scripts/dev/token.ts mark`                               | Creates an API token for `mark`                                          |
+| `bun scripts/dev/check-import.ts mark/music-companion --sync` | Lists every difference from GitHub; read only                            |
+| `bun scripts/dev/cli-smoke.ts`                                | Runs every `cb` command on a scratch repository, then deletes it         |
+| `bun scripts/dev/seed-native.ts --fresh`                      | Rebuilds `mark/cobalt-native-lab` with changes, checks, runners and more |
 
-Pipelines: register a runner with labels that cover the workflows' `runs-on`
-(`cb runner register mac --labels ubuntu-latest,self-hosted`), then
-`CB_RUNNER_TOKEN=… cb runner start`. A push through cobalt starts the
-`.github/workflows` that take it.
+To run pipelines, register a runner with
+`cb runner register mac --labels ubuntu-latest,self-hosted`, then start it with
+`CB_RUNNER_TOKEN=… cb runner start`.
 
-What cannot happen locally: GitHub's and Code Storage's webhooks do not reach
-localhost. Pushes through cobalt count at once anyway; changes made on GitHub
-arrive with `--sync`, a `cb mirror sync`, or the scheduled pull.
+Webhooks don't reach localhost: changes made on GitHub arrive with `--sync`,
+`cb mirror sync` or the scheduled pull.
 
-## The two test repositories
+## Test repositories
 
-- `mark/cobalt-e2e-playground`: linked to GitHub (`JustMarkDev/cobalt-e2e-playground`), for everything that syncs. The only repository that tests may write to on GitHub.
-- `mark/cobalt-native-lab`: only on cobalt, for what GitHub has no equivalent of. `seed-native.ts --fresh` rebuilds it. Production values wait for a confirmation: the script stops with the link; confirm it, then run it again or set them with `cb env set`.
+- `mark/cobalt-e2e-playground`: linked to GitHub. **The only repository tests may
+  write to there.**
+- `mark/cobalt-native-lab`: only on cobalt. When `seed-native.ts` stops with a
+  confirmation link, confirm it and run the script again.
