@@ -1,7 +1,7 @@
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, lazyPlugins, loadEnv } from 'vite-plus'
 import { fumadocsMdx } from 'fumadocs-mdx/vite'
-import tsConfigPaths from 'vite-tsconfig-paths'
 import tailwindcss from '@tailwindcss/vite'
 import viteReact from '@vitejs/plugin-react'
 
@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
       port: 3000,
     },
     resolve: {
+      alias: {
+        '~': fileURLToPath(new URL('./src', import.meta.url)),
+      },
       dedupe: ['react', 'react-dom'],
     },
     ssr: {
@@ -23,6 +26,7 @@ export default defineConfig(({ mode }) => {
     build: {
       chunkSizeWarningLimit: 800,
       rolldownOptions: {
+        experimental: { lazyBarrel: true },
         onLog(level, log, defaultHandler) {
           if (
             log.message.includes('"node:fs/promises" has been externalized') &&
@@ -41,11 +45,8 @@ export default defineConfig(({ mode }) => {
     plugins: lazyPlugins(() => [
       fumadocsMdx(),
       tailwindcss(),
-      tsConfigPaths({
-        projects: ['./tsconfig.json'],
-      }),
       tanstackStart(),
-      viteReact(),
+      viteReact({ compiler: true }),
     ]),
   }
 })

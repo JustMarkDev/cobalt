@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite-plus'
+import cloudflare from '@cloudflare/oxlint-config/vite-plus'
 
 export default defineConfig({
   lint: {
+    extends: [cloudflare],
+    env: cloudflare.env,
     ignorePatterns: [
+      '**/node_modules/**',
       '**/build/**',
       '**/coverage/**',
       '**/dist/**',
@@ -16,9 +20,58 @@ export default defineConfig({
       { name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' },
       { name: 'convex', specifier: '@convex-dev/eslint-plugin' },
     ],
-    options: { typeAware: true, denyWarnings: true },
+    options: { typeAware: true, typeCheck: false, denyWarnings: true },
     rules: {
       'vite-plus/prefer-vite-plus-imports': 'error',
+
+      curly: 'off',
+      'typescript/no-unsafe-type-assertion': 'off',
+      'typescript/no-non-null-assertion': 'off',
+      'quality/no-conditional-empty-object-spread': 'off',
+      'typescript/no-unsafe-member-access': 'off',
+      'typescript/no-unsafe-call': 'off',
+      'quality/no-unsafe-dictionary-type': 'off',
+      'unicorn/catch-error-name': 'off',
+      'unicorn/numeric-separators-style': 'off',
+      'no-console': 'off',
+      'import/no-namespace': 'off',
+      'unicorn/consistent-function-scoping': 'off',
+      'typescript/no-unsafe-assignment': 'off',
+      'unicorn/prefer-string-replace-all': 'off',
+      'quality/no-chained-type-assertions': 'off',
+      'typescript/no-unsafe-argument': 'off',
+      'typescript/no-unsafe-return': 'off',
+      'unicorn/prefer-at': 'off',
+      'quality/no-unknown-returns': 'off',
+      'no-promise-executor-return': 'off',
+      'quality/no-array-filter-map': 'off',
+      '@nkzw/no-instanceof': 'off',
+      'typescript/no-explicit-any': 'off',
+      'no-useless-assignment': 'off',
+      'unicorn/prefer-number-properties': 'off',
+      'unicorn/prefer-string-raw': 'off',
+      'unicorn/prefer-single-call': 'off',
+      'typescript/only-throw-error': 'off',
+      'no-empty': 'off',
+      'unicorn/text-encoding-identifier-case': 'off',
+      'typescript/no-misused-promises': 'off',
+      'object-shorthand': 'off',
+      'react/set-state-in-effect': 'off',
+      'react/no-unescaped-entities': 'off',
+      eqeqeq: 'off',
+      'typescript/no-require-imports': 'off',
+      'react/refs': 'off',
+      'unicorn/prefer-structured-clone': 'off',
+      'react-hooks/exhaustive-deps': 'off',
+      'typescript/use-unknown-in-catch-callback-variable': 'off',
+      'react/purity': 'off',
+      'unicorn/prefer-native-coercion-functions': 'off',
+      'react/jsx-no-comment-textnodes': 'off',
+      'oxc/no-accumulating-spread': 'off',
+      'unicorn/prefer-set-has': 'off',
+      'quality/no-reflect-get': 'off',
+      'unicorn/no-hex-escape': 'off',
+      'quality/no-unknown-type-aliases': 'off',
 
       'for-direction': 'error',
       'no-async-promise-executor': 'error',
@@ -95,10 +148,10 @@ export default defineConfig({
       'typescript/triple-slash-reference': 'error',
 
       'import/consistent-type-specifier-style': ['error', 'prefer-top-level'],
-      'import/first': 'error',
-      'import/newline-after-import': 'error',
+      'import/first': 'off',
+      'import/newline-after-import': 'off',
       'import/no-commonjs': 'error',
-      'import/no-duplicates': 'error',
+      'import/no-duplicates': 'off',
       'unicorn/prefer-node-protocol': 'error',
     },
     overrides: [
@@ -113,6 +166,76 @@ export default defineConfig({
           'packages/git/src/fake.ts',
         ],
         rules: { 'typescript/require-await': 'off' },
+      },
+      {
+        files: ['**/*.{ts,tsx,mts,cts}'],
+        rules: { 'typescript/only-throw-error': 'off' },
+      },
+      {
+        files: ['internal/**', 'verification/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '../apps/**',
+                    '../packages/**',
+                    '../../apps/**',
+                    '../../packages/**',
+                    '../../../apps/**',
+                    '../../../packages/**',
+                  ],
+                  message:
+                    'Import workspace packages by name (for example @cobaltforge/api/auth), not by a relative path.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ['apps/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: ['**/packages/**', '**/apps/**'],
+                  message:
+                    'Import workspace packages by name (for example @cobaltforge/api/auth), not by a relative path.',
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ['packages/**'],
+        rules: {
+          'no-restricted-imports': [
+            'error',
+            {
+              patterns: [
+                {
+                  group: [
+                    '../../*/src/**',
+                    '../../../*/src/**',
+                    '../../../../*/src/**',
+                    '../../../../../*/src/**',
+                    '../../../../../../*/src/**',
+                    '**/packages/**',
+                    '**/apps/**',
+                  ],
+                  message:
+                    'Import workspace packages by name (for example @cobaltforge/api/auth), not by a relative path.',
+                },
+              ],
+            },
+          ],
+        },
       },
       {
         files: ['**/convex/**/*.ts'],

@@ -154,7 +154,7 @@ export function delegated(handle: string, now: number): Principal {
     actingAs: handle,
     device: 'import-worker',
     session: false,
-    scopes: new Set(['repo:read', 'repo:write']) as Principal['scopes'],
+    scopes: new Set(['repo:read', 'repo:write']),
     repos: null,
     paths: null,
     runnerId: null,

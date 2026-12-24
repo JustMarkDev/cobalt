@@ -2,10 +2,10 @@
 import { has, parse } from './args'
 import { CbError, exit, fail, wantsJson } from './output'
 import {
+  colorEnabled,
   completions,
   groupHelp,
   topHelp,
-  useColor,
   version,
   wordmark,
 } from './help'
@@ -103,7 +103,7 @@ export async function run(
       return exit.ok
     }
     if (name === undefined || (name === 'help' && rest.length === 0)) {
-      ctx.out(`${wordmark(useColor(flags))}\n\n${topHelp}`)
+      ctx.out(`${wordmark(colorEnabled(flags))}\n\n${topHelp}`)
       return exit.ok
     }
     if (name === 'completion') {

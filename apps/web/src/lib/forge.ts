@@ -302,7 +302,6 @@ function useOptions<TId extends OperationId>(
 ) {
   const reader = useReader()
   const key = JSON.stringify(input)
-  // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `input`
   return React.useMemo(() => opQuery(id, input, reader), [id, key, reader])
 }
 
