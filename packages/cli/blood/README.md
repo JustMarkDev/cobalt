@@ -28,6 +28,9 @@ bun run --cwd packages/cli build:blood
 bun scripts/cli-blood-release.ts
 ```
 
+On Linux, build with `BLOOD_NO_RELR=1`, as the workflow does: without it `cb` does
+not start where glibc is older than 2.36.
+
 The versions and SHA-256 sums of what goes in are in `scripts/cli-blood-release.ts`
 and `scripts/cli-blood-curl.sh`.
 

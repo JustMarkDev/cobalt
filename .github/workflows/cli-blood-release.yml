@@ -18,6 +18,7 @@ concurrency:
 
 env:
   BLOOD: 0.0.22
+  BLOOD_NO_RELR: 1
 
 jobs:
   build:
