@@ -1,0 +1,259 @@
+namespace cb
+
+pub const MCP_BUDGET: u64 = 30000
+pub const TIMELINE_LIMIT: u64 = 50
+const ASK_LESS: str = "Ask for less (a filter, a limit or one item)."
+
+struct Largest {
+    size: u64 = 0
+    count: u64 = 0
+    path: Vec<u64> = []
+}
+
+priv fn parsed(source: str) -> Option<std.json.Value> {
+    let r = try std.json.Value.parse(source)
+    match move r {
+        .Ok(v) => .Some(v),
+        .Err(_) => .None,
+    }
+}
+
+priv fn children(v: std.json.Value) -> Vec<std.json.Value> {
+    if v is .List(_) {
+        return items(v)
+    }
+    let out: Vec<std.json.Value> = []
+    for (_, x) in pairs_of(v) {
+        out.push(x.clone())
+    }
+    out
+}
+
+priv fn find_largest(v: std.json.Value, path: Vec<u64>, mut best: Largest) {
+    if v is .List(found) {
+        let size = units(v.encode())
+        if size > best.size {
+            best.size = size
+            best.count = found.len()
+            best.path = path.clone()
+        }
+    }
+    let i: u64 = 0
+    for x in children(v) {
+        let next = path.clone()
+        next.push(i)
+        find_largest(x, next, mut best)
+        i += 1
+    }
+}
+
+priv fn shortened(v: std.json.Value, path: Vec<u64>, depth: u64, keep: u64, note: str) -> std.json.Value {
+    if depth == path.len() {
+        return arr(items(v).slice(0, keep))
+    }
+    if v is .List(_) {
+        let out: Vec<std.json.Value> = []
+        let i: u64 = 0
+        for x in items(v) {
+            out.push(if i == path[depth] { shortened(x, path, depth + 1, keep, note) } else { x.clone() })
+            i += 1
+        }
+        return arr(move out)
+    }
+    let out: Vec<(str, std.json.Value)> = []
+    let i: u64 = 0
+    for (k, x) in pairs_of(v) {
+        if i == path[depth] {
+            set_key(mut out, k, shortened(x, path, depth + 1, keep, note))
+            if depth + 1 == path.len() {
+                set_key(mut out, "${k}_omitted", jstr(note))
+            }
+        } else {
+            set_key(mut out, k, x.clone())
+        }
+        i += 1
+    }
+    obj(move out)
+}
+
+pub fn fit_text(source: str, budget: u64) -> str {
+    let .Some(value) = parsed(source) else {
+        let was = units(source)
+        if was <= budget {
+            return source.clone()
+        }
+        return "${clip(source, budget - 200)}\n… cut: the answer was $was characters. $ASK_LESS"
+    }
+    let out = value.encode()
+    let was = units(out)
+    if was <= budget {
+        return out
+    }
+    let best = Largest {}
+    find_largest(value, [], mut best)
+    if best.count < 2 {
+        return shorten_strings(value, budget, was)
+    }
+    let keep = best.count
+    let small = value.clone()
+    while units(out) > budget && keep > 1 {
+        keep = std.num.max(1, keep * 4 / 5)
+        let note = "${best.count - keep} of ${best.count} left out to fit. $ASK_LESS"
+        small = if best.path.is_empty() {
+            obj([("data", arr(items(value).slice(0, keep))), ("omitted", jstr(note))])
+        } else {
+            shortened(value, best.path, 0, keep, note)
+        }
+        out = small.encode()
+    }
+    if units(out) <= budget { out } else { shorten_strings(small, budget, was) }
+}
+
+priv fn longest_string(v: std.json.Value, mut longest: str) {
+    if v is .Str(s) {
+        if units(s) > units(longest) {
+            longest = s.clone()
+        }
+        return
+    }
+    for x in children(v) {
+        longest_string(x, mut longest)
+    }
+}
+
+priv fn swapped(v: std.json.Value, longest: str, cut: str) -> std.json.Value {
+    match v {
+        .Str(s) => if s == longest { jstr(cut) } else { v.clone() },
+        .List(_) => {
+            let out: Vec<std.json.Value> = []
+            for x in items(v) {
+                out.push(swapped(x, longest, cut))
+            }
+            arr(move out)
+        }
+        .Object { .. } => {
+            let out: Vec<(str, std.json.Value)> = []
+            for (k, x) in pairs_of(v) {
+                out.push((k.clone(), swapped(x, longest, cut)))
+            }
+            obj(move out)
+        }
+        _ => v.clone(),
+    }
+}
+
+priv fn shorten_strings(value: std.json.Value, budget: u64, was: u64) -> str {
+    let v = value.clone()
+    for _ in 0..64 {
+        let out = v.encode()
+        let size = units(out)
+        if size <= budget {
+            return out
+        }
+        let longest = ""
+        longest_string(v, mut longest)
+        let length = units(longest)
+        if length < 400 {
+            break
+        }
+        let over = size - budget + 200
+        let keep = if length > over + 200 { length - over } else { 200 }
+        v = swapped(v, longest, "${clip(longest, keep)}… [cut: $length characters]")
+    }
+    obj([("cut", jbool(true)), ("note", jstr("The answer was $was characters, over the $budget an agent can take. $ASK_LESS"))]).encode()
+}
+
+priv fn page_of(t: std.json.Value, all: Vec<std.json.Value>, start: u64, end: u64, limit: u64) -> Vec<(str, std.json.Value)> {
+    let before = std.num.min(start, limit)
+    let words = if before == 1 { "the entry" } else { "the $before entries" }
+    let earlier = if start == 0 { std.json.Value.Null } else { obj([("count", jnum(start)), ("hint", jstr("Pass before: $start for $words before these."))]) }
+    [
+        ("id", key(t, "id")),
+        ("total", jnum(all.len())),
+        ("from", jnum(start)),
+        ("entries", arr(all.slice(start, end))),
+        ("earlier", earlier),
+    ]
+}
+
+pub fn page_timeline(source: str, limit: Option<u64>, before: Option<u64>, budget: u64) -> str {
+    let .Some(t) = parsed(source) else { return fit_text(source, budget) }
+    if !(key(t, "entries") is .List(_)) {
+        return fit_text(source, budget)
+    }
+    let all = list(t, "entries")
+    let count = limit ?? TIMELINE_LIMIT
+    let end = std.num.min(before ?? all.len(), all.len())
+    let want = std.num.max(1, count)
+    let start = if end > want { end - want } else { 0 }
+    let page = obj(page_of(t, all, start, end, count)).encode()
+    while units(page) > budget && start + 1 < end {
+        start = std.num.min(start + std.num.max(1, (end - start) / 8), end - 1)
+        page = obj(page_of(t, all, start, end, count)).encode()
+    }
+    if units(page) <= budget {
+        return page
+    }
+    let cut = page_of(t, all, start, end, count)
+    set_key(mut cut, "entries", arr([]))
+    set_key(mut cut, "cut", jstr("The entry at position $start is too large to show (${units(all[start].encode())} characters)."))
+    obj(move cut).encode()
+}
+
+pub fn note_context_limits(source: str) -> str {
+    let cap = TIMELINE_LIMIT
+    let .Some(c) = parsed(source) else { return fit_text(source, MCP_BUDGET) }
+    let more: Vec<str> = []
+    if list(c, "openChanges").len() >= cap {
+        more.push("openChanges shows the $cap most recently updated; list_changes has them all.")
+    }
+    if list(c, "openIssues").len() >= cap {
+        more.push("openIssues shows the $cap newest; list_issues has them all.")
+    }
+    if more.is_empty() { fit_text(source, MCP_BUDGET) } else { fit_text(with(c, [("more", jstrs(more))]).encode(), MCP_BUDGET) }
+}
+
+priv fn sample_timeline(n: u64, size: u64) -> str {
+    let entries: Vec<std.json.Value> = []
+    for i in 0..n {
+        entries.push(obj([("i", jnum(i)), ("summary", jstr("x".repeat(size)))]))
+    }
+    obj([("id", jstr("216")), ("entries", arr(move entries))]).encode()
+}
+
+test "a timeline is paged from the newest entry back" {
+    let p = parse_or_null(page_timeline(sample_timeline(120, 10), .None, .None, MCP_BUDGET))
+    assert num(p, "total") == 120 && num(p, "from") == 70
+    assert list(p, "entries").len() == 50
+    assert text(p, "earlier.hint").contains("before: 70")
+    let first = parse_or_null(page_timeline(sample_timeline(120, 10), .None, .Some(20), MCP_BUDGET))
+    assert list(first, "entries").len() == 20
+    assert at(first, "earlier") is .Null
+}
+
+test "large entries go from the old end, and one too large leaves the cursor" {
+    let out = page_timeline(sample_timeline(50, 2000), .None, .None, MCP_BUDGET)
+    let p = parse_or_null(out)
+    assert units(out) <= MCP_BUDGET
+    assert num(p, "from") > 0
+    let kept = list(p, "entries")
+    assert num(kept[kept.len() - 1], "i") == 49
+    let one = parse_or_null(page_timeline(sample_timeline(2, 40000), .None, .None, MCP_BUDGET))
+    assert num(one, "from") == 1 && list(one, "entries").is_empty()
+    assert text(one, "cut").contains("position 1")
+}
+
+test "a long answer is cut to the budget and says so" {
+    let rows: Vec<std.json.Value> = []
+    for i in 0..1000 {
+        rows.push(obj([("i", jnum(i)), ("t", jstr("y".repeat(60)))]))
+    }
+    let out = fit_text(obj([("repo", jstr("dana/gitfs")), ("items", arr(rows.clone()))]).encode(), MCP_BUDGET)
+    assert units(out) <= MCP_BUDGET
+    assert text(parse_or_null(out), "items_omitted").contains("of 1000 left out")
+    assert text(parse_or_null(fit_text(arr(move rows).encode(), MCP_BUDGET)), "omitted").contains("of 1000")
+    let long = fit_text(obj([("id", jstr("cmt_1")), ("body", jstr("b".repeat(50000)))]).encode(), MCP_BUDGET)
+    assert units(long) <= MCP_BUDGET && long.contains("[cut: 50000 characters]")
+    assert units(fit_text("z".repeat(50000), MCP_BUDGET)) <= MCP_BUDGET
+    assert fit_text("plain text", MCP_BUDGET) == "plain text"
+}

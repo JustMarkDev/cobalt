@@ -1,0 +1,461 @@
+namespace cb
+
+const IDLE_MIN_MS: u64 = 5_000
+const IDLE_MAX_MS: u64 = 60_000
+const BEAT_SECONDS: i64 = 60
+
+struct Site {
+    api: Ctx
+    repo: str
+    job: std.json.Value
+    workdir: str
+}
+
+pub fn runner_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "list")
+    let dry = flags.on("dry-run")
+    let account = flags.text("account") ?? ""
+    match sub {
+        "list" => {
+            let query: Vec<(str, str)> = []
+            if !account.is_empty() {
+                query.push(("account", account))
+            }
+            let data = key(ctx.query("/runners", query)?, "data")
+            let rows: Vec<Vec<str>> = []
+            for r in items(data) {
+                let repos = if at(r, "repos") is .Null { "*" } else { std.text.join(strs(r, "repos"), ",") }
+                rows.push([text(r, "id"), text(r, "name"), text(r, "status"), std.text.join(strs(r, "labels"), ","), text(r, "current_jobs"), repos])
+            }
+            ctx.print(data, table(rows, ["ID", "NAME", "STATUS", "LABELS", "JOBS", "REPOS"]))
+            EXIT_OK
+        }
+        "register" => {
+            let name = arg(rest, 1)
+            if name.is_empty() {
+                fail missing("runner register needs a name.", "Example: cb runner register mac-mini --labels macos,arm64,xcode-16")
+            }
+            ctx.api()?
+            let body: Vec<(str, std.json.Value)> = [("name", jstr(name))]
+            if !account.is_empty() {
+                body.push(("account", jstr(account)))
+            }
+            let provider = flags.text("provider") ?? ""
+            if !provider.is_empty() {
+                body.push(("kind", jstr("hosted")))
+                body.push(("provider", jstr(provider)))
+            }
+            for option in ["labels", "repos"] {
+                let given = flags.text(option) ?? ""
+                if !given.is_empty() {
+                    body.push((option.clone(), jstrs(comma_list(given))))
+                }
+            }
+            let concurrency = flags.text("concurrency") ?? ""
+            if !concurrency.is_empty() {
+                body.push(("concurrency", if as_number(jstr(concurrency)) is .Some(n) { number_of(n) } else { .Null }))
+            }
+            let r = ctx.send("POST", "/runners", obj(move body), dry)?
+            let labels = std.text.join(strs(r.json, "labels"), ", ")
+            let made = text(r.json, "name")
+            ctx.print(with(r.json, [("dryRun", jbool(dry))]), if dry {
+                "would register $made with ${if labels.is_empty() { "no labels" } else { labels }}"
+            } else {
+                "registered $made (${text(r.json, "id")}). Its token, shown this once:\n\n  CB_RUNNER_TOKEN=${shown(r.json, "secret")}\n\nRun \"cb runner start\" with it on the machine."
+            })
+            EXIT_OK
+        }
+        "revoke" => {
+            let id = arg(rest, 1)
+            if id.is_empty() {
+                fail missing("runner revoke needs an id.", "cb runner list shows ids.")
+            }
+            let r = ctx.call("DELETE", "/runners/$id", Init { dry })?
+            ctx.print(with(r.json, [("dryRun", jbool(dry))]), "${if dry { "would revoke" } else { "revoked" }} ${text(r.json, "name")}; its token stops working now")
+            EXIT_OK
+        }
+        "start" => {
+            let token = env_text("CB_RUNNER_TOKEN")
+            if token.is_empty() {
+                fail fault("unauthenticated", "cb runner start needs CB_RUNNER_TOKEN.", "cb runner register prints it, once.", EXIT_AUTH)
+            }
+            let api = Ctx { json: true, capture: true, client: .Some(runner_client(token)?) }
+            let given = flags.text("workdir") ?? std.path.join(std.sys.temp_dir(), "cb-runner")
+            runner_start(mut ctx, mut api, resolve_path(here()?, given), flags.on("once"))?
+        }
+        _ => fail fault("unknown_subcommand", "runner $sub is not a command.", "Use register, list, revoke or start.", EXIT_USAGE),
+    }
+}
+
+priv fn post(mut api: Ctx, path: str) -> Reply needs { Sys } fails { Fault } { api.call("POST", path, Init {})? }
+
+priv fn rest_for(mut ms: u64) needs { Sys } {
+    wait_ms(ms)
+    ms = std.num.min(ms * 2, IDLE_MAX_MS)
+}
+
+priv fn runner_start(mut ctx: Ctx, mut api: Ctx, workdir: str, once: bool) -> u8 needs { Sys } fails { Fault } {
+    let me = post(mut api, "/runners/heartbeat")?
+    let labels = std.text.join(strs(me.json, "labels"), ", ")
+    ctx.warn("${text(me.json, "name")}: ready, labels ${if labels.is_empty() { "none" } else { labels }}")
+    let idle = IDLE_MIN_MS
+    loop {
+        let claimed = try post(mut api, "/runners/claim")
+        let r = match move claimed {
+            .Ok(r) => r,
+            .Err(f) => {
+                if once {
+                    fail f.clone()
+                }
+                ctx.warn("claim failed, retrying: ${f.message}")
+                rest_for(mut idle)
+                continue
+            }
+        }
+        if r.status == 204 {
+            if once {
+                ctx.print(obj([("ran", .Null)]), "nothing to run")
+                return EXIT_OK
+            }
+            rest_for(mut idle)
+            continue
+        }
+        idle = IDLE_MIN_MS
+        let job = r.json.clone()
+        let site = Site { api: api.clone(), repo: repo_of(text(job, "url")), job: job.clone(), workdir: workdir.clone() }
+        let ran = try run_beating(mut ctx, site, api, !once)
+        let result = match move ran {
+            .Ok(s) => s,
+            .Err(f) => {
+                if once {
+                    fail f.clone()
+                }
+                ctx.warn("${text(job, "workflow")} / ${text(job, "name")} (run ${text(job, "run")}): ${f.message}")
+                "failure"
+            }
+        }
+        if once {
+            ctx.print(obj([("ran", job.clone()), ("status", jstr(result))]), "${text(job, "name")}: $result")
+            return if result == "success" { EXIT_OK } else { EXIT_ERROR }
+        }
+    }
+    EXIT_OK
+}
+
+priv fn run_beating(mut ctx: Ctx, site: Site, api: Ctx, beating: bool) -> str needs { Sys } fails { Fault } {
+    if !beating {
+        return run_job(mut ctx, site)?
+    }
+    let .Some(client) = api.client.clone() else { fail unauthenticated() }
+    let ask = client.request("POST", "/runners/heartbeat", Init {})?
+    scope {
+        let beat = fork { heartbeat(ask) }
+        let ran = try run_job(mut ctx, site)
+        std.tasks.Task.cancel(move beat)
+        match move ran {
+            .Ok(s) => s,
+            .Err(f) => fail f.clone(),
+        }
+    }
+}
+
+priv fn heartbeat(ask: Ask) needs { std.sys.Process, std.tasks.Tasks } {
+    loop {
+        let slept = try std.tasks.sleep(std.time.seconds(BEAT_SECONDS))
+        if slept is .Err(_) {
+            return
+        }
+        let _ = try fetch(ask)
+    }
+}
+
+pub fn repo_of(url: str) -> str {
+    let path = drop_prefix(url, origin_of(url))
+    let cut = rfind_at(path, "/repos/")
+    let rest: str = if cut is .Some(i) { path[i + 7..].clone() } else { drop_prefix(path, "/") }
+    let parts = rest.split("/")
+    std.text.join(parts.slice(0, std.num.min(2, parts.len())), "/")
+}
+
+pub fn checkout(mut api: Ctx, repo: str, sha: str, dir: str) needs { Sys } fails { Fault } {
+    if found_on_path("git") is .None {
+        return checkout_files(mut api, repo, sha, dir)?
+    }
+    let origin = drop_suffix(drop_suffix(api_base()?, "/v1"), "/api")
+    let url = "$origin/$repo.git"
+    let login = std.enc.base64_str("runner:${env_text("CB_RUNNER_TOKEN")}", .Standard)
+    let env = process_env()
+    let at = env_text("GIT_CONFIG_COUNT").parse_u64() ?? 0
+    env_set(mut env, "GIT_CONFIG_COUNT", "${at + 1}")
+    env_set(mut env, "GIT_CONFIG_KEY_$at", "http.$origin/.extraHeader")
+    env_set(mut env, "GIT_CONFIG_VALUE_$at", "Authorization: Basic $login")
+    env_set(mut env, "GIT_TERMINAL_PROMPT", "0")
+    if !exists("$dir/.git") {
+        make_dirs(dir)?
+        let d = run_text(Run { argv: ["git", "clone", "--quiet", url, dir.clone()], env: .Some(env) })?
+        if d.code != 0 {
+            fail bug("git clone of $repo failed")
+        }
+    } else {
+        let _ = run_text(Run { argv: ["git", "fetch", "--quiet", "--tags", url, "+refs/heads/*:refs/remotes/origin/*"], cwd: dir.clone(), env: .Some(env) })?
+    }
+    if quiet(["git", "checkout", "--quiet", "--force", "--detach", sha.clone()], dir) is .None {
+        fail bug("commit ${clip(sha, 7)} is not in $repo")
+    }
+}
+
+priv fn checkout_files(mut api: Ctx, repo: str, sha: str, dir: str) needs { Sys } fails { Fault } {
+    let tree = api.query("/repos/$repo/git/tree", [("ref", sha.clone()), ("recursive", "true")])?
+    for e in list(tree, "entries") {
+        if text(e, "type") != "blob" {
+            continue
+        }
+        let path = text(e, "path")
+        let blob = api.query("/repos/$repo/git/blob", [("ref", sha.clone()), ("path", path.clone())])?
+        let file = inside(dir, path)?
+        make_dirs(std.path.parent(file) ?? dir.clone())?
+        write_bytes(file, blob_bytes(blob)?)?
+    }
+}
+
+priv fn blob_bytes(blob: std.json.Value) -> Vec<u8> fails { Fault } {
+    let content = text(blob, "content")
+    if text(blob, "encoding") == "base64" {
+        let plain = content.replace("\n", "")
+        return std.enc.base64_decode_vec(plain, .Standard) catch {
+            std.Malformed { .. } => fail bug("The server sent a file that is not base64."),
+        }
+    }
+    let bytes: [u8] = content
+    bytes.to_vec()
+}
+
+priv fn Site.report(mut s: Site, step: u64, status: str, lines: Vec<LogLine>, took: Option<i64>) needs { Sys } fails { Fault } {
+    let body: Vec<(str, std.json.Value)> = [
+        ("repo", jstr(s.repo)),
+        ("run", key(s.job, "run")),
+        ("job", key(s.job, "job")),
+        ("step", jnum(step)),
+        ("status", jstr(status)),
+    ]
+    if status != "running" {
+        let out: Vec<std.json.Value> = []
+        for i in (if lines.len() > 1000 { lines.len() - 1000 } else { 0 })..lines.len() {
+            out.push(obj([("text", jstr(lines[i].words)), ("level", if lines[i].level.is_empty() { .Null } else { jstr(lines[i].level) })]))
+        }
+        body.push(("lines", arr(move out)))
+    }
+    if took is .Some(ms) {
+        body.push(("duration_ms", std.json.Value.from_i64(ms)))
+    }
+    let _ = s.api.send("POST", "/runners/report", obj(move body), false)?
+}
+
+priv fn one_line(words: str, level: str) -> Vec<LogLine> { [LogLine { words: words.clone(), level: level.clone() }] }
+
+pub enum AgentJob {
+    HandOff(str),
+    ReviewOf(str, str),
+}
+
+pub fn agent_job_of(file: str) -> Option<AgentJob> {
+    let parts = file.split("/")
+    if parts.len() != 3 {
+        return .None
+    }
+    if parts[0] == "cobalt:handoff" && parts[2] == "t3" && !parts[1].is_empty() {
+        let subject = ""
+        std.enc.push_percent_decode_lossy(mut subject, parts[1])
+        return .Some(.HandOff(subject))
+    }
+    if parts[0] == "cobalt:review" && all_digits(parts[1]) && all_digits(parts[2]) {
+        return .Some(.ReviewOf(parts[1].clone(), parts[2].clone()))
+    }
+    .None
+}
+
+priv fn run_job(mut ctx: Ctx, given: Site) -> str needs { Sys } fails { Fault } {
+    let s = given.clone()
+    let job = s.job.clone()
+    if agent_job_of(text(job, "file")) is .Some(agent) {
+        return run_agent_job(mut ctx, mut s, agent)?
+    }
+    let run_number = text(job, "run")
+    let job_number = text(job, "job")
+    let sha = text(job, "sha")
+    let dir = "${s.workdir}/${s.repo.replace("/", "-")}-$run_number-$job_number"
+    ctx.warn("${s.repo} #$run_number ${text(job, "name")}: checking out ${clip(sha, 7)}")
+    let ready = try checkout(mut s.api, s.repo, sha, dir)
+    if ready is .Err(f) {
+        s.report(1, "failure", one_line("Error: ${f.message}", "error"), .None)?
+        return "failure"
+    }
+    let source = workflow_source(mut s)
+    let found: Option<FoundJob> = if source.is_empty() { .None } else { find_job(source, text(job, "name"), dir, "", 0)? }
+    let .Some(plan) = found else {
+        for step in list(job, "steps") {
+            s.report(num(step, "number").to_u64(), "skipped", one_line("${text(job, "file")} has no job ${text(job, "name")} at ${clip(sha, 7)}.", "error"), .None)?
+        }
+        return "failure"
+    }
+    let temp = "${s.workdir}/_temp/$run_number-$job_number"
+    make_dirs(temp)?
+    let f = new_flow(s, plan, dir, temp)
+    let b = Bench {
+        workspace: dir.clone(),
+        temp,
+        cache: s.workdir.clone(),
+        artifacts: "/repos/${s.repo}/pipelines/$run_number/jobs/$job_number/artifacts",
+        api: s.api.client.clone(),
+    }
+    let environment = text(job, "environment")
+    if !environment.is_empty() {
+        let got = try s.api.get("/repos/${s.repo}/pipelines/$run_number/jobs/$job_number/env")
+        match move got {
+            .Ok(v) => {
+                f.secrets = key(v, "values")
+                b.hidden = hidden_values(f.secrets)
+            }
+            .Err(e) => {
+                s.report(1, "failure", one_line("Could not read the values of $environment: ${e.message}", "error"), .None)?
+                return "failure"
+            }
+        }
+    }
+    let env = text_pairs(f, with(plan.env, pairs_of(key(plan.job, "env"))))
+    b.env = env
+    let steps = list(plan.job, "steps")
+    for step in list(job, "steps") {
+        let number = num(step, "number").to_u64()
+        let spec = steps.get_cloned(number - 1) ?? obj([])
+        let id = if key(spec, "id") is .Str(own) { own.clone() } else { "step$number" }
+        f.env = b.env.clone()
+        if !f.goes(key(spec, "if")) {
+            s.report(number, "skipped", one_line("Skipped: its if: is false.", "info"), .None)?
+            continue
+        }
+        s.report(number, "running", [], .None)?
+        b.lines = []
+        let began = now_ms()
+        let ran = try run_step(mut f, mut b, spec, id)
+        let outcome = match move ran {
+            .Ok(o) => o,
+            .Err(e) => {
+                b.log("Error: ${e.message}", "error")
+                "failure"
+            }
+        }
+        s.report(number, outcome, b.lines, .Some(now_ms() - began))?
+        if outcome == "failure" && !(key(spec, "continue-on-error") is .Bool(true)) {
+            f.status = "failure"
+        }
+    }
+    if f.status == "failure" { "failure" } else { "success" }
+}
+
+priv fn hidden_values(values: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for (_, v) in pairs_of(values) {
+        let s = as_text(v)
+        if units(s) >= 4 {
+            out.push(s)
+        }
+    }
+    out.sort_by_key { s => 1_000_000_000 - units(s) }
+    out
+}
+
+priv fn file_at(mut s: Site) -> Vec<u8> needs { Sys } fails { Fault } {
+    let blob = s.api.query("/repos/${s.repo}/git/blob", [("ref", text(s.job, "sha")), ("path", text(s.job, "file"))])?
+    blob_bytes(blob)?
+}
+
+priv fn workflow_source(mut s: Site) -> str needs { Sys } {
+    let got = try file_at(mut s)
+    match got {
+        .Ok(bytes) => std.text.from_utf8_lossy(bytes),
+        .Err(_) => "",
+    }
+}
+
+priv fn new_flow(s: Site, plan: FoundJob, dir: str, temp: str) -> Flow needs { Sys } {
+    let branch = text(s.job, "branch")
+    let owner = s.repo.split("/")
+    let given = key(s.job, "inputs")
+    let chosen_inputs = pairs_of(given)
+    let github: Vec<(str, std.json.Value)> = [
+        ("sha", key(s.job, "sha")),
+        ("ref", jstr("refs/heads/$branch")),
+        ("ref_name", jstr(branch)),
+        ("head_ref", jstr("")),
+        ("base_ref", jstr("")),
+        ("repository", jstr(s.repo)),
+        ("repository_owner", jstr(owner[0])),
+        ("workspace", jstr(dir)),
+        ("event_name", jstr(if chosen_inputs.is_empty() { "push" } else { "workflow_dispatch" })),
+        ("server_url", jstr("https://github.com")),
+        ("run_number", jnum(1)),
+        ("run_id", jnum(1)),
+        ("actor", jstr(owner[0])),
+    ]
+    if !chosen_inputs.is_empty() {
+        github.push(("event", obj([("inputs", given.clone())])))
+    }
+    let machine = quiet(["uname", "-sm"], "") ?? ""
+    let f = Flow {
+        github: obj(move github),
+        machine: obj([
+            ("os", jstr(if machine.starts_with("Darwin") { "macOS" } else { "Linux" })),
+            ("arch", jstr(if machine.ends_with("arm64") || machine.ends_with("aarch64") { "ARM64" } else { "X64" })),
+            ("temp", jstr(temp)),
+            ("name", jstr("cobalt")),
+        ]),
+        matrix: plan.matrix.clone(),
+    }
+    let inputs: Vec<(str, std.json.Value)> = []
+    for (k, v) in pairs_of(plan.inputs) {
+        inputs.push((k.clone(), if v is .Str(shape) { jstr(f.fill(shape)) } else { v.clone() }))
+    }
+    f.inputs = with(obj(move inputs), chosen_inputs)
+    f
+}
+
+priv fn run_agent_job(mut ctx: Ctx, mut s: Site, agent: AgentJob) -> str needs { Sys } fails { Fault } {
+    let dir = "${s.workdir}/repos/${s.repo.replace("/", "-")}"
+    s.report(1, "running", [], .None)?
+    let began = now_ms()
+    let done = try agent_work(mut s, agent, dir)
+    match done {
+        .Ok(lines) => {
+            for l in lines {
+                ctx.warn("${s.repo} ${text(s.job, "name")}: ${l.words}")
+            }
+            s.report(1, "success", lines, .Some(now_ms() - began))?
+            "success"
+        }
+        .Err(f) => {
+            s.report(1, "failure", one_line(f.message, "error"), .Some(now_ms() - began))?
+            "failure"
+        }
+    }
+}
+
+priv fn agent_work(mut s: Site, agent: AgentJob, dir: str) -> Vec<LogLine> needs { Sys } fails { Fault } {
+    checkout(mut s.api, s.repo, text(s.job, "sha"), dir)?
+    match agent {
+        .HandOff(subject) => hand_off_here(mut s.api, s.repo, subject, text(s.job, "branch"), dir)?,
+        .ReviewOf(n, patch_set) => review_here(mut s.api, s.repo, n, patch_set, dir)?,
+    }
+}
+
+test "what a job is about comes from its file and its address" {
+    assert repo_of("https://api.example.com/v1/repos/dana/app/pipelines/3") == "dana/app"
+    let .Some(hand) = agent_job_of("cobalt:handoff/run%3A7/t3") else { assert false }
+    assert hand is .HandOff(s) && s == "run:7"
+    assert agent_job_of("cobalt:review/216/3") is .Some(.ReviewOf(_, _))
+    assert agent_job_of(".github/workflows/ci.yml") is .None
+}
+
+test "longer secrets are hidden before the ones inside them" {
+    assert std.text.join(hidden_values(obj([("A", jstr("abcd")), ("B", jstr("abcdef")), ("C", jstr("abc"))])), ",") == "abcdef,abcd"
+}

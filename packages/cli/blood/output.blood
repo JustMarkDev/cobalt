@@ -1,0 +1,104 @@
+namespace cb
+
+pub bundle Sys = { std.sys.SystemFs, std.sys.Clock.Live, std.sys.SystemProcess, std.sys.SystemEnv, std.sys.SystemStdio, std.sys.Random.Live, std.tasks.PoolTasks }
+
+pub const EXIT_OK: u8 = 0
+pub const EXIT_ERROR: u8 = 1
+pub const EXIT_USAGE: u8 = 2
+pub const EXIT_NOT_FOUND: u8 = 3
+pub const EXIT_AUTH: u8 = 4
+pub const EXIT_POLICY: u8 = 5
+pub const EXIT_HUMAN: u8 = 6
+
+pub struct Fault {
+    code: str
+    message: str
+    hint: Option<str> = .None
+    status: u8 = 1
+    problem: std.json.Value = .Null
+}
+
+pub fn fault(code: str, message: str, hint: str, status: u8) -> Fault {
+    Fault { code: code.clone(), message: message.clone(), hint: .Some(hint.clone()), status }
+}
+
+pub fn bug(message: str) -> Fault {
+    fault("internal", message, "This is a bug in cb. Re-run with CB_DEBUG=1 for a stack trace.", EXIT_ERROR)
+}
+
+pub fn io_fault(e: std.sys.IoError) -> Fault {
+    bug("${e.path}: ${e.kind.message()}")
+}
+
+pub fn Fault.to_json(f: Fault) -> std.json.Value {
+    let extra: Vec<(str, std.json.Value)> = [("code", jstr(f.code)), ("message", jstr(f.message))]
+    let base = with(f.problem, move extra)
+    let pairs = pairs_of(base)
+    if f.hint is .Some(h) {
+        set_key(mut pairs, "hint", jstr(h))
+    } else {
+        pairs.retain { p => p.0 != "hint" }
+    }
+    obj([("error", obj(move pairs))])
+}
+
+pub struct Ctx {
+    json: bool
+    capture: bool = false
+    out: str = ""
+    err: str = ""
+    tool: str = "cb"
+    client: Option<Client> = .None
+}
+
+pub fn Ctx.say(mut ctx: Ctx, s: str) needs { Sys } {
+    if ctx.capture {
+        ctx.out.push(s)
+        return
+    }
+    write_line(s)
+}
+
+priv fn write_line(s: str) needs { Sys } {
+    let line = "$s\n"
+    let ok = try std.sys.Stdio.write_out_or_broken_pipe(line)
+    if !(ok is .Ok(true)) {
+        std.sys.Process.exit(EXIT_ERROR)
+    }
+}
+
+pub fn Ctx.warn(mut ctx: Ctx, s: str) needs { Sys } {
+    if ctx.capture {
+        ctx.err.push(s)
+        return
+    }
+    std.sys.Stdio.eprintln(s)
+}
+
+pub fn Ctx.print(mut ctx: Ctx, data: std.json.Value, words: str) needs { Sys } {
+    if ctx.json {
+        ctx.say(pretty(data))
+    } else {
+        ctx.say(words)
+    }
+}
+
+pub fn Ctx.fail_with(mut ctx: Ctx, f: Fault) -> u8 needs { Sys } {
+    if ctx.json {
+        ctx.warn(f.to_json().encode())
+    } else {
+        let hint = f.hint ?? ""
+        ctx.warn(if hint.is_empty() { "error: ${f.message}" } else { "error: ${f.message}\nhint: $hint" })
+    }
+    f.status
+}
+
+pub fn env_text(name: str) -> str needs { Sys } { std.sys.Env.var(name) ?? "" }
+
+test "a fault keeps the problem and drops a missing hint" {
+    let p = std.json.Value.parse(r#"{"code":"x","hint":"old","detail":"d"}"#)?
+    let f = Fault { code: "x", message: "m", problem: p.clone() }
+    assert f.to_json().encode() == r#"{"error":{"code":"x","detail":"d","message":"m"}}"#
+    let g = Fault { code: "x", message: "m", hint: .Some("h") }
+    assert g.to_json().encode() == r#"{"error":{"code":"x","message":"m","hint":"h"}}"#
+}

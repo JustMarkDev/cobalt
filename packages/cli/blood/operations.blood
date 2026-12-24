@@ -1,0 +1,301 @@
+namespace cb
+
+pub struct Catalogue {
+    ops: Vec<Operation> = []
+    schemas: std.json.Value = .Null
+}
+
+pub struct Operation {
+    id: str
+    method: str
+    path: str
+    raw: std.json.Value
+    params: Vec<std.json.Value>
+    body: std.json.Value
+    body_type: str
+}
+
+pub fn make_catalogue(spec: std.json.Value) -> Catalogue {
+    let ops: Vec<Operation> = []
+    for (path, item) in pairs_of(key(spec, "paths")) {
+        for (method, o) in pairs_of(item) {
+            let content = at(o, "requestBody.content")
+            let types = keys_of(content)
+            let body_type = if types.is_empty() { "" } else { types[0].clone() }
+            let params = list(o, "parameters")
+            params.retain { p => text(p, "name") != "dry_run" }
+            ops.push(Operation {
+                id: text(o, "operationId"),
+                method: method.upper(),
+                path: path.clone(),
+                raw: o.clone(),
+                params,
+                body: if body_type.is_empty() { .Null } else { key(key(content, body_type), "schema") },
+                body_type,
+            })
+        }
+    }
+    ops.sort_by_key { o => o.id.clone() }
+    Catalogue { ops, schemas: at(spec, "components.schemas") }
+}
+
+priv fn safety(op: Operation) -> str { text(op.raw, "x-cb-safety") }
+
+priv fn said(op: Operation, name: str) -> str {
+    let v = key(op.raw, name)
+    if v is .Str(s) { s.clone() } else { "" }
+}
+
+priv fn or_empty(v: std.json.Value) -> std.json.Value { if v is .Null { arr([]) } else { v.clone() } }
+
+pub fn Catalogue.find(c: Catalogue, id: str) -> Option<Operation> {
+    for o in c.ops {
+        if o.id == id {
+            return .Some(o.clone())
+        }
+    }
+    .None
+}
+
+pub fn Catalogue.search(c: Catalogue, query: str, only: str, limit: u64) -> Vec<Operation> {
+    let words = non_empty(query.lower().replace(",", " ").replace("\t", " ").replace("\n", " ").split(" "))
+    let scored: Vec<(u64, Operation)> = []
+    for op in c.ops {
+        if !only.is_empty() && safety(op) != only {
+            continue
+        }
+        let id = op.id.lower()
+        let about = "${said(op, "summary")} ${std.text.join(strs(op.raw, "tags"), " ")}".lower()
+        let rest = "${op.path} ${said(op, "description")}".lower()
+        let score: u64 = 0
+        let all = true
+        for w in words {
+            let hit: u64 = 0
+            if id.contains(w) {
+                hit += 4
+            }
+            if about.contains(w) {
+                hit += 2
+            }
+            if rest.contains(w) {
+                hit += 1
+            }
+            all = all && hit > 0
+            score += hit
+        }
+        if all {
+            scored.push((score, op.clone()))
+        }
+    }
+    let out: Vec<Operation> = []
+    let highest: u64 = 0
+    for (score, _) in scored {
+        highest = std.num.max(highest, score)
+    }
+    let level = highest + 1
+    while level > 0 && out.len() < limit {
+        level -= 1
+        for (score, op) in scored {
+            if score == level && out.len() < limit {
+                out.push(op.clone())
+            }
+        }
+    }
+    out
+}
+
+pub fn unreachable_reason(op: Operation) -> str {
+    if flag(op.raw, "x-cb-secret-response") {
+        return "Its answer carries a secret, and MCP never returns one. Run it with cb or the API directly."
+    }
+    if !op.body_type.is_empty() && op.body_type != "application/json" {
+        return "It takes raw bytes. Use cb or the API directly."
+    }
+    if op.id == "api.openapi" { "Use search_operations instead." } else { "" }
+}
+
+pub fn brief(op: Operation) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [
+        ("id", jstr(op.id)),
+        ("method", jstr(op.method)),
+        ("path", jstr(op.path)),
+        ("summary", jstr(said(op, "summary"))),
+        ("safety", jstr(safety(op))),
+    ]
+    if !unreachable_reason(op).is_empty() {
+        out.push(("callable", jbool(false)))
+    }
+    obj(move out)
+}
+
+pub fn Catalogue.describe(c: Catalogue, op: Operation) -> std.json.Value {
+    let params: Vec<std.json.Value> = []
+    for p in op.params {
+        let about = key(p, "description")
+        if about is .Null {
+            about = at(p, "schema.description")
+        }
+        let one: Vec<(str, std.json.Value)> = [("name", key(p, "name")), ("in", key(p, "in")), ("required", jbool(flag(p, "required")))]
+        if !(about is .Null) {
+            one.push(("description", about))
+        }
+        let schema = key(p, "schema")
+        one.push(("schema", if schema is .Null { obj([]) } else { c.inline_schema(schema, 0, []) }))
+        params.push(obj(move one))
+    }
+    let auth = "none"
+    let security = list(op.raw, "security")
+    if !security.is_empty() {
+        auth = "required"
+        for s in security {
+            if keys_of(s).is_empty() {
+                auth = "optional"
+            }
+        }
+    }
+    let out: Vec<(str, std.json.Value)> = [
+        ("id", jstr(op.id)),
+        ("method", jstr(op.method)),
+        ("path", jstr(op.path)),
+        ("summary", jstr(said(op, "summary"))),
+        ("description", jstr(said(op, "description"))),
+        ("safety", jstr(safety(op))),
+        ("idempotent", jbool(flag(op.raw, "x-cb-idempotent"))),
+        ("dry_run", jbool(flag(op.raw, "x-cb-dry-run"))),
+        ("scopes", or_empty(key(op.raw, "x-cb-scopes"))),
+        ("auth", jstr(auth)),
+        ("errors", or_empty(key(op.raw, "x-cb-errors"))),
+        ("params", arr(move params)),
+        ("body", if op.body is .Null { .Null } else { c.inline_schema(op.body, 0, []) }),
+    ]
+    let why = unreachable_reason(op)
+    if !why.is_empty() {
+        out.push(("callable", jbool(false)))
+        out.push(("why", jstr(why)))
+    }
+    obj(move out)
+}
+
+priv fn Catalogue.inline_schema(c: Catalogue, schema: std.json.Value, depth: u64, seen: Vec<str>) -> std.json.Value {
+    if key(schema, "$$ref") is .Str(ref) {
+        let name = basename(ref)
+        let target = key(c.schemas, name)
+        if target is .Null || seen.contains(name) || depth > 6 {
+            return obj([("$$ref", jstr(name))])
+        }
+        let next = seen.clone()
+        next.push(name)
+        return c.inline_schema(target, depth + 1, next)
+    }
+    match schema {
+        .List(_) => {
+            let out: Vec<std.json.Value> = []
+            for x in items(schema) {
+                out.push(c.inline_schema(x, depth, seen))
+            }
+            arr(move out)
+        }
+        .Object { .. } => {
+            let out: Vec<(str, std.json.Value)> = []
+            for (k, x) in pairs_of(schema) {
+                out.push((k.clone(), c.inline_schema(x, depth, seen)))
+            }
+            obj(move out)
+        }
+        _ => schema.clone(),
+    }
+}
+
+priv fn param_list(op: Operation, marks: bool) -> str {
+    let names: Vec<str> = []
+    for p in op.params {
+        names.push("${text(p, "name")}${if marks && !flag(p, "required") { "?" } else { "" }}")
+    }
+    if names.is_empty() { "none" } else { std.text.join(names, ", ") }
+}
+
+pub struct Asked {
+    path: str
+    query: Vec<(str, str)>
+}
+
+pub fn Catalogue.prepare(c: Catalogue, input: std.json.Value) -> (Operation, Asked) fails { Fault } {
+    let id = text(input, "id")
+    let .Some(op) = c.find(id) else {
+        fail fault("unknown_operation", "There is no operation $id.", "Find it with search_operations; ids look like issues.create.", EXIT_USAGE)
+    }
+    let why = unreachable_reason(op)
+    if !why.is_empty() {
+        fail fault("not_callable", "$id cannot be called here.", why, EXIT_USAGE)
+    }
+    let dry = flag(input, "dry_run")
+    let can_dry = flag(op.raw, "x-cb-dry-run")
+    if dry && !can_dry {
+        let hint = if safety(op) == "read" { "It changes nothing; call it without dry_run." } else { "Call it without dry_run once you are sure." }
+        fail fault("dry_run_unsupported", "$id has no dry run.", hint, EXIT_USAGE)
+    }
+    if safety(op) == "destructive" && !dry && !flag(input, "confirm") {
+        let hint = if can_dry { "Run it with dry_run first, then again with confirm: true." } else { "Call it again with confirm: true once you are sure." }
+        fail fault("confirmation_required", "$id destroys something and cannot be undone.", hint, EXIT_USAGE)
+    }
+    let given = pairs_of(key(input, "params"))
+    let missing_names: Vec<str> = []
+    let used: Vec<str> = []
+    let path = ""
+    let parts = op.path.split("{")
+    path.push(parts[0])
+    for i in 1..parts.len() {
+        let part = parts[i].clone()
+        let cut = find_at(part, "}") ?? part.len()
+        let name: str = part[..cut].clone()
+        let value = ""
+        for (k, v) in given {
+            if k == name {
+                value = as_text(v)
+            }
+        }
+        if value.is_empty() {
+            missing_names.push(name.clone())
+        }
+        used.push(name)
+        path.push(uri_component(value))
+        if cut < part.len() {
+            path.push(part[cut + 1..])
+        }
+    }
+    let known: Vec<str> = []
+    for p in op.params {
+        if text(p, "in") != "query" {
+            continue
+        }
+        let name = text(p, "name")
+        if flag(p, "required") && !has_key(key(input, "params"), name) {
+            missing_names.push(name.clone())
+        }
+        known.push(name)
+    }
+    if !missing_names.is_empty() {
+        fail fault("missing_parameter", "$id needs ${std.text.join(missing_names, ", ")}.", "Parameters: ${param_list(op, true)}.", EXIT_USAGE)
+    }
+    let query: Vec<(str, str)> = []
+    let extra: Vec<str> = []
+    for (k, v) in given {
+        if used.contains(k) {
+            continue
+        }
+        if known.contains(k) {
+            query.push((k.clone(), as_text(v)))
+        } else {
+            extra.push(k.clone())
+        }
+    }
+    let has_body = !(op.body is .Null)
+    if !extra.is_empty() {
+        let hint = if has_body { "Fields of the request go in body, not params." } else { "Parameters: ${param_list(op, false)}." }
+        fail fault("unknown_parameter", "$id does not take ${std.text.join(extra, ", ")}.", hint, EXIT_USAGE)
+    }
+    if has_key(input, "body") && !has_body {
+        fail fault("unexpected_body", "$id takes no body.", "Put its inputs in params.", EXIT_USAGE)
+    }
+    (op, Asked { path, query })
+}

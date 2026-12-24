@@ -1,0 +1,197 @@
+namespace cb
+
+pub struct RepoRef {
+    slug: str
+    owner: str
+    name: str
+    path: str
+}
+
+pub fn repo_ref(slug: str) -> RepoRef {
+    let parts = slug.split("/")
+    RepoRef { slug: slug.clone(), owner: arg(parts, 0), name: arg(parts, 1), path: "/repos/$slug" }
+}
+
+pub fn git_branch() -> Option<str> needs { Sys } { quiet(["git", "rev-parse", "--abbrev-ref", "HEAD"], "") }
+
+pub fn git_subject() -> Option<str> needs { Sys } { quiet(["git", "log", "-1", "--format=%s"], "") }
+
+pub fn git_slug() -> Option<str> needs { Sys } fails { Fault } {
+    let url = quiet(["git", "remote", "get-url", "origin"], "") ?? ""
+    if url.is_empty() {
+        return .None
+    }
+    let hosts: Vec<str> = ["cobaltforge.dev"]
+    for name in ["api", "host"] {
+        let host = host_of(setting_value(name)?)
+        if !host.is_empty() && !hosts.contains(host) {
+            hosts.push(host)
+        }
+    }
+    slug_of_remote(url, hosts)
+}
+
+priv fn is_slug_byte(b: u8) -> bool { is_word(b) || b == '.' || b == '-' }
+
+pub fn is_slug_part(s: str) -> bool {
+    for i in 0..s.len() {
+        if !is_slug_byte(s.byte(i)) {
+            return false
+        }
+    }
+    !s.is_empty()
+}
+
+priv fn drop_user(s: str) -> str {
+    let end = s.len()
+    if find_at(s, "/") is .Some(slash) {
+        end = slash
+    }
+    if find_at(s, "@") is .Some(at) {
+        if at < end {
+            return s[at + 1..].clone()
+        }
+    }
+    s.clone()
+}
+
+pub fn slug_of_remote(url: str, hosts: Vec<str>) -> Option<str> {
+    let bare = url.clone()
+    if find_at(url, "://") is .Some(at) {
+        bare = url[at + 3..].clone()
+    }
+    let there = drop_user(bare)
+    for h in hosts {
+        if !there.lower().starts_with(h.lower()) {
+            continue
+        }
+        let rest: str = there[h.len()..].clone()
+        if !rest.starts_with(":") && !rest.starts_with("/") {
+            continue
+        }
+        let tail_path: str = rest[1..].clone()
+        let path = drop_suffix(drop_suffix(tail_path, "/"), ".git")
+        let parts = path.split("/")
+        if parts.len() == 2 && is_slug_part(parts[0]) && is_slug_part(parts[1]) {
+            return .Some(path)
+        }
+    }
+    .None
+}
+
+pub fn named_slug(flags: Flags) -> Option<str> needs { Sys } fails { Fault } {
+    if flags.text("repo") is .Some(s) {
+        return .Some(s)
+    }
+    if std.sys.Env.var("CB_REPO") is .Some(s) {
+        return .Some(s)
+    }
+    git_slug()?
+}
+
+pub fn resolve_repo(flags: Flags) -> RepoRef needs { Sys } fails { Fault } {
+    let slug = named_slug(flags)? ?? ""
+    if slug.is_empty() {
+        fail fault("repo_unknown", "Could not tell which repository you mean.", "Run inside a clone, pass -R owner/name, or set CB_REPO.", EXIT_USAGE)
+    }
+    let parts = slug.split("/")
+    if parts.len() != 2 || parts[0].is_empty() || parts[1].is_empty() {
+        fail fault("repo_unknown", "$slug is not owner/name.", "Pass -R owner/name.", EXIT_USAGE)
+    }
+    repo_ref(slug)
+}
+
+pub fn unknown_command(group: str, sub: str) -> Fault {
+    fault("unknown_command", "$group $sub is not a command.", "cb $group --help lists them.", EXIT_USAGE)
+}
+
+pub fn missing(message: str, hint: str) -> Fault { fault("missing_argument", message, hint, EXIT_USAGE) }
+
+pub fn head(rest: Vec<str>, fallback: str) -> str { rest.get_cloned(0) ?? fallback.clone() }
+
+pub fn repo_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "view")
+    match sub {
+        "list" => repo_list(mut ctx, flags)?,
+        "create" => repo_create(mut ctx, arg(rest, 1), flags)?,
+        "clone" => {
+            let slug = arg(rest, 1)
+            if slug.is_empty() {
+                fail missing("repo clone needs owner/name.", "Example: cb repo clone dana/gitfs")
+            }
+            let url = "${drop_suffix(setting_value("host")?, "/")}/$slug.git"
+            ctx.print(obj([("slug", jstr(slug)), ("url", jstr(url))]), "git clone $url")
+        }
+        "view" => {
+            let r = resolve_repo(flags)?
+            let got = ctx.get(r.path)?
+            let name = text(got, "full_name")
+            let data = with(got, [("slug", jstr(name)), ("branch", jopt(git_branch()))])
+            ctx.print(data, "$name  ${text(got, "visibility")}  ${text(got, "stars")} stars\n${text(got, "description")}")
+        }
+        _ => fail unknown_command("repo", sub),
+    }
+    EXIT_OK
+}
+
+priv fn repo_list(mut ctx: Ctx, flags: Flags) needs { Sys } fails { Fault } {
+    let owners: Vec<str> = []
+    if flags.on("all") {
+        for a in accounts(mut ctx)? {
+            owners.push(text(a, "handle"))
+        }
+    } else {
+        owners.push(text(active_account(mut ctx, flags)?, "handle"))
+    }
+    let shown_repos: Vec<std.json.Value> = []
+    let rows: Vec<Vec<str>> = []
+    for owner in owners {
+        let page = ctx.query("/repos", [("owner", owner.clone()), ("limit", "200")])?
+        for r in list(page, "data") {
+            let name = text(r, "full_name")
+            rows.push([name.clone(), text(r, "visibility"), text(r, "stars")])
+            shown_repos.push(with(r, [("slug", jstr(name))]))
+        }
+    }
+    ctx.print(arr(move shown_repos), table(rows, ["REPO", "VISIBILITY", "STARS"]))
+}
+
+priv fn repo_create(mut ctx: Ctx, given: str, flags: Flags) needs { Sys } fails { Fault } {
+    if given.is_empty() {
+        fail missing("repo create needs a name.", "Example: cb repo create notes (as the account you are acting as), or cb repo create dana/notes")
+    }
+    let owner = ""
+    let name = given.clone()
+    if given.contains("/") {
+        let parts = given.split("/")
+        owner = arg(parts, 0)
+        name = arg(parts, 1)
+    } else {
+        owner = text(active_account(mut ctx, flags)?, "handle")
+    }
+    let dry = flags.on("dry-run")
+    let body: Vec<(str, std.json.Value)> = [
+        ("name", jstr(name)),
+        ("owner", jstr(owner)),
+        ("visibility", jstr(if flags.on("private") { "private" } else { "public" })),
+    ]
+    let description = flags.text("description") ?? ""
+    if !description.is_empty() {
+        body.push(("description", jstr(description)))
+    }
+    let r = ctx.send("POST", "/repos", obj(move body), dry)?
+    let created = r.header("cb-outcome") == "created"
+    let full = text(r.json, "full_name")
+    let data = with(r.json, [("slug", jstr(full)), ("created", jbool(created)), ("dryRun", jbool(dry))])
+    ctx.print(data, if created { "${if dry { "would create" } else { "created" }} $full" } else { "$full already exists" })
+}
+
+test "slugs come from HTTPS and SSH remotes of known hosts" {
+    let hosts: Vec<str> = ["cobaltforge.dev", "localhost:3000"]
+    assert slug_of_remote("https://cobaltforge.dev/dana/gitfs.git", hosts) == .Some("dana/gitfs")
+    assert slug_of_remote("git@cobaltforge.dev:dana/gitfs", hosts) == .Some("dana/gitfs")
+    assert slug_of_remote("ssh://git@Cobaltforge.dev/dana/git.fs/", hosts) == .Some("dana/git.fs")
+    assert slug_of_remote("http://runner:tok@localhost:3000/dana/gitfs.git", hosts) == .Some("dana/gitfs")
+    assert slug_of_remote("https://github.com/dana/gitfs", hosts) is .None
+    assert slug_of_remote("https://cobaltforge.dev.evil.com/dana/gitfs", hosts) is .None
+}

@@ -111,7 +111,7 @@
     },
     "packages/cli": {
       "name": "@cobaltforge/cli",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "bin": {
         "cb": "./src/main.ts",
         "cobalt": "./src/main.ts",

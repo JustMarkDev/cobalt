@@ -1,0 +1,217 @@
+namespace cb
+
+pub struct Ask {
+    method: str = "GET"
+    url: str
+    headers: Vec<(str, str)> = []
+    body: Option<str> = .None
+    file: Option<str> = .None
+    follow: bool = false
+}
+
+pub struct Answer {
+    status: u64
+    headers: Vec<(str, str)>
+    body: std.bytes.Bytes
+}
+
+pub struct Unreachable { reason: str }
+
+pub fn Answer.header(a: Answer, name: str) -> Option<str> { header_of(a.headers, name) }
+
+pub fn Answer.words(a: Answer) -> str { std.text.from_utf8_lossy(a.body) }
+
+pub fn header_of(headers: Vec<(str, str)>, name: str) -> Option<str> {
+    for (k, v) in headers {
+        if k.eq_ignore_ascii_case(name) {
+            return .Some(v.clone())
+        }
+    }
+    .None
+}
+
+priv fn quoted(s: str) -> str {
+    let out = "\""
+    let from: u64 = 0
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        let safe = match b {
+            '"' => "\\\"",
+            '\\' => "\\\\",
+            '\n' => "\\n",
+            '\r' => "\\r",
+            '\t' => "\\t",
+            _ => "",
+        }
+        if !safe.is_empty() {
+            out.push(s[from..i])
+            out.push(safe)
+            from = i + 1
+        }
+    }
+    out.push(s[from..])
+    out.push("\"")
+    out
+}
+
+pub fn curl_config(ask: Ask) -> str {
+    let out: Vec<str> = [
+        "silent",
+        "show-error",
+        "globoff",
+        "include",
+        "suppress-connect-headers",
+        "proto = \"=http,https\"",
+        "request = ${quoted(ask.method)}",
+        "url = ${quoted(ask.url)}",
+        "header = \"Expect:\"",
+    ]
+    if ask.follow {
+        out.push("location")
+        out.push("proto-redir = \"=http,https\"")
+    }
+    for (k, v) in ask.headers {
+        out.push("header = ${quoted("$k: $v")}")
+    }
+    if ask.file is .Some(path) {
+        out.push("data-binary = ${quoted("@$path")}")
+    } else if ask.body is .Some(body) {
+        out.push("data-raw = ${quoted(body)}")
+    } else if ask.method != "GET" {
+        out.push("data-raw = \"\"")
+        out.push("header = \"Content-Type:\"")
+    }
+    out.push("")
+    lines_of(out)
+}
+
+priv fn head_end(raw: std.bytes.Bytes, from: u64) -> Option<u64> {
+    let view: [u8] = raw.view_of()
+    let i = from
+    while i + 3 < view.len() {
+        if view[i] == '\r' && view[i + 1] == '\n' && view[i + 2] == '\r' && view[i + 3] == '\n' {
+            return .Some(i)
+        }
+        i += 1
+    }
+    .None
+}
+
+pub fn read_answer(move raw: std.bytes.Bytes, follow: bool) -> Answer fails { Unreachable } {
+    loop {
+        let .Some(end) = head_end(raw, 0) else {
+            fail Unreachable { reason: "The answer was not HTTP." }
+        }
+        let head = std.text.from_utf8_lossy(raw.view_range(0, end))
+        let lines = head.split("\r\n")
+        let words = lines[0].split(" ")
+        let status = (arg(words, 1)).parse_u64() ?? 0
+        raw.consume(end + 4)
+        let more = status < 200 || (follow && status >= 300 && status < 400)
+        let next = raw.len() >= 5 && raw.view_range(0, 5) == b"HTTP/"
+        if more && next {
+            continue
+        }
+        let headers: Vec<(str, str)> = []
+        for i in 1..lines.len() {
+            if find_at(lines[i], ":") is .Some(colon) {
+                headers.push((lines[i][..colon].clone(), lines[i][colon + 1..].trim()))
+            }
+        }
+        return Answer { status, headers, body: raw }
+    }
+}
+
+priv fn curl_run(ask: Ask) -> RawDone needs { std.sys.Process } fails { std.sys.IoError } {
+    let config = curl_config(ask)
+    let first = try run_raw(Run { argv: ["curl", "-q", "-K", "-"], input: .Some(config.clone()) })
+    match move first {
+        .Ok(d) => d,
+        .Err(e) => {
+            if !(e.kind is .NotFound) {
+                fail std.sys.IoError { kind: e.kind, path: e.path.clone() }
+            }
+            let own = "${std.path.parent(std.sys.Process.self_path()?) ?? "."}/cb-tools/curl"
+            run_raw(Run { argv: [own, "-q", "-K", "-"], input: .Some(config) })?
+        }
+    }
+}
+
+pub fn fetch(ask: Ask) -> Answer needs { std.sys.Process } fails { Unreachable } {
+    try {
+        let d = curl_run(ask)?
+        if d.code != 0 {
+            let said = d.err.trim()
+            fail Unreachable { reason: if said.is_empty() { "curl ended with ${d.code}" } else { said } }
+        }
+        read_answer(move d.out, ask.follow)?
+    } catch {
+        std.sys.IoError { kind, .. } => fail Unreachable { reason: if kind is .NotFound { "cb needs curl, and it is not installed." } else { "curl: ${kind.message()}" } },
+        Unreachable { reason } => fail Unreachable { reason },
+    }
+}
+
+pub fn origin_of(url: str) -> str {
+    let .Some(at) = find_at(url, "://") else { return "" }
+    let scheme = url[..at].lower()
+    let rest: str = url[at + 3..].clone()
+    let end = rest.len()
+    for i in 0..rest.len() {
+        let b = rest.byte(i)
+        if b == '/' || b == '?' || b == '#' {
+            end = i
+            break
+        }
+    }
+    let host = rest[..end].lower()
+    if rfind_at(host, "@") is .Some(cut) {
+        let bare: str = host[cut + 1..].clone()
+        host = bare
+    }
+    let port = if scheme == "https" { ":443" } else { ":80" }
+    "$scheme://${drop_suffix(host, port)}"
+}
+
+pub fn host_of(url: str) -> str {
+    let origin = origin_of(url)
+    if find_at(origin, "://") is .Some(at) { origin[at + 3..].clone() } else { "" }
+}
+
+pub fn join_url(base: str, to: str) -> str {
+    if to.starts_with("http://") || to.starts_with("https://") {
+        return to.clone()
+    }
+    let origin = origin_of(base)
+    if to.starts_with("//") {
+        let scheme = if origin.starts_with("https:") { "https:" } else { "http:" }
+        return "$scheme$to"
+    }
+    if to.starts_with("/") {
+        return "$origin$to"
+    }
+    let path = base.split("?")[0].clone()
+    let cut = path.rfind("/") ?? path.len()
+    "${path[..cut]}/$to"
+}
+
+test "curl reads the request from its config, quoted" {
+    let c = curl_config(Ask { method: "POST", url: "http://x/a", headers: [("authorization", "Bearer t")], body: .Some("{\"a\":\"b\\n\"}") })
+    assert c.contains("header = \"authorization: Bearer t\"\n")
+    assert c.contains(r#"data-raw = "{\"a\":\"b\\n\"}""#)
+}
+
+test "an answer skips interim responses" {
+    let raw = std.bytes.Bytes.new()
+    raw.push_str("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 201 Created\r\nCB-Outcome: created\r\nx: \r\n\r\nbody")
+    let a = read_answer(move raw, false)?
+    assert a.status == 201
+    assert a.header("cb-outcome") == .Some("created")
+    assert a.words() == "body"
+}
+
+test "origins and redirects" {
+    assert origin_of("HTTPS://u:p@Example.com:443/a?b") == "https://example.com"
+    assert host_of("http://localhost:3000/dana") == "localhost:3000"
+    assert join_url("http://a:1/v1/x?y=1", "/v1/z") == "http://a:1/v1/z"
+    assert join_url("http://a:1/v1/x?y=1", "z") == "http://a:1/v1/z"
+}

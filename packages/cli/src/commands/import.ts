@@ -151,8 +151,7 @@ export const importCommand: Command = async ({ rest, flags }, ctx) => {
         ),
       ].join('\n'),
     )
-    if (job.failed) process.exitCode = exit.error
-    return
+    return job.failed ? exit.error : exit.ok
   }
   if (rest[0] === 'job' && rest[1]) {
     const job = (await api.get(`/imports/jobs/${rest[1]}`)).json as Job

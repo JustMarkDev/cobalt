@@ -24,6 +24,9 @@ export type Reply = {
 
 export const onConvex = process.env.CB_DOMAIN === 'convex'
 
+if (onConvex)
+  require('bun:test').afterAll(() => require('./convex-testing').idle())
+
 export function harness(overrides: Parameters<typeof createSampleApi>[0] = {}) {
   const now = overrides.now ?? clock()
   const api = createSampleApi({

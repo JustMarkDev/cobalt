@@ -30,16 +30,16 @@ No email is sent yet: password reset links go to the Convex log.
 
 ## Layout
 
-| Directory       | What it is                                                        |
-| --------------- | ----------------------------------------------------------------- |
-| `apps/web/`     | The web app and the docs (`content/docs/`)                        |
-| `packages/api/` | The HTTP API; [read this first](packages/api/README.md)           |
-| `packages/git/` | Git access                                                        |
-| `packages/cli/` | `cb`, the command line, and the MCP server                        |
-| `packages/ssh/` | [Git over SSH](packages/ssh/README.md)                            |
-| `packages/sdk/` | The generated TypeScript client                                   |
-| `convex/`       | Convex functions and schema                                       |
-| `scripts/`      | Generators, benchmarks and [local testing](scripts/dev/README.md) |
+| Directory       | What it is                                                                                |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| `apps/web/`     | The web app and the docs (`content/docs/`)                                                |
+| `packages/api/` | The HTTP API; [read this first](packages/api/README.md)                                   |
+| `packages/git/` | Git access                                                                                |
+| `packages/cli/` | `cb`, the command line, and the MCP server; also [in Blood](packages/cli/blood/README.md) |
+| `packages/ssh/` | [Git over SSH](packages/ssh/README.md)                                                    |
+| `packages/sdk/` | The generated TypeScript client                                                           |
+| `convex/`       | Convex functions and schema                                                               |
+| `scripts/`      | Generators, benchmarks and [local testing](scripts/dev/README.md)                         |
 
 Where a project came from (GitHub, GitLab, Codeberg, Gitea) is private: show it only in settings, never on public pages.
 

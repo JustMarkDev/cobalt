@@ -1,4 +1,4 @@
-#!/usr/bin/env bun
+#!/usr/bin/env -S bun --no-env-file
 import { has, parse } from './args'
 import { CbError, exit, fail, wantsJson } from './output'
 import {

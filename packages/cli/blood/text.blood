@@ -1,0 +1,229 @@
+namespace cb
+
+pub fn units(s: str) -> u64 {
+    let n: u64 = 0
+    let bytes: [u8] = s
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if b < 128 || b >= 192 {
+            n += 1
+        }
+        if b >= 240 {
+            n += 1
+        }
+    }
+    n
+}
+
+priv fn byte_at_unit(s: str, limit: u64) -> u64 {
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        let wide: u64 = if b >= 240 { 2 } else { 1 }
+        if n + wide > limit {
+            return i
+        }
+        n += wide
+        i += if b < 128 { 1 } else if b < 224 { 2 } else if b < 240 { 3 } else { 4 }
+    }
+    s.len()
+}
+
+pub fn clip(s: str, limit: u64) -> str {
+    let end = byte_at_unit(s, limit)
+    s[..end].clone()
+}
+
+pub fn tail(s: str, limit: u64) -> str {
+    let n = units(s)
+    if n <= limit {
+        return s.clone()
+    }
+    let from = byte_at_unit(s, n - limit)
+    s[from..].clone()
+}
+
+pub fn slice_units(s: str, from: u64, to: u64) -> str {
+    let a = byte_at_unit(s, from)
+    let b = byte_at_unit(s, to)
+    if b <= a { "" } else { s[a..b].clone() }
+}
+
+pub fn pad(s: str, width: u64) -> str {
+    let out = s.clone()
+    let n = units(s)
+    if n < width {
+        out.push(" ".repeat(width - n))
+    }
+    out
+}
+
+pub fn find_at(s: str, needle: str) -> Option<u64> {
+    let r = try s.find(needle)
+    r.ok()
+}
+
+pub fn rfind_at(s: str, needle: str) -> Option<u64> {
+    let r = try s.rfind(needle)
+    r.ok()
+}
+
+pub fn drop_newlines(s: str) -> str {
+    let end = s.len()
+    while end > 0 && s.byte(end - 1) == '\n' {
+        end -= 1
+    }
+    s[..end].clone()
+}
+
+pub fn drop_first(s: str, needle: str) -> str {
+    if find_at(s, needle) is .Some(at) { "${s[..at]}${s[at + needle.len()..]}" } else { s.clone() }
+}
+
+pub fn drop_prefix(s: str, prefix: str) -> str {
+    if s.starts_with(prefix) { s[prefix.len()..].clone() } else { s.clone() }
+}
+
+pub fn drop_suffix(s: str, suffix: str) -> str {
+    if s.ends_with(suffix) { s[..s.len() - suffix.len()].clone() } else { s.clone() }
+}
+
+pub fn comma_list(s: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for part in s.split(",") {
+        let t = part.trim()
+        if !t.is_empty() {
+            out.push(t)
+        }
+    }
+    out
+}
+
+pub fn non_empty(move parts: Vec<str>) -> Vec<str> {
+    parts.retain { p => !p.is_empty() }
+    parts
+}
+
+pub fn lines_of(parts: Vec<str>) -> str { std.text.join(parts, "\n") }
+
+pub fn all_digits(s: str) -> bool {
+    if s.is_empty() {
+        return false
+    }
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b < '0' || b > '9' {
+            return false
+        }
+    }
+    true
+}
+
+pub fn is_word(b: u8) -> bool { std.text.is_ascii_alnum(b) || b == '_' }
+
+pub fn uri_component(s: str) -> str {
+    let out = ""
+    let bytes: [u8] = s
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if is_word(b) || b == '-' || b == '.' || b == '!' || b == '~' || b == '*' || b == '\'' || b == '(' || b == ')' {
+            out.push_byte(b)
+        } else {
+            push_escape(mut out, b)
+        }
+    }
+    out
+}
+
+pub fn form_component(s: str) -> str {
+    let out = ""
+    let bytes: [u8] = s
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if is_word(b) || b == '-' || b == '.' || b == '*' {
+            out.push_byte(b)
+        } else if b == ' ' {
+            out.push("+")
+        } else {
+            push_escape(mut out, b)
+        }
+    }
+    out
+}
+
+priv fn push_escape(mut out: str, b: u8) {
+    out.push("%")
+    out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()))
+    out.push_byte(std.enc.hex_digit_upper((b & 15).to_u64()))
+}
+
+pub fn form(pairs: Vec<(str, str)>) -> str {
+    let parts: Vec<str> = []
+    for (k, v) in pairs {
+        parts.push("${form_component(k)}=${form_component(v)}")
+    }
+    std.text.join(parts, "&")
+}
+
+pub fn grouped(n: u64) -> str {
+    let digits = "$n"
+    let out = ""
+    for i in 0..digits.len() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(",")
+        }
+        out.push_byte(digits.byte(i))
+    }
+    out
+}
+
+pub fn table(rows: Vec<Vec<str>>, header: Vec<str>) -> str {
+    let widths: Vec<u64> = []
+    for c in 0..header.len() {
+        let w = units(header[c])
+        for r in rows {
+            if c < r.len() {
+                let n = units(r[c])
+                if n > w {
+                    w = n
+                }
+            }
+        }
+        widths.push(w)
+    }
+    let out: Vec<str> = [table_row(header, widths)]
+    for r in rows {
+        out.push(table_row(r, widths))
+    }
+    lines_of(out)
+}
+
+priv fn table_row(cells: Vec<str>, widths: Vec<u64>) -> str {
+    let parts: Vec<str> = []
+    for c in 0..cells.len() {
+        parts.push(pad(cells[c], widths[c]))
+    }
+    std.text.join(parts, "  ").trim_end()
+}
+
+test "lengths count UTF-16 units" {
+    assert units("abc") == 3
+    assert units("é…") == 2
+    assert units("a😀") == 3
+    assert clip("héllo", 2) == "hé"
+    assert tail("héllo", 4) == "éllo"
+    assert slice_units("2026-12-24T10:11:12Z", 11, 19) == "10:11:12"
+    assert pad("é", 3) == "é  "
+}
+
+test "URI and form encoding match JavaScript" {
+    assert uri_component("a b/c~(é)") == "a%20b%2Fc~(%C3%A9)"
+    assert form([("a b", "c~*&d")]) == "a+b=c%7E*%26d"
+}
+
+test "tables pad every column but the last" {
+    assert table([["a", "bb"], ["ccc", "d"]], ["X", "Y"]) == "X    Y\na    bb\nccc  d"
+    assert grouped(1234567) == "1,234,567"
+    assert grouped(12) == "12"
+}

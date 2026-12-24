@@ -1,4 +1,4 @@
-export const version = '0.2.0'
+export const version = '0.2.1'
 
 export function wordmark(color: boolean) {
   return color ? 'c\x1b[1;38;2;255;90;31m•\x1b[0mbalt' : 'c•balt'

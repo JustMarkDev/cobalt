@@ -1,0 +1,407 @@
+namespace cb
+
+const PROTOCOLS: [str; 5] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"]
+const INVALID_PARAMS: i64 = -32602
+const NO_METHOD: i64 = -32601
+
+struct Session {
+    tool: str = "cb"
+    beats: Map<str, i64> = Map.new()
+    own: Option<Client> = .None
+    catalogue: Option<Catalogue> = .None
+}
+
+struct Refused {
+    code: i64
+    message: str
+    data: std.json.Value = .Null
+}
+
+pub fn mcp_command(mut ctx: Ctx) -> u8 needs { Sys } {
+    let s = Session {}
+    let tools = parse_or_null(MCP_TOOLS)
+    let pending = std.bytes.Bytes.new()
+    loop {
+        let at_byte: u64 = 0
+        loop {
+            let end = pending.view_range(0, pending.len()).find_byte(at_byte, pending.len(), '\n')
+            if end == pending.len() {
+                break
+            }
+            let line = std.text.from_utf8_lossy(pending.view_range(at_byte, end))
+            at_byte = end + 1
+            if s.answer(tools, line) is .Some(reply) {
+                ctx.say(reply.encode())
+            }
+        }
+        pending.consume(at_byte)
+        let n = std.sys.Stdio.read_in(mut pending) ?? 0
+        if n == 0 {
+            return EXIT_OK
+        }
+    }
+    EXIT_OK
+}
+
+priv fn Session.answer(mut s: Session, tools: std.json.Value, line: str) -> Option<std.json.Value> needs { Sys } {
+    let m = parse_or_null(line)
+    let id = key(m, "id")
+    let method = text(m, "method")
+    if text(m, "jsonrpc") != "2.0" || method.is_empty() {
+        return .None
+    }
+    if !(id is .Str(_) || id is .Number(_)) {
+        return .None
+    }
+    let r = try s.handle(tools, method, key(m, "params"))
+    match move r {
+        .Ok(result) => .Some(obj([("jsonrpc", jstr("2.0")), ("id", id), ("result", result)])),
+        .Err(e) => {
+            let error: Vec<(str, std.json.Value)> = [("code", std.json.Value.from_i64(e.code)), ("message", jstr(e.message))]
+            if !(e.data is .Null) {
+                error.push(("data", e.data.clone()))
+            }
+            .Some(obj([("jsonrpc", jstr("2.0")), ("id", id), ("error", obj(move error))]))
+        }
+    }
+}
+
+priv fn Session.handle(mut s: Session, tools: std.json.Value, method: str, params: std.json.Value) -> std.json.Value needs { Sys } fails { Refused } {
+    match method {
+        "initialize" => {
+            let asked = text(params, "protocolVersion")
+            let version = PROTOCOLS[0].clone()
+            for p in PROTOCOLS {
+                if p == asked {
+                    version = p.clone()
+                }
+            }
+            if clean_name(text(params, "clientInfo.name")) is .Some(name) {
+                s.tool = name
+            }
+            let changes = obj([("listChanged", jbool(true))])
+            obj([
+                ("protocolVersion", jstr(version)),
+                ("capabilities", obj([("tools", changes.clone()), ("resources", changes)])),
+                ("serverInfo", obj([("name", jstr("cobalt")), ("version", jstr(VERSION))])),
+                ("instructions", jstr(MCP_INSTRUCTIONS)),
+            ])
+        }
+        "ping" => obj([]),
+        "tools/list" => obj([("tools", tools.clone())]),
+        "tools/call" => s.call_tool(tools, params)?,
+        "resources/list" => obj([("resources", parse_or_null(MCP_RESOURCES))]),
+        "resources/templates/list" => obj([("resourceTemplates", arr([]))]),
+        "resources/read" => read_resource(text(params, "uri"))?,
+        _ => fail Refused { code: NO_METHOD, message: "Method not found" },
+    }
+}
+
+priv fn read_resource(uri: str) -> std.json.Value fails { Refused } {
+    let (kind, body) = match uri {
+        "cb://skill" => ("text/markdown", SKILL_FILE.clone()),
+        "cb://commands" => ("application/json", COMMANDS.clone()),
+        _ => fail Refused { code: INVALID_PARAMS, message: "Resource not found: $uri", data: obj([("uri", jstr(uri))]) },
+    }
+    obj([("contents", arr([obj([("uri", jstr(uri)), ("mimeType", jstr(kind)), ("text", jstr(body))])]))])
+}
+
+pub fn clean_name(raw: str) -> Option<str> {
+    let t = clip(raw.trim(), 80)
+    for i in 0..t.len() {
+        let b = t.byte(i)
+        let fine = std.text.is_ascii_alnum(b) || b == ' ' || b == '.' || b == '_' || b == ':' || b == '+' || b == '/' || b == '(' || b == ')' || b == '@' || b == '-'
+        if !fine {
+            return .None
+        }
+    }
+    if t.is_empty() { .None } else { .Some(t) }
+}
+
+priv fn result(words: str, bad: bool) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = [("content", arr([obj([("type", jstr("text")), ("text", jstr(words))])]))]
+    if bad {
+        out.push(("isError", jbool(true)))
+    }
+    obj(move out)
+}
+
+priv fn Session.call_tool(mut s: Session, tools: std.json.Value, params: std.json.Value) -> std.json.Value needs { Sys } fails { Refused } {
+    let name = text(params, "name")
+    let schema: std.json.Value = .Null
+    for t in items(tools) {
+        if text(t, "name") == name {
+            schema = key(t, "inputSchema")
+        }
+    }
+    if schema is .Null {
+        fail Refused { code: INVALID_PARAMS, message: if name.is_empty() { "tools/call needs the name of a tool." } else { "Tool $name not found" } }
+    }
+    let input = if has_key(params, "arguments") { key(params, "arguments") } else { obj([]) }
+    let wrong = check_input(schema, input, "")
+    if !wrong.is_empty() {
+        return result("Input validation error: Invalid arguments for tool $name: ${std.text.join(wrong, ", ")}", true)
+    }
+    if name == "search_operations" || name == "call_operation" {
+        let r = try s.operation(name, input)
+        return match move r {
+            .Ok(v) => result(fit_text(v.encode(), MCP_BUDGET), false),
+            .Err(f) => result(f.to_json().encode(), true),
+        }
+    }
+    let argv = tool_argv(name, input)
+    s.look_at(argv)
+    let ran = s.cb(argv)
+    let words = if ran.out.is_empty() { ran.err.clone() } else { ran.out.clone() }
+    if ran.code == EXIT_OK || (name == "check_policy" && ran.code == EXIT_POLICY && !ran.out.trim().is_empty()) {
+        return result(match name {
+            "get_context" => note_context_limits(words),
+            "get_timeline" => page_timeline(words, whole_of(input, "limit"), whole_of(input, "before"), MCP_BUDGET),
+            _ => fit_text(words, MCP_BUDGET),
+        }, false)
+    }
+    result(fit_text(if ran.err.is_empty() { ran.out } else { ran.err }, MCP_BUDGET), true)
+}
+
+priv fn whole_of(v: std.json.Value, name: str) -> Option<u64> {
+    if has_key(v, name) { .Some(num(v, name).to_u64()) } else { .None }
+}
+
+priv fn Session.cb(s: Session, argv: Vec<str>) -> Done needs { Sys } {
+    let ctx = Ctx { json: true, capture: true, tool: s.tool.clone() }
+    let args = argv.clone()
+    args.push("--json")
+    let code = run(mut ctx, args)
+    Done { code, out: ctx.out.clone(), err: ctx.err.clone() }
+}
+
+priv fn Session.look_at(mut s: Session, argv: Vec<str>) needs { Sys } {
+    let id = arg(argv, 2)
+    if arg(argv, 0) != "change" || arg(argv, 1) == "presence" || !all_digits(drop_hash(id)) {
+        return
+    }
+    let beat: Vec<str> = ["change", "presence", id.clone(), "--here"]
+    for i in 0..argv.len() {
+        if argv[i] == "-R" {
+            beat.push("-R")
+            beat.push(arg(argv, i + 1))
+            break
+        }
+    }
+    let room = std.text.join(beat, " ")
+    if now_ms() - (s.beats.get_cloned_str(room) ?? 0) < 15_000 {
+        return
+    }
+    s.beats.insert(room, now_ms())
+    let _ = s.cb(beat)
+}
+
+priv fn Session.operation(mut s: Session, name: str, input: std.json.Value) -> std.json.Value needs { Sys } fails { Fault } {
+    if s.own is .None {
+        s.own = .Some(make_client(s.tool)?)
+    }
+    let .Some(client) = s.own.clone() else { fail unauthenticated() }
+    if s.catalogue is .None {
+        let spec = client.call("GET", "/openapi.json", Init {})?
+        s.catalogue = .Some(make_catalogue(spec.json))
+    }
+    let .Some(cat) = s.catalogue else { fail bug("The API has no description.") }
+    if name == "search_operations" {
+        return search_operations(cat, input)
+    }
+    let (op, asked) = cat.prepare(input)?
+    let init = Init { query: asked.query.clone(), dry: flag(input, "dry_run") }
+    if has_key(input, "body") {
+        init.body = .Some(key(input, "body"))
+    }
+    let r = client.call(op.method, asked.path, init)?
+    let out: Vec<(str, std.json.Value)> = [("status", jnum(r.status))]
+    if r.header("cb-dry-run") == "true" {
+        out.push(("dry_run", jbool(true)))
+    }
+    out.push(("data", r.json.clone()))
+    obj(move out)
+}
+
+priv fn search_operations(cat: Catalogue, input: std.json.Value) -> std.json.Value {
+    let id = text(input, "id")
+    if !id.is_empty() {
+        if cat.find(id) is .Some(op) {
+            return cat.describe(op)
+        }
+    }
+    let query = text_opt(input, "query") ?? id
+    let found: Vec<std.json.Value> = []
+    for op in cat.search(query, text(input, "safety"), whole_of(input, "limit") ?? 20) {
+        found.push(brief(op))
+    }
+    let out: Vec<(str, std.json.Value)> = [("total", jnum(cat.ops.len())), ("operations", arr(move found))]
+    if !id.is_empty() {
+        out.push(("note", jstr("There is no operation $id; these are close.")))
+    }
+    obj(move out)
+}
+
+pub fn tool_argv(name: str, a: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    let id = text(a, "id")
+    let kind = text(a, "kind")
+    let lead: Vec<str> = match name {
+        "list_accounts" => ["account", "list"],
+        "get_context" => ["context"],
+        "list_changes" => ["change", "list"],
+        "get_change" => ["change", "view", id],
+        "create_change" => ["change", "create", "--branch", text(a, "branch"), "--title", text(a, "title")],
+        "get_timeline" => [kind, "timeline", id],
+        "get_presence" => [kind, "presence", id],
+        "write_change_guide" => ["change", "guide", id, "--set", guide_of(a).encode()],
+        "land_change" => ["change", "land", id],
+        "check_policy" => ["policy", "explain", text(a, "change")],
+        "list_issues" => ["issue", "list"],
+        "create_issue" => ["issue", "create", "--title", text(a, "title")],
+        "close_issue" => ["issue", "close", text(a, "number")],
+        "list_env" => ["env", "list"],
+        "list_env_confirmations" => ["env", "confirmations"],
+        "list_mirrors" => ["mirror", "list"],
+        "sync_mirror" => ["mirror", "sync", id],
+        "import_repository" => ["import", text(a, "host"), text(a, "slug")],
+        "hand_off" => ["handoff", text(a, "subject")],
+        _ => [],
+    }
+    out.append_move(lead)
+    for (input, option) in [("draft", "--draft"), ("all", "--all"), ("private", "--private"), ("dry_run", "--dry-run")] {
+        if flag(a, input) {
+            out.push(option.clone())
+        }
+    }
+    for (input, option) in [("base", "--base"), ("state", "--state"), ("env", "--env"), ("as", "--as"), ("to", "--to"), ("repo", "-R")] {
+        let given = text(a, input)
+        if !given.is_empty() {
+            out.push(option.clone())
+            out.push(given)
+        }
+    }
+    for (input, option) in [("addresses", "--addresses"), ("labels", "--label")] {
+        let given = strs(a, input)
+        if !given.is_empty() {
+            out.push(option.clone())
+            out.push(std.text.join(given, ","))
+        }
+    }
+    out
+}
+
+priv fn guide_of(a: std.json.Value) -> std.json.Value {
+    let order: Vec<std.json.Value> = []
+    for o in list(a, "order") {
+        order.push(obj([("path", key(o, "path")), ("why", key(o, "why")), ("risk", key(o, "risk"))]))
+    }
+    obj([("summary", key(a, "summary")), ("order", arr(move order))])
+}
+
+priv fn kind_name(v: std.json.Value) -> str {
+    match v {
+        .Null => "null",
+        .Bool(_) => "boolean",
+        .Number(_) => "number",
+        .Str(_) => "string",
+        .List(_) => "array",
+        .Object { .. } => "object",
+    }
+}
+
+priv fn is_whole(v: std.json.Value) -> bool {
+    let n = as_text(v)
+    all_digits(drop_prefix(n, "-"))
+}
+
+pub fn check_input(schema: std.json.Value, v: std.json.Value, path: str) -> Vec<str> { check_at(schema, .Some(v.clone()), path) }
+
+priv fn check_at(schema: std.json.Value, given: Option<std.json.Value>, path: str) -> Vec<str> {
+    let lead = if path.is_empty() { "" } else { "$path: " }
+    let options = strs(schema, "enum")
+    let want = text(schema, "type")
+    let got = if given is .Some(v) { kind_name(v) } else { "undefined" }
+    let v: std.json.Value = given ?? .Null
+    if !options.is_empty() {
+        if got == "string" && options.contains(as_text(v)) {
+            return []
+        }
+        let names: Vec<str> = []
+        for o in options {
+            names.push("\"$o\"")
+        }
+        return ["${lead}Invalid option: expected one of ${std.text.join(names, "|")}"]
+    }
+    if has_key(schema, "anyOf") || key(schema, "type") is .List(_) {
+        let fine = got == "string" || got == "number" || got == "boolean"
+        return if fine { [] } else { ["${lead}Invalid input"] }
+    }
+    if want.is_empty() {
+        return []
+    }
+    let whole_number = want == "integer"
+    let asked = if whole_number { "number" } else { want.clone() }
+    if got != asked {
+        return ["${lead}Invalid input: expected $asked, received $got"]
+    }
+    if whole_number {
+        if !is_whole(v) {
+            return ["${lead}Invalid input: expected int, received number"]
+        }
+        let n = as_num(v)
+        if has_key(schema, "minimum") && n < num(schema, "minimum") {
+            return ["${lead}Too small: expected number to be >=${num(schema, "minimum")}"]
+        }
+        if has_key(schema, "maximum") && n > num(schema, "maximum") {
+            return ["${lead}Too big: expected number to be <=${num(schema, "maximum")}"]
+        }
+        return []
+    }
+    let out: Vec<str> = []
+    let under = if path.is_empty() { "" } else { "$path." }
+    if want == "array" {
+        let i: u64 = 0
+        for x in items(v) {
+            out.append_move(check_at(key(schema, "items"), .Some(x.clone()), "$under$i"))
+            i += 1
+        }
+    }
+    if want == "object" {
+        let required = strs(schema, "required")
+        let known = key(schema, "properties")
+        for (name, inner) in pairs_of(known) {
+            if has_key(v, name) {
+                out.append_move(check_at(inner, .Some(key(v, name)), "$under$name"))
+            } else if required.contains(name) {
+                out.append_move(check_at(inner, .None, "$under$name"))
+            }
+        }
+        let more = key(schema, "additionalProperties")
+        if more is .Object { .. } {
+            for (name, x) in pairs_of(v) {
+                if !has_key(known, name) {
+                    out.append_move(check_at(more, .Some(x.clone()), "$under$name"))
+                }
+            }
+        }
+    }
+    out
+}
+
+test "tool input is checked against its schema" {
+    let tools = parse_or_null(MCP_TOOLS)
+    let schema_of = "get_timeline"
+    let schema: std.json.Value = .Null
+    for t in items(tools) {
+        if text(t, "name") == schema_of {
+            schema = key(t, "inputSchema")
+        }
+    }
+    let wrong = check_input(schema, parse_or_null("{\"id\":1,\"kind\":\"x\",\"limit\":500}"), "")
+    assert wrong.len() == 3
+    assert wrong[0] == "kind: Invalid option: expected one of \"change\"|\"issue\""
+    assert wrong[1] == "id: Invalid input: expected string, received number"
+    assert wrong[2] == "limit: Too big: expected number to be <=200"
+    assert check_input(schema, parse_or_null("{\"id\":\"1\",\"kind\":\"issue\",\"limit\":5}"), "").is_empty()
+}

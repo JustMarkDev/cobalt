@@ -1,0 +1,716 @@
+namespace cb
+
+pub struct Flow {
+    github: std.json.Value = .Null
+    machine: std.json.Value = .Null
+    matrix: std.json.Value = .Null
+    inputs: std.json.Value = .Null
+    secrets: std.json.Value = .Null
+    env: Vec<(str, str)> = []
+    steps: Vec<(str, std.json.Value)> = []
+    status: str = "success"
+}
+
+enum Tok {
+    Text(str),
+    Num(str),
+    Name(str),
+    Op(str),
+    Punct(str),
+}
+
+struct Reader {
+    toks: Vec<Tok>
+    pos: u64 = 0
+}
+
+priv fn is_name_byte(b: u8) -> bool { is_word(b) || b == '-' }
+
+priv fn digits_from(s: str, from: u64) -> u64 {
+    let i = from
+    while i < s.len() && std.text.is_ascii_digit(s.byte(i)) {
+        i += 1
+    }
+    i
+}
+
+priv fn tokens(s: str) -> Vec<Tok> {
+    let out: Vec<Tok> = []
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == '\'' {
+            i += 1
+            let from = i
+            while i < s.len() {
+                if s.byte(i) == '\'' {
+                    if i + 1 < s.len() && s.byte(i + 1) == '\'' {
+                        i += 2
+                        continue
+                    }
+                    break
+                }
+                i += 1
+            }
+            let quoted_words: str = s[from..i].clone()
+            let words = quoted_words.replace("''", "'").clone()
+            i += 1
+            out.push(.Text(words))
+            continue
+        }
+        let two: str = if i + 2 <= s.len() && b < 128 && s.byte(i + 1) < 128 { s[i..i + 2].clone() } else { "" }
+        match two {
+            "==" | "!=" | "&&" | "||" | "<=" | ">=" => {
+                out.push(.Op(two))
+                i += 2
+                continue
+            }
+            _ => {}
+        }
+        if b == '!' || b == '<' || b == '>' {
+            out.push(.Op(s[i..i + 1].clone()))
+            i += 1
+            continue
+        }
+        if b == '(' || b == ')' || b == ',' || b == '[' || b == ']' {
+            out.push(.Punct(s[i..i + 1].clone()))
+            i += 1
+            continue
+        }
+        let first = if b == '-' { i + 1 } else { i }
+        let end = digits_from(s, first)
+        if end > first {
+            if end < s.len() && s.byte(end) == '.' && digits_from(s, end + 1) > end + 1 {
+                end = digits_from(s, end + 1)
+            }
+            out.push(.Num(s[i..end].clone()))
+            i = end
+            continue
+        }
+        if is_word(b) {
+            end = i
+            while end < s.len() && is_name_byte(s.byte(end)) {
+                end += 1
+            }
+            while end + 1 < s.len() && s.byte(end) == '.' && (is_name_byte(s.byte(end + 1)) || s.byte(end + 1) == '*') {
+                end += 1
+                if s.byte(end) == '*' {
+                    end += 1
+                    continue
+                }
+                while end < s.len() && is_name_byte(s.byte(end)) {
+                    end += 1
+                }
+            }
+            out.push(.Name(s[i..end].clone()))
+            i = end
+            continue
+        }
+        i += 1
+    }
+    out
+}
+
+pub fn number_of(f: f64) -> std.json.Value {
+    let whole_number = f.to_i64()
+    if whole_number.to_f64() == f && f < 1.0e15 && f > -1.0e15 { std.json.Value.from_i64(whole_number) } else { std.json.Value.from_f64(f) }
+}
+
+pub fn as_number(v: std.json.Value) -> Option<f64> {
+    match v {
+        .Number(_) => v.as_f64(),
+        .Bool(b) => .Some(if b { 1.0 } else { 0.0 }),
+        .Str(s) => {
+            let t = s.trim()
+            if t.is_empty() {
+                return .Some(0.0)
+            }
+            let r = try std.json.Value.parse(t)
+            match r {
+                .Ok(n) => if n is .Number(_) { n.as_f64() } else { .None },
+                .Err(_) => .None,
+            }
+        }
+        _ => .None,
+    }
+}
+
+priv fn equal(a: std.json.Value, b: std.json.Value) -> bool {
+    if a is .Null || b is .Null {
+        return a is .Null && b is .Null
+    }
+    if a is .Str(x) {
+        if b is .Str(y) {
+            return x.lower() == y.lower()
+        }
+    }
+    let .Some(x) = as_number(a) else { return false }
+    let .Some(y) = as_number(b) else { return false }
+    x == y
+}
+
+priv fn compared(op: str, a: std.json.Value, b: std.json.Value) -> bool {
+    if op == "==" {
+        return equal(a, b)
+    }
+    if op == "!=" {
+        return !equal(a, b)
+    }
+    let .Some(x) = as_number(a) else { return false }
+    let .Some(y) = as_number(b) else { return false }
+    match op {
+        "<" => x < y,
+        ">" => x > y,
+        "<=" => x <= y,
+        _ => x >= y,
+    }
+}
+
+priv fn Reader.next_is(r: Reader, mark: str) -> bool {
+    if r.pos >= r.toks.len() {
+        return false
+    }
+    match r.toks[r.pos] {
+        .Op(s) | .Punct(s) => s == mark,
+        _ => false,
+    }
+}
+
+priv fn Reader.take(mut r: Reader) -> Option<Tok> {
+    let t = r.toks.get_cloned(r.pos)
+    r.pos += 1
+    t
+}
+
+priv fn pairs_json(pairs: Vec<(str, str)>) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    for (k, v) in pairs {
+        out.push((k.clone(), jstr(v)))
+    }
+    obj(move out)
+}
+
+priv fn Flow.lookup(f: Flow, path: str) -> std.json.Value {
+    let parts = path.split(".")
+    let v: std.json.Value = match parts[0] {
+        "github" => f.github.clone(),
+        "runner" => f.machine.clone(),
+        "matrix" => f.matrix.clone(),
+        "inputs" => f.inputs.clone(),
+        "secrets" => f.secrets.clone(),
+        "env" => pairs_json(f.env),
+        "steps" => obj(f.steps.clone()),
+        "job" => obj([("status", jstr(f.status))]),
+        _ => .Null,
+    }
+    for i in 1..parts.len() {
+        v = key(v, parts[i])
+    }
+    v
+}
+
+priv fn low(args: Vec<std.json.Value>, i: u64) -> str { as_text(args.get_cloned(i) ?? .Null).lower() }
+
+priv fn Flow.function(f: Flow, name: str, args: Vec<std.json.Value>) -> std.json.Value {
+    match name.lower() {
+        "success" => jbool(f.status == "success"),
+        "failure" => jbool(f.status == "failure"),
+        "always" => jbool(true),
+        "cancelled" => jbool(false),
+        "contains" => {
+            let within: std.json.Value = args.get_cloned(0) ?? .Null
+            if within is .List(_) {
+                for x in items(within) {
+                    if as_text(x).lower() == low(args, 1) {
+                        return jbool(true)
+                    }
+                }
+                return jbool(false)
+            }
+            jbool(low(args, 0).contains(low(args, 1)))
+        }
+        "startswith" => jbool(low(args, 0).starts_with(low(args, 1))),
+        "endswith" => jbool(low(args, 0).ends_with(low(args, 1))),
+        "format" => {
+            let shape = as_text(args.get_cloned(0) ?? .Null)
+            let out = ""
+            let from: u64 = 0
+            let i: u64 = 0
+            while i < shape.len() {
+                let end = digits_from(shape, i + 1)
+                if shape.byte(i) == '{' && end > i + 1 && end < shape.len() && shape.byte(end) == '}' {
+                    let n = as_num(parse_or_null(shape[i + 1..end])).to_u64()
+                    out.push(shape[from..i])
+                    out.push(as_text(args.get_cloned(n + 1) ?? .Null))
+                    i = end + 1
+                    from = i
+                    continue
+                }
+                i += 1
+            }
+            out.push(shape[from..])
+            jstr(out)
+        }
+        "tojson" => jstr(pretty(args.get_cloned(0) ?? .Null)),
+        "fromjson" => parse_or_null(as_text(args.get_cloned(0) ?? .Null)),
+        _ => jstr(""),
+    }
+}
+
+priv fn Flow.primary(f: Flow, mut r: Reader) -> std.json.Value {
+    let .Some(t) = r.take() else { return jstr("") }
+    match t {
+        .Text(s) => jstr(s),
+        .Num(s) => number_of(as_number(jstr(s)) ?? 0.0),
+        .Op(s) => if s == "!" { jbool(!truthy(f.primary(mut r))) } else { jstr("") },
+        .Punct(s) => {
+            if s != "(" {
+                return jstr("")
+            }
+            let v = f.either(mut r)
+            r.pos += 1
+            v
+        }
+        .Name(name) => {
+            match name {
+                "true" => return jbool(true),
+                "false" => return jbool(false),
+                "null" => return .Null,
+                _ => {}
+            }
+            if r.next_is("(") {
+                r.pos += 1
+                let args: Vec<std.json.Value> = []
+                while r.pos < r.toks.len() && !r.next_is(")") {
+                    args.push(f.either(mut r))
+                    if r.next_is(",") {
+                        r.pos += 1
+                    }
+                }
+                r.pos += 1
+                return f.function(name, args)
+            }
+            let v = f.lookup(name)
+            while r.next_is("[") {
+                r.pos += 1
+                let k = as_text(f.either(mut r))
+                r.pos += 1
+                v = if v is .List(_) {
+                    let n = if all_digits(k) { as_num(parse_or_null(k)).to_u64() } else { items(v).len() }
+                    items(v).get_cloned(n) ?? .Null
+                } else {
+                    key(v, k)
+                }
+            }
+            v
+        }
+    }
+}
+
+priv fn Flow.comparison(f: Flow, mut r: Reader) -> std.json.Value {
+    let left = f.primary(mut r)
+    loop {
+        let op = ""
+        for o in ["==", "!=", "<", ">", "<=", ">="] {
+            if r.next_is(o) {
+                op = o.clone()
+            }
+        }
+        if op.is_empty() {
+            break
+        }
+        r.pos += 1
+        left = jbool(compared(op, left, f.primary(mut r)))
+    }
+    left
+}
+
+priv fn Flow.both(f: Flow, mut r: Reader) -> std.json.Value {
+    let left = f.comparison(mut r)
+    while r.next_is("&&") {
+        r.pos += 1
+        let right = f.comparison(mut r)
+        if truthy(left) {
+            left = right
+        }
+    }
+    left
+}
+
+priv fn Flow.either(f: Flow, mut r: Reader) -> std.json.Value {
+    let left = f.both(mut r)
+    while r.next_is("||") {
+        r.pos += 1
+        let right = f.both(mut r)
+        if !truthy(left) {
+            left = right
+        }
+    }
+    left
+}
+
+pub fn Flow.evaluate(f: Flow, source: str) -> std.json.Value {
+    let r = Reader { toks: tokens(source) }
+    f.either(mut r)
+}
+
+pub fn Flow.fill(f: Flow, s: str) -> str {
+    let out = ""
+    let from: u64 = 0
+    loop {
+        let rest: str = s[from..].clone()
+        let .Some(open) = find_at(rest, "$${{") else {
+            out.push(rest)
+            break
+        }
+        let inside: str = rest[open + 3..].clone()
+        let .Some(close) = find_at(inside, "}}") else {
+            out.push(rest)
+            break
+        }
+        out.push(rest[..open])
+        out.push(as_text(f.evaluate(inside[..close].trim())))
+        from += open + close + 5
+    }
+    out
+}
+
+pub fn Flow.goes(f: Flow, when: std.json.Value) -> bool {
+    let fine = f.status == "success"
+    match when {
+        .Null => return fine,
+        .Bool(b) => return b && fine,
+        _ => {}
+    }
+    let source = as_text(when)
+    if source.is_empty() {
+        return fine
+    }
+    let bare = source.trim()
+    if bare.starts_with("$${{") && bare.ends_with("}}") {
+        source = bare[3..bare.len() - 2].clone()
+    }
+    let v = truthy(f.evaluate(source))
+    if asks_status(source) { v } else { v && fine }
+}
+
+priv fn asks_status(source: str) -> bool {
+    for name in ["success", "failure", "always", "cancelled"] {
+        for i in 0..source.len() {
+            if !source.matches_at(i, name) || (i > 0 && is_word(source.byte(i - 1))) {
+                continue
+            }
+            let rest: str = source[i + name.len()..].clone()
+            if rest.trim().starts_with("(") {
+                return true
+            }
+        }
+    }
+    false
+}
+
+pub fn read_key_values(source: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let lines = source.split("\n")
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i].clone()
+        i += 1
+        let eq = find_at(line, "=") ?? line.len()
+        let doc = find_at(line, "<<") ?? line.len()
+        let angle = find_at(line, "<") ?? line.len()
+        if doc > 0 && doc == angle && doc < eq && doc + 2 < line.len() {
+            let mark: str = line[doc + 2..].clone()
+            let body: Vec<str> = []
+            while i < lines.len() && lines[i] != mark {
+                body.push(lines[i].clone())
+                i += 1
+            }
+            i += 1
+            let name: str = line[..doc].clone()
+            env_set(mut out, name, lines_of(body))
+            continue
+        }
+        if eq > 0 && eq < line.len() {
+            let name: str = line[..eq].clone()
+            let value: str = line[eq + 1..].clone()
+            env_set(mut out, name, value)
+        }
+    }
+    out
+}
+
+pub fn parse_yaml(source: str) -> std.json.Value fails { Fault } {
+    let doc = yaml.parse(source) catch {
+        yaml.Error { .. } => fail bug("The YAML is not valid."),
+    }
+    let .Some(root) = doc.root_id() else { return .Null }
+    yaml_value(doc, root)
+}
+
+priv fn yaml_value(doc: yaml.Doc, given: yaml.NodeId) -> std.json.Value {
+    let id = doc.resolve(given) ?? given
+    match doc.kind(id) {
+        .Seq => {
+            let out: Vec<std.json.Value> = []
+            let cur = doc.first_child(id)
+            while cur is .Some(c) {
+                out.push(yaml_value(doc, c))
+                cur = doc.next_child(id, c)
+            }
+            arr(move out)
+        }
+        .Map => {
+            let out: Vec<(str, std.json.Value)> = []
+            let cur = doc.first_child(id)
+            while cur is .Some(k) {
+                let name = as_text(yaml_value(doc, k))
+                let .Some(v) = doc.next_child(id, k) else { break }
+                set_key(mut out, name, yaml_value(doc, v))
+                cur = doc.next_child(id, v)
+            }
+            obj(move out)
+        }
+        _ => {
+            if doc.is_null(id) {
+                return .Null
+            }
+            if doc.as_bool(id) is .Some(b) {
+                return jbool(b)
+            }
+            if doc.as_i64(id) is .Some(n) {
+                return std.json.Value.from_i64(n)
+            }
+            if doc.as_f64(id) is .Some(f) {
+                return number_of(f)
+            }
+            jstr(doc.as_str(id) ?? "")
+        }
+    }
+}
+
+pub fn matrix_of(job: std.json.Value) -> Vec<std.json.Value> {
+    let spec = at(job, "strategy.matrix")
+    if !(spec is .Object { .. }) {
+        return [obj([])]
+    }
+    let names: Vec<str> = []
+    let combos: Vec<std.json.Value> = []
+    let any = false
+    for (k, v) in pairs_of(spec) {
+        if k == "include" || k == "exclude" {
+            continue
+        }
+        names.push(k.clone())
+        if !(v is .List(_)) {
+            continue
+        }
+        if !any {
+            combos.push(obj([]))
+        }
+        any = true
+        let next: Vec<std.json.Value> = []
+        for c in combos {
+            for x in items(v) {
+                next.push(with(c, [(k.clone(), x.clone())]))
+            }
+        }
+        combos = next
+    }
+    for e in list(spec, "exclude") {
+        if e is .Object { .. } {
+            combos.retain { c => !agrees(c, e) }
+        }
+    }
+    for add in list(spec, "include") {
+        if !(add is .Object { .. }) {
+            continue
+        }
+        let shared: Vec<(str, std.json.Value)> = []
+        for n in names {
+            if has_key(add, n) {
+                shared.push((n.clone(), key(add, n)))
+            }
+        }
+        let some = !shared.is_empty()
+        let part = obj(move shared)
+        let hit = false
+        let next: Vec<std.json.Value> = []
+        for c in combos {
+            if some && agrees(c, part) {
+                hit = true
+                next.push(with(c, pairs_of(add)))
+            } else {
+                next.push(c.clone())
+            }
+        }
+        if !hit {
+            next.push(add.clone())
+        }
+        combos = next
+    }
+    if combos.is_empty() { [obj([])] } else { combos }
+}
+
+priv fn agrees(c: std.json.Value, e: std.json.Value) -> bool {
+    for (k, v) in pairs_of(e) {
+        if !has_key(c, k) || key(c, k).encode() != v.encode() {
+            return false
+        }
+    }
+    true
+}
+
+pub fn job_name(base: str, m: std.json.Value) -> str {
+    let named = matrix_words(base, m)
+    let values: Vec<str> = []
+    for (_, v) in pairs_of(m) {
+        if v is .Str(_) || v is .Number(_) || v is .Bool(_) {
+            values.push(as_text(v))
+        }
+    }
+    if named != base || values.is_empty() { named } else { "$base (${std.text.join(values, ", ")})" }
+}
+
+priv fn matrix_words(base: str, m: std.json.Value) -> str {
+    let out = ""
+    let parts = base.split("$${{")
+    out.push(parts[0])
+    for i in 1..parts.len() {
+        let part = parts[i].clone()
+        let close = find_at(part, "}}") ?? part.len()
+        let inside = part[..close].trim()
+        let name = drop_prefix(inside, "matrix.")
+        let plain = name.len() < inside.len() && close < part.len() && !name.is_empty()
+        for j in 0..name.len() {
+            plain = plain && is_name_byte(name.byte(j))
+        }
+        if plain {
+            out.push(as_text(key(m, name)))
+            out.push(part[close + 2..])
+        } else {
+            out.push("$${{$part")
+        }
+    }
+    out
+}
+
+pub struct FoundJob {
+    job: std.json.Value
+    matrix: std.json.Value
+    env: std.json.Value
+    inputs: std.json.Value
+}
+
+pub fn find_job(source: str, name: str, dir: str, prefix: str, depth: u64) -> Option<FoundJob> needs { Sys } fails { Fault } {
+    let doc = parse_yaml(source)?
+    for (k, raw) in pairs_of(key(doc, "jobs")) {
+        if !(raw is .Object { .. }) {
+            continue
+        }
+        let titled = if key(raw, "name") is .Str(n) { n.clone() } else { "" }
+        let base = "$prefix${if titled.is_empty() { k } else { titled }}"
+        if key(raw, "uses") is .Str(uses) {
+            if depth >= 4 || !name.starts_with("$base / ") {
+                continue
+            }
+            let .Some(called) = load_workflow(dir, uses) else { return .None }
+            let .Some(inner) = find_job(called, name, dir, "$base / ", depth + 1)? else { return .None }
+            let inputs: Vec<(str, std.json.Value)> = []
+            for (input, v) in pairs_of(at(parse_yaml(called)?, "on.workflow_call.inputs")) {
+                if has_key(v, "default") {
+                    inputs.push((input.clone(), key(v, "default")))
+                }
+            }
+            return .Some(FoundJob { inputs: with(obj(move inputs), pairs_of(key(raw, "with"))), ..inner })
+        }
+        for m in matrix_of(raw) {
+            if job_name(base, m) == name {
+                return .Some(FoundJob { job: raw.clone(), matrix: m.clone(), env: key(doc, "env"), inputs: obj([]) })
+            }
+        }
+    }
+    .None
+}
+
+priv fn load_workflow(dir: str, uses: str) -> Option<str> needs { Sys } {
+    if uses.starts_with("./") {
+        return read_file("$dir/${drop_prefix(uses, "./")}")
+    }
+    let cut = rfind_at(uses, "@") ?? 0
+    let path: str = uses[..cut].clone()
+    let parts = path.split("/")
+    if cut == 0 || parts.len() < 3 {
+        return .None
+    }
+    let ref: str = uses[cut + 1..].clone()
+    let rest = std.text.join(parts.slice(2, parts.len()), "/")
+    let a = try fetch(Ask { url: "https://raw.githubusercontent.com/${parts[0]}/${parts[1]}/$ref/$rest", follow: true })
+    match a {
+        .Ok(got) => if got.status >= 200 && got.status < 300 { .Some(got.words()) } else { .None },
+        .Err(_) => .None,
+    }
+}
+
+priv fn sample_flow() -> Flow {
+    Flow {
+        github: obj([("ref", jstr("refs/heads/main")), ("repository", jstr("dana/app")), ("sha", jstr("abc1234"))]),
+        matrix: obj([("os", jstr("macos")), ("node", jnum(20))]),
+        env: [("GREETING", "ciao")],
+        steps: [("make", obj([("outputs", obj([("artifact", jstr("x.tgz"))]))]))],
+    }
+}
+
+test "expressions as GitHub Actions reads them" {
+    let f = sample_flow()
+    assert f.fill("$${{ matrix.os }}-$${{ matrix.node }}") == "macos-20"
+    assert f.fill("$${{ steps.make.outputs.artifact }} $${{ env.GREETING }}!") == "x.tgz ciao!"
+    assert truthy(f.evaluate("github.ref == 'refs/heads/main' && matrix.node >= 20"))
+    assert truthy(f.evaluate("contains('hello world', 'WORLD')"))
+    assert truthy(f.evaluate("contains(fromJSON('[\"a\", \"b\"]'), 'b') && '1' == 1 && !(null == '')"))
+    assert as_text(f.evaluate("format('{0}/{1}', github.repository, github.sha)")) == "dana/app/abc1234"
+    assert as_text(f.evaluate("format('è {1}·{0}', 'città', '«x»')")) == "è «x»·città"
+    assert as_text(f.evaluate("matrix.missing || 'it''s back'")) == "it's back"
+    assert as_text(f.evaluate("github['repository']")) == "dana/app"
+}
+
+test "an if asks for success unless it names another status" {
+    let f = sample_flow()
+    assert f.goes(.Null)
+    assert f.goes(jstr("matrix.os == 'macos'"))
+    f.status = "failure"
+    assert !f.goes(jstr("matrix.os == 'macos'"))
+    assert f.goes(jstr("$${{ failure() }}"))
+    assert f.goes(jstr("always()"))
+    assert !f.goes(jbool(true))
+}
+
+test "GITHUB_OUTPUT and GITHUB_ENV, plain and heredoc" {
+    let got = read_key_values("a=1\nb=two=2\nnotes<<EOF\nline 1\nline 2\nEOF\nc=3<<4\n")
+    assert pairs_json(got).encode() == "{\"a\":\"1\",\"b\":\"two=2\",\"notes\":\"line 1\\nline 2\",\"c\":\"3<<4\"}"
+}
+
+test "matrix combinations and the names of their jobs" {
+    let job = parse_yaml("strategy:\n  matrix:\n    os: [mac, linux]\n    node: [3.10, 20]\n    exclude:\n      - { os: mac, node: 20 }\n    include:\n      - { os: linux, extra: yes }\n      - { os: win }\n")?
+    let names: Vec<str> = []
+    for m in matrix_of(job) {
+        names.push(job_name("Build", m))
+    }
+    assert std.text.join(names, "|") == "Build (mac, 3.1)|Build (linux, 3.1, yes)|Build (linux, 20, yes)|Build (win)"
+    assert job_name("On $${{ matrix.os }}", obj([("os", jstr("mac"))])) == "On mac"
+    assert matrix_of(obj([])).len() == 1
+}
+
+test "a job of a reusable workflow, with what its caller passes" {
+    provide { Sys } {
+        let dir = std.test.TempDir.with_prefix("cb-reusable")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let root = dir.path()
+        save("$root/release.yml", "on:\n  workflow_call:\n    inputs:\n      channel: { type: string, default: stable }\n      dry: { type: boolean, default: true }\njobs:\n  publish:\n    name: Publish\n    steps:\n      - run: echo\n", 0)?
+        let caller = "jobs:\n  release:\n    name: Release\n    uses: ./release.yml\n    with:\n      channel: beta\n"
+        let .Some(found) = find_job(caller, "Release / Publish", root, "", 0)? else { assert false }
+        assert found.inputs.encode() == "{\"channel\":\"beta\",\"dry\":true}"
+        assert list(found.job, "steps").len() == 1
+        assert find_job(caller, "Release / Missing", root, "", 0)? is .None
+    }
+}

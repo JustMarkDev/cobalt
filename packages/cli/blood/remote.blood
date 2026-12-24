@@ -1,0 +1,315 @@
+namespace cb
+
+pub fn github_access(mut ctx: Ctx, flags: Flags) -> str needs { Sys } fails { Fault } {
+    let given = flags.text("github-access") ?? env_text("CB_GITHUB_ACCESS")
+    if !given.is_empty() {
+        return given
+    }
+    let started = ctx.call("POST", "/github/device", Init {})?
+    let d = started.json.clone()
+    ctx.warn("Open ${text(d, "verification_uri")} and enter the code ${text(d, "user_code")} to sign in with GitHub.")
+    let interval = num(d, "interval") * 1000
+    let deadline = now_ms() + num(d, "expires_in") * 1000
+    loop {
+        let r = ctx.send("POST", "/github/device/poll", obj([("device_code", key(d, "device_code"))]), false)?
+        let status = text(r.json, "status")
+        if status == "authorized" && flag(r.json, "access") {
+            ctx.warn("Signed in to GitHub as ${shown(r.json, "login")}.")
+            return text(r.json, "access")
+        }
+        if status == "denied" || status == "expired" {
+            fail fault("github_sign_in_failed", if status == "denied" { "GitHub sign-in was denied." } else { "The GitHub code expired." }, "Run the command again.", EXIT_ERROR)
+        }
+        if status == "slow_down" {
+            interval += 5000
+        }
+        if now_ms() + interval > deadline {
+            fail fault("github_sign_in_failed", "The GitHub code expired before it was approved.", "Run the command again.", EXIT_ERROR)
+        }
+        wait_ms(interval.to_u64())
+    }
+}
+
+pub fn mirror_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = head(rest, "list")
+    let repo = resolve_repo(flags)?
+    ctx.api()?
+    let dry = flags.on("dry-run")
+    let base = "${repo.path}/mirrors"
+    if sub == "list" {
+        let data = key(ctx.get(base)?, "data")
+        let rows: Vec<Vec<str>> = []
+        for m in items(data) {
+            rows.push([text(m, "id"), text(m, "host"), text(m, "slug"), text(m, "direction"), text(m, "state")])
+        }
+        ctx.print(data, table(rows, ["ID", "HOST", "REPO", "DIRECTION", "STATE"]))
+        return EXIT_OK
+    }
+    if sub == "add" {
+        let host = arg(rest, 1)
+        let slug = arg(rest, 2)
+        if host.is_empty() || slug.is_empty() {
+            fail missing("mirror add needs a host and owner/name.", "Example: cb mirror add github you/name")
+        }
+        let github = host == "github"
+        let direction = flags.text("direction") ?? (if github { "two-way" } else { "push" })
+        let body: Vec<(str, std.json.Value)> = [("host", jstr(host)), ("slug", jstr(slug)), ("direction", jstr(direction))]
+        if github && !dry {
+            body.push(("github_access", jstr(github_access(mut ctx, flags)?)))
+        }
+        let r = ctx.send("POST", base, obj(move body), dry)?
+        let created = r.header("cb-outcome") == "created"
+        let sending = if github && !dry { ": sending the history there in the background (cb mirror list says how it went)" } else { "" }
+        let words = if created { "${if dry { "would link" } else { "linking" }} $host:$slug$sending" } else { "already mirrored $host:$slug" }
+        ctx.print(with(r.json, [("created", jbool(created)), ("dryRun", jbool(dry))]), words)
+        return EXIT_OK
+    }
+    let id = arg(rest, 1)
+    if id.is_empty() {
+        fail fault("mirror_not_found", "mirror $sub needs an id.", "cb mirror list shows ids.", EXIT_NOT_FOUND)
+    }
+    if sub == "sync" {
+        let r = ctx.call("POST", "$base/$id/sync", Init { dry })?
+        ctx.print(with(r.json, [("dryRun", jbool(dry))]), "${if dry { "would sync" } else { "synced" }} ${text(r.json, "host")}:${text(r.json, "slug")}")
+        return EXIT_OK
+    }
+    if sub == "remove" {
+        let _ = ctx.call("DELETE", "$base/$id", Init { dry })?
+        ctx.print(obj([("removed", jstr(id)), ("dryRun", jbool(dry))]), "${if dry { "would remove" } else { "removed" }} $id. History here is untouched.")
+        return EXIT_OK
+    }
+    fail unknown_command("mirror", sub)
+}
+
+priv fn provider_name(host: str) -> str {
+    match host {
+        "github" => "GitHub",
+        "gitlab" => "GitLab",
+        "codeberg" => "Codeberg",
+        _ => host.clone(),
+    }
+}
+
+priv fn need_connection(mut ctx: Ctx, host: str) needs { Sys } fails { Fault } {
+    let name = provider_name(host)
+    let message = "Connect $name first. It is done once, in the browser."
+    for c in list(ctx.get("/providers")?, "data") {
+        if text(c, "provider") == host {
+            if text(c, "state") == "ok" {
+                return
+            }
+            message = "$name refused the stored token of ${text(c, "login")}: connect it again."
+            break
+        }
+    }
+    let site = drop_suffix(setting_value("host")?, "/")
+    fail fault("not_connected", message, "Open $site/settings/connections and choose Connect next to $name, then run this again.", EXIT_HUMAN)
+}
+
+pub fn import_source(rest: Vec<str>) -> Option<(str, str)> {
+    let a = arg(rest, 0)
+    let b = arg(rest, 1)
+    let known: Vec<str> = ["github", "gitlab", "codeberg", "gitea"]
+    if !b.is_empty() && known.contains(a) {
+        return .Some((a, drop_suffix(b, ".git")))
+    }
+    let bare = a.clone()
+    for prefix in ["https://", "http://", "git@"] {
+        if a.starts_with(prefix) {
+            bare = drop_prefix(a, prefix)
+            break
+        }
+    }
+    bare = drop_prefix(bare, "www.")
+    for (domain, host) in [("github.com", "github"), ("gitlab.com", "gitlab"), ("codeberg.org", "codeberg"), ("gitea.com", "gitea")] {
+        if bare.starts_with("$domain/") || bare.starts_with("$domain:") {
+            let path: str = bare[domain.len() + 1..].clone()
+            let slug = drop_suffix(drop_suffix(path, "/"), ".git")
+            let parts = slug.split("/")
+            if parts.len() == 2 && is_slug_part(parts[0]) && is_slug_part(parts[1]) {
+                return .Some((host.clone(), slug))
+            }
+        }
+    }
+    .None
+}
+
+priv fn job_table(job: std.json.Value) -> str {
+    let rows: Vec<Vec<str>> = []
+    for i in list(job, "items") {
+        rows.push([text(i, "slug"), text(i, "state"), text_opt(i, "repo") ?? text(i, "error")])
+    }
+    table(rows, ["FROM", "STATE", "REPO"])
+}
+
+priv fn import_batch(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let host = arg(rest, 1)
+    if (host != "github" && host != "gitlab" && host != "codeberg") || rest.len() < 3 {
+        fail missing("import batch needs a provider and the repositories to bring in.", "Example: cb import batch gitlab dana/notes dana/zine")
+    }
+    if host != "github" {
+        need_connection(mut ctx, host)?
+    }
+    let owner = if flags.text("as") is .Some(as_owner) { as_owner } else { text(active_account(mut ctx, flags)?, "handle") }
+    let body: Vec<(str, std.json.Value)> = [("provider", jstr(host)), ("slugs", jstrs(rest.slice(2, rest.len()))), ("owner", jstr(owner))]
+    if flags.on("private") {
+        body.push(("visibility", jstr("private")))
+    }
+    if host == "github" {
+        body.push(("github_access", jstr(github_access(mut ctx, flags)?)))
+    }
+    let started = ctx.send("POST", "/imports/batch", obj(move body), false)?
+    let job = started.json.clone()
+    let until = now_ms() + 600_000
+    while !flags.on("no-wait") && text(job, "state") == "running" && now_ms() < until {
+        wait_ms(2000)
+        job = ctx.get("/imports/jobs/${text(job, "id")}")?
+    }
+    let failed = num(job, "failed")
+    let lost = if failed != 0 { ", $failed failed" } else { "" }
+    let going = if text(job, "state") == "running" { " so far: cb import job ${text(job, "id")}" } else { "" }
+    let words = "${num(job, "done") + failed} of ${num(job, "total")} done$lost$going\n${job_table(job)}"
+    ctx.print(job, words)
+    if failed == 0 { EXIT_OK } else { EXIT_ERROR }
+}
+
+pub fn import_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    ctx.api()?
+    let first = arg(rest, 0)
+    if first == "connections" {
+        let data = key(ctx.get("/providers")?, "data")
+        let rows: Vec<Vec<str>> = []
+        for c in items(data) {
+            rows.push([provider_name(text(c, "provider")), text(c, "login"), if text(c, "state") == "ok" { "connected" } else { "needs reconnecting" }, text(c, "repos")])
+        }
+        ctx.print(data, if rows.is_empty() { "no provider connected" } else { table(rows, ["PROVIDER", "LOGIN", "STATE", "REPOS"]) })
+        return EXIT_OK
+    }
+    if first == "batch" {
+        return import_batch(mut ctx, rest, flags)?
+    }
+    if first == "job" && !arg(rest, 1).is_empty() {
+        let job = ctx.get("/imports/jobs/${arg(rest, 1)}")?
+        let words = job_table(job)
+        ctx.print(job, words)
+        return EXIT_OK
+    }
+    if first == "list" {
+        let data = key(ctx.get("/imports")?, "data")
+        let rows: Vec<Vec<str>> = []
+        for i in items(data) {
+            rows.push([text(i, "repo"), "${text(i, "host")}:${text(i, "slug")}", text(i, "state")])
+        }
+        ctx.print(data, if rows.is_empty() { "nothing imported yet" } else { table(rows, ["REPO", "FROM", "STATE"]) })
+        return EXIT_OK
+    }
+    let .Some(from) = import_source(rest) else {
+        let message = if rest.is_empty() {
+            "import needs the repository to bring in."
+        } else {
+            "${std.text.join(rest, " ")} is not a repository cb can import. It takes GitHub, GitLab and Codeberg repositories."
+        }
+        fail missing(message, "Example: cb import github dana/notes, or cb import https://gitlab.com/dana/notes")
+    }
+    let host = from.0.clone()
+    let slug = from.1.clone()
+    if host == "gitea" {
+        fail missing("Importing from a self-hosted Gitea is not supported yet.", "Example: cb import github dana/notes, or cb import codeberg dana/notes")
+    }
+    if host != "github" {
+        need_connection(mut ctx, host)?
+    }
+    let wanted = flags.text("as") ?? ""
+    let owner = ""
+    let name = wanted.clone()
+    if wanted.contains("/") {
+        let parts = wanted.split("/")
+        owner = arg(parts, 0)
+        name = arg(parts, 1)
+    } else {
+        owner = text(active_account(mut ctx, flags)?, "handle")
+    }
+    let dry = flags.on("dry-run")
+    let body: Vec<(str, std.json.Value)> = [("host", jstr(host)), ("slug", jstr(slug)), ("owner", jstr(owner))]
+    if !name.is_empty() {
+        body.push(("name", jstr(name)))
+    }
+    body.push(("visibility", jstr(if flags.on("private") { "private" } else { "public" })))
+    if host == "github" {
+        body.push(("github_access", jstr(github_access(mut ctx, flags)?)))
+    }
+    let r = ctx.send("POST", "/imports", obj(move body), dry)?
+    let created = r.header("cb-outcome") == "created"
+    let full = text(r.json, "full_name")
+    let there = provider_name(host)
+    let words = if created {
+        "${if dry { "would import" } else { "imported" }} $host:$slug as $full. It stays in sync with $there both ways until you cb mirror remove it. Anyone who can write to $full can push there through cobalt; $there's branch rules still apply."
+    } else {
+        "$full is already imported"
+    }
+    ctx.print(with(r.json, [("slug", jstr(full)), ("created", jbool(created)), ("dryRun", jbool(dry))]), words)
+    EXIT_OK
+}
+
+priv fn whole(given: Option<str>) -> Option<i64> {
+    let .Some(s) = given else { return .None }
+    let t = s.trim()
+    if t.is_empty() {
+        return .Some(0)
+    }
+    let n: Option<i64> = try std.num.parse_i64(t)
+    n
+}
+
+pub fn pipeline_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
+    let sub = arg(rest, 0)
+    let repo = resolve_repo(flags)?
+    ctx.api()?
+    let dry = flags.on("dry-run")
+    let run = whole(rest.get_cloned(1)) ?? 0
+    let job = whole(.Some(flags.text("job") ?? "1"))
+    let step = whole(flags.text("step")) ?? 0
+    if (sub != "resume" && sub != "wait") || run < 1 || job is .None || step < 1 {
+        fail missing("pipeline needs wait or resume, a run number, --job and --step.", "Example: cb pipeline resume 1839 --job 1 --step 3 --status success --note \"docs updated\"")
+    }
+    let job_number = job ?? 1
+    let base = "${repo.path}/pipelines/$run/jobs/$job_number/steps/$step"
+    if sub == "resume" {
+        let status = flags.text("status") ?? "success"
+        if status != "success" && status != "failure" {
+            fail fault("bad_status", "$status is not how a step ends.", "Use --status success or --status failure.", EXIT_USAGE)
+        }
+        let body: Vec<(str, std.json.Value)> = [("status", jstr(status))]
+        let note = flags.text("note") ?? ""
+        if !note.is_empty() {
+            body.push(("summary", jstr(note)))
+        }
+        let r = ctx.send("POST", "$base/resume", obj(move body), dry)?
+        ctx.print(with(r.json, [("dryRun", jbool(dry))]), "${if dry { "would resume" } else { "resumed" }} run $run job $job_number step $step as $status; the run is ${text(r.json, "status")}")
+        return EXIT_OK
+    }
+    let reason = flags.text("reason") ?? ""
+    if reason.is_empty() {
+        fail missing("pipeline wait needs --reason.", "Example: cb pipeline wait 1839 --job 1 --step 3 --reason \"Sign off the migration\"")
+    }
+    let body: Vec<(str, std.json.Value)> = [("kind", jstr(flags.text("kind") ?? "person")), ("reason", jstr(reason))]
+    let target = flags.text("target") ?? ""
+    if !target.is_empty() {
+        body.push(("target", jstr(target)))
+    }
+    let expires = flags.text("expires") ?? ""
+    if !expires.is_empty() {
+        body.push(("expires_at", jstr(expires)))
+    }
+    let r = ctx.send("POST", "$base/wait", obj(move body), dry)?
+    ctx.print(with(r.json, [("dryRun", jbool(dry))]), "${if dry { "would pause" } else { "paused" }} run $run job $job_number step $step: $reason")
+    EXIT_OK
+}
+
+test "a repository to import, by name or by address" {
+    assert import_source(["github", "dana/notes.git"]) == .Some(("github", "dana/notes"))
+    assert import_source(["https://gitlab.com/dana/notes/"]) == .Some(("gitlab", "dana/notes"))
+    assert import_source(["git@codeberg.org:dana/notes.git"]) == .Some(("codeberg", "dana/notes"))
+    assert import_source(["https://example.com/dana/notes"]) is .None
+    assert import_source([]) is .None
+}

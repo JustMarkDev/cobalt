@@ -5,7 +5,7 @@ export const AS_VARLOCK = 'CB_AS_VARLOCK'
 export function varlockCommand(): Array<string> {
   return Bun.isStandaloneExecutable
     ? [process.execPath]
-    : [process.execPath, join(import.meta.dir, 'main.ts')]
+    : [process.execPath, '--no-env-file', join(import.meta.dir, 'main.ts')]
 }
 
 export const varlockEnv = {

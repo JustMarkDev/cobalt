@@ -1,6 +1,6 @@
 {
   "name": "@cobaltforge/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "cobalt (alias cb): the cobalt command line. It never asks questions and every command speaks JSON.",
   "type": "module",
   "bin": {
@@ -18,6 +18,11 @@
     "access": "public"
   },
   "license": "Apache-2.0",
+  "scripts": {
+    "build:blood": "cd blood && blood build cb.main -o dist/cb",
+    "test:blood": "cd blood && blood check && blood test",
+    "texts:blood": "bun blood/texts.ts"
+  },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.4.0",
     "varlock": "1.25.0",

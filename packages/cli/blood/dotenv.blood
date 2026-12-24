@@ -1,0 +1,192 @@
+namespace cb
+
+pub fn is_values_file(path: str) -> bool {
+    let name = basename(path)
+    if name == ".env" {
+        return true
+    }
+    if !name.starts_with(".env.") || name.len() == 5 || name.contains("\n") {
+        return false
+    }
+    match name {
+        ".env.schema" | ".env.example" | ".env.sample" | ".env.template" | ".env.defaults" => false,
+        _ => true,
+    }
+}
+
+pub fn environment_of(path: str) -> str {
+    let parts = basename(path).split(".")
+    for i in 2..parts.len() {
+        if parts[i] == "local" {
+            continue
+        }
+        return match parts[i].lower() {
+            "prod" | "production" | "live" => "production",
+            "preview" | "staging" | "stage" | "test" | "qa" => "preview",
+            _ => "development",
+        }
+    }
+    "development"
+}
+
+priv fn is_blank(b: u8) -> bool { b == ' ' || b == '\t' || b == 11 || b == 12 || b == '\r' }
+
+priv fn skip_blank(s: str, from: u64) -> u64 {
+    let i = from
+    while i < s.len() && is_blank(s.byte(i)) {
+        i += 1
+    }
+    i
+}
+
+priv fn name_end(s: str, from: u64) -> u64 {
+    let i = from
+    while i < s.len() && is_word(s.byte(i)) {
+        i += 1
+    }
+    if i > from && std.text.is_ascii_digit(s.byte(from)) { from } else { i }
+}
+
+pub fn assignment(line: str) -> Option<(str, str)> {
+    let start = skip_blank(line, 0)
+    if line.len() > start + 6 && line.matches_at(start, "export") && is_blank(line.byte(start + 6)) {
+        let after = skip_blank(line, start + 6)
+        if name_end(line, after) > after {
+            start = after
+        }
+    }
+    let end = name_end(line, start)
+    if end == start {
+        return .None
+    }
+    let eq = skip_blank(line, end)
+    if eq >= line.len() || line.byte(eq) != '=' {
+        return .None
+    }
+    let from = eq + 1
+    if from < line.len() && is_blank(line.byte(from)) {
+        from += 1
+    }
+    .Some((line[start..end].clone(), line[from..].clone()))
+}
+
+priv fn closing(body: str, quote: u8, escapes: bool) -> Option<u64> {
+    for i in 0..body.len() {
+        if body.byte(i) != quote || (escapes && i > 0 && body.byte(i - 1) == '\\') {
+            continue
+        }
+        let after = skip_blank(body, i + 1)
+        if after == body.len() {
+            return .Some(i)
+        }
+        if body.byte(after) == '#' {
+            let rest: str = body[after..].clone()
+            if !rest.contains("\n") {
+                return .Some(i)
+            }
+        }
+    }
+    .None
+}
+
+priv fn plain_value(s: str) -> str {
+    for i in 1..s.len() {
+        if s.byte(i) == '#' && is_blank(s.byte(i - 1)) {
+            return s[..i].trim()
+        }
+    }
+    s.trim()
+}
+
+pub fn parse_dotenv(source: str) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    let lines = source.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    let i: u64 = 0
+    while i < lines.len() {
+        let found = assignment(lines[i])
+        i += 1
+        let .Some(pair) = found else { continue }
+        let name = pair.0.clone()
+        let given = pair.1.clone()
+        let value = ""
+        if given.starts_with("\"") {
+            let body: str = given[1..].clone()
+            while closing(body, '"', true).is_none() && i < lines.len() {
+                body.push("\n${lines[i]}")
+                i += 1
+            }
+            let end = closing(body, '"', true) ?? body.len()
+            let inner: str = body[..end].clone()
+            value = inner.replace("\\n", "\n").replace("\\\"", "\"")
+        } else if given.starts_with("'") {
+            let body: str = given[1..].clone()
+            let end = closing(body, '\'', false) ?? body.len()
+            value = body[..end].clone()
+        } else {
+            value = plain_value(given)
+        }
+        if !value.is_empty() {
+            out.push((name, value))
+        }
+    }
+    out
+}
+
+pub fn schema_names(schema: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in schema.split("\n") {
+        if assignment(line) is .Some(pair) {
+            if !out.contains(pair.0) {
+                out.push(pair.0.clone())
+            }
+        }
+    }
+    out
+}
+
+pub fn with_names(schema: str, names: Vec<str>) -> (str, Vec<str>) {
+    let have = schema_names(schema)
+    let added: Vec<str> = []
+    let blocks: Vec<str> = []
+    for n in names {
+        if !have.contains(n) {
+            added.push(n.clone())
+            blocks.push("# @sensitive\n$n=\n")
+        }
+    }
+    if added.is_empty() {
+        return (schema.clone(), added)
+    }
+    let start = if schema.trim().is_empty() { "# @defaultSensitive=true @defaultRequired=infer\n# ---\n" } else { "${drop_newlines(schema)}\n\n" }
+    ("$start${lines_of(blocks)}", added)
+}
+
+test "which files hold values, and for which environment" {
+    for f in [".env", ".env.local", ".env.production", "app/.env.preview"] {
+        assert is_values_file(f)
+    }
+    for f in [".env.schema", ".env.example", "env.ts", ".envrc"] {
+        assert !is_values_file(f)
+    }
+    assert environment_of(".env") == "development"
+    assert environment_of(".env.local") == "development"
+    assert environment_of(".env.production.local") == "production"
+    assert environment_of(".env.staging") == "preview"
+}
+
+test "values as dotenv writes them" {
+    let source = lines_of(["# a comment", "A=plain # trailing", "export B=exported", "C='single # kept'", "D=\"double\\nline\"", "E=\"multi", "line\"", "EMPTY=", "export=x", "9A=no"])
+    let got: Vec<str> = []
+    for (k, v) in parse_dotenv(source) {
+        got.push("$k=$v")
+    }
+    assert std.text.join(got, "|") == "A=plain|B=exported|C=single # kept|D=double\nline|E=multi\nline|export=x"
+}
+
+test "names go into the schema without their values" {
+    let (schema, added) = with_names("# @defaultSensitive=true\n# ---\nA=\n", ["A", "B"])
+    assert added.len() == 1 && added[0] == "B"
+    assert schema == "# @defaultSensitive=true\n# ---\nA=\n\n# @sensitive\nB=\n"
+    let (fresh, _) = with_names("", ["X"])
+    assert fresh.contains("# ---\n# @sensitive\nX=\n")
+}

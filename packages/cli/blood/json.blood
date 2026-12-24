@@ -1,0 +1,187 @@
+namespace cb
+
+pub fn obj(move pairs: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let b = std.json.object()
+    for (k, v) in move pairs {
+        b.push(k, v)
+    }
+    b.finish()
+}
+
+pub fn arr(move items: Vec<std.json.Value>) -> std.json.Value {
+    let out: buf<std.json.Value> = std.buf.new()
+    for x in move items {
+        out.push(x)
+    }
+    .List(out)
+}
+
+pub fn jstr(s: str) -> std.json.Value { .Str(s.clone()) }
+
+pub fn jbool(b: bool) -> std.json.Value { .Bool(b) }
+
+pub fn jnum(n: u64) -> std.json.Value { std.json.Value.from_u64(n) }
+
+pub fn jopt(s: Option<str>) -> std.json.Value {
+    match s {
+        .Some(x) => jstr(x),
+        .None => .Null,
+    }
+}
+
+pub fn jstrs(items: Vec<str>) -> std.json.Value {
+    let out: Vec<std.json.Value> = []
+    for x in items {
+        out.push(jstr(x))
+    }
+    arr(move out)
+}
+
+pub fn pairs_of(v: std.json.Value) -> Vec<(str, std.json.Value)> {
+    let out: Vec<(str, std.json.Value)> = []
+    if v is .Object { keys, values } {
+        for i in 0..keys.len() {
+            out.push((keys.get(i).clone(), values.get(i).clone()))
+        }
+    }
+    out
+}
+
+pub fn keys_of(v: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    if v is .Object { keys, .. } {
+        for i in 0..keys.len() {
+            out.push(keys.get(i).clone())
+        }
+    }
+    out
+}
+
+pub fn set_key(mut pairs: Vec<(str, std.json.Value)>, key: str, move value: std.json.Value) {
+    for i in 0..pairs.len() {
+        if pairs[i].0 == key {
+            let _ = std.mem.replace(mut pairs[i].1, move value)
+            return
+        }
+    }
+    pairs.push((key.clone(), value))
+}
+
+pub fn with(base: std.json.Value, move over: Vec<(str, std.json.Value)>) -> std.json.Value {
+    let pairs = pairs_of(base)
+    for (k, v) in move over {
+        set_key(mut pairs, k, move v)
+    }
+    obj(move pairs)
+}
+
+pub fn at(v: std.json.Value, path: str) -> std.json.Value {
+    let cur = v.clone()
+    for part in path.split(".") {
+        let next = key(cur, part)
+        cur = next
+    }
+    cur
+}
+
+pub fn key(v: std.json.Value, name: str) -> std.json.Value {
+    if v is .Object { keys, values } {
+        for i in 0..keys.len() {
+            if keys.get(i) == name {
+                return values.get(i).clone()
+            }
+        }
+    }
+    .Null
+}
+
+pub fn has_key(v: std.json.Value, name: str) -> bool {
+    if v is .Object { keys, .. } {
+        for i in 0..keys.len() {
+            if keys.get(i) == name {
+                return true
+            }
+        }
+    }
+    false
+}
+
+pub fn items(v: std.json.Value) -> Vec<std.json.Value> {
+    let out: Vec<std.json.Value> = []
+    if v is .List(xs) {
+        for i in 0..xs.len() {
+            out.push(xs.get(i).clone())
+        }
+    }
+    out
+}
+
+pub fn list(v: std.json.Value, path: str) -> Vec<std.json.Value> { items(at(v, path)) }
+
+pub fn strs(v: std.json.Value, path: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in list(v, path) {
+        out.push(as_text(x))
+    }
+    out
+}
+
+pub fn as_text(v: std.json.Value) -> str {
+    match v {
+        .Null => "",
+        .Str(s) => s.clone(),
+        .Bool(b) => if b { "true" } else { "false" },
+        .Number(n) => n.text.clone(),
+        other => other.encode(),
+    }
+}
+
+pub fn text(v: std.json.Value, path: str) -> str { as_text(at(v, path)) }
+
+pub fn shown(v: std.json.Value, path: str) -> str {
+    let found = at(v, path)
+    if found.is_null() { "null" } else { as_text(found) }
+}
+
+pub fn text_opt(v: std.json.Value, path: str) -> Option<str> {
+    if at(v, path) is .Str(s) { .Some(s.clone()) } else { .None }
+}
+
+pub fn as_num(v: std.json.Value) -> i64 {
+    let x = v
+    x.as_i64() ?? (x.as_f64() ?? 0.0).to_i64()
+}
+
+pub fn num(v: std.json.Value, path: str) -> i64 { as_num(at(v, path)) }
+
+pub fn flag(v: std.json.Value, path: str) -> bool { truthy(at(v, path)) }
+
+pub fn truthy(v: std.json.Value) -> bool {
+    match v {
+        .Null => false,
+        .Bool(b) => b,
+        .Str(s) => !s.is_empty(),
+        .Number(_) => (v.as_f64() ?? 0.0) != 0.0,
+        _ => true,
+    }
+}
+
+pub fn pretty(v: std.json.Value) -> str { std.json.encode_pretty(v) }
+
+test "objects keep key order when a key is replaced" {
+    let base = std.json.Value.parse(r#"{"a":1,"b":{"c":"x"},"d":[]}"#)?
+    let next = with(base, [("b", jnum(2)), ("e", .Null)])
+    assert next.encode() == r#"{"a":1,"b":2,"d":[],"e":null}"#
+    assert text(base, "b.c") == "x"
+    assert text(base, "b.c.d") == ""
+    assert shown(base, "nope") == "null"
+    assert num(base, "a") == 1
+}
+
+test "truthy follows JavaScript" {
+    assert !truthy(.Null)
+    assert !truthy(jstr(""))
+    assert !truthy(jnum(0))
+    assert truthy(arr([]))
+    assert truthy(jstr("0"))
+}

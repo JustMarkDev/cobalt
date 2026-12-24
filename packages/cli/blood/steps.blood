@@ -1,0 +1,560 @@
+namespace cb
+
+pub struct LogLine {
+    words: str
+    level: str = ""
+}
+
+pub struct Bench {
+    workspace: str
+    temp: str
+    cache: str
+    env: Vec<(str, str)> = []
+    path: Vec<str> = []
+    lines: Vec<LogLine> = []
+    hidden: Vec<str> = []
+    artifacts: str = ""
+    api: Option<Client> = .None
+}
+
+pub fn Bench.log(mut b: Bench, words: str, level: str) {
+    let shown = words.clone()
+    for h in b.hidden {
+        shown = shown.replace(h, "***")
+    }
+    b.lines.push(LogLine { words: shown, level: level.clone() })
+}
+
+priv fn log_level(command: str) -> str {
+    match command {
+        "error" => "error",
+        "warning" => "warn",
+        _ => "",
+    }
+}
+
+priv fn Bench.log_output(mut b: Bench, out: str) {
+    let lines = out.split("\n")
+    for i in 0..lines.len() {
+        let t = lines[i].clone()
+        let last = i + 1 == lines.len()
+        if last {
+            if !t.is_empty() {
+                b.log(clip(t, 4000), "")
+            }
+            break
+        }
+        if t.starts_with("::add-mask::") {
+            continue
+        }
+        let told = false
+        for c in ["error", "warning", "notice", "debug"] {
+            let lead = "::$c"
+            if !t.starts_with(lead) {
+                continue
+            }
+            let rest = drop_prefix(t, lead)
+            if find_at(rest, ":") is .Some(colon) {
+                if rest.matches_at(colon, "::") {
+                    let words: str = rest[colon + 2..].clone()
+                    b.log(words, log_level(c))
+                    told = true
+                    break
+                }
+            }
+        }
+        if !told {
+            b.log(clip(t, 4000), "")
+        }
+    }
+}
+
+priv fn drain(mut child: std.sys.IoChild, mut out: std.bytes.Bytes) needs { Sys } fails { std.sys.IoError } {
+    while child.read_stdout_some(mut out)? > 0 {}
+}
+
+priv fn run_merged(r: Run, mut out: std.bytes.Bytes) -> u8 needs { Sys } fails { std.sys.IoError } {
+    let options = std.sys.SpawnOptions.piped()
+    options.stdin = .Null
+    options.stderr = .MergeStdout
+    let child = std.sys.spawn_io(command_of(r), options)?
+    let read = try drain(mut child, mut out)
+    let done = child.close()?
+    if read is .Err(e) {
+        fail std.sys.IoError { kind: e.kind, path: e.path.clone() }
+    }
+    exit_code(done.status)
+}
+
+priv fn Bench.spawn(mut b: Bench, argv: Vec<str>, cwd: str, env: Vec<(str, str)>, timeout_ms: u64) -> u8 needs { Sys } fails { Fault } {
+    let out = std.bytes.Bytes.new()
+    let ran = try run_merged(Run { argv: argv.clone(), cwd: cwd.clone(), env: .Some(env.clone()), timeout_ms }, mut out)
+    b.log_output(std.text.from_utf8_lossy(out))
+    match ran {
+        .Ok(code) => code,
+        .Err(e) => {
+            if e.kind is .TimedOut {
+                b.log("Timed out after ${(timeout_ms + 30_000) / 60_000} minutes.", "error")
+                return 143
+            }
+            let what = if e.kind is .NotFound { "Executable not found in $$PATH: \"${argv[0]}\"" } else { "${argv[0]}: ${e.kind.message()}" }
+            fail bug(what)
+        }
+    }
+}
+
+priv fn on_path(name: str, path: str) -> Option<str> needs { Sys } {
+    for dir in path.split(":") {
+        if !dir.is_empty() && exists("$dir/$name") {
+            return .Some("$dir/$name")
+        }
+    }
+    .None
+}
+
+struct Container {
+    image: str
+    args: Vec<str> = []
+    entrypoint: str = ""
+    env: Vec<(str, str)> = []
+    inputs: Vec<(str, str)> = []
+}
+
+priv fn input_name(k: str) -> str { "INPUT_${k.replace(" ", "_").upper()}" }
+
+priv fn Bench.docker(mut b: Bench, c: Container, timeout_ms: u64) -> u8 needs { Sys } fails { Fault } {
+    let .Some(docker) = on_path("docker", env_get(c.env, "PATH") ?? "") else {
+        b.log("This step runs in a container and this machine has no docker. Install Docker Desktop, OrbStack or colima, then run the job again.", "error")
+        return 1
+    }
+    let pass = c.env.clone()
+    env_set(mut pass, "GITHUB_WORKSPACE", "/github/workspace")
+    env_set(mut pass, "HOME", "/github/home")
+    for (k, v) in c.inputs {
+        env_set(mut pass, input_name(k), v)
+    }
+    let own = process_env()
+    let argv: Vec<str> = [docker, "run", "--rm", "--workdir", "/github/workspace", "-v", "${b.workspace}:/github/workspace", "-v", "${b.temp}:${b.temp}"]
+    for (k, v) in pass {
+        let ours = k.starts_with("GITHUB_") || k.starts_with("RUNNER_") || k.starts_with("INPUT_") || k == "CI" || k == "HOME"
+        if ours || env_get(own, k) != .Some(v.clone()) {
+            argv.push("-e")
+            argv.push(k.clone())
+        }
+    }
+    if !c.entrypoint.is_empty() {
+        argv.push("--entrypoint")
+        argv.push(c.entrypoint.clone())
+    }
+    argv.push(c.image.clone())
+    argv.append_move(c.args.clone())
+    b.log("docker run ${c.image} ${std.text.join(c.args, " ")}".trim(), "cmd")
+    b.spawn(argv, b.workspace.clone(), pass, timeout_ms)?
+}
+
+priv fn text_pairs(f: Flow, v: std.json.Value) -> Vec<(str, str)> {
+    let out: Vec<(str, str)> = []
+    for (k, x) in pairs_of(v) {
+        env_set(mut out, k, f.fill(as_text(x)))
+    }
+    out
+}
+
+priv fn overlay(mut env: Vec<(str, str)>, more: Vec<(str, str)>) {
+    for (k, v) in more {
+        env_set(mut env, k, v)
+    }
+}
+
+priv fn step_env(f: Flow, b: Bench, own: Vec<(str, str)>, files: Vec<(str, str)>) -> Vec<(str, str)> needs { Sys } {
+    let env = process_env()
+    overlay(mut env, b.env)
+    overlay(mut env, own)
+    overlay(mut env, files)
+    let path = b.path.clone()
+    path.push(env_text("PATH"))
+    overlay(mut env, [
+        ("PATH", std.text.join(path, ":")),
+        ("CI", "true"),
+        ("GITHUB_ACTIONS", "true"),
+        ("GITHUB_WORKSPACE", b.workspace.clone()),
+        ("GITHUB_SHA", text(f.github, "sha")),
+        ("GITHUB_REF", text(f.github, "ref")),
+        ("GITHUB_REF_NAME", text(f.github, "ref_name")),
+        ("GITHUB_REPOSITORY", text(f.github, "repository")),
+        ("GITHUB_EVENT_NAME", text(f.github, "event_name")),
+        ("GITHUB_SERVER_URL", "https://github.com"),
+        ("GITHUB_API_URL", "https://api.github.com"),
+        ("RUNNER_OS", text(f.machine, "os")),
+        ("RUNNER_ARCH", text(f.machine, "arch")),
+        ("RUNNER_TEMP", b.temp.clone()),
+        ("RUNNER_TOOL_CACHE", "${b.cache}/_tool"),
+        ("CB_RUNNER_TOKEN", ""),
+    ])
+    env
+}
+
+priv fn shell_argv(shell: str, file: str) -> Vec<str> {
+    match shell {
+        "bash" => ["bash", "--noprofile", "--norc", "-eo", "pipefail", file.clone()],
+        "sh" => ["sh", "-e", file.clone()],
+        "python" => ["python3", file.clone()],
+        "pwsh" => ["pwsh", "-command", ". '$file'"],
+        _ => shell.replace("{0}", file).split(" "),
+    }
+}
+
+pub fn make_dirs(path: str) needs { Sys } fails { Fault } {
+    std.sys.Fs.make_dir_all(path) catch {
+        std.sys.IoError { path: p, kind } => fail bug("$p: ${kind.message()}"),
+    }
+}
+
+pub fn write_bytes(path: str, bytes: Vec<u8>) needs { Sys } fails { Fault } {
+    std.sys.Fs.write(path, bytes) catch {
+        std.sys.IoError { path: p, kind } => fail bug("$p: ${kind.message()}"),
+    }
+}
+
+priv fn fetch_action(uses: str, cache: str) -> str needs { Sys } fails { Fault } {
+    let cut = find_at(uses, "@") ?? 0
+    let where_it_is: str = uses[..cut].clone()
+    let parts = where_it_is.split("/")
+    if cut == 0 || cut + 1 >= uses.len() || parts.len() < 2 || parts[0].is_empty() || parts[1].is_empty() {
+        fail bug("$uses is not owner/repo@ref")
+    }
+    let ref: str = uses[cut + 1..].clone()
+    let dir = "$cache/${parts[0]}/${parts[1]}/$ref"
+    if !exists("$dir/.complete") {
+        make_dirs(dir)?
+        let a = fetch(Ask { url: "https://codeload.github.com/${parts[0]}/${parts[1]}/tar.gz/$ref", follow: true }) catch {
+            Unreachable { reason } => fail bug("downloading $uses failed: $reason"),
+        }
+        if a.status < 200 || a.status > 299 {
+            fail bug("downloading $uses answered ${a.status}")
+        }
+        let tar = "$dir.tar.gz"
+        write_bytes(tar, a.body.view_of().to_vec())?
+        if quiet(["tar", "-xzf", tar, "-C", dir.clone(), "--strip-components=1"], "") is .None {
+            fail bug("unpacking $uses failed")
+        }
+        save("$dir/.complete", "", 0)?
+    }
+    if parts.len() == 2 { dir } else { "$dir/${std.text.join(parts.slice(2, parts.len()), "/")}" }
+}
+
+priv fn action_of(dir: str) -> std.json.Value needs { Sys } fails { Fault } {
+    for f in ["action.yml", "action.yaml"] {
+        if read_file("$dir/$f") is .Some(source) {
+            return parse_yaml(source)?
+        }
+    }
+    fail bug("no action.yml in $dir")
+}
+
+priv fn fnv(s: str) -> str {
+    let n: u64 = 5381
+    for i in 0..s.len() {
+        n = (n * 33 + s.byte(i).to_u64()) % 281474976710597
+    }
+    base36(n)
+}
+
+priv fn spaced(s: str) -> Vec<str> { non_empty(s.replace("\t", " ").replace("\n", " ").split(" ")) }
+
+struct Left {
+    code: u8 = 0
+    outputs: Vec<(str, std.json.Value)> = []
+    skipped: bool = false
+    failed: bool = false
+}
+
+pub fn run_step(mut f: Flow, mut b: Bench, step: std.json.Value, id: str) -> str needs { Sys } fails { Fault } {
+    let files: Vec<(str, str)> = [
+        ("GITHUB_ENV", "${b.temp}/env-$id"),
+        ("GITHUB_PATH", "${b.temp}/path-$id"),
+        ("GITHUB_OUTPUT", "${b.temp}/output-$id"),
+        ("GITHUB_STATE", "${b.temp}/state-$id"),
+        ("GITHUB_STEP_SUMMARY", "${b.temp}/summary-$id"),
+    ]
+    for (_, file) in files {
+        save(file, "", 0)?
+    }
+    let env = step_env(f, b, text_pairs(f, key(step, "env")), files)
+    let minutes = key(step, "timeout-minutes")
+    let timeout_ms = if minutes is .Number(_) { ((as_number(minutes) ?? 0.0) * 60000.0).to_u64() } else { 0 }
+    let withs = text_pairs(f, key(step, "with"))
+    let uses = if key(step, "uses") is .Str(u) { f.fill(u) } else { "" }
+    let left = Left {}
+    if key(step, "run") is .Str(source) {
+        let script = f.fill(source)
+        let cwd = b.workspace.clone()
+        if key(step, "working-directory") is .Str(d) {
+            cwd = resolve_path(b.workspace, f.fill(d))
+        }
+        let shell = if key(step, "shell") is .Str(s) { s.clone() } else if found_on_path("bash") is .Some(_) { "bash" } else { "sh" }
+        let file = "${b.temp}/step-$id.sh"
+        save(file, script, 0)?
+        let first = script.split("\n")
+        b.log("$$ ${first[0]}${if first.len() > 1 { " …" } else { "" }}", "cmd")
+        left.code = b.spawn(shell_argv(shell, file), cwd, env, timeout_ms)?
+    } else if uses.starts_with("actions/checkout@") {
+        b.log("Checked out ${clip(text(f.github, "sha"), 7)} in ${b.workspace}", "info")
+    } else if uses.starts_with("actions/upload-artifact@") {
+        left.failed = !b.keep(withs)
+    } else if uses.starts_with("docker://") {
+        let c = Container {
+            image: drop_prefix(uses, "docker://"),
+            args: spaced(env_get(withs, "args") ?? ""),
+            entrypoint: env_get(withs, "entrypoint") ?? "",
+            env,
+        }
+        left.code = b.docker(c, timeout_ms)?
+    } else if !uses.is_empty() {
+        left = run_action(mut f, mut b, uses, withs, env, timeout_ms, id)?
+    } else {
+        return "skipped"
+    }
+    if left.skipped {
+        return "skipped"
+    }
+    if left.failed {
+        return "failure"
+    }
+    overlay(mut b.env, read_key_values(read_file(files[0].1) ?? ""))
+    let path: Vec<str> = []
+    for l in (read_file(files[1].1) ?? "").split("\n") {
+        path.push(l.trim())
+    }
+    path = non_empty(path)
+    path.append_move(b.path.clone())
+    b.path = path
+    for (k, v) in read_key_values(read_file(files[2].1) ?? "") {
+        set_key(mut left.outputs, k, jstr(v))
+    }
+    let outcome = if left.code == 0 { "success" } else { "failure" }
+    let forgiven = key(step, "continue-on-error") is .Bool(true)
+    let named = if key(step, "id") is .Str(own) { own.clone() } else { id.clone() }
+    set_key(mut f.steps, named, obj([
+        ("outputs", obj(left.outputs.clone())),
+        ("outcome", jstr(outcome)),
+        ("conclusion", jstr(if left.code != 0 && forgiven { "success" } else { outcome })),
+    ]))
+    outcome.clone()
+}
+
+priv fn run_action(mut f: Flow, mut b: Bench, uses: str, withs: Vec<(str, str)>, given_env: Vec<(str, str)>, timeout_ms: u64, id: str) -> Left needs { Sys } fails { Fault } {
+    let found = if uses.starts_with("./") { Result<str, Fault>.Ok(resolve_path(b.workspace, uses)) } else { try fetch_action(uses, "${b.cache}/_actions") }
+    let dir = match move found {
+        .Ok(d) => d,
+        .Err(e) => {
+            b.log("Error: ${e.message}", "error")
+            return Left { failed: true }
+        }
+    }
+    let action = action_of(dir)?
+    let runs = key(action, "runs")
+    let inputs: Vec<(str, str)> = []
+    for (k, v) in pairs_of(key(action, "inputs")) {
+        if env_get(withs, k) is .Some(given) {
+            env_set(mut inputs, k, given)
+        } else if has_key(v, "default") {
+            env_set(mut inputs, k, f.fill(text(v, "default")))
+        }
+    }
+    overlay(mut inputs, withs)
+    let using = text(runs, "using")
+    b.log("Run $uses", "cmd")
+    if using.starts_with("node") && all_digits(drop_prefix(using, "node")) {
+        let .Some(node) = found_on_path("node") else {
+            b.log("$uses is a Node action and this machine has no node.", "error")
+            return Left { failed: true }
+        }
+        let env = given_env.clone()
+        for (k, v) in inputs {
+            env_set(mut env, input_name(k), v)
+        }
+        env_set(mut env, "GITHUB_ACTION_PATH", dir)
+        return Left { code: b.spawn([node, std.path.normalize("$dir/${text(runs, "main")}")], b.workspace.clone(), env, timeout_ms)? }
+    }
+    match using {
+        "composite" => run_composite(mut f, mut b, action, inputs, id)?,
+        "docker" => Left { code: run_docker_action(f, mut b, dir, runs, inputs, given_env, timeout_ms)? },
+        _ => {
+            b.log("$uses uses ${if using.is_empty() { "an unknown runtime" } else { using }}, which this runner does not run.", "warn")
+            Left { skipped: true }
+        }
+    }
+}
+
+priv fn run_composite(mut f: Flow, mut b: Bench, action: std.json.Value, inputs: Vec<(str, str)>, id: str) -> Left needs { Sys } fails { Fault } {
+    let inner = Flow { inputs: pairs_json(inputs), steps: [], ..f.clone() }
+    let code: u8 = 0
+    let i: u64 = 0
+    for s in list(action, "runs.steps") {
+        if !(s is .Object { .. }) {
+            continue
+        }
+        let n = i
+        i += 1
+        if !inner.goes(key(s, "if")) {
+            continue
+        }
+        inner.env = f.env.clone()
+        overlay(mut inner.env, b.env)
+        let r = run_step(mut inner, mut b, s, "$id-$n")?
+        inner.env = f.env.clone()
+        if r == "failure" && !(key(s, "continue-on-error") is .Bool(true)) {
+            inner.status = "failure"
+            code = 1
+        }
+    }
+    let outputs: Vec<(str, std.json.Value)> = []
+    for (k, v) in pairs_of(key(action, "outputs")) {
+        if key(v, "value") is .Str(shape) {
+            set_key(mut outputs, k, jstr(inner.fill(shape)))
+        }
+    }
+    Left { code, outputs }
+}
+
+priv fn run_docker_action(f: Flow, mut b: Bench, dir: str, runs: std.json.Value, inputs: Vec<(str, str)>, given_env: Vec<(str, str)>, timeout_ms: u64) -> u8 needs { Sys } fails { Fault } {
+    let image = text(runs, "image")
+    let tag = drop_prefix(image, "docker://")
+    if !image.starts_with("docker://") {
+        tag = "cobalt-action-${fnv(dir)}"
+        let .Some(docker) = on_path("docker", env_get(given_env, "PATH") ?? "") else {
+            return b.docker(Container { image: tag }, 0)?
+        }
+        b.log("docker build $image", "cmd")
+        let code = b.spawn([docker, "build", "-q", "-t", tag.clone(), "-f", std.path.normalize("$dir/$image"), dir.clone()], dir.clone(), process_env(), 0)?
+        if code != 0 {
+            return code
+        }
+    }
+    let inner = Flow { inputs: pairs_json(inputs), ..f.clone() }
+    let args: Vec<str> = []
+    for a in list(runs, "args") {
+        args.push(inner.fill(as_text(a)))
+    }
+    let env = given_env.clone()
+    overlay(mut env, text_pairs(inner, key(runs, "env")))
+    let entrypoint = if key(runs, "entrypoint") is .Str(e) { e.clone() } else { "" }
+    b.docker(Container { image: tag, args, entrypoint, env, inputs: inputs.clone() }, timeout_ms)?
+}
+
+priv fn Bench.keep(mut b: Bench, withs: Vec<(str, str)>) -> bool needs { Sys } {
+    if b.artifacts.is_empty() {
+        b.log("This runner cannot keep artifacts.", "error")
+        return false
+    }
+    let paths: Vec<str> = []
+    for p in (env_get(withs, "path") ?? "").split("\n") {
+        if !p.trim().is_empty() {
+            paths.push(resolve_path(b.workspace, p.trim()))
+        }
+    }
+    if paths.is_empty() {
+        b.log("upload-artifact needs a path.", "error")
+        return false
+    }
+    let name = env_get(withs, "name") ?? ""
+    let done = try b.send_artifact(if name.is_empty() { "artifact" } else { name }, paths, env_get(withs, "retention-days") ?? "")
+    match done {
+        .Ok(said) => {
+            b.log(said, "ok")
+            true
+        }
+        .Err(e) => {
+            let policy = env_get(withs, "if-no-files-found") ?? ""
+            let empty = e.message.lower().contains("no files")
+            b.log(e.message, if policy == "ignore" && empty { "info" } else { "error" })
+            (policy == "ignore" && empty) || policy == "warn"
+        }
+    }
+}
+
+priv fn Bench.send_artifact(b: Bench, name: str, paths: Vec<str>, days: str) -> str needs { Sys } fails { Fault } {
+    let kept: Vec<str> = []
+    for p in paths {
+        if exists(p) {
+            kept.push(p.clone())
+        }
+    }
+    if kept.is_empty() {
+        fail bug("No files found at ${std.text.join(paths, ", ")}.")
+    }
+    let file = kept[0].clone()
+    let kind = "application/octet-stream"
+    let filename = basename(file)
+    if kept.len() > 1 || is_dir(file) {
+        let plain = ""
+        for i in 0..name.len() {
+            let c = name.byte(i)
+            if is_word(c) || c == '.' || c == '-' {
+                plain.push_byte(c)
+            } else if !plain.ends_with("_") {
+                plain.push("_")
+            }
+        }
+        file = "${b.temp}/$plain.tar.gz"
+        kind = "application/gzip"
+        filename = "$name.tar.gz"
+        let argv: Vec<str> = ["tar", "czf", file.clone(), "-C", b.workspace.clone()]
+        for p in kept {
+            argv.push(if p == b.workspace { "." } else { std.path.relative(b.workspace, p) })
+        }
+        let t = run_text(Run { argv })?
+        if t.code != 0 {
+            fail bug("tar failed: ${t.err.trim()}")
+        }
+    }
+    let .Some(api) = b.api.clone() else { fail unauthenticated() }
+    let query: Vec<(str, str)> = [("filename", filename)]
+    if all_digits(days) && days.trim() != "0" {
+        query.push(("retention_days", days.clone()))
+    }
+    let r = api.call("PUT", "${b.artifacts}/${uri_component(name)}", Init { query, file: .Some((file, kind)) })?
+    "Kept $name (${grouped(num(r.json, "size").to_u64())} bytes) until ${clip(text(r.json, "expires_at"), 10)}."
+}
+
+pub fn is_dir(path: str) -> bool needs { Sys } { quiet(["test", "-d", path.clone()], "") is .Some(_) }
+
+priv fn shown_lines(b: Bench) -> str {
+    let out: Vec<str> = []
+    for l in b.lines {
+        out.push(if l.level.is_empty() { l.words.clone() } else { "${l.level}: ${l.words}" })
+    }
+    lines_of(out)
+}
+
+test "steps run, leave values for the next one, and secrets stay out of the log" {
+    provide { Sys } {
+        let dir = std.test.TempDir.with_prefix("cb-steps")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let root = dir.path()
+        let b = Bench { workspace: root.clone(), temp: root.clone(), cache: root.clone(), hidden: ["hush-hush"] }
+        let f = Flow { secrets: obj([("KEY", jstr("hush-hush"))]) }
+        let first = run_step(mut f, mut b, obj([("run", jstr("echo 'made=it' >> \"$$GITHUB_OUTPUT\"\necho NEXT=$${{ secrets.KEY }} >> \"$$GITHUB_ENV\"\necho \"::warning file=a::careful\"\necho out; echo err >&2"))]), "one")?
+        assert first == "success"
+        let second = run_step(mut f, mut b, obj([("run", jstr("echo $$NEXT $${{ steps.one.outputs.made }}; exit 4"))]), "two")?
+        assert second == "failure"
+        assert shown_lines(b).ends_with("warn: careful\nout\nerr\ncmd: $$ echo $$NEXT it; exit 4\n*** it")
+        assert run_step(mut f, mut b, obj([]), "three")? == "skipped"
+    }
+}
+
+test "a step that takes too long is stopped" {
+    provide { Sys } {
+        let dir = std.test.TempDir.with_prefix("cb-slow")?
+        defer std.test.TempDir.close_quiet(move dir)
+        let root = dir.path()
+        let b = Bench { workspace: root.clone(), temp: root.clone(), cache: root.clone() }
+        let f = Flow {}
+        let step = obj([("run", jstr("echo begun; sleep 20")), ("timeout-minutes", number_of(0.01))])
+        let began = now_ms()
+        assert run_step(mut f, mut b, step, "slow")? == "failure"
+        assert now_ms() - began < 8000
+        assert shown_lines(b).contains("begun") && shown_lines(b).contains("Timed out after")
+    }
+}

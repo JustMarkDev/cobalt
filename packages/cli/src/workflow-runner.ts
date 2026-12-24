@@ -689,7 +689,7 @@ export async function runStep(
     readKeyValues(readFileSync(files.GITHUB_OUTPUT, 'utf8')),
   )
   const outcome = code === 0 ? 'success' : 'failure'
-  ctx.steps[id] = {
+  ctx.steps[typeof step.id === 'string' ? step.id : id] = {
     outputs,
     outcome,
     conclusion:
