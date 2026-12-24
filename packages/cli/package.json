@@ -19,14 +19,14 @@
   },
   "license": "Apache-2.0",
   "dependencies": {
-    "@modelcontextprotocol/server": "^2.4.0",
-    "varlock": "1.25.0",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "varlock": "1.26.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
-    "@modelcontextprotocol/client": "^2.4.0",
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@cobaltforge/api": "workspace:*"
   },
   "exports": {
