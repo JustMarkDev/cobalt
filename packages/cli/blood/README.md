@@ -6,6 +6,7 @@ the other packages import, and what this one is compared with.
 
 ```bash
 export PATH="$HOME/.blood/bin:$PATH"
+(cd packages/cli/blood && blood pkg fetch)
 bun run --cwd packages/cli build:blood
 packages/cli/blood/dist/cb --help
 ```

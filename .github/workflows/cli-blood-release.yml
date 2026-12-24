@@ -23,6 +23,7 @@ jobs:
   build:
     name: Build (${{ matrix.toolchain }})
     strategy:
+      fail-fast: false
       matrix:
         include:
           - runner: macos-15
@@ -56,6 +57,8 @@ jobs:
           tar -xzf "$RUNNER_TEMP/blood.tar.gz" -C "$RUNNER_TEMP/blood"
           dirname "$(find "$RUNNER_TEMP/blood" -name blood -type f | head -1)" >> "$GITHUB_PATH"
       - run: bun install --frozen-lockfile
+      - run: blood pkg fetch
+        working-directory: packages/cli/blood
       - run: bun run --cwd packages/cli test:blood
       - run: bun run --cwd packages/cli build:blood
       - run: bun scripts/cli-blood-release.ts
