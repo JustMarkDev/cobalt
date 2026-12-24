@@ -50,6 +50,17 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   return next
 }
 
+const starting = new Set<Promise<unknown>>()
+
+export async function idle() {
+  await Promise.allSettled(starting)
+  let last: typeof lock
+  do {
+    last = lock
+    await last
+  } while (last !== lock)
+}
+
 export const convexFactory: DomainFactory = ({
   memory,
   auth: sample,
@@ -163,6 +174,8 @@ export const convexFactory: DomainFactory = ({
     await d.refreshSearch(locked)
     svc.search.ensure()
   })
+  starting.add(indexed)
+  void indexed.catch(() => {}).finally(() => starting.delete(indexed))
   const feed = new ConvexEventFeed(callNow, events, (rev) => {
     d.accessRevision = rev
   })

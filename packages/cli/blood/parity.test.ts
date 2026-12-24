@@ -317,7 +317,7 @@ jobs:
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
           env | grep -E '^(GITHUB_|RUNNER_|CI=|CB_)' | sort
         env: { KEY: '\${{ secrets.KEY }}' }
-      - run: echo "$NEXT / \${{ steps.values.outputs.made }}" >&2; pwd
+      - run: echo "$NEXT / \${{ steps.values.outputs.made }}" >&2; sleep 0.2; pwd
         working-directory: sub
         if: github.ref == 'refs/heads/main' && matrix.node >= 22
       - run: exit 3
