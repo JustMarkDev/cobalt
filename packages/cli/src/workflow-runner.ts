@@ -216,9 +216,9 @@ export function evaluate(src: string, ctx: Context): unknown {
       const b = typeof r === 'string' ? r.toLowerCase() : r
       l =
         op === '=='
-          ? a == b // eslint-disable-line eqeqeq -- GitHub compares loosely
+          ? a == b
           : op === '!='
-            ? a != b // eslint-disable-line eqeqeq
+            ? a != b
             : op === '<'
               ? Number(a) < Number(b)
               : op === '>'

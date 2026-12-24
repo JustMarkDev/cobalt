@@ -37,8 +37,9 @@
   },
   "devDependencies": {
     "@anomaly/tear": "^0.3.1",
-    "@convex-dev/eslint-plugin": "^6.0.0",
+    "@cloudflare/oxlint-config": "^0.3.0",
     "@cobaltforge/sdk": "workspace:*",
+    "@convex-dev/eslint-plugin": "^6.0.0",
     "@types/bun": "^1.4.5",
     "@typescript/native": "npm:typescript@^7.0.2",
     "convex-test": "^0.0.76",

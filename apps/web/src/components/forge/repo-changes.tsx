@@ -696,7 +696,6 @@ function ChangeDetail({
       queryKey: ['cb', 'changes.landability', at],
     })
     // `at` is rebuilt each render; the number and repository are in `moved`'s change.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [moved, client])
   const items: Array<StatusItem> = [
     ...(landability

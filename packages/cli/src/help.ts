@@ -7,7 +7,7 @@ export function wordmark(color: boolean) {
   return color ? 'c\x1b[1;38;2;255;90;31m•\x1b[0mbalt' : 'c•balt'
 }
 
-export const useColor = (flags: Record<string, string | boolean>) =>
+export const colorEnabled = (flags: Record<string, string | boolean>) =>
   process.stdout.isTTY === true &&
   !process.env.NO_COLOR &&
   flags['no-color'] !== true

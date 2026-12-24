@@ -7,8 +7,8 @@ import {
   resumeStep,
   settlePipeline,
   waitStep,
-} from '../../packages/api/src/lifecycles.ts'
-import type { PipelineWait } from '../../packages/api/src/lifecycles.ts'
+} from '@cobaltforge/api/lifecycles'
+import type { PipelineWait } from '@cobaltforge/api/lifecycles'
 
 let run = {
   number: 1,

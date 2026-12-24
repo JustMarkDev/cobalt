@@ -36,6 +36,12 @@ OpenAPI snapshot and the generated reference pages are committed, so an API
 change includes `bun scripts/api-snapshot.ts`, `bun scripts/api-docs.ts` and
 `bun scripts/api-sdk.ts` (the committed TypeScript client in `packages/sdk/`).
 
+## Checks
+
+- `vp install` after pulling changes.
+- `vp check --fix` formats, lints and applies safe fixes.
+- Before finishing run `vpr check` (adds the full typecheck), `bun test`, and `vpr build` when the web app changed.
+
 ## Commenti
 
 Non aggiungere commenti nel codice. Niente commenti esplicativi, TODO o note inline; lascia solo direttive tecniche indispensabili già presenti.

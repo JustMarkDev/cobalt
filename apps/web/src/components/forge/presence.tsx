@@ -40,7 +40,6 @@ export function usePresence(
       ...(input as At),
       body: { session: tab, path, leave: false },
     })
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `at`
   }, [path, key, enabled])
   React.useEffect(() => {
     if (!enabled) return
@@ -61,7 +60,6 @@ export function usePresence(
         body: { session: tab, path: null, leave: true },
       })
     }
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `at`
   }, [key, interval, enabled])
   if (!enabled) return []
   return listed?.viewers ?? []

@@ -1,5 +1,7 @@
-import { type Choice, assert, choice, host, test } from '@anomaly/tear/mbt'
-import { Limiter, MemoryLimitStore, type Policy } from './limiter'
+import { assert, choice, host, test } from '@anomaly/tear/mbt'
+import type { Choice } from '@anomaly/tear/mbt'
+import { Limiter, MemoryLimitStore } from './limiter'
+import type { Policy } from './limiter'
 
 const policy: Policy = { limit: 10, windowMs: 10_000 }
 

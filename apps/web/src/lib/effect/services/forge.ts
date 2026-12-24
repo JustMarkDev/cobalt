@@ -66,7 +66,6 @@ export class Callers {
     return made
   }
 
-  // oxlint-disable-next-line require-await -- a promise, as callers have always awaited
   async raw(user: CurrentUser | null, path: string, init: RequestInit = {}) {
     const req = new Request(`${this.base}${path}`, init)
     return user

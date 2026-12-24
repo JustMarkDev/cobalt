@@ -57,8 +57,8 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "oxc-transform-react": "0.164.0",
     "simple-icons": "^16.39.0",
-    "tailwindcss": "^4.3.5",
-    "vite-tsconfig-paths": "^6.1.1"
+    "tailwindcss": "^4.3.5"
   }
 }
