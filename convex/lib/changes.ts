@@ -413,7 +413,7 @@ export class ChangeView {
     readonly now: number,
     readonly stack: Map<number, Doc<'changes'>>,
     readonly stacks: Map<string, Array<number>>,
-    readonly branchOwnerOf: (branch: string) => Doc<'changes'> | null,
+    readonly branchOwners: ReadonlyMap<string, Doc<'changes'> | null>,
     readonly viewerCanWrite: boolean,
     readonly repoShown: unknown,
   ) {}
@@ -480,6 +480,16 @@ export class ChangeView {
     return i > 0 ? (this.stack.get(order[i - 1]) ?? null) : null
   }
 
+  private restoreBlockerOf(c: ChangeRec) {
+    if (c.state !== 'abandoned') return null
+    const owner = this.branchOwners.get(c.branch)
+    if (owner === undefined)
+      throw new Error(
+        `viewFor did not look up the owner of branch ${c.branch} for abandoned change #${c.number}.`,
+      )
+    return owner
+  }
+
   actionsFor(c: ChangeRec, p: Actor | null) {
     return changeActions({
       change: c,
@@ -487,7 +497,7 @@ export class ChangeView {
       canWrite: this.viewerCanWrite,
       reqs: p ? this.evaluate(c) : [],
       parent: this.parentOf(c),
-      branchOwner: this.branchOwnerOf(c.branch),
+      branchOwner: this.restoreBlockerOf(c),
     })
   }
 
@@ -546,7 +556,7 @@ export async function viewFor(
   repo: Doc<'repos'>,
   viewer: Actor | null,
   now: number,
-  changes: Array<{ stackId: string | null; branch: string }>,
+  changes: ReadonlyArray<Pick<ChangeRec, 'stackId' | 'branch' | 'state'>>,
   opts: { expandRepo?: boolean; assume?: Assume } = {},
 ) {
   const policy = await loadPolicy(ctx, repo)
@@ -563,7 +573,9 @@ export async function viewFor(
     )
   }
   const owners = new Map<string, Doc<'changes'> | null>()
-  for (const b of new Set(changes.map((c) => c.branch)))
+  for (const b of new Set(
+    changes.filter((c) => c.state === 'abandoned').map((c) => c.branch),
+  ))
     owners.set(b, await branchOwner(ctx, repo, b))
   return new ChangeView(
     repo,
@@ -571,7 +583,7 @@ export async function viewFor(
     now,
     stack,
     stacks,
-    (b) => owners.get(b) ?? null,
+    owners,
     viewer ? await canWrite(ctx, repo, viewer) : false,
     opts.expandRepo ? await presentRepo(ctx, repo, now) : null,
   )
