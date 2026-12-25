@@ -255,7 +255,7 @@ test('each viewer gets their own result from the same inbox', async () => {
     ],
     [token({ cb_run: 'run_1', cb_act: 'hollis' }), twice(...ALWAYS, ...OPENED)],
   ]
-  for (const [as, expected] of [...viewers, ...viewers.toReversed()]) {
+  for (const [as, expected] of [...viewers, ...[...viewers].reverse()]) {
     expect(await shown(as)).toEqual(expected)
     expect(await count(as)).toBe(expected.length)
   }
