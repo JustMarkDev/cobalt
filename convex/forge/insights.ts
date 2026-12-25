@@ -160,14 +160,56 @@ type Pipeline = {
   jobs: Array<{ status: string }>
 }
 
+async function runsToMain(ctx: QueryCtx, r: Doc<'repos'>) {
+  const docs: Array<Doc<'pipelineRuns'>> = []
+  const runs: Array<Pipeline> = []
+  for await (const d of ctx.db
+    .query('pipelineRuns')
+    .withIndex('by_repoId_and_started', (q) => q.eq('repoId', r._id))
+    .order('desc')) {
+    const run = JSON.parse(d.json) as Pipeline
+    docs.push(d)
+    runs.push(run)
+    if (
+      run.branch === 'main' &&
+      run.status !== 'queued' &&
+      run.status !== 'running' &&
+      run.status !== 'waiting'
+    )
+      return { docs, runs, main: { doc: d, run } }
+    if (docs.length === 200) break
+  }
+  return { docs, runs, main: null }
+}
+
+export async function lastMain(ctx: QueryCtx, r: Doc<'repos'>) {
+  return (await runsToMain(ctx, r)).main?.run ?? null
+}
+
 export async function pipelines(ctx: QueryCtx, r: Doc<'repos'>) {
-  return (
-    await ctx.db
-      .query('pipelineRuns')
-      .withIndex('by_repoId_and_started', (q) => q.eq('repoId', r._id))
-      .order('desc')
-      .take(200)
-  ).map((d) => JSON.parse(d.json) as Pipeline)
+  const { docs, runs, main } = await runsToMain(ctx, r)
+  if (!main) return runs
+  const seen = new Set(docs.map((d) => d._id))
+  const active = (
+    await Promise.all(
+      ['queued', 'running'].map((status) =>
+        ctx.db
+          .query('pipelineRuns')
+          .withIndex('by_repoId_and_status_and_started', (q) =>
+            q
+              .eq('repoId', r._id)
+              .eq('status', status)
+              .lte('started', main.doc.started),
+          )
+          .order('desc')
+          .take(20),
+      ),
+    )
+  )
+    .flat()
+    .filter((d) => !seen.has(d._id))
+    .sort((x, y) => y.started - x.started || y._creationTime - x._creationTime)
+  return [...runs, ...active.map((d) => JSON.parse(d.json) as Pipeline)]
 }
 
 export async function reach(ctx: QueryCtx, handle: string) {

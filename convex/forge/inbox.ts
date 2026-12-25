@@ -6,7 +6,7 @@ import { canRead, canWrite } from '../lib/access'
 import { hydrate, viewFor } from '../lib/changes'
 import { out } from '../lib/errors'
 import { changesIn } from '../lib/openChanges'
-import { pipelines, reach, reachable, reviewsAndAssigned } from './insights'
+import { lastMain, reach, reachable, reviewsAndAssigned } from './insights'
 import { load, runnersOf } from './pipelines'
 import type { Doc } from '../_generated/dataModel'
 
@@ -52,13 +52,7 @@ export const facts = query({
           })
       }
       if (owners.has(r.owner)) {
-        const main = (await pipelines(ctx, r)).find(
-          (x) =>
-            x.branch === 'main' &&
-            x.status !== 'queued' &&
-            x.status !== 'running' &&
-            x.status !== 'waiting',
-        )
+        const main = await lastMain(ctx, r)
         if (main?.status === 'failure')
           mainFailures.push({
             repo: full(r),
