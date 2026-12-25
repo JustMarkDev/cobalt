@@ -688,6 +688,7 @@ function ChangeDetail({
   const patchSets = change.patchSets
   const latest = patchSets.length
   const [tab, setTab] = React.useState<Tab>('summary')
+  const shown = React.useDeferredValue(tab)
   const [editing, setEditing] = React.useState(false)
   const canEdit = canEditChange(api)
   const [ps, setPs] = React.useState(latest)
@@ -731,6 +732,10 @@ function ChangeDetail({
   const landability = useOpMaybe('changes.landability', at)
   const canWrite = useCanWrite(repo)
   const client = useQueryClient()
+  const loadFiles = (wanted: Array<PatchSet>) => {
+    for (const q of filesQueries(at, wanted))
+      void client.prefetchQuery({ ...q, staleTime: Infinity })
+  }
   const moved = JSON.stringify([
     api.head.sha,
     api.state,
@@ -958,15 +963,25 @@ function ChangeDetail({
         label="Change"
         value={tab}
         onChange={setTab}
+        className={cn(tab !== shown && 'animate-pulse')}
         options={[
           { id: 'summary', label: 'Summary' },
-          { id: 'discussion', label: 'Discussion' },
+          {
+            id: 'discussion',
+            label: 'Discussion',
+            onIntent: () => loadFiles(patchSets.slice(-1)),
+          },
           { id: 'timeline', label: 'Timeline' },
-          { id: 'code', label: 'Code', count: change.files },
+          {
+            id: 'code',
+            label: 'Code',
+            count: change.files,
+            onIntent: () => loadFiles(patchSets),
+          },
         ]}
       />
 
-      {tab === 'summary' && (
+      {shown === 'summary' && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
           <div className="min-w-0 space-y-6">
             <StatusCard
@@ -1056,26 +1071,24 @@ function ChangeDetail({
         </div>
       )}
 
-      {tab === 'discussion' && (
-        <React.Suspense fallback={null}>
+      <React.Suspense fallback={<TabSkeleton />}>
+        {shown === 'discussion' && (
           <DiscussionTab at={at} patchSets={patchSets} />
-        </React.Suspense>
-      )}
+        )}
 
-      {tab === 'timeline' && (
-        <Timeline
-          events={past}
-          live={events}
-          onOpenPatchSet={(n, sinceLast) => {
-            setPs(n)
-            setCompare(sinceLast)
-            setTab('code')
-          }}
-        />
-      )}
+        {shown === 'timeline' && (
+          <Timeline
+            events={past}
+            live={events}
+            onOpenPatchSet={(n, sinceLast) => {
+              setPs(n)
+              setCompare(sinceLast)
+              setTab('code')
+            }}
+          />
+        )}
 
-      {tab === 'code' && (
-        <React.Suspense fallback={<CodeSkeleton />}>
+        {shown === 'code' && (
           <CodeTab
             at={at}
             viewers={viewers}
@@ -1098,8 +1111,8 @@ function ChangeDetail({
             onSave={() => void saveDraft()}
             onDiscard={discard}
           />
-        </React.Suspense>
-      )}
+        )}
+      </React.Suspense>
     </div>
   )
 }
@@ -1112,15 +1125,16 @@ const versionsOf = (all: Array<{ data: PatchSetFiles }>) => {
   }
 }
 
+const filesQueries = (at: At, patchSets: Array<PatchSet>) =>
+  patchSets.map((p) => opQuery('patch_sets.files', { ...at, patchSet: p.n }))
+
 const useVersions = (at: At, patchSets: Array<PatchSet>) =>
   useSuspenseQueries({
-    queries: patchSets.map((p) =>
-      opQuery('patch_sets.files', { ...at, patchSet: p.n }),
-    ),
+    queries: filesQueries(at, patchSets),
     combine: versionsOf,
   })
 
-function DiscussionTab({
+export function DiscussionTab({
   at,
   patchSets,
 }: {
@@ -1137,11 +1151,11 @@ function DiscussionTab({
   )
 }
 
-function CodeSkeleton() {
+function TabSkeleton() {
   return <div aria-hidden className="h-96 animate-pulse rounded-2xl bg-muted" />
 }
 
-function CodeTab({
+export function CodeTab({
   draft,
   onApplied,
   ...props
