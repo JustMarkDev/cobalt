@@ -569,12 +569,6 @@ function ChangeLoader({ repo, n }: { repo: Repo; n: number }) {
     ),
   }).map((q) => q.data)
   const evidence = useSuspenseQuery(opQuery('evidence.list', at)).data.data
-  const all = useOp('changes.list', {
-    owner: repo.owner,
-    repo: repo.name,
-    state: 'all',
-    limit: 100,
-  }).data
   const humans = new Set(
     (api.findings ?? []).filter((f) => !f.via?.model).map((f) => f.by),
   )
@@ -585,7 +579,6 @@ function ChangeLoader({ repo, n }: { repo: Repo; n: number }) {
       repo={repo}
       api={api}
       change={toChangeItem(api, sets)}
-      all={all.map((c) => toChangeItem(c))}
       history={toVersions(files)}
       editable={files.at(-1)?.available ?? false}
       list={findingsApi.map((f) => toFinding(f, humans))}
@@ -606,11 +599,26 @@ function ChangeLoader({ repo, n }: { repo: Repo; n: number }) {
   )
 }
 
+function ChangeStack({ repo, change }: { repo: Repo; change: ChangeItem }) {
+  const all = useOp('changes.list', {
+    owner: repo.owner,
+    repo: repo.name,
+    state: 'all',
+    limit: 100,
+  }).data
+  return (
+    <StackCard
+      repo={repo}
+      change={change}
+      all={all.map((c) => toChangeItem(c))}
+    />
+  )
+}
+
 function ChangeDetail({
   repo,
   api,
   change,
-  all: stack,
   history,
   editable,
   list,
@@ -622,7 +630,6 @@ function ChangeDetail({
   repo: Repo
   api: Change
   change: ChangeItem
-  all: Array<ChangeItem>
   history: { base: FileVersions; versions: Array<FileVersions> }
   editable: boolean
   list: Array<Finding>
@@ -989,7 +996,11 @@ function ChangeDetail({
                 ) ?? false
               }
             />
-            <StackCard repo={repo} change={change} all={stack} />
+            {change.stack && (
+              <React.Suspense fallback={null}>
+                <ChangeStack repo={repo} change={change} />
+              </React.Suspense>
+            )}
             <section className="space-y-2">
               <h3 className="text-sm font-medium">Description</h3>
               {api.description ? (
