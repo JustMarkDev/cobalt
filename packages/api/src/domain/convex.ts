@@ -152,6 +152,8 @@ function upstreamProblem(
 
 type Port = DomainPort
 
+const STATUS_HOLD_MS = 60_000
+
 export class ConvexDomain implements DomainPort {
   accessRevision = 0
   constructor(
@@ -3561,7 +3563,25 @@ export class ConvexDomain implements DomainPort {
     }
   }
 
+  private heldStatus: {
+    at: number
+    report: ReturnType<Port['status']>
+  } | null = null
+
   status: Port['status'] = async () => {
+    const at = this.now()
+    let held = this.heldStatus
+    if (!held || at - held.at >= STATUS_HOLD_MS) {
+      const next = { at, report: this.readStatus() }
+      next.report.catch(() => {
+        if (this.heldStatus === next) this.heldStatus = null
+      })
+      this.heldStatus = held = next
+    }
+    return structuredClone(await held.report)
+  }
+
+  private readStatus: Port['status'] = async () => {
     const health = await this.sharedHealth()
     const f = await this.q<{
       waiting: number
