@@ -357,6 +357,11 @@ const unavailable = {
   message: 'Something went wrong on our side. Try again.',
 }
 
+const HEARTBEATS: ReadonlySet<OperationId> = new Set<OperationId>([
+  'changes.presence.put',
+  'issues.presence.put',
+])
+
 export function useWrite() {
   const queries = useQueryClient()
   const convex = useConvex()
@@ -393,7 +398,7 @@ export function useWrite() {
           return { data: null, error: { code: r.code, message: r.message } }
         return { data: null, error: unavailable }
       } finally {
-        if (!options?.dryRun)
+        if (!options?.dryRun && !HEARTBEATS.has(id))
           await queries.invalidateQueries({ queryKey: ['cb'] })
       }
     },
