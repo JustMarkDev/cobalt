@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useQuery } from 'convex/react'
 import { api } from '../../../../convex/_generated/api'
+import { refetchAfterWrite } from './patch-set-files'
 import type { Query, QueryClient } from '@tanstack/react-query'
 
 type Scope = { repos: Array<string>; accounts: Array<string> }
@@ -98,7 +99,11 @@ export function LiveForge() {
   return null
 }
 
-function invalidateMoved(queries: QueryClient, before: Watched, live: Watched) {
+export function invalidateMoved(
+  queries: QueryClient,
+  before: Watched,
+  live: Watched,
+) {
   const moved = (was: Record<string, number>, now: Record<string, number>) =>
     new Set(Object.keys(now).filter((k) => k in was && was[k] !== now[k]))
   const repos = moved(before.repos, live.repos)
@@ -108,7 +113,7 @@ function invalidateMoved(queries: QueryClient, before: Watched, live: Watched) {
   void queries.invalidateQueries({
     predicate: (q) => {
       const input = inputOf(q)
-      if (!input) return false
+      if (!input || !refetchAfterWrite(q)) return false
       const r = repoOf(input)
       if (r) return repos.has(r)
       const a = accountOf(input)

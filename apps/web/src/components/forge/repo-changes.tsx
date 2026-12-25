@@ -75,6 +75,7 @@ import { StateTabs } from '~/components/ui/tabs'
 import { Select, SelectItem } from '~/components/ui/select'
 import { useIsDark } from '~/lib/theme'
 import { opQuery, useOp, useOpMaybe, useWrite } from '~/lib/forge'
+import { useFilesFollowBase } from '~/lib/patch-set-files'
 import { useMe } from '~/lib/auth/accounts'
 import {
   timelineOf,
@@ -614,6 +615,7 @@ function ChangeLoader({ repo, n }: { repo: Repo; n: number }) {
   const at = { owner: repo.owner, repo: repo.name, number: String(n) }
   const api = useOp('changes.get', { ...at, expand: 'findings,check_runs' })
   const sets = useOp('patch_sets.list', at).data
+  useFilesFollowBase(at, api.base)
   const files = useSuspenseQueries({
     queries: sets.map((p) =>
       opQuery('patch_sets.files', { ...at, patchSet: p.number }),
