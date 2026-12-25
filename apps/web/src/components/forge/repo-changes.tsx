@@ -202,56 +202,25 @@ function Row({
   )
 }
 
+type ChangeFilter = 'open' | 'draft' | 'landed' | 'abandoned'
+
 function ChangeList({ repo }: { repo: Repo }) {
-  const [filter, setFilter] = React.useState<
-    'open' | 'draft' | 'landed' | 'abandoned'
-  >('open')
+  const [filter, setFilter] = React.useState<ChangeFilter>('open')
   const [creating, setCreating] = React.useState(false)
   const me = useMe()
-  const show = (c: ChangeItem) =>
-    filter === 'open' ? c.state === 'open' : c.state === filter
-  const all = useOp('changes.list', {
-    owner: repo.owner,
-    repo: repo.name,
-    state: 'all',
-    limit: 100,
-  }).data.map((c) => toChangeItem(c))
-  const vouched = new Set(
-    useOp('repos.get', { owner: repo.owner, repo: repo.name }).vouched,
-  )
-  const shown = all.filter(show)
-  const groupOf = (c: ChangeItem) => c.stackId ?? c.id
-  const firstGroups = new Set(
-    shown.filter((c) => vouched.has(c.author.name)).map(groupOf),
-  )
-  const rows = [
-    ...shown.filter((c) => firstGroups.has(groupOf(c))),
-    ...shown.filter((c) => !firstGroups.has(groupOf(c))),
-  ]
-  const form = creating && (
-    <React.Suspense fallback={null}>
-      <NewChangeForm repo={repo} onCancel={() => setCreating(false)} />
-    </React.Suspense>
-  )
   const newButton = me && !creating && (
     <Button size="sm" variant="brand" onClick={() => setCreating(true)}>
       New change
     </Button>
   )
-  if (all.length === 0)
-    return (
-      <div className="space-y-5">
-        {form}
-        <EmptyState title="No changes yet">
-          <code className="font-mono text-xs">cb change create</code>
-          {newButton && <div className="mt-4">{newButton}</div>}
-        </EmptyState>
-      </div>
-    )
   return (
-    <div className="space-y-5">
-      {form}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="group/changes space-y-5">
+      {creating && (
+        <React.Suspense fallback={null}>
+          <NewChangeForm repo={repo} onCancel={() => setCreating(false)} />
+        </React.Suspense>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3 group-has-data-no-changes/changes:hidden">
         <Seg
           value={filter}
           onChange={setFilter}
@@ -265,29 +234,111 @@ function ChangeList({ repo }: { repo: Repo }) {
         {newButton}
       </div>
       {filter === 'open' && <QueueStrip repo={repo} />}
-      <Panel className="overflow-hidden">
-        <ul className="divide-y">
-          {rows.map((c, i) => (
-            <React.Fragment key={c.id}>
-              {c.stack && !rows.slice(0, i).some((r) => r.stack) && (
-                <li className="bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <StackIcon className="size-3.5" />
-                    {c.stack.of}
-                  </span>
-                </li>
-              )}
-              <Row c={c} repo={repo} vouched={vouched.has(c.author.name)} />
-            </React.Fragment>
-          ))}
-          {rows.length === 0 && (
-            <li className="px-4 py-10 text-center text-sm text-muted-foreground">
-              Nothing here.
-            </li>
-          )}
-        </ul>
-      </Panel>
+      <React.Suspense fallback={<ChangeRowsSkeleton />}>
+        <ChangeRows repo={repo} filter={filter} newButton={newButton} />
+      </React.Suspense>
     </div>
+  )
+}
+
+function ChangeRowsSkeleton() {
+  return (
+    <Panel className="overflow-hidden">
+      <ul className="divide-y" aria-hidden>
+        {[0, 1, 2].map((i) => (
+          <li key={i} className="px-4 py-3">
+            <div className="h-10 animate-pulse rounded-lg bg-muted" />
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  )
+}
+
+function ChangeRows({
+  repo,
+  filter,
+  newButton,
+}: {
+  repo: Repo
+  filter: ChangeFilter
+  newButton: React.ReactNode
+}) {
+  const shown = useOp('changes.list', {
+    owner: repo.owner,
+    repo: repo.name,
+    state: filter,
+    limit: 100,
+  }).data.map((c) => toChangeItem(c))
+  const vouched = new Set(
+    useOp('repos.get', { owner: repo.owner, repo: repo.name }).vouched,
+  )
+  if (shown.length === 0)
+    return filter === 'open' ? (
+      <NoOpenChanges repo={repo} newButton={newButton} />
+    ) : (
+      <NothingHere />
+    )
+  const groupOf = (c: ChangeItem) => c.stackId ?? c.id
+  const firstGroups = new Set(
+    shown.filter((c) => vouched.has(c.author.name)).map(groupOf),
+  )
+  const rows = [
+    ...shown.filter((c) => firstGroups.has(groupOf(c))),
+    ...shown.filter((c) => !firstGroups.has(groupOf(c))),
+  ]
+  return (
+    <Panel className="overflow-hidden">
+      <ul className="divide-y">
+        {rows.map((c, i) => (
+          <React.Fragment key={c.id}>
+            {c.stack && !rows.slice(0, i).some((r) => r.stack) && (
+              <li className="bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <StackIcon className="size-3.5" />
+                  {c.stack.of}
+                </span>
+              </li>
+            )}
+            <Row c={c} repo={repo} vouched={vouched.has(c.author.name)} />
+          </React.Fragment>
+        ))}
+      </ul>
+    </Panel>
+  )
+}
+
+function NoOpenChanges({
+  repo,
+  newButton,
+}: {
+  repo: Repo
+  newButton: React.ReactNode
+}) {
+  const any = useOp('changes.list', {
+    owner: repo.owner,
+    repo: repo.name,
+    state: 'all',
+    limit: 1,
+  }).data
+  if (any.length > 0) return <NothingHere />
+  return (
+    <div data-no-changes>
+      <EmptyState title="No changes yet">
+        <code className="font-mono text-xs">cb change create</code>
+        {newButton && <div className="mt-4">{newButton}</div>}
+      </EmptyState>
+    </div>
+  )
+}
+
+function NothingHere() {
+  return (
+    <Panel className="overflow-hidden">
+      <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+        Nothing here.
+      </p>
+    </Panel>
   )
 }
 

@@ -189,6 +189,28 @@ describe('a screen reads what the API answers', () => {
       cursor: all.next_cursor ?? undefined,
     })
     await same('dana', 'changes.list', { ...at, limit: 100 })
+    const every = await same('dana', 'changes.list', {
+      ...at,
+      state: 'all',
+      limit: 100,
+    })
+    expect(every.next_cursor).toBeNull()
+    for (const state of ['open', 'draft', 'landed', 'abandoned']) {
+      const one = await same('dana', 'changes.list', {
+        ...at,
+        state,
+        limit: 100,
+      })
+      expect(one.data.map((c) => c.number)).toEqual(
+        every.data.filter((c) => c.state === state).map((c) => c.number),
+      )
+    }
+    const probe = await same('dana', 'changes.list', {
+      ...at,
+      state: 'all',
+      limit: 1,
+    })
+    expect(probe.data.map((c) => c.number)).toEqual([every.data[0].number])
     const number = String(all.data[0].number)
     await same('dana', 'changes.get', {
       ...at,
