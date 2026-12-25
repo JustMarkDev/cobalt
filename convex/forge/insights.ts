@@ -22,25 +22,38 @@ import type { Actor } from '../lib/actor'
 
 const DAY = 86_400_000
 
+async function releasesOf(ctx: QueryCtx, repo: Doc<'repos'>) {
+  const rows = await ctx.db
+    .query('releases')
+    .withIndex('by_repoId_and_published', (q) => q.eq('repoId', repo._id))
+    .take(1000)
+  return {
+    repoId: repo._id,
+    releases: rows.map((rel) => ({
+      id: rel._id,
+      assets: (
+        JSON.parse(rel.json) as {
+          assets: Array<{ size: number; downloads: number }>
+        }
+      ).assets,
+    })),
+  }
+}
+
 async function downloads(
   ctx: QueryCtx,
-  repos: Array<Doc<'repos'>>,
+  repos: Array<Awaited<ReturnType<typeof releasesOf>>>,
   at: number,
 ) {
   let total = 0
   const days: Array<{ day: number; n: number }> = []
   for (const r of repos) {
-    for (const rel of await ctx.db
-      .query('releases')
-      .withIndex('by_repoId_and_published', (q) => q.eq('repoId', r._id))
-      .take(1000)) {
-      total += (
-        JSON.parse(rel.json) as { assets: Array<{ downloads: number }> }
-      ).assets.reduce((n, x) => n + x.downloads, 0)
+    for (const rel of r.releases) {
+      total += rel.assets.reduce((n, x) => n + x.downloads, 0)
       for (const s of await ctx.db
         .query('downloads')
         .withIndex('by_releaseId_and_asset_and_shard', (q) =>
-          q.eq('releaseId', rel._id),
+          q.eq('releaseId', rel.id),
         )
         .take(500))
         total += s.n
@@ -48,7 +61,7 @@ async function downloads(
     for (const d of await ctx.db
       .query('downloadDays')
       .withIndex('by_repoId_and_day', (q) =>
-        q.eq('repoId', r._id).gt('day', Math.floor(at / DAY) - 61),
+        q.eq('repoId', r.repoId).gt('day', Math.floor(at / DAY) - 61),
       )
       .take(100))
       days.push({ day: d.day, n: d.n })
@@ -105,7 +118,7 @@ export const repoFacts = query({
     return out({
       repo: `${r.owner}/${r.name}`,
       byModel,
-      downloads: await downloads(ctx, [r], a.at),
+      downloads: await downloads(ctx, [await releasesOf(ctx, r)], a.at),
       stars: { total: r.stars, today: shown.stars_today },
       issues: await countBy(ctx, 'issues', r),
       changes: await countBy(ctx, 'changes', r),
@@ -268,18 +281,16 @@ export const dashboardFacts = query({
     const owned = await reposOf(ctx, account)
     const full = (r: Doc<'repos'>) => `${r.owner}/${r.name}`
     const ownedFacts = []
+    const ownedReleases = []
     for (const r of owned) {
       const runs = await pipelines(ctx, r)
       const changes = await changesIn(ctx, r._id, ['open', 'draft'])
       const shown = await presentRepo(ctx, r, a.at)
-      let size = 0
-      for (const rel of await ctx.db
-        .query('releases')
-        .withIndex('by_repoId_and_published', (q) => q.eq('repoId', r._id))
-        .take(1000))
-        size += (
-          JSON.parse(rel.json) as { assets: Array<{ size: number }> }
-        ).assets.reduce((n, x) => n + x.size, 0)
+      const released = await releasesOf(ctx, r)
+      ownedReleases.push(released)
+      const size = released.releases
+        .flatMap((rel) => rel.assets)
+        .reduce((n, x) => n + x.size, 0)
       ownedFacts.push({
         repo: full(r),
         id: r.publicId,
@@ -294,13 +305,13 @@ export const dashboardFacts = query({
         agentChanges: (
           await Promise.all(
             changes.map(async (c) => {
-              const parts = await ctx.db
+              const last = await ctx.db
                 .query('changeParts')
                 .withIndex('by_changeId_and_kind_and_seq', (q) =>
                   q.eq('changeId', c._id).eq('kind', 'patchSet'),
                 )
-                .take(500)
-              const last = parts.at(-1)
+                .order('desc')
+                .first()
               const via = last
                 ? ((
                     JSON.parse(last.json) as {
@@ -317,7 +328,7 @@ export const dashboardFacts = query({
                 title: c.title,
                 state: c.state,
                 author: c.author.handle,
-                patchSets: parts.length,
+                patchSets: last?.seq ?? 0,
                 via,
               }
             }),
@@ -347,7 +358,7 @@ export const dashboardFacts = query({
       assigned,
       reviewTimes: mine.filter((c) => c.kind === 'review').map((c) => c.at),
       openedTimes: mine.filter((c) => c.kind === 'change').map((c) => c.at),
-      downloads: await downloads(ctx, owned, a.at),
+      downloads: await downloads(ctx, ownedReleases, a.at),
     })
   },
 })

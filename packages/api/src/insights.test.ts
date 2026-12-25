@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { api } from '../../../convex/_generated/api'
 import { sampleTokens } from './sample'
-import { harness } from './testing'
+import { harness, onConvex } from './testing'
 
 describe('repository insights', () => {
   test('history by week, patch sets by declared model, downloads, counts', async () => {
@@ -57,6 +58,70 @@ describe('the dashboard', () => {
     expect(d.in_progress.length).toBeGreaterThan(0)
     expect(d.storage.used_bytes).toBeGreaterThan(0)
     expect(d.contributions.daily).toHaveLength(28)
+  })
+
+  test('an agent change shows its latest patch set and who made it', async () => {
+    const h = harness()
+    const agent = (tool: string, model: string) => ({
+      'cb-tool': tool,
+      'cb-model': model,
+    })
+    const C = '/repos/dana/gitfs/changes'
+    const opened = await h.call('POST', C, {
+      body: { branch: 'many-sets' },
+      headers: agent('T3 Code', 'Claude Opus 5.5'),
+    })
+    expect(opened.status).toBe(201)
+    const { number } = opened.json
+    for (let n = 2; n <= 12; n++) {
+      const pushed = await h.call('POST', `${C}/${number}/patch-sets`, {
+        body: { sha: n.toString(16).padStart(40, 'a') },
+        headers:
+          n === 12
+            ? agent('Claude Code', 'Claude Sonnet 5.6')
+            : agent('T3 Code', 'Claude Opus 5.5'),
+      })
+      expect(pushed.status).toBe(201)
+    }
+    const d = (await h.call('GET', '/dashboard')).json
+    const shown = d.in_progress.find((x: { path: string }) =>
+      x.path.endsWith(`/changes?n=${number}`),
+    )
+    expect(shown.detail).toBe(
+      'dana via Claude Code · Claude Sonnet 5.6, patch set 12',
+    )
+    if (!onConvex) return
+    const tag = 'v0.9.0'
+    const release = `/repos/dana/gitfs/releases/${tag}`
+    const asset = (await h.call('GET', release)).json.assets[0].name
+    await h.call('POST', `${release}/assets/${asset}/download`)
+    const port = h.api.port as unknown as {
+      asPerson: (
+        kind: 'query',
+        ref: unknown,
+        args: unknown,
+        handle: string,
+      ) => Promise<string>
+    }
+    const facts = JSON.parse(
+      await port.asPerson(
+        'query',
+        api.forge.insights.dashboardFacts,
+        { at: h.now() },
+        'dana',
+      ),
+    )
+    const repo = facts.owned.find(
+      (r: { repo: string }) => r.repo === 'dana/gitfs',
+    )
+    expect(
+      repo.agentChanges.find((c: { number: number }) => c.number === number),
+    ).toMatchObject({
+      patchSets: 12,
+      via: { tool: 'Claude Code', model: 'Claude Sonnet 5.6' },
+    })
+    expect(repo.size).toBe(224_604_978)
+    expect(facts.downloads.total).toBe(60_951)
   })
 
   test('an assigned issue needs you', async () => {
