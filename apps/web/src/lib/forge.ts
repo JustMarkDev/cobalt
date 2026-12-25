@@ -16,6 +16,7 @@ import type { OperationId, Operations } from '@cobaltforge/sdk'
 import type { Reader } from '@cobaltforge/api/screens'
 import { InvalidInput } from '~/lib/effect/errors'
 import { authClient } from '~/lib/auth/client'
+import { refetchAfterWrite } from '~/lib/patch-set-files'
 
 type WriteOptions = { ifMatch?: string; dryRun?: boolean }
 
@@ -399,7 +400,7 @@ export function useWrite() {
         return { data: null, error: unavailable }
       } finally {
         if (!options?.dryRun && !HEARTBEATS.has(id))
-          await queries.invalidateQueries({ queryKey: ['cb'] })
+          await queries.invalidateQueries({ predicate: refetchAfterWrite })
       }
     },
     [queries, convex],
