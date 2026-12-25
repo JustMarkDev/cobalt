@@ -460,10 +460,15 @@ export const unreadCount = query({
   returns: v.string(),
   handler: async (ctx) => {
     const p = await who(ctx)
-    return out({
-      object: 'notification_count',
-      unread: (await all(ctx, p)).filter((x) => x.unread).length,
-    })
+    const rows = await ctx.db
+      .query('notifications')
+      .withIndex('by_handle_and_unread', (q) =>
+        q.eq('handle', p.handle).eq('unread', true),
+      )
+      .take(MAX + 50)
+    let unread = 0
+    for (const x of rows) if (await visible(ctx, p, x)) unread++
+    return out({ object: 'notification_count', unread })
   },
 })
 
