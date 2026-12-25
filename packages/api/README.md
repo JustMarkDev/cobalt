@@ -14,6 +14,7 @@ This file is for changing the code. The public contract is in
 | `domain/`                                 | The data; `port.ts` is the interface                 |
 | `lifecycles.ts`                           | Every state and the moves between them               |
 | `auth.ts`, `limiter.ts`, `idempotency.ts` | Tokens and scopes, rate limits, idempotency          |
+| `convex-api.ts`, `boot.ts`                | The API on Convex, and its start with retries        |
 | `openapi.ts`, `docs.ts`                   | What is generated from the operations                |
 | `screens.ts`                              | Operations a page calls directly on Convex           |
 | `sample*.ts`, `testing.ts`                | Sample data and the test harness                     |

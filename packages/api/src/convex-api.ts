@@ -1,9 +1,12 @@
 import { SecretBox } from './secret-box'
+import { bootWithRetry } from './boot'
 import { ConvexClient } from 'convex/browser'
 import { makeFunctionReference } from 'convex/server'
 import { allOperations } from './index'
 import { createApi } from './pipeline'
 import { EventLog } from './events'
+import { newId } from './ids'
+import { apiError, toProblem } from './problem'
 import { ConvexDomain, run } from './domain/convex'
 import { OAuthServer } from './oauth'
 import { appClients } from './oauth-apps'
@@ -33,6 +36,7 @@ import {
 import { blobStoreFromEnv } from './stores/blobs'
 import { lfsStoreFromEnv } from './stores/lfs-store'
 import { createLfs } from './lfs'
+import type { BootOptions } from './boot'
 import type { Work, WorkDue } from './stores/convex-due'
 import type { LfsStore } from './stores/lfs-store'
 import { StoreWorker } from './stores/store-worker'
@@ -53,6 +57,33 @@ import type { JWK } from 'jose'
 
 const HEALTH_FLUSH_MS = 5 * 60_000
 const INDEX_BACKFILL_MS = 24 * 60 * 60_000
+const RETRY_AFTER_S = 5
+const UNAVAILABLE = 'The API cannot reach its database yet.'
+
+const unavailable = () => {
+  const requestId = newId('request')
+  return Response.json(
+    toProblem(apiError('backend_unavailable', UNAVAILABLE), requestId),
+    {
+      status: 503,
+      headers: {
+        'content-type': 'application/problem+json; charset=utf-8',
+        'cache-control': 'no-store',
+        'cb-request-id': requestId,
+        'retry-after': String(RETRY_AFTER_S),
+      },
+    },
+  )
+}
+
+const unavailableText = () =>
+  new Response(`${UNAVAILABLE}\n`, {
+    status: 503,
+    headers: {
+      'content-type': 'text/plain',
+      'retry-after': String(RETRY_AFTER_S),
+    },
+  })
 
 export type ConvexApiOptions = {
   convexUrl: string
@@ -73,6 +104,7 @@ export type ConvexApiOptions = {
   lfsStore?: LfsStore
   env?: Record<string, string | undefined>
   allowPrivateWebhooks?: boolean
+  boot?: BootOptions
 }
 
 export function createConvexApi(o: ConvexApiOptions) {
@@ -261,8 +293,9 @@ export function createConvexApi(o: ConvexApiOptions) {
     d.accessRevision = rev
   })
 
-  const ready = (async () => {
-    if (o.seedSample) {
+  let seedDone = !o.seedSample
+  const readFromConvex = async () => {
+    if (o.seedSample && !seedDone) {
       const seeded = await run<boolean>(
         call,
         'mutation',
@@ -270,9 +303,15 @@ export function createConvexApi(o: ConvexApiOptions) {
         { world: o.seedSample() },
         'system',
       )
+      seedDone = true
       if (seeded)
         console.log('[api] seeded the Convex deployment with the sample')
     }
+    await feed.start()
+    await d.refreshSearch()
+    svc.search.ensure()
+  }
+  const startWork = () => {
     const work: Array<Work> = [
       {
         key: (next) => next.items,
@@ -320,23 +359,27 @@ export function createConvexApi(o: ConvexApiOptions) {
         .catch((err: unknown) => console.error('[code] backfill', err))
         .finally(() => setTimeout(backfill, INDEX_BACKFILL_MS).unref())
     setTimeout(backfill, 5_000).unref()
-    await feed.start()
-    await d.refreshSearch()
-    svc.search.ensure()
     const hooks = svc.hooks as ConvexHooks
     const client = new ConvexClient(o.convexUrl)
     client.setAuth(({ forceRefreshToken }) =>
       call.subscriptionToken(forceRefreshToken),
     )
+    let headFailing = false
     client.onUpdate(
       makeFunctionReference<'query'>('forge/events:head'),
       {},
       (text: string) => {
+        headFailing = false
         void feed
           .follow(JSON.parse(text) as { head: number; access: number })
           .catch((e: unknown) =>
             console.error('[api] could not read events', e),
           )
+      },
+      (e) => {
+        if (headFailing) return
+        headFailing = true
+        console.error('[api] cannot follow events', e)
       },
     )
     followWork(
@@ -375,7 +418,8 @@ export function createConvexApi(o: ConvexApiOptions) {
       HEALTH_FLUSH_MS,
     )
     health.unref()
-  })()
+  }
+  const boot = bootWithRetry(readFromConvex, startWork, o.boot)
 
   const oauth = new OAuthServer({
     auth: svc.auth,
@@ -408,11 +452,11 @@ export function createConvexApi(o: ConvexApiOptions) {
       : {}),
   })
   const fetch = async (req: Request) => {
-    await ready
+    if (!(await boot.isUp())) return unavailable()
     return api.fetch(req)
   }
   const fetchAs: typeof api.fetchAs = async (principal, req) => {
-    await ready
+    if (!(await boot.isUp())) return unavailable()
     return api.fetchAs(principal, req)
   }
   const gitHttp = createGitHttp({
@@ -426,11 +470,11 @@ export function createConvexApi(o: ConvexApiOptions) {
     log: (line) => console.log('[git]', JSON.stringify(line)),
   })
   const serveGit = async (req: Request, ip?: string) => {
-    await ready
+    if (!(await boot.isUp())) return unavailableText()
     return gitHttp(req, ip)
   }
   const serveSsh = async (req: Request, ip?: string) => {
-    await ready
+    if (!(await boot.isUp())) return unavailableText()
     return sshBridge({
       secret: o.sshSecret,
       owner: (fingerprint) => d.sshKeyOwner(fingerprint),
@@ -439,7 +483,7 @@ export function createConvexApi(o: ConvexApiOptions) {
     })(req, ip)
   }
   const receiveHook = async (provider: string, req: Request) => {
-    await ready
+    if (!(await boot.isUp())) return unavailableText()
     return providers.receiveRequest(provider, req)
   }
   return {
@@ -451,6 +495,6 @@ export function createConvexApi(o: ConvexApiOptions) {
     sshBridge: serveSsh,
     domain,
     port: domain,
-    ready,
+    ready: boot.ready,
   }
 }
