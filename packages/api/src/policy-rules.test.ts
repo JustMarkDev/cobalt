@@ -173,8 +173,12 @@ describe('rules a repository writes', () => {
         max_lines: 1,
       },
     })
-    const c = (await h.call('GET', '/repos/dana/gitfs/changes/216')).json
-    expect(c.policy.state).toBe('blocked')
+    const policy = (await h.call('GET', '/repos/dana/gitfs/changes/216/policy'))
+      .json
+    const rule = policy.requirements.find(
+      (r: { id: string }) => r.id === 'small',
+    )
+    expect(rule).toMatchObject({ state: 'fail', needs: { max_lines: 1 } })
   })
 
   test('only its own rules can be deleted, and a kind needs its fields', async () => {

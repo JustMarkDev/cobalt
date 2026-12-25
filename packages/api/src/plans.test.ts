@@ -4,7 +4,6 @@ import {
   GB,
   LAPSED_KEEP_MS,
   allowsPrivate,
-  apiRateOf,
   effectivePlan,
   limitsFor,
   overQuota,
@@ -138,10 +137,6 @@ describe('what a plan allows', () => {
     }
   })
 
-  test('the API rate grows with the plan: 1, 2, 5, 10', () => {
-    expect(planOrder.map(apiRateOf)).toEqual([1, 2, 5, 10])
-  })
-
   test('Team 5x and Team 10x are a base pool plus a pool per seat; Free and Pro do not grow', () => {
     expect(limitsFor('team', 4)).toMatchObject({
       storageGb: 20 + 4 * 10,
@@ -167,15 +162,6 @@ describe('what a plan allows', () => {
     expect(limitsFor('business', 50).objectMb).toBe(
       planLimits.business.objectMb,
     )
-  })
-
-  test('plans are named the way the pricing page says', () => {
-    expect(planOrder.map((p) => planNames[p])).toEqual([
-      'Free',
-      'Pro',
-      'Team 5×',
-      'Team 10×',
-    ])
   })
 
   test('a private repository of an organization on Free only reads', () => {

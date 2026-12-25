@@ -426,16 +426,23 @@ describe('the labels of a run a trigger started', () => {
 
   test('a file that cannot be read keeps the last run’s labels, and says so', async () => {
     const h = harness({
-      seed: (d) =>
+      seed: (d) => {
+        for (const run of d.repos.get('dana/gitfs')!.pipelines!)
+          for (const job of run.jobs) job.runsOn = ['macos']
         seedFiles(d, 901, {
           [`${DIR}/ci.yml`]: VALID,
           'src/lib.rs': 'pub fn x() {}\n',
-        }),
+        })
+      },
     })
     await land(h, 901)
     const [run] = await runsBy(h)
     const shown = (await h.call('GET', `${R}/pipelines/${run.number}`)).json
     expect(shown.runs_on_pending).toBe(false)
+    expect(shown.jobs[0].runs_on).toEqual(['macos'])
+    expect(
+      shown.annotations.some((a: any) => a.text.includes('copied from')),
+    ).toBe(true)
   })
 
   test.skipIf(onConvex)(

@@ -18,8 +18,8 @@ A Bun workspace: `apps/web` (the web app), `packages/api` (the HTTP API),
 `packages/git` (git access), `packages/cli` (`cb` and the MCP server) and
 `packages/sdk` (the generated client). `convex/` and `scripts/` are at the
 root. Import another package by name (`@cobaltforge/api/auth`), never by a
-relative path. Run `bun run check`, `bun run build` and `bun test` from the
-root.
+relative path. Run `bun run check`, `bun run build` and `bun run test`
+from the root.
 
 ## Effect
 
@@ -40,7 +40,7 @@ change includes `bun scripts/api-snapshot.ts`, `bun scripts/api-docs.ts` and
 
 - `vp install` after pulling changes.
 - `vp check --fix` formats, lints and applies safe fixes.
-- Before finishing run `vpr check` (adds the full typecheck), `bun test`, and `vpr build` when the web app changed.
+- Before finishing run `vpr check` (adds the full typecheck), `bun run test`, and `vpr build` when the web app changed.
 
 ## Commenti
 
