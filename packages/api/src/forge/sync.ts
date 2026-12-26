@@ -188,7 +188,17 @@ export class ProviderSync {
   async scheduleItems(full: string, delay: number) {
     const r = await this.store.remoteOfRepo(full)
     if (!r) throw apiError('not_found', `${full} is not linked to a provider.`)
-    if (delay === 0) await this.store.patchRemote(r.id, { importedAt: null })
+    if (delay === 0) {
+      const patch: Parameters<ProviderStore['patchRemote']>[1] = {
+        importedAt: null,
+      }
+      if (Object.hasOwn(r.etags, '_resume')) {
+        const etags = { ...r.etags }
+        delete etags._resume
+        patch.etags = etags
+      }
+      await this.store.patchRemote(r.id, patch)
+    }
     await this.store.setItemsDue(full, this.now() + delay)
   }
 

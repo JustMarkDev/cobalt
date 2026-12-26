@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test'
 import { RemoteItems, parseProgress } from './items'
 import { MemoryProviderStore } from './store'
+import { ProviderSync } from './sync'
 import { ProviderError } from './types'
 import type { Materialize } from './items'
-import type { ProviderSync } from './sync'
 import type {
   ExternalActor,
   ForgeProvider,
@@ -11,6 +11,7 @@ import type {
   RemoteIssue,
   RemotePull,
   RemoteRelease,
+  RemoteReview,
 } from './types'
 
 const BACKOFF = 15 * 60_000
@@ -93,6 +94,8 @@ type Setup = {
   issues?: Array<RemoteIssue>
   releases?: Array<RemoteRelease>
   comments?: Record<string, Array<RemoteComment>>
+  reviews?: Record<number, Array<RemoteReview>>
+  failReviewNumber?: number
   window?: number
   limitStatus?: number
   pageSize?: number
@@ -102,7 +105,6 @@ type Setup = {
 async function setup(o: Setup = {}) {
   const t0 = 1_800_000_000_000
   let t = t0
-  const limit = o.window ?? 1000
   const limitStatus = o.limitStatus ?? 429
   const pageSize = o.pageSize ?? 100
   let windowBucket = Math.floor(t / BACKOFF)
@@ -112,8 +114,11 @@ async function setup(o: Setup = {}) {
     issues: o.issues ?? [],
     releases: o.releases ?? [],
     comments: o.comments ?? {},
+    reviews: o.reviews ?? {},
     etags: { pulls: 'p0', issues: 'i0', releases: 'r0' },
     failRelease: o.failRelease ?? null,
+    failReviewNumber: o.failReviewNumber ?? null,
+    limit: o.window ?? 1000,
   }
   const calls = {
     requests: 0,
@@ -121,6 +126,7 @@ async function setup(o: Setup = {}) {
     listIssues: 0,
     listComments: 0,
     listReleases: 0,
+    listReviews: 0,
     putItem: 0,
     patches: [] as Array<Record<string, unknown>>,
     due: [] as Array<[string, number | null]>,
@@ -132,7 +138,7 @@ async function setup(o: Setup = {}) {
       windowUsed = 0
     }
     calls.requests++
-    if (windowUsed >= limit)
+    if (windowUsed >= state.limit)
       throw new ProviderError('gitlab', limitStatus, 'rate limit exceeded')
     windowUsed++
   }
@@ -151,7 +157,7 @@ async function setup(o: Setup = {}) {
       start + pageSize < items.length ? String(start + pageSize) : null
     return { items: slice, next, etag, notModified: false }
   }
-  const forge = {
+  const forge: Record<string, unknown> = {
     listPulls: (
       _auth: unknown,
       _slug: string,
@@ -186,7 +192,18 @@ async function setup(o: Setup = {}) {
       spend()
       return Promise.resolve(state.comments[`${on}:${number}`] ?? [])
     },
-  } as unknown as ForgeProvider
+  }
+  if (o.reviews) {
+    forge.listReviews = (_auth: unknown, _slug: string, number: number) => {
+      calls.listReviews++
+      spend()
+      if (state.failReviewNumber === number) {
+        state.failReviewNumber = null
+        return Promise.reject(new ProviderError('gitlab', 403, 'rate limited'))
+      }
+      return Promise.resolve(state.reviews[number] ?? [])
+    }
+  }
   const store = new MemoryProviderStore()
   const putItem = store.putItem.bind(store)
   store.putItem = (...a) => {
@@ -212,6 +229,7 @@ async function setup(o: Setup = {}) {
   } as unknown as ProviderSync
   const materialized = new Map<string, number>()
   const materializeCalls: Array<string> = []
+  const reviewCounts = new Map<string, number>()
   const keyOf = (item: Parameters<Materialize>[1]) => {
     if (item.kind === 'pull' || item.kind === 'issue')
       return `${item.kind}:${item.number}`
@@ -222,6 +240,7 @@ async function setup(o: Setup = {}) {
     const key = keyOf(item)
     materializeCalls.push(key)
     materialized.set(key, (materialized.get(key) ?? 0) + 1)
+    if (item.kind === 'pull') reviewCounts.set(key, item.reviews?.length ?? 0)
     if (
       item.kind === 'release' &&
       state.failRelease !== null &&
@@ -233,6 +252,17 @@ async function setup(o: Setup = {}) {
     return Promise.resolve('updated')
   }
   const items = new RemoteItems(sync, () => Promise.resolve(true), materialize)
+  const providerSync = new ProviderSync({
+    store,
+    forges: { gitlab: forge as unknown as ForgeProvider },
+    oauth: {},
+    vault: null,
+    hookSecret: null,
+    githubHookSecret: null,
+    hookBase: '',
+    stateKey: null,
+    now: () => t,
+  })
   await store.claimRemote({
     provider: 'gitlab',
     instance: 'gitlab.com',
@@ -260,10 +290,12 @@ async function setup(o: Setup = {}) {
   return {
     store,
     items,
+    providerSync,
     state,
     calls,
     materialized,
     materializeCalls,
+    reviewCounts,
     current,
     run,
     start: t0,
@@ -633,4 +665,226 @@ test('a non-rate-limit failure saves progress and retries releases whole kind', 
   expect(s.calls.listReleases).toBe(2)
   expect((await s.store.item('o/r', 'release', 'r1'))?.removed).toBeNull()
   expect((await s.store.item('o/r', 'release', 'r2'))?.removed).toBeNull()
+})
+
+test('a rate-limited catch-up after a resumed pass keeps old etags and retries new and edited pulls', async () => {
+  const s = await setup({
+    pulls: [pull(1, 100, 'Original 1'), pull(2), pull(3)],
+    issues: [issue(10)],
+    window: 4,
+  })
+  const start = s.now()
+  await s.run()
+  expect(parseProgress((await s.current()).etags._resume)?.pulls).toBe(true)
+  s.advance(5 * 60_000)
+  s.state.pulls[0] = pull(1, s.now(), 'Edited 1')
+  s.state.pulls.push(pull(4, s.now()), pull(5, s.now()), pull(6, s.now()))
+  s.state.etags.pulls = 'p1'
+  s.advance(10 * 60_000)
+  await s.run()
+  const resumed = await s.current()
+  expect(s.now()).toBe(start + BACKOFF)
+  expect(resumed.importedAt).toBe(start)
+  expect(resumed.etags._resume).toBeUndefined()
+  expect(resumed.etags.pulls).toBe('p0')
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now()])
+  expect((await s.store.item('o/r', 'pull', '1'))?.title).toBe('Original 1')
+  expect(await s.store.item('o/r', 'pull', '6')).toBeNull()
+  expect(s.materialized.get('pull:6')).toBeUndefined()
+
+  s.advance(BACKOFF)
+  s.state.limit = 3
+  await s.run()
+  const failed = await s.current()
+  expect(failed.importedAt).toBe(start)
+  expect(failed.etags.pulls).toBe('p0')
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now() + BACKOFF])
+  expect((await s.store.item('o/r', 'pull', '1'))?.title).toBe('Edited 1')
+  expect((await s.store.item('o/r', 'pull', '4'))?.title).toBe('Pull 4')
+  expect((await s.store.item('o/r', 'pull', '5'))?.title).toBe('Pull 5')
+  expect(await s.store.item('o/r', 'pull', '6')).toBeNull()
+  expect(s.materialized.get('pull:4')).toBe(1)
+  expect(s.materialized.get('pull:6')).toBeUndefined()
+
+  s.state.limit = 10
+  s.advance(BACKOFF)
+  await s.run()
+  const caughtUp = await s.current()
+  expect(caughtUp.importedAt).toBe(s.now())
+  expect(caughtUp.etags.pulls).toBe('p1')
+  expect((await s.store.item('o/r', 'pull', '1'))?.title).toBe('Edited 1')
+  expect((await s.store.item('o/r', 'pull', '6'))?.title).toBe('Pull 6')
+  expect(s.materialized.get('pull:6')).toBe(1)
+  for (const n of [1, 2, 3, 4, 5, 6])
+    expect((await s.store.item('o/r', 'pull', String(n)))?.removed).toBeNull()
+})
+
+test('a rate-limited plain incremental pass does not persist page-0 etags and imports new pulls on retry', async () => {
+  const s = await setup({ pulls: [pull(1), pull(2)], issues: [issue(9)] })
+  const start = s.now()
+  await s.run()
+  const seeded = await s.current()
+  expect(seeded.importedAt).toBe(start)
+  expect(seeded.etags.pulls).toBe('p0')
+  s.advance(BACKOFF)
+  s.state.pulls.push(pull(3, s.now()), pull(4, s.now()), pull(5, s.now()))
+  s.state.etags.pulls = 'p1'
+  s.state.limit = 2
+  await s.run()
+  const failed = await s.current()
+  expect(failed.importedAt).toBe(start)
+  expect(failed.etags.pulls).toBe('p0')
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now() + BACKOFF])
+  expect(s.materialized.get('pull:3')).toBe(1)
+  expect(await s.store.item('o/r', 'pull', '5')).toBeNull()
+  expect(s.materialized.get('pull:5')).toBeUndefined()
+  s.state.limit = 10
+  s.advance(BACKOFF)
+  await s.run()
+  const done = await s.current()
+  expect(done.importedAt).toBe(s.now())
+  expect(done.etags.pulls).toBe('p1')
+  expect((await s.store.item('o/r', 'pull', '3'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '4'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '5'))?.title).toBe('Pull 5')
+  expect(s.materialized.get('pull:5')).toBe(1)
+})
+
+test('manual scheduleItems full reset clears saved resume progress and starts fresh', async () => {
+  const s = await setup({
+    pulls: [pull(1), pull(2)],
+    issues: [issue(3)],
+    window: 2,
+  })
+  const start = s.now()
+  await s.run()
+  const failed = await s.current()
+  expect(failed.importedAt).toBeNull()
+  expect(parseProgress(failed.etags._resume)?.pulls).toEqual(['1'])
+  expect(s.materialized.get('pull:1')).toBe(1)
+  s.calls.patches = []
+  await s.providerSync.scheduleItems('o/r', 0)
+  const reset = await s.current()
+  expect(reset.importedAt).toBeNull()
+  expect(reset.etags._resume).toBeUndefined()
+  expect(s.calls.patches.at(-1)).toEqual({
+    importedAt: null,
+    etags: { pulls: 'p0' },
+  })
+  expect(s.calls.due.at(-1)).toEqual(['o/r', start])
+  s.state.limit = 20
+  s.advance(BACKOFF)
+  await s.run()
+  const done = await s.current()
+  expect(done.importedAt).toBe(s.now())
+  expect(done.importedAt).not.toBe(start)
+  expect(done.etags._resume).toBeUndefined()
+  expect(done.etags._format).toBe('2')
+  expect(s.materialized.get('pull:1')).toBe(2)
+  expect(s.materialized.get('pull:2')).toBe(1)
+  expect((await s.store.item('o/r', 'pull', '1'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '2'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'issue', '3'))?.removed).toBeNull()
+})
+
+test('deleted resets clear saved resume progress on both fallback paths', async () => {
+  const s = await setup({
+    pulls: [pull(1)],
+    issues: [issue(2)],
+    comments: { 'pull:1': [comment('c1', alice, 1)] },
+  })
+  const start = s.now()
+  await s.run()
+  const seeded = await s.current()
+  expect(seeded.importedAt).toBe(start)
+  const expected = { ...seeded.etags }
+  const resume = JSON.stringify({
+    fmt: '2',
+    at: start - 1000,
+    pulls: ['1'],
+    issues: [],
+    releases: false,
+  })
+  await s.store.patchRemote(seeded.id, {
+    etags: { ...expected, _resume: resume },
+  })
+  s.calls.patches = []
+  const withResume = await s.current()
+  await s.items.onEvent(withResume, {
+    kind: 'comment',
+    action: 'deleted',
+    repo: withResume.externalId,
+    slug: withResume.fullName,
+    number: 99,
+    actor: alice,
+  })
+  const afterComment = await s.current()
+  expect(afterComment.importedAt).toBeNull()
+  expect(afterComment.etags).toEqual(expected)
+  expect(afterComment.etags._format).toBe('2')
+  expect(s.calls.patches.at(-1)).toEqual({ importedAt: null, etags: expected })
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now()])
+
+  await s.store.patchRemote(seeded.id, {
+    importedAt: start,
+    etags: { ...expected, _resume: resume },
+  })
+  const again = await s.current()
+  s.calls.patches = []
+  await s.items.onEvent(again, {
+    kind: 'issues',
+    action: 'deleted',
+    repo: again.externalId,
+    slug: again.fullName,
+    number: 2,
+    actor: alice,
+  })
+  const afterIssue = await s.current()
+  expect(afterIssue.importedAt).toBeNull()
+  expect(afterIssue.etags).toEqual(expected)
+  expect(s.calls.patches.at(-1)).toEqual({ importedAt: null, etags: expected })
+})
+
+test('a review rate limit keeps the pull pending and retries it with reviews on the next pass', async () => {
+  const s = await setup({
+    pulls: [pull(1)],
+    issues: [issue(2)],
+    reviews: {
+      1: [
+        {
+          id: 'rv1',
+          author: alice,
+          state: 'approved',
+          body: 'LGTM',
+          sha: 'sha-1',
+          created: 100,
+        },
+      ],
+    },
+    failReviewNumber: 1,
+  })
+  const start = s.now()
+  await s.run()
+  const failed = await s.current()
+  expect(failed.importedAt).toBeNull()
+  expect(parseProgress(failed.etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: [],
+    issues: [],
+    releases: false,
+  })
+  expect(s.calls.due.at(-1)).toEqual(['o/r', start + BACKOFF])
+  expect(s.calls.listReviews).toBe(1)
+  expect(s.reviewCounts.get('pull:1')).toBeUndefined()
+  expect(s.materialized.get('pull:1')).toBeUndefined()
+  s.advance(BACKOFF)
+  await s.run()
+  const done = await s.current()
+  expect(done.importedAt).toBe(start)
+  expect(done.etags._resume).toBeUndefined()
+  expect(done.etags._format).toBe('2')
+  expect(s.calls.listReviews).toBe(2)
+  expect(s.reviewCounts.get('pull:1')).toBe(1)
+  expect(s.materialized.get('pull:1')).toBe(1)
 })

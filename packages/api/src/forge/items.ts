@@ -26,6 +26,8 @@ import type {
   RemoteMilestone,
   RemotePull,
   RemoteRelease,
+  RemoteReview,
+  RemoteReviewComment,
   WebhookEvent,
 } from './types'
 
@@ -66,6 +68,19 @@ type ImportProgress = {
 
 const isKeys = (v: unknown): v is true | Array<string> =>
   v === true || (Array.isArray(v) && v.every((x) => typeof x === 'string'))
+
+async function fallbackUnlessRateLimited<T>(
+  pending: Promise<T>,
+  fallback: T,
+): Promise<T> {
+  try {
+    return await pending
+  } catch (e) {
+    if (e instanceof ProviderError && (e.status === 403 || e.status === 429))
+      throw e
+    return fallback
+  }
+}
 
 export function parseProgress(raw: string | undefined): ImportProgress | null {
   if (!raw) return null
@@ -513,7 +528,6 @@ export class RemoteItems {
         (e.status === 403 || e.status === 429)
       ) {
         await this.store.setItemsDue(r.repo, this.sync.now() + BACKOFF_MS)
-        if (!progress) await this.store.patchRemote(r.id, { etags })
         return changed
       }
       throw e
@@ -733,9 +747,10 @@ export class RemoteItems {
       (full ? ((await this.store.item(r.repo, 'pull', key))?.id ?? null) : null)
     if (!id) return false
     if (commitsHere === false) {
-      const text = await forge
-        .pullPatch(auth, r.fullName, p.number)
-        .catch(() => null)
+      const text = await fallbackUnlessRateLimited<string | null>(
+        forge.pullPatch(auth, r.fullName, p.number),
+        null,
+      )
       if (text) await this.store.putPatch(id, text)
     }
     const comments = await forge.listComments(
@@ -760,7 +775,10 @@ export class RemoteItems {
       updated: p.updated,
       landed: p.merged,
       files: forge.pullFiles
-        ? await forge.pullFiles(auth, r.fullName, p.number).catch(() => null)
+        ? await fallbackUnlessRateLimited<Record<
+            string,
+            { add: number; del: number }
+          > | null>(forge.pullFiles(auth, r.fullName, p.number), null)
         : null,
       comments: comments.map((c) => ({
         id: c.id,
@@ -771,14 +789,18 @@ export class RemoteItems {
       labels: p.labels ?? [],
       reviews: forge.listReviews
         ? (
-            await forge.listReviews(auth, r.fullName, p.number).catch(() => [])
+            await fallbackUnlessRateLimited<Array<RemoteReview>>(
+              forge.listReviews(auth, r.fullName, p.number),
+              [],
+            )
           ).map((x) => ({ ...x, author: who(x.author) }))
         : [],
       lineComments: forge.listReviewComments
         ? (
-            await forge
-              .listReviewComments(auth, r.fullName, p.number)
-              .catch(() => [])
+            await fallbackUnlessRateLimited<Array<RemoteReviewComment>>(
+              forge.listReviewComments(auth, r.fullName, p.number),
+              [],
+            )
           ).map((x) => ({ ...x, author: who(x.author) }))
         : [],
     })
@@ -1141,6 +1163,18 @@ export class RemoteItems {
     }
   }
 
+  private async resetImport(r: RemoteRec) {
+    const patch: Parameters<ProviderStore['patchRemote']>[1] = {
+      importedAt: null,
+    }
+    if (Object.hasOwn(r.etags, '_resume')) {
+      const etags = { ...r.etags }
+      delete etags._resume
+      patch.etags = etags
+    }
+    await this.store.patchRemote(r.id, patch)
+  }
+
   async onEvent(
     r: RemoteRec,
     ev: Extract<
@@ -1175,13 +1209,13 @@ export class RemoteItems {
         (await this.refreshDeletedComment(r, ev.number))
       )
         return
-      await this.store.patchRemote(r.id, { importedAt: null })
+      await this.resetImport(r)
     } else if (
       ev.action === 'deleted' &&
       ev.kind !== 'comment' &&
       ev.kind !== 'checks'
     ) {
-      await this.store.patchRemote(r.id, { importedAt: null })
+      await this.resetImport(r)
     }
     const now = this.sync.now()
     if (ev.kind === 'checks') {
