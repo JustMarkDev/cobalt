@@ -92,8 +92,15 @@ export function osvClient(fetcher: typeof fetch = fetch): Osv {
     let p = details.get(id)
     if (!p) {
       p = fetcher(`${API}/vulns/${encodeURIComponent(id)}`)
-        .then((r) => (r.ok ? (r.json() as Promise<Vuln>) : null))
-        .catch(() => null)
+        .then((r) => {
+          if (r.status === 404) return null
+          if (!r.ok) throw new Error(`OSV answered ${r.status} for ${id}.`)
+          return r.json() as Promise<Vuln>
+        })
+        .catch((e: unknown) => {
+          if (details.get(id) === p) details.delete(id)
+          throw e
+        })
       details.set(id, p)
       if (details.size > 20_000) details.delete(details.keys().next().value!)
     }
