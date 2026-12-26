@@ -1208,7 +1208,7 @@ export const commitFacts = query({
         : undefined
       let f: { change: number | null; checks: 'pass' | 'fail' | null }
       if (landed) {
-        const { rec } = await hydrate(ctx, landed)
+        const { rec } = await hydrate(ctx, landed, ['check'])
         f = {
           change: rec.number,
           checks: rec.checks.length

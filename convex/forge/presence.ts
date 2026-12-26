@@ -30,7 +30,9 @@ async function roomOf(
   ref: string,
 ): Promise<{ room: string; number: number }> {
   if (k === 'change') {
-    const { rec } = await loadChange(ctx, repo, ref, await actorOf(ctx))
+    const { rec } = await loadChange(ctx, repo, ref, await actorOf(ctx), [
+      'patchSet',
+    ])
     return { room: `change:${rec.id}`, number: rec.number }
   }
   const i = await issueOf(ctx, repo, Number(ref))

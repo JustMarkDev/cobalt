@@ -194,4 +194,63 @@ describe('a private path', () => {
     expect(r.status).toBe(403)
     expect(r.json.detail).toContain('private')
   })
+
+  test('presence and seen hide the change from signed-in non-readers', async () => {
+    const h = harness()
+    await rule(h, 'tests', {
+      kind: 'path',
+      patterns: ['tests/**'],
+      readers: ['ines'],
+    })
+    const presence = `${R}/changes/216/presence`
+    const seen = `${R}/changes/216/seen`
+    expect((await asPerson(h, 'hollis', 'GET', presence)).status).toBe(404)
+    expect(
+      (
+        await asPerson(h, 'hollis', 'PUT', presence, {
+          session: 'tab-hollis-1',
+        })
+      ).status,
+    ).toBe(404)
+    expect((await asPerson(h, 'hollis', 'GET', seen)).status).toBe(404)
+    expect(
+      (
+        await asPerson(h, 'hollis', 'PUT', seen, {
+          paths: ['tests/refs_test.rs'],
+        })
+      ).status,
+    ).toBe(404)
+    expect((await asPerson(h, 'ines', 'GET', presence)).status).toBe(200)
+    expect(
+      (
+        await asPerson(h, 'ines', 'PUT', presence, {
+          session: 'tab-ines-1',
+        })
+      ).status,
+    ).toBe(200)
+    expect((await asPerson(h, 'ines', 'GET', seen)).status).toBe(200)
+    expect(
+      (
+        await asPerson(h, 'ines', 'PUT', seen, {
+          paths: ['tests/refs_test.rs'],
+        })
+      ).status,
+    ).toBe(200)
+    expect((await h.call('GET', presence)).status).toBe(200)
+    expect(
+      (
+        await h.call('PUT', presence, {
+          body: { session: 'tab-dana-1' },
+        })
+      ).status,
+    ).toBe(200)
+    expect((await h.call('GET', seen)).status).toBe(200)
+    expect(
+      (
+        await h.call('PUT', seen, {
+          body: { paths: ['tests/refs_test.rs'] },
+        })
+      ).status,
+    ).toBe(200)
+  })
 })

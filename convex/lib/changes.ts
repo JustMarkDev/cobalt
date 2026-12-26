@@ -120,7 +120,7 @@ export async function savePolicy(
   await ctx.db.patch('repoCounters', c._id, { policyRev: c.policyRev + 1 })
 }
 
-type PartKind = Doc<'changeParts'>['kind']
+export type PartKind = Doc<'changeParts'>['kind']
 const KINDS: Array<PartKind> = [
   'patchSet',
   'review',
@@ -135,13 +135,22 @@ export type Loaded = {
   doc: Doc<'changes'>
   rec: ChangeRec
   parts: Map<string, Doc<'changeParts'>>
+  partial?: true
 }
 
 const partKey = (kind: PartKind, key: string) => `${kind}:${key}`
 
+function requestedKinds(kinds?: ReadonlyArray<PartKind>) {
+  if (kinds === undefined) return null
+  const want = new Set(kinds)
+  const picked = KINDS.filter((k) => want.has(k))
+  return picked.length === KINDS.length ? null : picked
+}
+
 export async function hydrate(
   ctx: QueryCtx,
   doc: Doc<'changes'>,
+  kinds?: ReadonlyArray<PartKind>,
 ): Promise<Loaded> {
   const parts = new Map<string, Doc<'changeParts'>>()
   const lists: Record<PartKind, Array<unknown>> = {
@@ -153,14 +162,29 @@ export async function hydrate(
     evidence: [],
     guide: [],
   }
-  for (const p of await ctx.db
-    .query('changeParts')
-    .withIndex('by_changeId_and_kind_and_seq', (q) => q.eq('changeId', doc._id))
-    .take(5000 * KINDS.length)) {
-    if (lists[p.kind].length >= 5000) continue
-    parts.set(partKey(p.kind, p.key), p)
-    lists[p.kind].push(JSON.parse(p.json))
-  }
+  const selected = requestedKinds(kinds)
+  if (selected === null)
+    for (const p of await ctx.db
+      .query('changeParts')
+      .withIndex('by_changeId_and_kind_and_seq', (q) =>
+        q.eq('changeId', doc._id),
+      )
+      .take(5000 * KINDS.length)) {
+      if (lists[p.kind].length >= 5000) continue
+      parts.set(partKey(p.kind, p.key), p)
+      lists[p.kind].push(JSON.parse(p.json))
+    }
+  else
+    for (const kind of selected)
+      for (const p of await ctx.db
+        .query('changeParts')
+        .withIndex('by_changeId_and_kind_and_seq', (q) =>
+          q.eq('changeId', doc._id).eq('kind', kind),
+        )
+        .take(5000)) {
+        parts.set(partKey(kind, p.key), p)
+        lists[kind].push(JSON.parse(p.json))
+      }
   const rec: ChangeRec = {
     id: doc.publicId,
     number: doc.number,
@@ -203,7 +227,9 @@ export async function hydrate(
     ...(doc.abandonedFrom ? { abandonedFrom: doc.abandonedFrom } : {}),
     version: doc.version,
   }
-  return { doc, rec, parts }
+  return selected === null
+    ? { doc, rec, parts }
+    : { doc, rec, parts, partial: true }
 }
 
 export async function loadChange(
@@ -211,10 +237,15 @@ export async function loadChange(
   repo: Doc<'repos'>,
   ref: string,
   viewer: Actor | null | 'internal',
+  kinds?: ReadonlyArray<PartKind>,
 ): Promise<Loaded> {
   const doc = await findChange(ctx, repo, ref)
   if (!doc) fail('not_found', `No change ${ref} in ${repo.owner}/${repo.name}.`)
-  const l = await hydrate(ctx, doc)
+  const l = await hydrate(
+    ctx,
+    doc,
+    kinds === undefined ? undefined : [...kinds, 'patchSet'],
+  )
   if (viewer !== 'internal' && !(await seesChange(ctx, repo, l.rec, viewer)))
     fail('not_found', `No change ${ref} in ${repo.owner}/${repo.name}.`)
   return l
@@ -326,6 +357,7 @@ function changeFields(rec: ChangeRec) {
 }
 
 export async function saveChange(ctx: MutationCtx, l: Loaded) {
+  if (l.partial) throw new Error('Cannot save a partial change load.')
   await ctx.db.patch('changes', l.doc._id, changeFields(l.rec))
   await saveParts(ctx, l.doc._id, l.rec, l.parts)
 }
