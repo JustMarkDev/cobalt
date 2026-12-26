@@ -81,18 +81,21 @@ async function like(ctx: QueryCtx, r: Doc<'runners'>): Promise<RunnerLike> {
   }
 }
 
-async function liveRuns(
-  ctx: QueryCtx,
-  account: string,
-  statuses: ReadonlyArray<string>,
-) {
-  const found: Array<{ repo: Doc<'repos'>; doc: Doc<'pipelineRuns'> }> = []
-  const repos = await ctx.db
+async function reposOf(ctx: QueryCtx, account: string) {
+  return await ctx.db
     .query('repos')
     .withIndex('by_owner_and_created_and_publicId', (q) =>
       q.eq('owner', account),
     )
     .take(500)
+}
+
+async function runsIn(
+  ctx: QueryCtx,
+  repos: ReadonlyArray<Doc<'repos'>>,
+  statuses: ReadonlyArray<string>,
+) {
+  const found: Array<{ repo: Doc<'repos'>; doc: Doc<'pipelineRuns'> }> = []
   for (const repo of repos)
     for (const status of statuses)
       for (const doc of await ctx.db
@@ -105,23 +108,33 @@ async function liveRuns(
   return found
 }
 
-async function heldBy(ctx: QueryCtx, r: Doc<'runners'>) {
-  const held: Array<{
-    repo: Doc<'repos'>
-    doc: Doc<'pipelineRuns'>
-    run: PipelineRun
-    ji: number
-  }> = []
-  for (const { repo, doc } of await liveRuns(ctx, r.account, [
-    'running',
-    'waiting',
-  ])) {
-    const run = await load(ctx, doc)
+type ActiveRun = {
+  repo: Doc<'repos'>
+  doc: Doc<'pipelineRuns'>
+  run: PipelineRun
+}
+
+async function activeRuns(
+  ctx: QueryCtx,
+  repos: ReadonlyArray<Doc<'repos'>>,
+): Promise<Array<ActiveRun>> {
+  const active: Array<ActiveRun> = []
+  for (const { repo, doc } of await runsIn(ctx, repos, ['running', 'waiting']))
+    active.push({ repo, doc, run: await load(ctx, doc) })
+  return active
+}
+
+function heldIn(active: ReadonlyArray<ActiveRun>, r: Doc<'runners'>) {
+  const held: Array<ActiveRun & { ji: number }> = []
+  for (const { repo, doc, run } of active)
     for (const [ji, j] of run.jobs.entries())
       if (j.runnerId === r.publicId && holds(j.status))
         held.push({ repo, doc, run, ji })
-  }
   return held
+}
+
+async function heldBy(ctx: QueryCtx, r: Doc<'runners'>) {
+  return heldIn(await activeRuns(ctx, await reposOf(ctx, r.account)), r)
 }
 
 async function present(
@@ -129,8 +142,10 @@ async function present(
   r: Doc<'runners'>,
   secret: string | null = null,
   now = Date.now(),
+  active?: ReadonlyArray<ActiveRun>,
 ) {
-  const current = (await heldBy(ctx, r)).length
+  const held = active ? heldIn(active, r) : await heldBy(ctx, r)
+  const current = held.length
   const l = await like(ctx, r)
   return {
     object: 'runner' as const,
@@ -335,8 +350,11 @@ export const list = query({
       .withIndex('by_account_and_name', (q) => q.eq('account', account))
       .take(500)
     docs.sort((x, y) => y.created - x.created)
+    const active = docs.length
+      ? await activeRuns(ctx, await reposOf(ctx, account))
+      : []
     const items = []
-    for (const d of docs) items.push(await present(ctx, d, null, a.now))
+    for (const d of docs) items.push(await present(ctx, d, null, a.now, active))
     return out(items)
   },
 })
@@ -474,11 +492,20 @@ export const claim = mutation({
     const now = Date.now()
     await requeueExpired(ctx, 200, (repo) => repo.owner === r.account)
     await seen(ctx, r, now)
-    if ((await heldBy(ctx, r)).length >= r.concurrency) return out(null)
+    const repos = await reposOf(ctx, r.account)
+    const active = await activeRuns(ctx, repos)
+    if (heldIn(active, r).length >= r.concurrency) return out(null)
     const me = await like(ctx, r)
-    const offered = (await liveRuns(ctx, r.account, ['queued', 'running']))
+    const queued = await runsIn(ctx, repos, ['queued'])
+    const running = active.filter(({ doc }) => doc.status === 'running')
+    const order = new Map(repos.map((repo, i) => [repo._id, i]))
+    const offered = [...queued, ...running]
       .filter(({ repo }) => mayServe(me, repo.owner, repo.name))
-      .sort((x, y) => x.doc.started - y.doc.started)
+      .sort(
+        (x, y) =>
+          x.doc.started - y.doc.started ||
+          order.get(x.repo._id)! - order.get(y.repo._id)!,
+      )
     for (const { repo, doc } of offered) {
       const run = await load(ctx, doc)
       if (run.runsOnPending) continue
