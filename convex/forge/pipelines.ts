@@ -319,32 +319,35 @@ export const list = query({
   returns: v.string(),
   handler: async (ctx, q) => {
     const repo = await resolve(ctx, q.owner, q.name, await actorOf(ctx))
-    const all = (
-      await ctx.db
-        .query('pipelineRuns')
-        .withIndex('by_repoId_and_started', (x) => x.eq('repoId', repo._id))
-        .order('desc')
-        .take(2000)
-    ).filter(
-      (r) =>
-        (!q.status || r.status === q.status) &&
-        (!q.workflow || r.workflow === q.workflow),
-    )
-    let start = 0
-    if (q.after) {
-      const k = all.findIndex((r) => r.publicId === q.after!.id)
-      start = k >= 0 ? k + 1 : all.length
+    const page: Array<Doc<'pipelineRuns'>> = []
+    let found = q.after === null
+    let more = false
+    let scanned = 0
+    let matched = 0
+    for await (const r of ctx.db
+      .query('pipelineRuns')
+      .withIndex('by_repoId_and_started', (x) => x.eq('repoId', repo._id))
+      .order('desc')) {
+      if (++scanned > 2000) break
+      if (
+        (q.status && r.status !== q.status) ||
+        (q.workflow && r.workflow !== q.workflow)
+      )
+        continue
+      if (page.length >= q.limit) {
+        more = found
+        if (found) break
+      }
+      matched++
+      if (found) page.push(r)
+      else found = r.publicId === q.after!.id
     }
-    const page = all.slice(start, start + q.limit)
     const last = page.at(-1)
     const items = []
     for (const d of page) items.push(present(repo, await load(ctx, d), false))
     return out({
       items,
-      next:
-        start + q.limit < all.length && last
-          ? { key: start + q.limit, id: last.publicId }
-          : null,
+      next: more && last ? { key: matched, id: last.publicId } : null,
     })
   },
 })
