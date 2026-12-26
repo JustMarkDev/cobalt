@@ -381,8 +381,13 @@ export const profile = query({
       else if (own || prefs.private_totals) hidden++
     }
     if (target.kind === 'person') {
+      const byKey = new Map<string, Doc<'repos'> | null>()
       for (const x of a.pushes as Array<Push>) {
-        const r = await repoByKey(ctx, x.repo)
+        let r = byKey.get(x.repo)
+        if (r === undefined) {
+          r = await repoByKey(ctx, x.repo)
+          byKey.set(x.repo, r)
+        }
         if (r && x.at >= yearAgo)
           await add(r._id, {
             kind: 'push',
