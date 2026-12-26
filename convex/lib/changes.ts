@@ -153,16 +153,14 @@ export async function hydrate(
     evidence: [],
     guide: [],
   }
-  for (const kind of KINDS)
-    for (const p of await ctx.db
-      .query('changeParts')
-      .withIndex('by_changeId_and_kind_and_seq', (q) =>
-        q.eq('changeId', doc._id).eq('kind', kind),
-      )
-      .take(5000)) {
-      parts.set(partKey(kind, p.key), p)
-      lists[kind].push(JSON.parse(p.json))
-    }
+  for (const p of await ctx.db
+    .query('changeParts')
+    .withIndex('by_changeId_and_kind_and_seq', (q) => q.eq('changeId', doc._id))
+    .take(5000 * KINDS.length)) {
+    if (lists[p.kind].length >= 5000) continue
+    parts.set(partKey(p.kind, p.key), p)
+    lists[p.kind].push(JSON.parse(p.json))
+  }
   const rec: ChangeRec = {
     id: doc.publicId,
     number: doc.number,
