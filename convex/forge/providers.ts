@@ -842,14 +842,34 @@ const itemKind = v.union(
   v.literal('release'),
 )
 
-async function actorOf(ctx: QueryCtx, id: Id<'externalActors'> | null) {
-  const a = id && (await ctx.db.get('externalActors', id))
+type ActorCache = Map<
+  Id<'externalActors'>,
+  Promise<Doc<'externalActors'> | null>
+>
+
+async function actorOf(
+  ctx: QueryCtx,
+  id: Id<'externalActors'> | null,
+  actors?: ActorCache,
+) {
+  if (!id) return null
+  let pending = actors?.get(id)
+  if (!pending) {
+    pending = ctx.db.get('externalActors', id)
+    actors?.set(id, pending)
+  }
+  const a = await pending
   if (!a) return null
   const { _id, _creationTime, updated: _updated, ...rest } = a
   return { ...rest, id: _id as string }
 }
 
-async function itemOut(ctx: QueryCtx, repo: string, i: Doc<'remoteItems'>) {
+async function itemOut(
+  ctx: QueryCtx,
+  repo: string,
+  i: Doc<'remoteItems'>,
+  actors?: ActorCache,
+) {
   return {
     id: i._id as string,
     repo,
@@ -859,7 +879,7 @@ async function itemOut(ctx: QueryCtx, repo: string, i: Doc<'remoteItems'>) {
     title: i.title,
     body: i.body,
     state: i.state,
-    author: await actorOf(ctx, i.authorId),
+    author: await actorOf(ctx, i.authorId, actors),
     labels: i.labels,
     url: i.url,
     created: i.created,
@@ -873,7 +893,7 @@ async function itemOut(ctx: QueryCtx, repo: string, i: Doc<'remoteItems'>) {
     checksDigest: i.checksDigest ?? null,
     checksAt: i.checksAt ?? null,
     removed: i.removed
-      ? { at: i.removed.at, by: await actorOf(ctx, i.removed.byId) }
+      ? { at: i.removed.at, by: await actorOf(ctx, i.removed.byId, actors) }
       : null,
   }
 }
@@ -1075,7 +1095,10 @@ export const itemsOf = query({
       .order('desc')
       .take(Math.min(a.max, 200))
     const full = `${repo.owner}/${repo.name}`
-    return out(await Promise.all(items.map((i) => itemOut(ctx, full, i))))
+    const actors: ActorCache = new Map()
+    return out(
+      await Promise.all(items.map((i) => itemOut(ctx, full, i, actors))),
+    )
   },
 })
 
@@ -1101,7 +1124,10 @@ export const openItems = query({
       )
     }
     const full = `${repo.owner}/${repo.name}`
-    return out(await Promise.all(rows.map((i) => itemOut(ctx, full, i))))
+    const actors: ActorCache = new Map()
+    return out(
+      await Promise.all(rows.map((i) => itemOut(ctx, full, i, actors))),
+    )
   },
 })
 
