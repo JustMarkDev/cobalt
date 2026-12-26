@@ -37,6 +37,7 @@ type Note = {
   repoId?: string | null
   unread?: boolean
   kind?: string
+  created?: number
 }
 
 const ONE: Repo = { full: 'acme/one', id: 'rep_one', visibility: 'private' }
@@ -109,6 +110,8 @@ async function setup(repos: Array<Repo>, notes: Array<Note>) {
         collaborators: r.collaborators ?? [],
       })
     }
+    const after =
+      (await ctx.db.query('repos').order('desc').first())?._creationTime ?? 0
     for (const [i, n] of notes.entries())
       await ctx.db.insert('notifications', {
         handle: 'hollis',
@@ -119,7 +122,7 @@ async function setup(repos: Array<Repo>, notes: Array<Note>) {
         repo: n.repo,
         path: '/issues/1',
         unread: n.unread ?? true,
-        created: 1_000 + i,
+        created: n.created ?? after + 1 + i,
       })
   })
   const token = (claims: Record<string, string> = {}) =>
@@ -224,6 +227,64 @@ test.each([
     }
   },
 )
+
+test('a legacy notification predating a new repository stays hidden', async () => {
+  const { t, token, person } = await setup(
+    [],
+    [{ repo: 'dana/reused', repoId: null, created: 1 }],
+  )
+  await t.run(async (c) => {
+    const ctx = c as unknown as MutationCtx
+    const {
+      _id: _r,
+      _creationTime: _c,
+      ...from
+    } = (await ctx.db
+      .query('repos')
+      .withIndex('by_key', (q) => q.eq('key', 'dana/notes'))
+      .unique())!
+    await ctx.db.insert('repos', {
+      ...from,
+      ownerId: (await accountOf(ctx, 'dana'))._id,
+      owner: 'dana',
+      name: 'reused',
+      key: 'dana/reused',
+      publicId: 'rep_new',
+      storeId: 'store_rep_new',
+      visibility: 'public',
+      collaborators: [],
+    })
+  })
+  for (const as of [token(), person]) {
+    expect(await shown(as)).toEqual([])
+    expect(await count(as)).toBe(0)
+  }
+})
+
+test('legacy notifications for an existing readable repository stay visible', async () => {
+  const { t, token, person } = await setup(
+    [ONE, OPEN, SHARED, HIDDEN],
+    [legacy(ONE), legacy(OPEN), legacy(SHARED), legacy(HIDDEN)],
+  )
+  await t.run(async (c) => {
+    const ctx = c as unknown as MutationCtx
+    const repo = (await ctx.db
+      .query('repos')
+      .withIndex('by_key', (q) => q.eq('key', OPEN.full))
+      .unique())!
+    const note = (await ctx.db
+      .query('notifications')
+      .withIndex('by_publicId', (q) => q.eq('publicId', 'n1'))
+      .unique())!
+    await ctx.db.patch('notifications', note._id, {
+      created: repo._creationTime,
+    })
+  })
+  for (const as of [token(), person]) {
+    expect((await shown(as)).sort()).toEqual(['n0', 'n1', 'n2'])
+    expect(await count(as)).toBe(3)
+  }
+})
 
 test('a renamed repository is read and shown by its id', async () => {
   const { token } = await setup(
