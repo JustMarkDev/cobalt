@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { lookupable, readLockfile } from './deps'
-import { advisoryOf, severityOf } from './osv'
+import { repoScan } from './dependency-scan'
+import { advisoryOf, osvClient, severityOf } from './osv'
 import { gitWith, harness } from './testing'
 import type { Osv, Vuln } from './osv'
 import type { DomainPort } from './domain'
@@ -181,6 +182,85 @@ describe('OSV', () => {
   })
 })
 
+const LODASH = {
+  ecosystem: 'npm',
+  name: 'lodash',
+  version: '4.17.20',
+  file: 'package-lock.json',
+  transitive: false,
+} as const
+
+const highVuln = (id: string): Vuln => ({
+  id,
+  summary: `Invented ${id}`,
+  database_specific: { severity: 'HIGH' },
+})
+
+function fakeOsv(
+  ids: Array<string>,
+  detail: (id: string) => Response | Promise<Response>,
+) {
+  const asked: Array<string> = []
+  const state = { detail }
+  const fetcher = (async (url: string, init?: RequestInit) => {
+    if (url.endsWith('/querybatch')) {
+      const { queries } = JSON.parse(init!.body as string) as {
+        queries: Array<{ package: { name: string }; version: string }>
+      }
+      return Response.json({
+        results: queries.map((q) =>
+          q.package.name === 'lodash' && q.version === '4.17.20'
+            ? { vulns: ids.map((id) => ({ id })) }
+            : {},
+        ),
+      })
+    }
+    const id = decodeURIComponent(url.split('/vulns/')[1])
+    asked.push(id)
+    return state.detail(id)
+  }) as unknown as typeof fetch
+  return { osv: osvClient(fetcher), asked, state }
+}
+
+const found = (id: string) => Response.json(highVuln(id))
+
+describe('advisory details', () => {
+  const failures: Array<[string, () => Response | Promise<Response>]> = [
+    ['a 500', () => new Response('down', { status: 500 })],
+    ['a 429', () => new Response('slow down', { status: 429 })],
+    ['a network error', () => Promise.reject(new TypeError('fetch failed'))],
+    ['bad JSON', () => new Response('<html>')],
+  ]
+  test.each(failures)(
+    '%s rejects, and the next query asks for that one again',
+    async (_, fail) => {
+      const { osv, asked, state } = fakeOsv(['TEST-1', 'TEST-2'], (id) =>
+        id === 'TEST-2' ? fail() : found(id),
+      )
+      await expect(osv.query([LODASH])).rejects.toThrow()
+      await expect(osv.query([LODASH])).rejects.toThrow()
+      expect(asked).toEqual(['TEST-1', 'TEST-2', 'TEST-2'])
+
+      state.detail = found
+      const [advisories] = await osv.query([LODASH])
+      expect(advisories.map((a) => a.id)).toEqual(['TEST-1', 'TEST-2'])
+      await osv.query([LODASH])
+      expect(asked).toEqual(['TEST-1', 'TEST-2', 'TEST-2', 'TEST-2'])
+    },
+  )
+
+  test('a missing record is skipped, and the others are kept', async () => {
+    const { osv, asked } = fakeOsv(['TEST-1', 'TEST-2'], (id) =>
+      id === 'TEST-1' ? new Response('', { status: 404 }) : found(id),
+    )
+    for (let i = 0; i < 2; i++) {
+      const [advisories] = await osv.query([LODASH])
+      expect(advisories.map((a) => a.id)).toEqual(['TEST-2'])
+    }
+    expect(asked).toEqual(['TEST-1', 'TEST-2'])
+  })
+})
+
 const lodashOsv: Osv = {
   query: (deps) =>
     Promise.resolve(
@@ -213,7 +293,7 @@ async function commit(h: H, branch: string, version: string) {
     branch,
     base: 'main',
     files: [{ path: 'package-lock.json', content: lock(version) }],
-    message: `lodash ${version}`,
+    message: `lodash ${version} on ${branch}`,
     author: { name: 'dana', email: 'dana@example.test' },
   })
 }
@@ -222,6 +302,48 @@ function withOsv(osv: Osv | null) {
   const h = harness({ git: gitWith({}) })
   ;(h.api as unknown as { port: DomainPort }).port.svc.osv = osv
   return h
+}
+
+async function holdVulnerable(h: H) {
+  const made = await h.call('POST', `${R}/policy/proposals`, {
+    body: {
+      edits: [{ op: 'set_landing', trust: { vulnerabilities: 'high' } }],
+    },
+    headers: idem(),
+  })
+  const p = made.json.change as number
+  await h.call('POST', `${R}/changes/${p}/reviews`, {
+    token: h.tokens.hollis,
+    body: { state: 'approved' },
+  })
+  const pl = (await h.call('GET', `${R}/changes/${p}/landability`)).json
+  await h.call('POST', `${R}/changes/${p}/checks`, {
+    body: { key: 'ci/test', state: 'pass', tree: pl.tree },
+  })
+  expect(
+    (
+      await h.call('POST', `${R}/changes/${p}/land`, {
+        body: { expected_tree: pl.tree },
+      })
+    ).status,
+  ).toBe(200)
+}
+
+async function openChange(h: H, branch: string, version: string) {
+  await commit(h, branch, version)
+  const c = await h.call('POST', `${R}/changes`, {
+    body: { branch },
+  })
+  const n = c.json.number as number
+  const tree = c.json.head.tree as string
+  await h.call('POST', `${R}/changes/${n}/reviews`, {
+    token: h.tokens.hollis,
+    body: { state: 'approved' },
+  })
+  await h.call('POST', `${R}/changes/${n}/checks`, {
+    body: { key: 'ci/test', state: 'pass', tree },
+  })
+  return { n, tree }
 }
 
 describe('through the API', () => {
@@ -319,42 +441,8 @@ describe('through the API', () => {
 
   test('the policy can hold back a change that brings a vulnerable version', async () => {
     const h = withOsv(lodashOsv)
-    const made = await h.call('POST', `${R}/policy/proposals`, {
-      body: {
-        edits: [{ op: 'set_landing', trust: { vulnerabilities: 'high' } }],
-      },
-      headers: idem(),
-    })
-    const p = made.json.change as number
-    await h.call('POST', `${R}/changes/${p}/reviews`, {
-      token: h.tokens.hollis,
-      body: { state: 'approved' },
-    })
-    const pl = (await h.call('GET', `${R}/changes/${p}/landability`)).json
-    await h.call('POST', `${R}/changes/${p}/checks`, {
-      body: { key: 'ci/test', state: 'pass', tree: pl.tree },
-    })
-    expect(
-      (
-        await h.call('POST', `${R}/changes/${p}/land`, {
-          body: { expected_tree: pl.tree },
-        })
-      ).status,
-    ).toBe(200)
-
-    await commit(h, 'old-lodash', '4.17.20')
-    const c = await h.call('POST', `${R}/changes`, {
-      body: { branch: 'old-lodash' },
-    })
-    const n = c.json.number as number
-    const tree = c.json.head.tree as string
-    await h.call('POST', `${R}/changes/${n}/reviews`, {
-      token: h.tokens.hollis,
-      body: { state: 'approved' },
-    })
-    await h.call('POST', `${R}/changes/${n}/checks`, {
-      body: { key: 'ci/test', state: 'pass', tree },
-    })
+    await holdVulnerable(h)
+    const { n, tree } = await openChange(h, 'old-lodash', '4.17.20')
     const l = (await h.call('GET', `${R}/changes/${n}/landability`)).json
     const req = l.requirements.find(
       (x: { id: string }) => x.id === 'trust:vulnerabilities',
@@ -367,6 +455,63 @@ describe('through the API', () => {
       body: { expected_tree: tree },
     })
     expect(refused.status).toBe(409)
+  })
+
+  test('landing waits while OSV fails, then follows what it answers', async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `TEST-${i}`)
+    const { osv, state } = fakeOsv(
+      ids,
+      () => new Response('down', { status: 503 }),
+    )
+    const h = withOsv(osv)
+    await holdVulnerable(h)
+    const bad = await openChange(h, 'held-lodash', '4.17.20')
+    const good = await openChange(h, 'free-lodash', '4.17.21')
+    const requirement = async (n: number) =>
+      (
+        await h.call('GET', `${R}/changes/${n}/landability`)
+      ).json.requirements.find(
+        (x: { id: string }) => x.id === 'trust:vulnerabilities',
+      )
+    const land = (c: { n: number; tree: string }) =>
+      h.call('POST', `${R}/changes/${c.n}/land`, {
+        body: { expected_tree: c.tree },
+      })
+
+    for (let i = 0; i < 2; i++)
+      expect(await requirement(bad.n)).toMatchObject({ state: 'pending' })
+    expect((await land(bad)).status).toBe(409)
+
+    state.detail = found
+    const req = await requirement(bad.n)
+    expect(req.state).toBe('fail')
+    for (const id of ids) expect(req.detail).toContain(id)
+    expect((await land(bad)).status).toBe(409)
+    expect(await requirement(good.n)).toMatchObject({ state: 'pass' })
+    expect((await land(good)).status).toBe(200)
+  })
+
+  test('a saved scan without an answer from OSV is made again', async () => {
+    const ids = Array.from({ length: 40 }, (_, i) => `TEST-${i}`)
+    const down = fakeOsv(ids, () => new Response('down', { status: 503 }))
+    const h = withOsv(down.osv)
+    const d = (h.api as unknown as { port: DomainPort }).port
+    await commit(h, 'main', '4.17.20')
+    expect(await repoScan(d, 'dana/gitfs')).toMatchObject({
+      osv: 'unavailable',
+      vulnerable: [],
+    })
+    expect(await d.getDependencyScan('dana/gitfs')).toMatchObject({
+      osv: 'unavailable',
+    })
+
+    d.svc.osv = fakeOsv(ids, found).osv
+    const r = (await h.call('GET', `${R}/dependencies`)).json
+    expect(r.osv).toBe('ok')
+    expect(r.vulnerable[0].advisories).toHaveLength(40)
+    expect(
+      (await d.getDependencyScan('dana/gitfs'))!.vulnerable[0].advisories,
+    ).toHaveLength(40)
   })
 
   test('Update hands the work to your agent', async () => {
