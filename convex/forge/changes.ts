@@ -147,6 +147,7 @@ async function commit(
     via?: Via
   } | null,
 ) {
+  if (l.partial) throw new Error('Cannot save a partial change load.')
   if (wasState === null) {
     await tally(ctx, 'change.opened')
     l.doc = (await ctx.db.get('changes', await insertChange(ctx, repo, l.rec)))!
@@ -1027,7 +1028,7 @@ export const listPatchSets = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec } = await loadChange(ctx, repo, a.ref, p)
+    const { rec } = await loadChange(ctx, repo, a.ref, p, ['patchSet'])
     const view = await viewFor(ctx, repo, p, a.at, [])
     return out(rec.patchSets.map((ps) => view.presentPatchSet(rec, ps)))
   },
@@ -1051,7 +1052,7 @@ export const getPatchSet = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec } = await loadChange(ctx, repo, a.ref, p)
+    const { rec } = await loadChange(ctx, repo, a.ref, p, ['patchSet'])
     const view = await viewFor(ctx, repo, p, a.at, [])
     return out(view.presentPatchSet(rec, patchSetOf(rec, a.n)))
   },
@@ -1174,7 +1175,9 @@ export const getPatchSetFiles = query({
   returns: v.string(),
   handler: async (ctx, a) => {
     const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
-    const { rec: c } = await loadChange(ctx, repo, a.ref, await actorOf(ctx))
+    const { rec: c } = await loadChange(ctx, repo, a.ref, await actorOf(ctx), [
+      'patchSet',
+    ])
     const ps = patchSetOf(c, a.n)
     const base = c.baseFiles ?? {}
     return out({
@@ -1206,7 +1209,9 @@ export const comparePatchSets = query({
   returns: v.string(),
   handler: async (ctx, a) => {
     const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
-    const { rec: c } = await loadChange(ctx, repo, a.ref, await actorOf(ctx))
+    const { rec: c } = await loadChange(ctx, repo, a.ref, await actorOf(ctx), [
+      'patchSet',
+    ])
     const x = c.patchSets[a.from - 1] as
       | ChangeRec['patchSets'][number]
       | undefined
@@ -1334,7 +1339,10 @@ export const listFindings = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { rec: c } = await loadChange(ctx, repo, a.ref, p, [
+      'patchSet',
+      'finding',
+    ])
     const view = await viewFor(ctx, repo, p, a.at, [])
     return out(
       c.findings
@@ -1626,7 +1634,10 @@ export const listChecks = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { rec: c } = await loadChange(ctx, repo, a.ref, p, [
+      'patchSet',
+      'check',
+    ])
     const view = await viewFor(ctx, repo, p, a.at, [])
     return out(c.checks.map((k) => view.presentCheck(k)))
   },
@@ -2253,7 +2264,10 @@ export const listEvidence = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { rec: c } = await loadChange(ctx, repo, a.ref, p, [
+      'patchSet',
+      'evidence',
+    ])
     const view = await viewFor(ctx, repo, p, a.at, [])
     return out(
       (c.evidence ?? []).map((e) => ({
@@ -2277,7 +2291,10 @@ export const listReviewComments = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { rec: c } = await loadChange(ctx, repo, a.ref, p, [
+      'patchSet',
+      'comment',
+    ])
     const view = await viewFor(ctx, repo, p, a.at, [])
     const all = c.comments ?? []
     const open = new Set(
@@ -2650,7 +2667,7 @@ export const seen = query({
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { doc, rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { doc, rec: c } = await loadChange(ctx, repo, a.ref, p, ['patchSet'])
     const marks = await seenMarks(ctx, doc._id, p.handle)
     return out(
       presentSeen(
@@ -2687,7 +2704,7 @@ export const setSeen = mutation({
     }
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { doc, rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { doc, rec: c } = await loadChange(ctx, repo, a.ref, p, ['patchSet'])
     const head = c.patchSets[c.patchSets.length - 1]
     for (const [k, path] of a.paths.entries())
       if (!(path in head.files))
@@ -2742,7 +2759,10 @@ export const guide = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const { rec: c } = await loadChange(ctx, repo, a.ref, p)
+    const { rec: c } = await loadChange(ctx, repo, a.ref, p, [
+      'patchSet',
+      'guide',
+    ])
     if (!c.guide) fail('not_found', `#${c.number} has no guide yet.`)
     const view = await viewFor(ctx, repo, p, Date.now(), [])
     return out(
