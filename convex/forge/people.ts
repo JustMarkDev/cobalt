@@ -502,17 +502,9 @@ export const listPeople = query({
   handler: async (ctx, a) => {
     const p = await actorOf(ctx)
     const needle = a.q?.trim().toLowerCase() ?? ''
-    const found: Array<{
-      acc: Doc<'accounts'>
-      followers: number
-      repos: Array<Doc<'repos'>>
-    }> = []
+    const found: Array<{ acc: Doc<'accounts'>; followers: number }> = []
     for await (const acc of ctx.db.query('accounts').withIndex('by_handle')) {
       if (acc.kind !== 'person') continue
-      if (!(
-        (await prefsOf(ctx, acc.handle)).searchable || acc.handle === p?.handle
-      ))
-        continue
       if (
         needle &&
         !acc.handle.toLowerCase().includes(needle) &&
@@ -520,16 +512,13 @@ export const listPeople = query({
         !acc.bio.toLowerCase().includes(needle)
       )
         continue
-      const repos = (
-        await ctx.db
-          .query('repos')
-          .withIndex('by_ownerId_and_name', (q) => q.eq('ownerId', acc._id))
-          .take(1000)
-      ).filter((r) => r.visibility === 'public')
+      if (!(
+        (await prefsOf(ctx, acc.handle)).searchable || acc.handle === p?.handle
+      ))
+        continue
       found.push({
         acc,
         followers: (await stats(ctx, acc.handle))?.followers ?? 0,
-        repos,
       })
       if (found.length >= 5000) break
     }
@@ -545,7 +534,13 @@ export const listPeople = query({
     const page = found.slice(start, start + a.limit)
     const last = page.at(-1)
     const items = []
-    for (const { acc, followers, repos } of page) {
+    for (const { acc, followers } of page) {
+      const repos = (
+        await ctx.db
+          .query('repos')
+          .withIndex('by_ownerId_and_name', (q) => q.eq('ownerId', acc._id))
+          .take(1000)
+      ).filter((r) => r.visibility === 'public')
       const langs = new Map<string, number>()
       for (const r of repos)
         for (const [name, pct] of r.languages)
