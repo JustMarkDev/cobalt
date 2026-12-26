@@ -52,19 +52,23 @@ type Line = Job['steps'][number]['lines'][number]
 export async function load(
   ctx: QueryCtx,
   doc: Doc<'pipelineRuns'>,
-  withLines = false,
+  linesAt?: { job: number; step: number },
 ): Promise<PipelineRun> {
   const r = JSON.parse(doc.json) as PipelineRun
   for (const j of r.jobs)
     for (const s of j.steps) (s as { lines?: Array<Line> }).lines ??= []
-  if (withLines)
-    for (const log of await ctx.db
+  if (linesAt) {
+    const log = await ctx.db
       .query('pipelineLogs')
-      .withIndex('by_runId_and_job_and_step', (q) => q.eq('runId', doc._id))
-      .take(1000)) {
-      const s = r.jobs.at(log.job - 1)?.steps.at(log.step - 1)
+      .withIndex('by_runId_and_job_and_step', (q) =>
+        q.eq('runId', doc._id).eq('job', linesAt.job).eq('step', linesAt.step),
+      )
+      .unique()
+    if (log) {
+      const s = r.jobs.at(linesAt.job - 1)?.steps.at(linesAt.step - 1)
       if (s) s.lines = JSON.parse(log.lines) as Array<Line>
     }
+  }
   return r
 }
 
@@ -418,7 +422,7 @@ export const log = query({
   handler: async (ctx, a) => {
     const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
     const doc = await runOf(ctx, repo, a.n)
-    const r = await load(ctx, doc, true)
+    const r = await load(ctx, doc, { job: a.job, step: a.step })
     const j = r.jobs[a.job - 1] as Job | undefined
     const s = j?.steps[a.step - 1]
     if (!j || !s)
@@ -635,7 +639,7 @@ export async function applyReport(
     duration_ms?: number
   },
 ) {
-  const r = await load(ctx, doc, true)
+  const r = await load(ctx, doc, { job: a.job, step: a.step })
   const j = r.jobs.at(a.job - 1)
   const s = j?.steps.at(a.step - 1)
   if (!j || !s || a.job < 1 || a.step < 1)
@@ -829,7 +833,7 @@ export const resume = mutation({
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
     await expireDue(ctx, repo)
     const doc = await runOf(ctx, repo, a.n)
-    const r = await load(ctx, doc, true)
+    const r = await load(ctx, doc, { job: a.job, step: a.step })
     const now = Date.now()
     const refused = resumeStep(r, a.job, a.step, a.status, now)
     if (refused) fail('invalid_state', refused.refusal)
