@@ -5,6 +5,8 @@ import { actorOf, system } from '../lib/actor'
 import { inSecretsTeam, repoByKey, resolve } from '../lib/access'
 import { fail, out } from '../lib/errors'
 
+const MIRRORS_BATCH = 10
+
 async function docOf(ctx: Parameters<typeof repoByKey>[0], full: string) {
   const repo = await repoByKey(ctx, full)
   if (!repo) return { repo: null, doc: null }
@@ -36,6 +38,23 @@ export const get = query({
     await system(ctx)
     const { doc } = await docOf(ctx, full)
     return out({ version: doc?.version ?? 0, json: doc?.json ?? null })
+  },
+})
+
+export const mirrorsOf = query({
+  args: { fulls: v.array(v.string()) },
+  returns: v.string(),
+  handler: async (ctx, { fulls }) => {
+    await system(ctx)
+    if (fulls.length > MIRRORS_BATCH)
+      fail('invalid_request', `Ask for at most ${MIRRORS_BATCH} repositories.`)
+    const found = []
+    for (const full of fulls) {
+      const { doc } = await docOf(ctx, full)
+      const x = JSON.parse(doc?.json ?? '{}') as { mirrors?: Array<unknown> }
+      found.push(x.mirrors ?? [])
+    }
+    return out(found)
   },
 })
 

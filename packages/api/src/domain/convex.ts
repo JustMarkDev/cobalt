@@ -153,6 +153,7 @@ function upstreamProblem(
 type Port = DomainPort
 
 const STATUS_HOLD_MS = 60_000
+const MIRRORS_BATCH = 10
 
 export class ConvexDomain implements DomainPort {
   accessRevision = 0
@@ -3275,6 +3276,20 @@ export class ConvexDomain implements DomainPort {
       p,
     )
 
+  private async mirrorsByRepo(repos: Array<string>) {
+    const found = new Map<string, Array<MirrorRec>>()
+    for (let i = 0; i < repos.length; i += MIRRORS_BATCH) {
+      const fulls = repos.slice(i, i + MIRRORS_BATCH)
+      const lists = await this.q<Array<Array<MirrorRec>>>(
+        'extras:mirrorsOf',
+        { fulls },
+        'system',
+      )
+      fulls.forEach((repo, k) => found.set(repo, lists[k]))
+    }
+    return found
+  }
+
   private failingMirrors(
     repos: Array<string>,
     mirrorsOf: Map<string, Array<MirrorRec>>,
@@ -3296,9 +3311,7 @@ export class ConvexDomain implements DomainPort {
     const f = await this.q<
       Omit<NeedsFacts, 'mirrors'> & { owned: Array<string> }
     >('inbox:facts', { at: this.now() }, p)
-    const mirrorsOf = new Map<string, Array<MirrorRec>>()
-    for (const repo of f.owned)
-      mirrorsOf.set(repo, (await this.svc.extras.open(repo)).mirrors)
+    const mirrorsOf = await this.mirrorsByRepo(f.owned)
     return presentInbox(
       needsFrom({ ...f, mirrors: this.failingMirrors(f.owned, mirrorsOf) }),
       Math.min(limit, INBOX_MAX),
@@ -3373,9 +3386,7 @@ export class ConvexDomain implements DomainPort {
           x.status !== 'running' &&
           x.status !== 'waiting',
       )
-    const mirrorsOf = new Map<string, Array<MirrorRec>>()
-    for (const r of f.owned)
-      mirrorsOf.set(r.repo, (await this.svc.extras.open(r.repo)).mirrors)
+    const mirrorsOf = await this.mirrorsByRepo(f.owned.map((r) => r.repo))
     const needs = dashboardNeeds(
       needsFrom({
         mirrors: this.failingMirrors(
