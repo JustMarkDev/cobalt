@@ -581,6 +581,7 @@ export class RemoteItems {
       etags: Record<string, string>
       key: string
       keepEtag?: boolean
+      onPage?: (items: Array<T>) => Promise<void>
     },
   ) {
     const all: Array<T> = []
@@ -596,6 +597,7 @@ export class RemoteItems {
       if (res.notModified)
         return { items: all, complete: false, unchanged: true, paged: false }
       all.push(...res.items)
+      await o.onPage?.(res.items)
       const older = res.items.some(
         (i) => ((i as { updated?: number }).updated ?? Infinity) < o.since,
       )
@@ -627,27 +629,29 @@ export class RemoteItems {
     const done = new Set(
       progress && Array.isArray(progress.pulls) ? progress.pulls : [],
     )
+    let changed = 0
     const got = await this.pages(
       (cursor, etag) => forge.listPulls(auth, r.fullName, { cursor, etag }),
       {
         ...o,
         key: 'pulls',
         keepEtag: Boolean(progress && (progress.pulls === true || done.size)),
+        onPage: async (items) => {
+          for (const p of items) {
+            if (!o.full && p.updated < o.since) continue
+            const key = String(p.number)
+            if (progress && (progress.pulls === true || done.has(key))) continue
+            if (await this.pullIn(r, forge, auth, p, o.full, actors)) {
+              changed++
+              if (progress) {
+                done.add(key)
+                if (Array.isArray(progress.pulls)) progress.pulls.push(key)
+              }
+            }
+          }
+        },
       },
     )
-    let changed = 0
-    for (const p of got.items) {
-      if (!o.full && p.updated < o.since) continue
-      const key = String(p.number)
-      if (progress && (progress.pulls === true || done.has(key))) continue
-      if (await this.pullIn(r, forge, auth, p, o.full, actors)) {
-        changed++
-        if (progress) {
-          done.add(key)
-          if (Array.isArray(progress.pulls)) progress.pulls.push(key)
-        }
-      }
-    }
     if (progress && got.complete) progress.pulls = true
     if (o.full && got.complete)
       await this.removeMissing(
@@ -669,27 +673,30 @@ export class RemoteItems {
     const done = new Set(
       progress && Array.isArray(progress.issues) ? progress.issues : [],
     )
+    let changed = 0
     const got = await this.pages(
       (cursor, etag) => forge.listIssues(auth, r.fullName, { cursor, etag }),
       {
         ...o,
         key: 'issues',
         keepEtag: Boolean(progress && (progress.issues === true || done.size)),
+        onPage: async (items) => {
+          for (const i of items) {
+            if (!o.full && i.updated < o.since) continue
+            const key = String(i.number)
+            if (progress && (progress.issues === true || done.has(key)))
+              continue
+            if (await this.issueIn(r, forge, auth, i, o.full, actors)) {
+              changed++
+              if (progress) {
+                done.add(key)
+                if (Array.isArray(progress.issues)) progress.issues.push(key)
+              }
+            }
+          }
+        },
       },
     )
-    let changed = 0
-    for (const i of got.items) {
-      if (!o.full && i.updated < o.since) continue
-      const key = String(i.number)
-      if (progress && (progress.issues === true || done.has(key))) continue
-      if (await this.issueIn(r, forge, auth, i, o.full, actors)) {
-        changed++
-        if (progress) {
-          done.add(key)
-          if (Array.isArray(progress.issues)) progress.issues.push(key)
-        }
-      }
-    }
     if (progress && got.complete) progress.issues = true
     if (o.full && got.complete)
       await this.removeMissing(

@@ -535,6 +535,176 @@ test('removeMissing on a resumed pass keeps skipped items and removes absent one
   expect((await s.store.item('o/r', 'issue', '888'))?.removed).not.toBeNull()
 })
 
+test('a rate limit during multi-page listing saves completed keys page by page', async () => {
+  const pulls = Array.from({ length: 10 }, (_, i) => pull(i + 1))
+  const issues = [issue(11), issue(12), issue(13)]
+  const s = await setup({ pulls, issues, pageSize: 1, window: 3 })
+  const start = s.now()
+  await s.run()
+  const failed = await s.current()
+  expect(failed.importedAt).toBeNull()
+  expect(failed.etags._format).toBeUndefined()
+  expect(parseProgress(failed.etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: ['1'],
+    issues: [],
+    releases: false,
+  })
+  expect(s.calls.listPulls).toBe(2)
+  expect(s.materializeCalls).toEqual(['pull:1'])
+  expect(s.materialized.get('pull:1')).toBe(1)
+  expect(s.materialized.get('pull:2')).toBeUndefined()
+  expect(s.calls.due.at(-1)).toEqual(['o/r', start + BACKOFF])
+
+  s.advance(BACKOFF)
+  await s.run()
+  const second = await s.current()
+  expect(second.importedAt).toBeNull()
+  expect(parseProgress(second.etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: ['1', '2'],
+    issues: [],
+    releases: false,
+  })
+  expect(s.materializeCalls).toEqual(['pull:1', 'pull:2'])
+  expect(s.materialized.get('pull:1')).toBe(1)
+  expect(s.materialized.get('pull:2')).toBe(1)
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now() + BACKOFF])
+})
+
+test('a multi-page full import streams pulls and issues in page order within bounded attempts', async () => {
+  const pulls = Array.from({ length: 10 }, (_, i) => pull(i + 1))
+  const issues = [issue(11), issue(12), issue(13)]
+  const s = await setup({ pulls, issues, pageSize: 1, window: 14 })
+  const start = s.now()
+  await s.run()
+  expect(parseProgress((await s.current()).etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: ['1', '2', '3', '4', '5', '6', '7'],
+    issues: [],
+    releases: false,
+  })
+  expect(s.materializeCalls).toEqual([
+    'pull:1',
+    'pull:2',
+    'pull:3',
+    'pull:4',
+    'pull:5',
+    'pull:6',
+    'pull:7',
+  ])
+
+  s.advance(BACKOFF)
+  await s.run()
+  expect(parseProgress((await s.current()).etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: true,
+    issues: [],
+    releases: false,
+  })
+  expect(s.materializeCalls.slice(7)).toEqual(['pull:8', 'pull:9', 'pull:10'])
+
+  s.advance(BACKOFF)
+  await s.run()
+  expect(parseProgress((await s.current()).etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: true,
+    issues: ['11', '12'],
+    releases: false,
+  })
+  expect(s.materializeCalls.slice(10)).toEqual(['issue:11', 'issue:12'])
+
+  s.advance(BACKOFF)
+  await s.run()
+  expect(parseProgress((await s.current()).etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: true,
+    issues: true,
+    releases: false,
+  })
+  expect(s.materializeCalls.slice(12)).toEqual(['issue:13'])
+
+  s.advance(BACKOFF)
+  await s.run()
+  const end = await s.current()
+  expect(end.importedAt).toBe(start)
+  expect(end.importedAt).not.toBe(s.now())
+  expect(end.etags._resume).toBeUndefined()
+  expect(end.etags._format).toBe('2')
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now()])
+  expect(s.materializeCalls).toEqual([
+    ...pulls.map((p) => `pull:${p.number}`),
+    ...issues.map((i) => `issue:${i.number}`),
+  ])
+  for (const p of pulls) {
+    const item = await s.store.item('o/r', 'pull', String(p.number))
+    expect(item?.title).toBe(p.title)
+    expect(item?.removed).toBeNull()
+    expect(s.materialized.get(`pull:${p.number}`)).toBe(1)
+  }
+  for (const i of issues) {
+    const item = await s.store.item('o/r', 'issue', String(i.number))
+    expect(item?.title).toBe(i.title)
+    expect(item?.removed).toBeNull()
+    expect(s.materialized.get(`issue:${i.number}`)).toBe(1)
+  }
+})
+
+test('removeMissing runs only after a complete multi-page resumed pass and keeps skipped items', async () => {
+  const s = await setup({
+    pulls: [pull(1), pull(2), pull(3), pull(4)],
+    issues: [issue(10)],
+    pageSize: 1,
+    window: 7,
+  })
+  await seedStale(s, 'pull', 999)
+  await seedStale(s, 'issue', 888)
+  const start = s.now()
+  await s.run()
+  const failed = await s.current()
+  expect(failed.importedAt).toBeNull()
+  expect(parseProgress(failed.etags._resume)).toEqual({
+    fmt: '2',
+    at: start,
+    pulls: ['1', '2', '3'],
+    issues: [],
+    releases: false,
+  })
+  expect((await s.store.item('o/r', 'pull', '999'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '2'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'issue', '888'))?.removed).toBeNull()
+  expect(s.calls.due.at(-1)).toEqual(['o/r', start + BACKOFF])
+
+  s.state.pulls = s.state.pulls.filter((p) => p.number !== 2)
+  s.advance(BACKOFF)
+  await s.run()
+  const end = await s.current()
+  expect(end.importedAt).toBe(start)
+  expect(end.etags._resume).toBeUndefined()
+  expect(end.etags._format).toBe('2')
+  expect(s.calls.due.at(-1)).toEqual(['o/r', s.now()])
+  expect(s.materializeCalls).toEqual([
+    'pull:1',
+    'pull:2',
+    'pull:3',
+    'pull:4',
+    'issue:10',
+  ])
+  expect((await s.store.item('o/r', 'pull', '1'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '3'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '4'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'pull', '2'))?.removed).not.toBeNull()
+  expect((await s.store.item('o/r', 'pull', '999'))?.removed).not.toBeNull()
+  expect((await s.store.item('o/r', 'issue', '10'))?.removed).toBeNull()
+  expect((await s.store.item('o/r', 'issue', '888'))?.removed).not.toBeNull()
+})
+
 test('parseProgress rejects bad JSON, wrong format and unknown shapes', () => {
   expect(parseProgress(undefined)).toBeNull()
   expect(parseProgress('')).toBeNull()
