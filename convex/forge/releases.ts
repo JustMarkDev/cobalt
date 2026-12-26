@@ -155,30 +155,32 @@ export const list = query({
     const viewer = await actorOf(ctx)
     const repo = await resolve(ctx, q.owner, q.name, viewer)
     const drafts = await canWrite(ctx, repo, viewer)
-    const all = (
-      await ctx.db
-        .query('releases')
-        .withIndex('by_repoId_and_published', (x) => x.eq('repoId', repo._id))
-        .order('desc')
-        .take(2000)
-    ).filter(
-      (r) => (!q.channel || r.channel === q.channel) && (drafts || !r.draft),
-    )
-    let start = 0
-    if (q.after) {
-      const k = all.findIndex((r) => r.publicId === q.after!.id)
-      start = k >= 0 ? k + 1 : all.length
+    const page: Array<Doc<'releases'>> = []
+    let found = q.after === null
+    let more = false
+    let scanned = 0
+    let shown = 0
+    for await (const r of ctx.db
+      .query('releases')
+      .withIndex('by_repoId_and_published', (x) => x.eq('repoId', repo._id))
+      .order('desc')) {
+      if (++scanned > 2000) break
+      if ((q.channel && r.channel !== q.channel) || (r.draft && !drafts))
+        continue
+      if (page.length >= q.limit) {
+        more = found
+        if (found) break
+      }
+      shown++
+      if (found) page.push(r)
+      else found = r.publicId === q.after!.id
     }
-    const page = all.slice(start, start + q.limit)
     const last = page.at(-1)
     const items = []
     for (const d of page) items.push(present(repo, await load(ctx, d)))
     return out({
       items,
-      next:
-        start + q.limit < all.length && last
-          ? { key: start + q.limit, id: last.publicId }
-          : null,
+      next: more && last ? { key: shown, id: last.publicId } : null,
     })
   },
 })
