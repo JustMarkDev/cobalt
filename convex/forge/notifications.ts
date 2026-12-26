@@ -374,6 +374,10 @@ export const deliver = internalMutation({
 function readerFor(ctx: QueryCtx, p: Actor) {
   const repos = new Map<string, Promise<Doc<'repos'> | null>>()
   const access = new Map<string, Promise<boolean>>()
+  const names = new Map<
+    string,
+    Promise<{ repo: Doc<'repos'> | null; readable: boolean }>
+  >()
   const repo = (id: string) => {
     const found = repos.get(id) ?? repoByPublicId(ctx, id)
     repos.set(id, found)
@@ -383,18 +387,28 @@ function readerFor(ctx: QueryCtx, p: Actor) {
     const r = await repo(id)
     return !!r && (await canRead(ctx, r, p))
   }
-  const byName = async (name: string) => {
-    const r = await repoByKey(ctx, name)
-    if (!r) return !name.includes('/')
-    return await canRead(ctx, r, p)
+  const byName = (name: string) => {
+    const key = name.toLowerCase()
+    const found = names.get(key)
+    if (found) return found
+    const lookup = (async () => {
+      const r = await repoByKey(ctx, name)
+      if (!r) return { repo: null, readable: !name.includes('/') }
+      return { repo: r, readable: await canRead(ctx, r, p) }
+    })()
+    names.set(key, lookup)
+    return lookup
   }
   const visible = async (x: Doc<'notifications'>) => {
     if (!x.repo || x.repo.startsWith('~')) return true
-    const key = x.repoId ? `id:${x.repoId}` : `key:${x.repo}`
-    const allowed =
-      access.get(key) ?? (x.repoId ? byId(x.repoId) : byName(x.repo))
-    access.set(key, allowed)
-    return await allowed
+    if (x.repoId) {
+      const key = `id:${x.repoId}`
+      const allowed = access.get(key) ?? byId(x.repoId)
+      access.set(key, allowed)
+      return await allowed
+    }
+    const { repo: matched, readable } = await byName(x.repo)
+    return readable && (!matched || matched._creationTime <= x.created)
   }
   return { repo, visible }
 }

@@ -78,6 +78,8 @@ async function setup(notes: Array<Note>) {
     await ctx.db.patch('accounts', hollis._id, { authId: 'auth_hollis' })
     await addPrivate(ctx, 'shared', ['hollis'])
     await addPrivate(ctx, 'other', ['hollis'])
+    const after =
+      (await ctx.db.query('repos').order('desc').first())?._creationTime ?? 0
     for (const [i, n] of notes.entries())
       await ctx.db.insert('notifications', {
         handle: 'hollis',
@@ -93,7 +95,7 @@ async function setup(notes: Array<Note>) {
         repo: n.repo,
         path: '/issues/1',
         unread: n.unread,
-        created: 1_000 + i,
+        created: after + 1 + i,
       })
   })
   const token = (repos?: string) =>
