@@ -345,9 +345,13 @@ export class RemoteItems {
   private async actor(
     r: RemoteRec,
     a: ExternalActor | null,
+    actors?: Map<string, string>,
   ): Promise<string | null> {
     if (!a) return null
-    return this.store.upsertActor(
+    const key = `${r.provider}:${r.instance}:${a.id}`
+    const known = actors?.get(key)
+    if (known) return known
+    const id = await this.store.upsertActor(
       {
         provider: r.provider,
         instance: r.instance,
@@ -359,19 +363,22 @@ export class RemoteItems {
       },
       this.sync.now(),
     )
+    actors?.set(key, id)
+    return id
   }
 
   private async comments_(
     r: RemoteRec,
     itemId: string,
     list: Array<RemoteComment>,
+    actors: Map<string, string> = new Map(),
   ) {
     const out = []
     for (const c of list)
       out.push({
         externalId: c.id,
         body: c.body,
-        authorId: await this.actor(r, c.author),
+        authorId: await this.actor(r, c.author, actors),
         created: c.created,
         updated: c.updated,
       })
@@ -388,6 +395,7 @@ export class RemoteItems {
     const full = o.full ?? (r.importedAt === null || r.etags._format !== FORMAT)
     const since = full ? 0 : (r.importedAt ?? 0) - 5 * 60_000
     const etags = { ...r.etags }
+    const actors = new Map<string, string>()
     let changed = 0
     try {
       if (full && forge.listLabels && this.materialize) {
@@ -401,9 +409,21 @@ export class RemoteItems {
             labels,
           })
       }
-      changed += await this.pulls(r, forge, auth, { full, since, etags })
-      changed += await this.issues(r, forge, auth, { full, since, etags })
-      changed += await this.releases(r, forge, auth, { full, etags })
+      changed += await this.pulls(
+        r,
+        forge,
+        auth,
+        { full, since, etags },
+        actors,
+      )
+      changed += await this.issues(
+        r,
+        forge,
+        auth,
+        { full, since, etags },
+        actors,
+      )
+      changed += await this.releases(r, forge, auth, { full, etags }, actors)
       await this.checks(r, forge, auth)
       if (full && forge.secretNames && this.materialize) {
         const names = await forge
@@ -512,6 +532,7 @@ export class RemoteItems {
     forge: ForgeProvider,
     auth: ProviderAuth,
     o: { full: boolean; since: number; etags: Record<string, string> },
+    actors: Map<string, string>,
   ) {
     const got = await this.pages(
       (cursor, etag) => forge.listPulls(auth, r.fullName, { cursor, etag }),
@@ -520,7 +541,7 @@ export class RemoteItems {
     let changed = 0
     for (const p of got.items) {
       if (!o.full && p.updated < o.since) continue
-      if (await this.pullIn(r, forge, auth, p, o.full)) changed++
+      if (await this.pullIn(r, forge, auth, p, o.full, actors)) changed++
     }
     if (o.full && got.complete)
       await this.removeMissing(
@@ -536,6 +557,7 @@ export class RemoteItems {
     forge: ForgeProvider,
     auth: ProviderAuth,
     o: { full: boolean; since: number; etags: Record<string, string> },
+    actors: Map<string, string>,
   ) {
     const got = await this.pages(
       (cursor, etag) => forge.listIssues(auth, r.fullName, { cursor, etag }),
@@ -544,7 +566,7 @@ export class RemoteItems {
     let changed = 0
     for (const i of got.items) {
       if (!o.full && i.updated < o.since) continue
-      if (await this.issueIn(r, forge, auth, i, o.full)) changed++
+      if (await this.issueIn(r, forge, auth, i, o.full, actors)) changed++
     }
     if (o.full && got.complete)
       await this.removeMissing(
@@ -561,6 +583,7 @@ export class RemoteItems {
     auth: ProviderAuth,
     p: RemotePull,
     full: boolean,
+    actors: Map<string, string> = new Map(),
   ) {
     const key = String(p.number)
     const prev = await this.store.item(r.repo, 'pull', key)
@@ -580,7 +603,7 @@ export class RemoteItems {
       title: p.title,
       body: p.body,
       state,
-      authorId: await this.actor(r, p.author),
+      authorId: await this.actor(r, p.author, actors),
       labels: p.labels ?? [],
       url: p.url,
       created: p.created,
@@ -612,7 +635,7 @@ export class RemoteItems {
       p.number,
       'pull',
     )
-    await this.comments_(r, id, comments)
+    await this.comments_(r, id, comments, actors)
     await this.materialize?.(r.repo, {
       kind: 'pull',
       host: r.provider,
@@ -672,9 +695,14 @@ export class RemoteItems {
         ? pr.body
         : `${pr.body}${pr.body ? '\n\n' : ''}<sub>Opened on cobalt by ${by} (a cobalt account, not a GitHub one).</sub>`,
     })
-    await this.pullIn(w.r, w.forge, w.write, made, true).catch(() =>
-      this.store.setItemsDue(w.r.repo, this.sync.now()),
-    )
+    await this.pullIn(
+      w.r,
+      w.forge,
+      w.write,
+      made,
+      true,
+      new Map<string, string>(),
+    ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return made.number
   }
 
@@ -684,6 +712,7 @@ export class RemoteItems {
     auth: ProviderAuth,
     i: RemoteIssue,
     full: boolean,
+    actors: Map<string, string> = new Map(),
   ) {
     const put = await this.store.putItem(r.repo, {
       kind: 'issue',
@@ -692,7 +721,7 @@ export class RemoteItems {
       title: i.title,
       body: i.body,
       state: i.state,
-      authorId: await this.actor(r, i.author),
+      authorId: await this.actor(r, i.author, actors),
       labels: i.labels,
       url: i.url,
       created: i.created,
@@ -715,7 +744,7 @@ export class RemoteItems {
       i.number,
       'issue',
     )
-    await this.comments_(r, id, comments)
+    await this.comments_(r, id, comments, actors)
     await this.materialize?.(r.repo, {
       kind: 'issue',
       host: r.provider,
@@ -770,9 +799,14 @@ export class RemoteItems {
           : `${issue.body}${issue.body ? '\n\n' : ''}<sub>Opened on cobalt by ${by} (a cobalt account, not a GitHub one).</sub>`,
         labels: issue.labels,
       }))
-    await this.issueIn(w.r, w.forge, w.write, made, true).catch(() =>
-      this.store.setItemsDue(w.r.repo, this.sync.now()),
-    )
+    await this.issueIn(
+      w.r,
+      w.forge,
+      w.write,
+      made,
+      true,
+      new Map<string, string>(),
+    ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return made.number
   }
 
@@ -797,9 +831,14 @@ export class RemoteItems {
     const w = await this.writable(full, by)
     if (!w?.forge.updateIssue) return false
     const made = await w.forge.updateIssue(w.write, w.r.fullName, number, patch)
-    await this.issueIn(w.r, w.forge, w.write, made, true).catch(() =>
-      this.store.setItemsDue(w.r.repo, this.sync.now()),
-    )
+    await this.issueIn(
+      w.r,
+      w.forge,
+      w.write,
+      made,
+      true,
+      new Map<string, string>(),
+    ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return true
   }
 
@@ -820,9 +859,14 @@ export class RemoteItems {
         : `${body}\n\n<sub>Written on cobalt by ${by} (a cobalt account, not a GitHub one).</sub>`,
     )
     const issue = await w.forge.getIssue(w.write, w.r.fullName, number)
-    await this.issueIn(w.r, w.forge, w.write, issue, true).catch(() =>
-      this.store.setItemsDue(w.r.repo, this.sync.now()),
-    )
+    await this.issueIn(
+      w.r,
+      w.forge,
+      w.write,
+      issue,
+      true,
+      new Map<string, string>(),
+    ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return made.id
   }
 
@@ -831,6 +875,7 @@ export class RemoteItems {
     forge: ForgeProvider,
     auth: ProviderAuth,
     o: { full: boolean; etags: Record<string, string> },
+    actors: Map<string, string>,
   ) {
     const etags = { ...o.etags }
     const got = await this.pages(
@@ -858,7 +903,7 @@ export class RemoteItems {
       const edited =
         o.full || (o.etags._releases !== content && was?.content !== is.content)
       if (edited) {
-        if (await this.releaseIn(r, x)) changed++
+        if (await this.releaseIn(r, x, actors)) changed++
       } else if (countsDue && was?.downloads !== is.downloads)
         await this.releaseHere(r, x)
     }
@@ -890,7 +935,11 @@ export class RemoteItems {
     return changed
   }
 
-  private async releaseIn(r: RemoteRec, x: RemoteRelease) {
+  private async releaseIn(
+    r: RemoteRec,
+    x: RemoteRelease,
+    actors: Map<string, string> = new Map(),
+  ) {
     const put = await this.store.putItem(r.repo, {
       kind: 'release',
       number: 0,
@@ -898,7 +947,7 @@ export class RemoteItems {
       title: x.name,
       body: x.body,
       state: x.draft ? 'draft' : 'published',
-      authorId: await this.actor(r, x.author),
+      authorId: await this.actor(r, x.author, actors),
       labels: [x.tag],
       url: x.url,
       created: x.created,
@@ -954,6 +1003,29 @@ export class RemoteItems {
     }
   }
 
+  private async refreshDeletedComment(r: RemoteRec, number: number) {
+    try {
+      for (const kind of ['pull', 'issue'] as const) {
+        const item = await this.store.item(r.repo, kind, String(number))
+        if (!item) continue
+        const auth = await this.sync.authOf(r)
+        if (!auth) return false
+        const forge = this.sync.forge(r.provider)
+        const comments = await forge.listComments(
+          auth,
+          r.fullName,
+          number,
+          kind,
+        )
+        await this.comments_(r, item.id, comments, new Map())
+        return true
+      }
+      return false
+    } catch {
+      return false
+    }
+  }
+
   async onEvent(
     r: RemoteRec,
     ev: Extract<
@@ -982,8 +1054,20 @@ export class RemoteItems {
           await this.actor(r, ev.actor),
         )
     }
-    if (ev.action === 'deleted')
+    if (ev.kind === 'comment' && ev.action === 'deleted') {
+      if (
+        ev.number !== null &&
+        (await this.refreshDeletedComment(r, ev.number))
+      )
+        return
       await this.store.patchRemote(r.id, { importedAt: null })
+    } else if (
+      ev.action === 'deleted' &&
+      ev.kind !== 'comment' &&
+      ev.kind !== 'checks'
+    ) {
+      await this.store.patchRemote(r.id, { importedAt: null })
+    }
     const now = this.sync.now()
     if (ev.kind === 'checks') {
       const due = r.itemsDue
