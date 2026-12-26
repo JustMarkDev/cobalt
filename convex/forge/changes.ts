@@ -103,6 +103,13 @@ const position = v.union(
 const hex = (s: string) => bytesToHex(sha1(utf8ToBytes(s)))
 
 const isOpen = (s: ChangeRec['state']) => s === 'open' || s === 'draft'
+const LIST_KINDS = [
+  'patchSet',
+  'review',
+  'finding',
+  'check',
+  'evidence',
+] as const
 
 function touch(c: ChangeRec) {
   c.updated = Math.max(Date.now(), c.updated + 1)
@@ -600,7 +607,7 @@ export const list = query({
       (c) => (byNumber ? c.number : c.updated),
       {
         after: q.after,
-        limit: q.limit,
+        limit: Math.min(q.limit, 200),
         match: (c) =>
           (!q.author || c.author.handle === q.author) &&
           (!q.branch || c.branch === q.branch) &&
@@ -608,7 +615,9 @@ export const list = query({
           (!q.label || c.labels.includes(q.label)),
       },
     )
-    const loaded = await Promise.all(page.items.map((d) => hydrate(ctx, d)))
+    const loaded = await Promise.all(
+      page.items.map((d) => hydrate(ctx, d, LIST_KINDS)),
+    )
     const view = await viewFor(
       ctx,
       repo,
