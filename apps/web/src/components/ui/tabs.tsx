@@ -57,7 +57,12 @@ function StateTabs<T extends string>({
 }: {
   value: T
   onChange: (v: T) => void
-  options: Array<{ id: T; label: string; count?: number }>
+  options: Array<{
+    id: T
+    label: string
+    count?: number
+    onIntent?: () => void
+  }>
   label: string
   className?: string
 }) {
@@ -97,6 +102,8 @@ function StateTabs<T extends string>({
             aria-selected={value === o.id}
             tabIndex={value === o.id ? 0 : -1}
             onClick={() => onChange(o.id)}
+            onPointerEnter={o.onIntent}
+            onFocus={o.onIntent}
             onKeyDown={(e) => keys(e, i)}
             className={cn(base, value === o.id && on)}
           >

@@ -59,7 +59,7 @@ import type { Viewer } from './presence'
 import type { TimelineEvent } from './change-timeline'
 import type { StatusItem } from './status-card'
 import type { Repo } from '~/lib/model/data'
-import type { Change } from '@cobaltforge/sdk'
+import type { Change, PatchSetFiles } from '@cobaltforge/sdk'
 import type {
   Author,
   ChangeItem,
@@ -603,6 +603,8 @@ function FindingCard({
   )
 }
 
+type At = { owner: string; repo: string; number: string }
+
 type Tab = 'summary' | 'discussion' | 'timeline' | 'code'
 
 function treeOf(text: string) {
@@ -616,11 +618,6 @@ function ChangeLoader({ repo, n }: { repo: Repo; n: number }) {
   const api = useOp('changes.get', { ...at, expand: 'findings,check_runs' })
   const sets = useOp('patch_sets.list', at).data
   useFilesFollowBase(at, api.base)
-  const files = useSuspenseQueries({
-    queries: sets.map((p) =>
-      opQuery('patch_sets.files', { ...at, patchSet: p.number }),
-    ),
-  }).map((q) => q.data)
   const evidence = useSuspenseQuery(opQuery('evidence.list', at)).data.data
   const humans = new Set(
     (api.findings ?? []).filter((f) => !f.via?.model).map((f) => f.by),
@@ -632,8 +629,6 @@ function ChangeLoader({ repo, n }: { repo: Repo; n: number }) {
       repo={repo}
       api={api}
       change={toChangeItem(api, sets)}
-      history={toVersions(files)}
-      editable={files.at(-1)?.available ?? false}
       list={findingsApi.map((f) => toFinding(f, humans))}
       initial={Object.fromEntries(
         findingsApi.map((f) => [
@@ -672,8 +667,6 @@ function ChangeDetail({
   repo,
   api,
   change,
-  history,
-  editable,
   list,
   initial,
   testRun,
@@ -683,8 +676,6 @@ function ChangeDetail({
   repo: Repo
   api: Change
   change: ChangeItem
-  history: { base: FileVersions; versions: Array<FileVersions> }
-  editable: boolean
   list: Array<Finding>
   initial: Record<string, FindingState>
   testRun: ReturnType<typeof toTestRun>
@@ -696,9 +687,8 @@ function ChangeDetail({
   const [draft, setDraft] = React.useState<FileVersions>({})
   const patchSets = change.patchSets
   const latest = patchSets.length
-  const saved = history.versions
-  const working: FileVersions = { ...saved[latest - 1], ...draft }
   const [tab, setTab] = React.useState<Tab>('summary')
+  const shown = React.useDeferredValue(tab)
   const [editing, setEditing] = React.useState(false)
   const canEdit = canEditChange(api)
   const [ps, setPs] = React.useState(latest)
@@ -742,6 +732,10 @@ function ChangeDetail({
   const landability = useOpMaybe('changes.landability', at)
   const canWrite = useCanWrite(repo)
   const client = useQueryClient()
+  const loadFiles = (wanted: Array<PatchSet>) => {
+    for (const q of filesQueries(at, wanted))
+      void client.prefetchQuery({ ...q, staleTime: Infinity })
+  }
   const moved = JSON.stringify([
     api.head.sha,
     api.state,
@@ -848,13 +842,8 @@ function ChangeDetail({
     )
   }
 
-  const apply = (id: string) => {
-    const f = list.find((x) => x.id === id)
-    const sug = f?.suggestion
-    if (!sug) return
-    const r = applySuggestion(working[sug.file] ?? '', sug)
-    if (!r.ok) return
-    setDraft((d) => ({ ...d, [sug.file]: r.contents }))
+  const applied = (id: string, file: string, contents: string) => {
+    edited(file, contents)
     setState((s) => ({ ...s, [id]: { s: 'applied' } }))
     setPs(latest)
     setCompare(false)
@@ -887,17 +876,6 @@ function ChangeDetail({
     for (const id of ids)
       await write('findings.resolve', { ...at, finding: id }).then(fail)
   }
-  const anchors = React.useMemo(
-    () =>
-      Object.fromEntries(
-        list.map((f) => [
-          f.id,
-          (history.versions.at(-1)?.[f.file] ?? '').split('\n')[f.line - 1] ??
-            '',
-        ]),
-      ),
-    [history, list],
-  )
 
   return (
     <div className="space-y-6">
@@ -985,15 +963,25 @@ function ChangeDetail({
         label="Change"
         value={tab}
         onChange={setTab}
+        className={cn(tab !== shown && 'animate-pulse')}
         options={[
           { id: 'summary', label: 'Summary' },
-          { id: 'discussion', label: 'Discussion' },
+          {
+            id: 'discussion',
+            label: 'Discussion',
+            onIntent: () => loadFiles(patchSets.slice(-1)),
+          },
           { id: 'timeline', label: 'Timeline' },
-          { id: 'code', label: 'Code', count: change.files },
+          {
+            id: 'code',
+            label: 'Code',
+            count: change.files,
+            onIntent: () => loadFiles(patchSets),
+          },
         ]}
       />
 
-      {tab === 'summary' && (
+      {shown === 'summary' && (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,380px)]">
           <div className="min-w-0 space-y-6">
             <StatusCard
@@ -1083,64 +1071,140 @@ function ChangeDetail({
         </div>
       )}
 
-      {tab === 'discussion' && (
-        <React.Suspense fallback={null}>
-          <ChangeDiscussion
-            at={at}
-            files={saved[latest - 1] ?? {}}
-            latest={latest}
+      <React.Suspense fallback={<TabSkeleton />}>
+        {shown === 'discussion' && (
+          <DiscussionTab at={at} patchSets={patchSets} />
+        )}
+
+        {shown === 'timeline' && (
+          <Timeline
+            events={past}
+            live={events}
+            onOpenPatchSet={(n, sinceLast) => {
+              setPs(n)
+              setCompare(sinceLast)
+              setTab('code')
+            }}
           />
-        </React.Suspense>
-      )}
+        )}
 
-      {tab === 'timeline' && (
-        <Timeline
-          events={past}
-          live={events}
-          onOpenPatchSet={(n, sinceLast) => {
-            setPs(n)
-            setCompare(sinceLast)
-            setTab('code')
-          }}
-        />
-      )}
-
-      {tab === 'code' && Object.keys(history.base).length === 0 && (
-        <EmptyState title="No files to show">
-          This change came without its files, so its diff cannot be drawn here
-          yet. Fetch its branch to read it.
-        </EmptyState>
-      )}
-      {tab === 'code' && Object.keys(history.base).length > 0 && (
-        <CodeReview
-          at={at}
-          viewers={viewers}
-          myApproval={myApproval}
-          change={change}
-          list={list}
-          state={state}
-          ps={ps}
-          setPs={setPs}
-          compare={compare}
-          setCompare={setCompare}
-          style={style}
-          setStyle={setStyle}
-          send={send}
-          set={set}
-          patchSets={patchSets}
-          base={history.base}
-          saved={saved}
-          working={working}
-          draftCount={Object.keys(draft).length}
-          anchors={anchors}
-          onApply={apply}
-          onEdited={edited}
-          onSave={() => void saveDraft()}
-          editable={editable}
-          onDiscard={discard}
-        />
-      )}
+        {shown === 'code' && (
+          <CodeTab
+            at={at}
+            viewers={viewers}
+            myApproval={myApproval}
+            change={change}
+            list={list}
+            state={state}
+            ps={ps}
+            setPs={setPs}
+            compare={compare}
+            setCompare={setCompare}
+            style={style}
+            setStyle={setStyle}
+            send={send}
+            set={set}
+            patchSets={patchSets}
+            draft={draft}
+            onApplied={applied}
+            onEdited={edited}
+            onSave={() => void saveDraft()}
+            onDiscard={discard}
+          />
+        )}
+      </React.Suspense>
     </div>
+  )
+}
+
+const versionsOf = (all: Array<{ data: PatchSetFiles }>) => {
+  const files = all.map((q) => q.data)
+  return {
+    ...toVersions(files),
+    editable: files.at(-1)?.available ?? false,
+  }
+}
+
+const filesQueries = (at: At, patchSets: Array<PatchSet>) =>
+  patchSets.map((p) => opQuery('patch_sets.files', { ...at, patchSet: p.n }))
+
+const useVersions = (at: At, patchSets: Array<PatchSet>) =>
+  useSuspenseQueries({
+    queries: filesQueries(at, patchSets),
+    combine: versionsOf,
+  })
+
+export function DiscussionTab({
+  at,
+  patchSets,
+}: {
+  at: At
+  patchSets: Array<PatchSet>
+}) {
+  const { versions } = useVersions(at, patchSets.slice(-1))
+  return (
+    <ChangeDiscussion
+      at={at}
+      files={versions.at(-1) ?? {}}
+      latest={patchSets.length}
+    />
+  )
+}
+
+function TabSkeleton() {
+  return <div aria-hidden className="h-96 animate-pulse rounded-2xl bg-muted" />
+}
+
+export function CodeTab({
+  draft,
+  onApplied,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof CodeReview>,
+  | 'base'
+  | 'saved'
+  | 'working'
+  | 'draftCount'
+  | 'anchors'
+  | 'editable'
+  | 'onApply'
+> & {
+  draft: FileVersions
+  onApplied: (id: string, file: string, contents: string) => void
+}) {
+  const { at, list, patchSets } = props
+  const { base, versions, editable } = useVersions(at, patchSets)
+  const newest = versions.at(-1)
+  const working: FileVersions = { ...newest, ...draft }
+  if (Object.keys(base).length === 0)
+    return (
+      <EmptyState title="No files to show">
+        This change came without its files, so its diff cannot be drawn here
+        yet. Fetch its branch to read it.
+      </EmptyState>
+    )
+  const apply = (id: string) => {
+    const sug = list.find((x) => x.id === id)?.suggestion
+    if (!sug) return
+    const r = applySuggestion(working[sug.file] ?? '', sug)
+    if (r.ok) onApplied(id, sug.file, r.contents)
+  }
+  return (
+    <CodeReview
+      {...props}
+      base={base}
+      saved={versions}
+      working={working}
+      draftCount={Object.keys(draft).length}
+      anchors={Object.fromEntries(
+        list.map((f) => [
+          f.id,
+          (newest?.[f.file] ?? '').split('\n')[f.line - 1] ?? '',
+        ]),
+      )}
+      onApply={apply}
+      editable={editable}
+    />
   )
 }
 
@@ -1171,7 +1235,7 @@ function CodeReview({
   onDiscard,
   editable,
 }: {
-  at: { owner: string; repo: string; number: string }
+  at: At
   viewers: Array<Viewer>
   myApproval: number | null
   change: ChangeItem
