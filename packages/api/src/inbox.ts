@@ -121,7 +121,7 @@ export type Need = {
   subject: { type: 'change' | 'issue' | 'run'; number: number } | null
 }
 
-const rank = Object.fromEntries(
+export const rank = Object.fromEntries(
   inboxSeverities.map((s, i) => [s, i]),
 ) as Record<InboxSeverity, number>
 
@@ -279,7 +279,7 @@ export function needsFrom(f: NeedsFacts): Array<Need> {
   return out
 }
 
-export function sortNeeds(items: Array<Need>) {
+function sortNeeds(items: Array<Need>) {
   return [...items].sort(
     (a, b) => rank[a.severity] - rank[b.severity] || b.at - a.at,
   )

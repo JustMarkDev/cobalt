@@ -41,20 +41,42 @@ export async function readPolicySource(
     pol.landing = content.landing
   }
   await savePolicy(ctx, repo, pol)
+  await policyBumped(
+    ctx,
+    repo,
+    by,
+    [errors.length ? 'source.errors' : 'source'],
+    { take: 5000 },
+  )
+}
+
+export async function policyBumped(
+  ctx: MutationCtx,
+  repo: Doc<'repos'>,
+  by: ActorRef,
+  detail: Array<string>,
+  opts: { take: number; policyRev?: boolean },
+) {
   for (const x of await ctx.db
     .query('changes')
     .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
-    .take(5000))
+    .take(opts.take))
     await ctx.db.patch('changes', x._id, { version: x.version + 1 })
   const n = await counters(ctx, repo)
-  await ctx.db.patch('repoCounters', n._id, { changeRev: n.changeRev + 1 })
+  await ctx.db.patch(
+    'repoCounters',
+    n._id,
+    opts.policyRev
+      ? { policyRev: n.policyRev + 1, changeRev: n.changeRev + 1 }
+      : { changeRev: n.changeRev + 1 },
+  )
   await emit(
     ctx,
     repo,
     'repo.policy_changed',
     by,
     { object: 'repo', id: repo.publicId, number: null },
-    [errors.length ? 'source.errors' : 'source'],
+    detail,
     null,
   )
 }

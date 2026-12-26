@@ -8,7 +8,7 @@ import { repoParams } from './common'
 const tags = ['security']
 const SEVERITY = ['unknown', 'low', 'medium', 'high', 'critical'] as const
 
-export const listDependencies = defineOp({
+const listDependencies = defineOp({
   id: 'dependencies.list',
   summary: "A repository's dependencies with known advisories",
   description:
@@ -39,7 +39,7 @@ export const listDependencies = defineOp({
           scanned_at: scan ? new Date(scan.scanned).toISOString() : null,
           lockfiles: scan?.lockfiles ?? [],
           dependencies: scan?.dependencies ?? 0,
-          osv: scan?.osv ?? ('ok' as const),
+          osv: scan?.osv ?? ('unavailable' as const),
           lookups: scan?.lookups ?? true,
           not_looked_up: scan?.notLookedUp ?? 0,
           vulnerable: (scan?.vulnerable ?? []).map((v) => ({
@@ -56,7 +56,7 @@ export const listDependencies = defineOp({
     }),
 })
 
-export const updateDependency = defineOp({
+const updateDependency = defineOp({
   id: 'dependencies.update',
   summary: 'Have your agent update a dependency',
   description:

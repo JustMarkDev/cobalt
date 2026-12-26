@@ -5,7 +5,7 @@ import { AuthField, AuthShell, SubmitButton } from '~/components/forge/auth'
 import { Button } from '~/components/ui/button'
 import { Callout } from '~/components/ui/callout'
 import { Input } from '~/components/ui/input'
-import { authClient } from '~/lib/auth/client'
+import { authClient, isEmail } from '~/lib/auth/client'
 
 export const Route = createFileRoute('/forgot-password')({
   head: () => ({ meta: [{ title: 'Reset your password · cobalt' }] }),
@@ -18,13 +18,12 @@ function ForgotPassword() {
   const [pending, setPending] = React.useState(false)
   const [sentTo, setSentTo] = React.useState<string | null>(null)
 
-  const error =
-    tried && !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email.' : null
+  const error = tried && !isEmail(email) ? 'Enter a valid email.' : null
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!/^\S+@\S+\.\S+$/.test(email)) return
+    if (!isEmail(email)) return
     setPending(true)
     await authClient.forgotPassword({ email })
     setPending(false)

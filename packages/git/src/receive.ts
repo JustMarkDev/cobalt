@@ -1,3 +1,5 @@
+import { concat, pkt, readPkts } from './transfer'
+
 export type RefUpdate = { ref: string; before: string; after: string }
 
 const dec = new TextDecoder()
@@ -50,29 +52,13 @@ export function acceptedOf(answer: Uint8Array): Set<string> | null {
     report.set(p, o)
     o += p.length
   }
-  const text = (banded ? allLines(report) : allLines(answer)).map((l) =>
-    l.trim(),
-  )
+  const text = readPkts(banded ? report : answer)
+    .lines.filter((l): l is string => l !== null)
+    .map((l) => l.trim())
   if (!text.includes('unpack ok')) return null
   return new Set(
     text.filter((l) => l.startsWith('ok ')).map((l) => l.slice(3).trim()),
   )
-}
-
-function allLines(buf: Uint8Array): Array<string> {
-  const out: Array<string> = []
-  let at = 0
-  while (at + 4 <= buf.length) {
-    const len = parseInt(dec.decode(buf.subarray(at, at + 4)), 16)
-    if (Number.isNaN(len)) break
-    if (len === 0) {
-      at += 4
-      continue
-    }
-    out.push(dec.decode(buf.subarray(at + 4, at + len)))
-    at += len
-  }
-  return out
 }
 
 export async function readHead(
@@ -118,34 +104,8 @@ export function capabilitiesOf(head: Uint8Array): Set<string> {
   )
 }
 
-function pkt(data: Uint8Array): Uint8Array {
-  const out = new Uint8Array(data.length + 4)
-  out.set(enc.encode((data.length + 4).toString(16).padStart(4, '0')))
-  out.set(data, 4)
-  return out
-}
-
 const enc = new TextEncoder()
 const FLUSH = enc.encode('0000')
-
-function line(text: string): Uint8Array {
-  const body = enc.encode(text)
-  const head = enc.encode((body.length + 4).toString(16).padStart(4, '0'))
-  const out = new Uint8Array(head.length + body.length)
-  out.set(head, 0)
-  out.set(body, head.length)
-  return out
-}
-
-function join(parts: ReadonlyArray<Uint8Array>): Uint8Array {
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
-  let at = 0
-  for (const p of parts) {
-    out.set(p, at)
-    at += p.length
-  }
-  return out
-}
 
 export function reportOf(
   updates: ReadonlyArray<RefUpdate>,
@@ -153,15 +113,13 @@ export function reportOf(
   caps: ReadonlySet<string>,
   messages: ReadonlyArray<string>,
 ): Uint8Array {
-  const report = join([
-    pkt(enc.encode('unpack ok\n')),
+  const report = concat([
+    pkt('unpack ok\n'),
     ...updates.map((u) =>
       pkt(
-        enc.encode(
-          refused.has(u.ref)
-            ? `ng ${u.ref} ${refused.get(u.ref)}\n`
-            : `ok ${u.ref}\n`,
-        ),
+        refused.has(u.ref)
+          ? `ng ${u.ref} ${refused.get(u.ref)}\n`
+          : `ok ${u.ref}\n`,
       ),
     ),
     enc.encode('0000'),
@@ -171,11 +129,11 @@ export function reportOf(
   const max = caps.has('side-band-64k') ? 65515 : 995
   const parts: Array<Uint8Array> = []
   for (const m of messages)
-    parts.push(pkt(join([new Uint8Array([2]), enc.encode(`${m}\n`)])))
+    parts.push(pkt(concat([new Uint8Array([2]), enc.encode(`${m}\n`)])))
   for (let i = 0; i < report.length; i += max)
-    parts.push(pkt(join([new Uint8Array([1]), report.subarray(i, i + max)])))
+    parts.push(pkt(concat([new Uint8Array([1]), report.subarray(i, i + max)])))
   parts.push(enc.encode('0000'))
-  return join(parts)
+  return concat(parts)
 }
 
 function band(n: 1 | 2, payload: Uint8Array): Uint8Array {
@@ -189,7 +147,7 @@ function band(n: 1 | 2, payload: Uint8Array): Uint8Array {
     out.push(head, framed)
     if (piece.length === 0) break
   }
-  return join(out)
+  return concat(out)
 }
 
 export function refusal(
@@ -198,12 +156,12 @@ export function refusal(
   message: ReadonlyArray<string>,
   sideband: boolean,
 ): Uint8Array {
-  const report = join([
-    line('unpack ok\n'),
-    ...updates.map((u) => line(`ng ${u.ref} ${reason}\n`)),
+  const report = concat([
+    pkt('unpack ok\n'),
+    ...updates.map((u) => pkt(`ng ${u.ref} ${reason}\n`)),
     FLUSH,
   ])
   if (!sideband) return report
   const said = enc.encode(message.map((m) => `${m}\n`).join(''))
-  return join([band(2, said), band(1, report), FLUSH])
+  return concat([band(2, said), band(1, report), FLUSH])
 }

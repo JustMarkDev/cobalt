@@ -3,8 +3,6 @@ import { Chip, Panel } from './bits'
 import { ActorMark } from './actor'
 import { StateIcon } from './status-card'
 
-type At = { owner: string; repo: string; number: string }
-
 const KIND_LABEL: Record<NonNullable<CheckRun['kind']>, string> = {
   test: 'Tests',
   lint: 'Lint',
@@ -18,7 +16,7 @@ const KIND_LABEL: Record<NonNullable<CheckRun['kind']>, string> = {
 const state = (s: string) =>
   s === 'pass' ? 'pass' : s === 'fail' ? 'fail' : s === 'na' ? 'na' : 'pending'
 
-export function TrustCard({ api }: { at: At; api: Change }) {
+export function TrustCard({ api }: { api: Change }) {
   const tree = api.head.tree
   const latest = new Map<string, CheckRun>()
   for (const k of api.check_runs ?? [])

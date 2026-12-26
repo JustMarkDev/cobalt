@@ -3,6 +3,7 @@ import { internalMutation, query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { signedIn, system } from '../lib/actor'
 import { fail, finish, out } from '../lib/errors'
+import { iso } from '../lib/time'
 import { newId } from '@cobaltforge/api/ids'
 import {
   MAX_SSH_KEYS,
@@ -12,8 +13,6 @@ import {
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 import type { SecurityAction } from '@cobaltforge/api/ssh-keys'
-
-const iso = (ms: number) => new Date(ms).toISOString()
 
 async function accountOf(ctx: QueryCtx, handle: string) {
   const a = await ctx.db
@@ -35,7 +34,7 @@ const present = (k: Doc<'sshKeys'>) => ({
   created_at: iso(k.created),
 })
 
-export async function logSecurity(
+async function logSecurity(
   ctx: MutationCtx,
   accountId: Id<'accounts'>,
   action: SecurityAction,
@@ -95,19 +94,30 @@ export const addKey = mutation({
     const p = await signedIn(ctx)
     const a = await accountOf(ctx, p.handle)
     const parsed = parseKey(args.key, (m) => fail('invalid_request', m))
-    const taken = await ctx.db
-      .query('sshKeys')
-      .withIndex('by_fingerprint', (q) =>
-        q.eq('fingerprint', parsed.fingerprint),
-      )
-      .first()
+    const taken =
+      (await ctx.db
+        .query('sshKeys')
+        .withIndex('by_fingerprint', (q) =>
+          q.eq('fingerprint', parsed.fingerprint),
+        )
+        .first()) ??
+      (await ctx.db
+        .query('keyAliases')
+        .withIndex('by_fingerprint', (q) =>
+          q.eq('fingerprint', parsed.fingerprint),
+        )
+        .first())
     let aliasTaken = false
     for (const f of parsed.subkeys ?? [])
       if (
-        await ctx.db
+        (await ctx.db
           .query('keyAliases')
           .withIndex('by_fingerprint', (q) => q.eq('fingerprint', f))
-          .first()
+          .first()) ||
+        (await ctx.db
+          .query('sshKeys')
+          .withIndex('by_fingerprint', (q) => q.eq('fingerprint', f))
+          .first())
       )
         aliasTaken = true
     if (taken || aliasTaken)

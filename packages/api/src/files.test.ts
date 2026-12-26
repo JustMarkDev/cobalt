@@ -187,7 +187,7 @@ describe('files.put', () => {
       base_sha: await headOf(h),
     }
     const reader = await asPerson(h, 'stranger', 'POST', `${R}/files`, body)
-    expect([403, 404]).toContain(reader.status)
+    expect(reader.status).toBe(403)
     const anon = await h.call('POST', `${R}/files`, { body, token: null })
     expect(anon.status).toBe(401)
     expect((await read(h, 'X.md')).status).toBe(404)
@@ -198,7 +198,7 @@ describe('files.put', () => {
     const put = await h.call('PUT', `${R}/access-rules/deal`, {
       body: { kind: 'path', patterns: ['deals/**'], readers: ['dana'] },
     })
-    expect(put.status).toBeLessThan(300)
+    expect(put.status).toBe(201)
     const r = await asPerson(h, 'hollis', 'POST', `${R}/files`, {
       path: 'deals/acme.md',
       content: 'x\n',

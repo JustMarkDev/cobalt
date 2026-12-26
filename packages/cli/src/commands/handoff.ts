@@ -7,6 +7,19 @@ import type { Command } from './types'
 
 const targets = ['t3', 'boat'] as const
 
+async function orNull<T>(p: Promise<T>): Promise<T | null> {
+  try {
+    return await p
+  } catch (e) {
+    if (
+      e instanceof CbError &&
+      (e.code === 'not_found' || e.status === exit.notFound)
+    )
+      return null
+    throw e
+  }
+}
+
 export const handoff: Command = async ({ rest: [subject], flags }, ctx) => {
   const repo = resolveRepo(str(flags, 'repo'))
   if (!subject)
@@ -29,7 +42,7 @@ export const handoff: Command = async ({ rest: [subject], flags }, ctx) => {
   const base =
     str(flags, 'base') ??
     (
-      (await api.get(repo.path).catch(() => null))?.json as {
+      (await orNull(api.get(repo.path)))?.json as {
         default_branch?: string
       } | null
     )?.default_branch ??
@@ -197,7 +210,9 @@ export async function startT3Thread(
   const root =
     cwd ??
     ((
-      await exec(['git', 'rev-parse', '--show-toplevel'], '').catch(() => null)
+      await exec(['git', 'rev-parse', '--show-toplevel'], {
+        stdin: '',
+      }).catch(() => null)
     )?.out.trim() ||
       process.cwd())
   const start = () =>
@@ -215,12 +230,12 @@ export async function startT3Thread(
         ...t3Flags(agent),
         '--json',
       ],
-      prompt,
+      { stdin: prompt },
     )
   let r = await start()
   let added = false
   if (r.code !== 0 && /project/i.test(r.err + r.out)) {
-    const add = await exec([t3, 'project', 'add', root], '')
+    const add = await exec([t3, 'project', 'add', root], { stdin: '' })
     if (add.code !== 0)
       throw new CbError(
         't3_failed',
@@ -246,17 +261,30 @@ export async function startT3Thread(
   return { thread, project: root, added }
 }
 
-async function exec(cmd: Array<string>, stdin: string) {
+export async function exec(
+  cmd: Array<string>,
+  o: {
+    stdin?: string
+    cwd?: string
+    env?: Record<string, string | undefined>
+    timeoutMs?: number
+  } = {},
+) {
   const p = Bun.spawn(cmd, {
-    stdin: new TextEncoder().encode(stdin),
+    ...(o.cwd ? { cwd: o.cwd } : {}),
+    stdin: o.stdin === undefined ? 'ignore' : new TextEncoder().encode(o.stdin),
     stdout: 'pipe',
     stderr: 'pipe',
+    ...(o.env ? { env: o.env } : {}),
   })
+  const timer =
+    o.timeoutMs === undefined ? null : setTimeout(() => p.kill(), o.timeoutMs)
   const [out, err, code] = await Promise.all([
     new Response(p.stdout).text(),
     new Response(p.stderr).text(),
     p.exited,
   ])
+  if (timer) clearTimeout(timer)
   return { out, err, code }
 }
 
@@ -286,9 +314,8 @@ export async function handoffPrompt(
     prompt = conflictsPrompt(repo.slug, Number(n), c, found)
   } else if (dep) {
     const [, ecosystem, name] = dep
-    const report = (
-      await api.get(`${repo.path}/dependencies`).catch(() => null)
-    )?.json as
+    const report = (await orNull(api.get(`${repo.path}/dependencies`)))
+      ?.json as
       | {
           vulnerable: Array<{
             ecosystem: string
@@ -333,9 +360,8 @@ export async function handoffPrompt(
       .filter(Boolean)
       .join('\n')
   } else if (run) {
-    const p = (
-      await api.get(`${repo.path}/pipelines/${run[1]}`).catch(() => null)
-    )?.json as
+    const p = (await orNull(api.get(`${repo.path}/pipelines/${run[1]}`)))
+      ?.json as
       | {
           number: number
           workflow: string
@@ -377,8 +403,7 @@ export async function handoffPrompt(
       prompt = `In ${repo.slug}, pipeline run #${p.number} (${p.workflow}, branch ${p.branch}, "${p.title}") ended ${p.status}. Read its jobs and the failing step's log (cb commands lists the pipelines operations), reproduce the failure, fix it on ${p.branch}, and add a patch set with cb change create. If you have not used cb, run "cb skill" first. Set CB_MODEL to the model you are, so the receipt says so.`
   } else {
     const n = subject.replace(/^#/, '')
-    const ref = (await api.get(`${repo.path}/numbers/${n}`).catch(() => null))
-      ?.json
+    const ref = (await orNull(api.get(`${repo.path}/numbers/${n}`)))?.json
     if (!ref)
       throw new CbError(
         'not_found',
@@ -399,11 +424,8 @@ export async function handoffPrompt(
     const media =
       kind === 'issues'
         ? ((
-            (
-              await api
-                .get(`${repo.path}/issues/${n}/evidence`)
-                .catch(() => null)
-            )?.json as {
+            (await orNull(api.get(`${repo.path}/issues/${n}/evidence`)))
+              ?.json as {
               data: Array<{
                 kind: string
                 caption: string

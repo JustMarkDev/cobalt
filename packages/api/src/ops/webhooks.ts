@@ -5,9 +5,27 @@ import { apiError } from '../problem'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { iso } from '../domain'
-import { afterOf, fp, listOf, pageShape, repoParams } from './common'
+import { afterOf, fp, listOf, many, pageShape, repoParams } from './common'
 import type { Delivery, Hook } from '../webhooks'
 import type { DomainPort } from '../domain'
+
+function assertEndpoint(d: DomainPort, url: string) {
+  const problem = endpointProblem(url, d.svc.hooks.allowPrivate)
+  if (problem)
+    throw apiError(
+      'invalid_request',
+      'That URL cannot be a webhook endpoint.',
+      {
+        errors: [
+          {
+            pointer: '/body/endpoint',
+            code: 'url_not_allowed',
+            message: problem,
+          },
+        ],
+      },
+    )
+}
 
 const hookParams = repoParams.extend({
   webhook: z.string().describe('The webhook `whk_` id'),
@@ -118,7 +136,7 @@ const write = {
   tags: ['webhooks'],
 }
 
-export const listWebhooks = defineOp({
+const listWebhooks = defineOp({
   ...read,
   id: 'webhooks.list',
   summary: 'Webhooks on a repository',
@@ -141,16 +159,11 @@ export const listWebhooks = defineOp({
           (await d.svc.hooks.list(full)).map((h) => presentHook(d, h, null)),
         )
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createWebhook = defineOp({
+const createWebhook = defineOp({
   ...write,
   id: 'webhooks.create',
   secretResponse: true,
@@ -185,24 +198,7 @@ export const createWebhook = defineOp({
           ctx.params.repo,
           ctx.principal,
         )
-        const problem = endpointProblem(
-          ctx.body.endpoint,
-          d.svc.hooks.allowPrivate,
-        )
-        if (problem)
-          throw apiError(
-            'invalid_request',
-            'That URL cannot be a webhook endpoint.',
-            {
-              errors: [
-                {
-                  pointer: '/body/endpoint',
-                  code: 'url_not_allowed',
-                  message: problem,
-                },
-              ],
-            },
-          )
+        assertEndpoint(d, ctx.body.endpoint)
         if ((await d.svc.hooks.list(full)).length >= MAX_HOOKS_PER_REPO)
           throw apiError(
             'limit_reached',
@@ -244,7 +240,7 @@ export const createWebhook = defineOp({
     }),
 })
 
-export const getWebhook = defineOp({
+const getWebhook = defineOp({
   ...read,
   id: 'webhooks.get',
   summary: 'One webhook',
@@ -287,7 +283,7 @@ export const getWebhook = defineOp({
     }),
 })
 
-export const updateWebhook = defineOp({
+const updateWebhook = defineOp({
   ...write,
   id: 'webhooks.update',
   summary: 'Change a webhook',
@@ -321,26 +317,8 @@ export const updateWebhook = defineOp({
         d.assertVersion(ctx.ifMatch, `${h.id}.${h.version}`, () =>
           presentHook(d, h, null),
         )
-        if (ctx.body.endpoint !== undefined) {
-          const problem = endpointProblem(
-            ctx.body.endpoint,
-            d.svc.hooks.allowPrivate,
-          )
-          if (problem)
-            throw apiError(
-              'invalid_request',
-              'That URL cannot be a webhook endpoint.',
-              {
-                errors: [
-                  {
-                    pointer: '/body/endpoint',
-                    code: 'url_not_allowed',
-                    message: problem,
-                  },
-                ],
-              },
-            )
-        }
+        if (ctx.body.endpoint !== undefined)
+          assertEndpoint(d, ctx.body.endpoint)
         if (!ctx.dryRun)
           await d.svc.hooks.update(h, {
             url: ctx.body.endpoint,
@@ -363,7 +341,7 @@ export const updateWebhook = defineOp({
     }),
 })
 
-export const deleteWebhook = defineOp({
+const deleteWebhook = defineOp({
   ...write,
   id: 'webhooks.delete',
   summary: 'Delete a webhook',
@@ -394,7 +372,7 @@ export const deleteWebhook = defineOp({
     }),
 })
 
-export const rotateSecret = defineOp({
+const rotateSecret = defineOp({
   ...write,
   id: 'webhooks.rotate_secret',
   secretResponse: true,
@@ -424,7 +402,7 @@ export const rotateSecret = defineOp({
     }),
 })
 
-export const pingWebhook = defineOp({
+const pingWebhook = defineOp({
   ...write,
   id: 'webhooks.ping',
   summary: 'Send a test delivery',
@@ -454,7 +432,7 @@ export const pingWebhook = defineOp({
     }),
 })
 
-export const listDeliveries = defineOp({
+const listDeliveries = defineOp({
   ...read,
   id: 'webhooks.deliveries.list',
   summary: 'Deliveries, newest first',
@@ -504,7 +482,7 @@ export const listDeliveries = defineOp({
     }),
 })
 
-export const getDelivery = defineOp({
+const getDelivery = defineOp({
   ...read,
   id: 'webhooks.deliveries.get',
   summary: 'One delivery, with every attempt and the payload',
@@ -533,7 +511,7 @@ export const getDelivery = defineOp({
     }),
 })
 
-export const redeliver = defineOp({
+const redeliver = defineOp({
   ...write,
   id: 'webhooks.deliveries.redeliver',
   summary: 'Send a delivery again',
@@ -566,7 +544,7 @@ export const redeliver = defineOp({
     }),
 })
 
-export const replayWebhook = defineOp({
+const replayWebhook = defineOp({
   ...write,
   id: 'webhooks.replay',
   summary: 'Replay events the endpoint missed',

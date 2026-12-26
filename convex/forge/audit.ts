@@ -62,11 +62,12 @@ export const list = query({
     ),
   }),
   handler: async (ctx, a) => {
-    const org = await auditReader(ctx, await signedIn(ctx), a.org, a.at)
+    const now = Date.now()
+    const org = await auditReader(ctx, await signedIn(ctx), a.org, now)
     const res = await ctx.db
       .query('auditEvents')
       .withIndex('by_organizationId_and_at', (q) =>
-        q.eq('organizationId', org._id).gte('at', a.at - AUDIT_KEEP_MS),
+        q.eq('organizationId', org._id).gte('at', now - AUDIT_KEEP_MS),
       )
       .order('desc')
       .paginate(a.paginationOpts)

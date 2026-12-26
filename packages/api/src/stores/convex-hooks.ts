@@ -23,9 +23,6 @@ export class ConvexHooks implements HookPort {
   private running: Promise<void> | null = null
   private again = false
 
-  private goAgain() {
-    return this.again
-  }
   private readonly timers = new Map<string, Set<() => void>>()
 
   constructor(
@@ -199,7 +196,7 @@ export class ConvexHooks implements HookPort {
     this.running = (async () => {
       try {
         do {
-          this.again = false
+          this.again = false as boolean
           for (;;) {
             const due = await run<
               Array<{
@@ -220,7 +217,7 @@ export class ConvexHooks implements HookPort {
             if (!due.length) break
             await Promise.all(due.map((d) => this.attempt(call, d)))
           }
-        } while (this.goAgain())
+        } while (this.again)
       } finally {
         this.running = null
       }

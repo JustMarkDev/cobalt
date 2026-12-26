@@ -145,7 +145,7 @@ export const features: Array<Feature> = [
   },
 ]
 
-export function fitFor(feature: Feature, host: Host): Fit {
+function fitFor(feature: Feature, host: Host): Fit {
   return typeof feature.fit === 'string'
     ? feature.fit
     : (feature.fit[host] ?? 'syncs')

@@ -102,7 +102,9 @@ export const profile: Command = async (
         body: { source, base_version: current.version },
         dryRun: dry,
       })
-      .catch((e: unknown) => refused(e, kept ?? file ?? null))
+      .catch((e: unknown) =>
+        refused(e, kept ?? (file && file !== '-' ? file : null)),
+      )
     const doc = saved.json as Doc
     print(ctx, doc, () =>
       dry

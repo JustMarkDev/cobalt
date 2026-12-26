@@ -17,7 +17,8 @@ export const auth: Command = async ({ rest: [sub = 'status'], flags }, ctx) => {
   const saved = network
     ? readCredentials(apiConfig.value.replace(/\/$/, ''))
     : null
-  const token = process.env.CB_TOKEN ?? saved?.access_token
+  const envToken = process.env.CB_TOKEN || undefined
+  const token = envToken ?? saved?.access_token
   if (sub === 'status') {
     const authenticated = !!token
     let account: string | null = null
@@ -34,7 +35,7 @@ export const auth: Command = async ({ rest: [sub = 'status'], flags }, ctx) => {
     const data = {
       host: network ? apiConfig.value : resolve('host').value,
       authenticated,
-      via: process.env.CB_TOKEN ? 'CB_TOKEN' : saved ? 'credentials' : null,
+      via: envToken ? 'CB_TOKEN' : saved ? 'credentials' : null,
       account,
       login,
       scopes,

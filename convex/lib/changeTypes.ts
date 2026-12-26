@@ -23,13 +23,10 @@ export type {
   ReviewCommentRec,
   ReviewRec,
   RuleMode,
-  SuggestionRec,
-  TestCaseRec,
   ViaRec,
 } from '@cobaltforge/api/domain/records'
-export type { ChangeState } from '@cobaltforge/api/lifecycles'
 
-export type UploadSummary = {
+type UploadSummary = {
   id: string
   contentType: string
   size: number

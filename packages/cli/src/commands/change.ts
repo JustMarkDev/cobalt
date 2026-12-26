@@ -130,6 +130,25 @@ export const change: Command = async (
     return
   }
 
+  if (
+    ![
+      'guide',
+      'presence',
+      'timeline',
+      'view',
+      'ready',
+      'land',
+      'conflicts',
+      'resolve',
+      'checkout',
+    ].includes(sub)
+  )
+    throw new CbError(
+      'unknown_command',
+      `change ${sub} is not a command.`,
+      'cb change --help lists them.',
+      exit.usage,
+    )
   const c = await find(ctx, repo.path, rest.at(0))
   if (sub === 'guide') {
     const set = str(flags, 'set')

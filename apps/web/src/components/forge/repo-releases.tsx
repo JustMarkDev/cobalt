@@ -71,29 +71,12 @@ function withoutTitle(body: string, version: string) {
     : body
 }
 
-export function ReleaseNotes({
-  release,
-  heading = true,
-}: {
-  release: Release
-  heading?: boolean
-}) {
+function ReleaseNotes({ release }: { release: Release }) {
   return (
     <div className="space-y-5 text-sm">
-      {heading && (
-        <div>
-          <h3 className="text-lg font-semibold tracking-tight">
-            {release.version}
-            {!sameAsVersion(release) && `: ${release.title}`}
-          </h3>
-          <p className="text-xs text-muted-foreground">{release.date}</p>
-        </div>
-      )}
       {release.body ? (
         <MarkdownBody
-          source={
-            heading ? release.body : withoutTitle(release.body, release.version)
-          }
+          source={withoutTitle(release.body, release.version)}
           compact
         />
       ) : (
@@ -429,7 +412,7 @@ export function ReleasesPage({ repo }: { repo: Repo }) {
           <section id="changelog" className="scroll-mt-header space-y-3">
             <SectionLabel>Changelog</SectionLabel>
             <Panel className="p-5">
-              <ReleaseNotes release={release} heading={false} />
+              <ReleaseNotes release={release} />
             </Panel>
           </section>
           <section id="files" className="scroll-mt-header space-y-3">

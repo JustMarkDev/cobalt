@@ -120,6 +120,10 @@ pub fn parse_dotenv(source: str) -> Vec<(str, str)> {
             value = inner.replace("\\n", "\n").replace("\\\"", "\"")
         } else if given.starts_with("'") {
             let body: str = given[1..].clone()
+            while closing(body, '\'', false).is_none() && i < lines.len() {
+                body.push("\n${lines[i]}")
+                i += 1
+            }
             let end = closing(body, '\'', false) ?? body.len()
             value = body[..end].clone()
         } else {

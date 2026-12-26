@@ -281,17 +281,6 @@ export async function load(ctx: MutationCtx, w: World) {
   for (const a of w.authorizations) await ctx.db.insert('authorizations', a)
 }
 
-export const loadWorld = internalMutation({
-  args: { world: v.string() },
-  returns: v.null(),
-  handler: async (ctx, { world }) => {
-    if (await ctx.db.query('accounts').first())
-      throw new Error('This deployment already has data.')
-    await load(ctx, JSON.parse(world) as World)
-    return null
-  },
-})
-
 export const loadSample = mutation({
   args: { world: v.string() },
   returns: v.string(),

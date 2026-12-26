@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { join, relative } from 'node:path'
@@ -49,7 +50,7 @@ export const env: Command = async (
   if (sub === 'list') {
     const rows = (
       await api.get(`${repo.path}/env`, {
-        query: { environment: environment as 'development' },
+        query: { environment },
       })
     ).json.data as Array<Var>
     print(ctx, rows, () =>
@@ -111,7 +112,7 @@ export const env: Command = async (
     const hook = join(root, '.git', 'hooks', 'pre-commit')
     if (rest.at(0) === 'uninstall') {
       if (existsSync(hook) && readFileSync(hook, 'utf8').includes(HOOK_MARK))
-        writeFileSync(hook, '')
+        rmSync(hook)
       print(ctx, { hook, installed: false }, () => `removed ${hook}`)
       return
     }
@@ -295,10 +296,9 @@ async function commitEnv(
   const failed: Array<{ name: string; environment: string; why: string }> = []
   for (const file of files) {
     const environment = environmentOf(file)
-    for (const [name] of parseDotenv(readFileSync(join(root, file), 'utf8'))) {
-      const value = parseDotenv(readFileSync(join(root, file), 'utf8')).find(
-        ([n]) => n === name,
-      )![1]
+    for (const [name, value] of parseDotenv(
+      readFileSync(join(root, file), 'utf8'),
+    )) {
       try {
         if (!dry)
           await api.put(`${path}/env/${name}/${environment}`, {

@@ -5,12 +5,23 @@ import { keyTypes, securityActions } from './ssh-keys'
 import { LOCK_REASONS, REACTIONS } from './reactions'
 import { LIMIT_LEVELS, REPORT_REASONS } from './moderation'
 import { BADGE_IDS } from './achievements'
+import { ENVIRONMENTS } from './extras'
+import { RESOLUTIONS } from './secret-alerts'
+import { inboxActions, inboxKinds, inboxSeverities } from './inbox'
 
 const obj = <T extends z.ZodRawShape>(shape: T) => z.strictObject(shape)
 const named = <T extends z.ZodType>(id: string, schema: T): T =>
   schema.meta({ id })
 const ts = z.string().describe('RFC 3339 time, UTC')
 const id = (prefix: string) => z.string().describe(`Starts with ${prefix}_`)
+const roleEnum = z.enum(['owner', 'admin', 'member'])
+const changeStateEnum = z.enum(['draft', 'open', 'landed', 'abandoned'])
+export const repoName = z
+  .string()
+  .regex(
+    /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/,
+    'Letters, digits, dot, dash and underscore; up to 100',
+  )
 
 export const Actor = named(
   'Actor',
@@ -60,8 +71,7 @@ export const Account = named(
     name: z.string(),
     kind: z.enum(['person', 'organization']),
     bio: z.string().describe('A short description, shown on the profile'),
-    role: z
-      .enum(['owner', 'admin', 'member'])
+    role: roleEnum
       .nullable()
       .describe('What you are in this account. `owner` on your own.'),
     url: z.string(),
@@ -79,7 +89,7 @@ export const Member = named(
     account: z.string().describe('Handle of the organization'),
     handle: z.string().describe('Handle of the person'),
     name: z.string(),
-    role: z.enum(['owner', 'admin', 'member']),
+    role: roleEnum,
     url: z.string(),
   }),
 )
@@ -232,7 +242,7 @@ export const Invitation = named(
     id: id('inv'),
     account: z.string().describe('Handle of the organization'),
     email: z.string(),
-    role: z.enum(['owner', 'admin', 'member']),
+    role: roleEnum,
     invited_by: z.string().describe('Handle of who sent it'),
     created_at: ts,
     expires_at: ts,
@@ -442,7 +452,7 @@ export const Change = named(
     repo: z.union([RepoRef, Repo]),
     title: z.string(),
     description: z.string(),
-    state: z.enum(['draft', 'open', 'landed', 'abandoned']),
+    state: changeStateEnum,
     author: Actor,
     base: z.string(),
     branch: z
@@ -1059,7 +1069,7 @@ export const PipelineJob = named(
       .record(z.string(), z.string())
       .describe('What the run was started with by hand, as `inputs.<name>`'),
     environment: z
-      .enum(['development', 'preview', 'production'])
+      .enum(ENVIRONMENTS)
       .nullable()
       .describe(
         'Where the job deploys: read its values with GET …/jobs/{job}/env while it runs',
@@ -1118,9 +1128,7 @@ export const OrgSecurity = named(
         'Admins and members without a second factor are left out of the organization until they turn one on; owners keep access',
       ),
     without_two_factor: z
-      .array(
-        obj({ handle: z.string(), role: z.enum(['owner', 'admin', 'member']) }),
-      )
+      .array(obj({ handle: z.string(), role: roleEnum }))
       .nullable()
       .describe(
         'Members who sign in without a second factor; for owners and admins only',
@@ -1206,7 +1214,7 @@ export const EnvironmentProtection = named(
   'EnvironmentProtection',
   obj({
     object: z.literal('environment'),
-    name: z.enum(['development', 'preview', 'production']),
+    name: z.enum(ENVIRONMENTS),
     reviewers: z
       .array(z.string())
       .describe('Who can approve a job for it; empty lets jobs run at once'),
@@ -1281,7 +1289,7 @@ export const PipelineRun = named(
             'What its waiting step waits for',
           ),
           environment: obj({
-            name: z.enum(['development', 'preview', 'production']),
+            name: z.enum(ENVIRONMENTS),
             approval: obj({
               state: z.enum(['pending', 'approved', 'rejected']),
               by: z.string().nullable(),
@@ -2028,11 +2036,9 @@ export const RemotePull = named(
     number: z.number().int(),
     title: z.string(),
     body: z.string(),
-    state: z
-      .enum(['draft', 'open', 'landed', 'abandoned'])
-      .describe(
-        'In the words of changes here: merged is landed, closed is abandoned',
-      ),
+    state: changeStateEnum.describe(
+      'In the words of changes here: merged is landed, closed is abandoned',
+    ),
     author: ExternalActor.nullable(),
     head_ref: z.string(),
     head_sha: z.string(),
@@ -2247,37 +2253,14 @@ export const InboxItem = named(
       .describe(
         'Stable while the item stands: the same thing keeps the same id',
       ),
-    kind: z
-      .enum([
-        'mirror_stopped',
-        'secret_found',
-        'main_failing',
-        'change_blocked',
-        'checks_failing',
-        'review_requested',
-        'pipeline_waiting',
-        'runner_missing',
-        'issue_assigned',
-        'mention',
-      ])
-      .describe('What it is'),
+    kind: z.enum(inboxKinds).describe('What it is'),
     severity: z
-      .enum([
-        'stopped',
-        'failing',
-        'blocked',
-        'review',
-        'handoff',
-        'assigned',
-        'mention',
-      ])
+      .enum(inboxSeverities)
       .describe('How costly it is to leave; the queue is in this order'),
     title: z.string(),
     repo: z.string().nullable(),
     note: z.string(),
-    action: z
-      .enum(['open', 'review', 'fix', 'retry', 'resume', 'answer'])
-      .describe('What to do about it'),
+    action: z.enum(inboxActions).describe('What to do about it'),
     path: z.string().describe('Where it is in the web app'),
     subject: obj({
       type: z.enum(['change', 'issue', 'run']),
@@ -3115,7 +3098,7 @@ export const Provenance = named(
     change: obj({
       number: z.number().int(),
       title: z.string(),
-      state: z.enum(['draft', 'open', 'landed', 'abandoned']),
+      state: changeStateEnum,
       url: z.string(),
       html_url: z.string(),
     })
@@ -3495,9 +3478,7 @@ export const SecretAlert = named(
     bypass: obj({ by: z.string(), reason: z.string() })
       .nullable()
       .describe('Who let it through, and why'),
-    resolution: z
-      .enum(['removed', 'revoked', 'false_positive', 'used_in_tests'])
-      .nullable(),
+    resolution: z.enum(RESOLUTIONS).nullable(),
     resolved_by: z.string().nullable(),
     note: z.string().nullable(),
     created_at: ts,
@@ -3789,7 +3770,7 @@ export const EnvVar = named(
     secret: z.boolean(),
     description: z.string(),
     environments: z
-      .array(z.enum(['development', 'preview', 'production']))
+      .array(z.enum(ENVIRONMENTS))
       .describe('Where a value is set'),
     set: z
       .boolean()
@@ -3798,7 +3779,7 @@ export const EnvVar = named(
         'Whether a value is set in the environment asked for. Null when none was',
       ),
     required: z
-      .array(z.enum(['development', 'preview', 'production']))
+      .array(z.enum(ENVIRONMENTS))
       .describe('Environments that must have a value'),
     rotated_at: ts.nullable().describe('When a value was last set'),
     rotated_by: z.string().nullable(),
@@ -3810,7 +3791,7 @@ export const Confirmation = named(
   obj({
     object: z.literal('confirmation'),
     id: id('cnf'),
-    environment: z.enum(['development', 'preview', 'production']),
+    environment: z.enum(ENVIRONMENTS),
     state: z
       .enum(['pending', 'active', 'revoked', 'expired'])
       .describe(
@@ -3836,7 +3817,7 @@ export const EnvValues = named(
   'EnvValues',
   obj({
     object: z.literal('env_values'),
-    environment: z.enum(['development', 'preview', 'production']),
+    environment: z.enum(ENVIRONMENTS),
     values: z.record(z.string(), z.string()),
     secrets: z
       .array(z.string())
@@ -3888,7 +3869,7 @@ export const Reference = named(
     object: z.literal('reference'),
     change: z.number().int(),
     title: z.string(),
-    state: z.enum(['draft', 'open', 'landed', 'abandoned']),
+    state: changeStateEnum,
     closes: z
       .boolean()
       .describe('It says it fixes the issue (Fixes, Closes or Resolves #n)'),

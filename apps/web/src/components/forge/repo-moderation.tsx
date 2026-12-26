@@ -27,7 +27,7 @@ type Duration = (typeof DURATIONS)[number][0]
 
 const levelLabel = (l: string) => LEVELS.find(([k]) => k === l)?.[1] ?? l
 
-export function InteractionLimit({ repo }: { repo: Repo }) {
+function InteractionLimit({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const write = useWrite()
   const [level, setLevel] = React.useState<Level>('existing_users')
@@ -128,7 +128,7 @@ function subjectLink(repo: Repo, subject: string) {
   }
 }
 
-export function Reports({ repo }: { repo: Repo }) {
+function Reports({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const [state, setState] = React.useState<'open' | 'all'>('open')
   const list = useOp('reports.list', { ...at, state }).data
@@ -214,7 +214,16 @@ export function ModerationPage({ repo }: { repo: Repo }) {
     owner: repo.owner,
     repo: repo.name,
   })
-  if (!perm) return null
+  if (perm === undefined)
+    return (
+      <p className="text-sm text-muted-foreground">Checking permissions…</p>
+    )
+  if (perm === null)
+    return (
+      <p className="text-sm text-danger">
+        The permissions could not be read. Reload the page to try again.
+      </p>
+    )
   if (!perm.admin)
     return (
       <p className="text-sm text-muted-foreground">

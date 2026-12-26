@@ -1,6 +1,6 @@
 import type { Planned } from './actions'
 
-export const AGENT_PREFIX = 'cobalt:'
+const AGENT_PREFIX = 'cobalt:'
 
 export type AgentJob =
   | { kind: 'handoff'; subject: string; to: 't3' }

@@ -28,6 +28,24 @@ export function findBreaking(before: Json, after: Json): Array<string> {
     const y = resolve(after, b)
     if (!x || depth > 6) return
     if (!y) return void out.push(`${path}: response member removed`)
+    for (const e of x.enum ?? [])
+      if (y.enum && !y.enum.includes(e))
+        out.push(`${path}: enum value ${e} removed`)
+    if (Array.isArray(x.anyOf) && Array.isArray(y.anyOf)) {
+      const ys = y.anyOf as Array<Json>
+      const used = new Set<number>()
+      for (const variant of x.anyOf as Array<Json>) {
+        const vt = typeOf(resolve(before, variant))
+        const j = ys.findIndex(
+          (w, i) => !used.has(i) && typeOf(resolve(after, w)) === vt,
+        )
+        if (j < 0) out.push(`${path}: response variant ${vt} removed`)
+        else {
+          used.add(j)
+          response(path, variant, ys[j], depth + 1)
+        }
+      }
+    }
     if (x.properties) {
       for (const [k, v] of Object.entries<Json>(x.properties)) {
         const w = y.properties?.[k]
@@ -37,17 +55,6 @@ export function findBreaking(before: Json, after: Json): Array<string> {
           const tw = typeOf(resolve(after, w))
           if (tv !== tw && tv !== '"object"' && tw !== '"object"')
             out.push(`${path}.${k}: type changed from ${tv} to ${tw}`)
-          for (const e of v.enum ?? [])
-            if (w.enum && !w.enum.includes(e))
-              out.push(`${path}.${k}: enum value ${e} removed`)
-          if (v.anyOf && w.anyOf) {
-            const afterTypes = new Set((w.anyOf as Array<Json>).map(typeOf))
-            for (const variant of v.anyOf as Array<Json>)
-              if (!afterTypes.has(typeOf(variant)))
-                out.push(
-                  `${path}.${k}: response variant ${typeOf(variant)} removed`,
-                )
-          }
           response(`${path}.${k}`, v, w, depth + 1)
         }
       }

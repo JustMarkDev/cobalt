@@ -3,9 +3,9 @@ import { animate } from 'motion/mini'
 import { prefersLessMotion } from './theme'
 
 export const EASE = [0.22, 1, 0.36, 1] as const
-export const DURATION = 0.2
-export const STAGGER = 0.028
-export const STAGGER_CAP = 10
+const DURATION = 0.2
+const STAGGER = 0.028
+const STAGGER_CAP = 10
 
 let ready = false
 export function markMotionReady() {

@@ -36,19 +36,20 @@ export function createSshServer(o: SshServerOptions) {
   const log = o.log ?? (() => undefined)
   return new Server({ hostKeys: o.hostKeys }, (client, info) => {
     let user: string | null = null
-    const known = new Map<string, string | null>()
+    const known = new Map<string, Promise<string | null>>()
     const who = (fingerprint: string) => {
       let held = known.get(fingerprint)
-      if (held === undefined)
-        held = o.backend.authenticate(fingerprint).catch(() => null) as never
-      return Promise.resolve(held)
+      if (!held) {
+        held = o.backend.authenticate(fingerprint).catch(() => null)
+        known.set(fingerprint, held)
+      }
+      return held
     }
 
     client.on('authentication', async (ctx: AuthContext) => {
       if (ctx.method !== 'publickey') return ctx.reject(['publickey'])
       const fingerprint = fingerprintOf(ctx.key.data)
       const handle = await who(fingerprint)
-      known.set(fingerprint, handle)
       if (!handle) {
         log({ msg: 'unknown key', ip: info.ip, fingerprint })
         return ctx.reject(['publickey'])

@@ -60,6 +60,13 @@ export const mirror: Command = async (
     )
     return
   }
+  if (sub !== 'sync' && sub !== 'remove')
+    throw new CbError(
+      'unknown_command',
+      `mirror ${sub} is not a command.`,
+      'cb mirror --help lists them.',
+      exit.usage,
+    )
   const id = rest.at(0)
   if (!id)
     throw new CbError(
@@ -79,20 +86,11 @@ export const mirror: Command = async (
     )
     return
   }
-  if (sub === 'remove') {
-    await api.del(`${repo.path}/mirrors/${id}`, { dryRun: dry })
-    print(
-      ctx,
-      { removed: id, dryRun: dry },
-      () =>
-        `${dry ? 'would remove' : 'removed'} ${id}. History here is untouched.`,
-    )
-    return
-  }
-  throw new CbError(
-    'unknown_command',
-    `mirror ${sub} is not a command.`,
-    'cb mirror --help lists them.',
-    exit.usage,
+  await api.del(`${repo.path}/mirrors/${id}`, { dryRun: dry })
+  print(
+    ctx,
+    { removed: id, dryRun: dry },
+    () =>
+      `${dry ? 'would remove' : 'removed'} ${id}. History here is untouched.`,
   )
 }

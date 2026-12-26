@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   agentChoice,
+  exec,
   handoffBranch,
   handoffPrompt,
   startT3Thread,
@@ -249,23 +250,13 @@ function reviewer(): 't3' | 'opencode' | null {
   return null
 }
 
-async function spawnText(argv: Array<string>, dir: string, stdin?: string) {
-  const p = Bun.spawn(argv, {
+const reviewExec = (argv: Array<string>, dir: string, stdin?: string) =>
+  exec(argv, {
     cwd: dir,
-    stdin: stdin === undefined ? 'ignore' : new TextEncoder().encode(stdin),
-    stdout: 'pipe',
-    stderr: 'pipe',
+    ...(stdin === undefined ? {} : { stdin }),
     env: { ...process.env, CB_RUNNER_TOKEN: '' },
+    timeoutMs: 15 * 60_000,
   })
-  const timer = setTimeout(() => p.kill(), 15 * 60_000)
-  const [out, err, code] = await Promise.all([
-    new Response(p.stdout).text(),
-    new Response(p.stderr).text(),
-    p.exited,
-  ])
-  clearTimeout(timer)
-  return { out, err, code }
-}
 
 async function reviewWith(
   argv: Array<string> | null,
@@ -275,7 +266,7 @@ async function reviewWith(
     throw new Error(
       'No reviewer here: install T3 Code (https://t3.codes) or opencode (https://opencode.ai), or set CB_REVIEW_COMMAND to a command that takes the prompt as its last argument.',
     )
-  const { out, err, code } = await spawnText(argv, dir)
+  const { out, err, code } = await reviewExec(argv, dir)
   if (code !== 0)
     throw new Error(
       `${argv[0]} ended with ${code}: ${(err || out).trim().slice(-1500)}`,
@@ -338,7 +329,25 @@ export function t3Output(stdout: string): {
   }
   const thread = (reply as { threadId?: unknown } | null)?.threadId
   const output = (reply as { output?: unknown } | null)?.output
-  const o = (typeof output === 'string' ? JSON.parse(output) : output) as {
+  let parsed: unknown = output
+  if (typeof output === 'string') {
+    try {
+      parsed = JSON.parse(output)
+    } catch {
+      return {
+        summary: output.trim(),
+        findings: findingsOf(output),
+        thread: typeof thread === 'string' ? thread : null,
+      }
+    }
+  }
+  if (typeof parsed === 'string')
+    return {
+      summary: parsed.trim(),
+      findings: findingsOf(parsed),
+      thread: typeof thread === 'string' ? thread : null,
+    }
+  const o = parsed as {
     summary?: unknown
     findings?: unknown
   } | null
@@ -370,10 +379,10 @@ async function reviewInT3(
     '--wait',
     '--json',
   ]
-  let r = await spawnText(argv, dir, prompt)
+  let r = await reviewExec(argv, dir, prompt)
   if (r.code !== 0 && /project/i.test(r.err + r.out)) {
-    await spawnText([argv[0], 'project', 'add', dir], dir)
-    r = await spawnText(argv, dir, prompt)
+    await reviewExec([argv[0], 'project', 'add', dir], dir)
+    r = await reviewExec(argv, dir, prompt)
   }
   if (r.code !== 0)
     throw new Error(

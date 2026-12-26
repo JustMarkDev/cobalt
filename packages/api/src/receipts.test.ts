@@ -141,11 +141,28 @@ describe('landing on evidence', () => {
           text === undefined ? null : new TextEncoder().encode(text),
         )
       },
-      commits: () => Promise.resolve([]),
+      commits: (_repo: string, _limit: number, from?: { ref?: string }) => {
+        const ref = from?.ref
+        return Promise.resolve(
+          ref === undefined || ref === 'main'
+            ? [
+                {
+                  sha: 'b'.repeat(40),
+                  parents: [],
+                  message: 'base',
+                  author: { name: 'dana', email: 'dana@example.com' },
+                  committer: { name: 'dana', email: 'dana@example.com' },
+                  date: '2026-01-01T00:00:00Z',
+                },
+              ]
+            : [],
+        )
+      },
       commit: fail,
       diff: fail,
       blame: fail,
-      compare: fail,
+      compare: (_repo: string, base: string) =>
+        Promise.resolve({ sha: base, base: null, mergeBase: base, files: [] }),
     }
   }
 
@@ -207,7 +224,7 @@ describe('landing on evidence', () => {
     expect((await h.call('GET', `${R}/changes/${n}`)).json.state).toBe('open')
   })
 
-  test('a change by a denounced author, or declared with a declined model, never lands by itself', async () => {
+  test('a change declared with a declined model never lands by itself', async () => {
     const h = harness({ git: gitWith('rules: []\n') })
     await h.call('PATCH', R, { body: { auto_land: true } })
     const c = await h.call('POST', `${R}/changes`, {

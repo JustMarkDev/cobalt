@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { randomBuffer } from './ids'
 import { deviceScopes, oauthScopes, secretFor } from './auth'
 import { cleanLabel } from './via'
+import { readLimited } from './pipeline'
 import type { Audience, Scope, TokenService } from './auth'
 
 export type SessionUser = { handle: string; name: string }
@@ -141,7 +142,7 @@ export type OAuthOptions = {
   apiBase: string
   resources: { api: string; mcp: string }
   sessions: SessionResolver
-  deviceDecrypt?: (handle: string) => boolean
+  deviceDecrypt: (handle: string) => boolean
   userScopes?: (handle: string) => ReadonlyArray<Scope>
   now?: () => number
   guard?: Guard
@@ -186,32 +187,8 @@ const MAX_FORM_BYTES = 64 * 1024
 async function readText(req: Request): Promise<string | null> {
   const declared = Number(req.headers.get('content-length') ?? '0')
   if (Number.isFinite(declared) && declared > MAX_FORM_BYTES) return null
-  const body = req.body
-  if (!body) return ''
-  const reader = body.getReader()
-  const chunks: Array<Uint8Array> = []
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > MAX_FORM_BYTES) {
-        await reader.cancel().catch(() => {})
-        return null
-      }
-      chunks.push(value)
-    }
-  } catch {
-    return null
-  }
-  const bytes = new Uint8Array(total)
-  let at = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, at)
-    at += chunk.byteLength
-  }
-  return new TextDecoder().decode(bytes)
+  const bytes = await readLimited(req, MAX_FORM_BYTES)
+  return bytes === null ? null : new TextDecoder().decode(bytes)
 }
 
 async function formOf(req: Request): Promise<URLSearchParams | null> {
@@ -307,10 +284,6 @@ export class OAuthServer {
 
   private url(path: string) {
     return `${this.o.apiBase}/oauth${path}`
-  }
-
-  metadataUrl() {
-    return `${this.o.issuer}/.well-known/oauth-protected-resource`
   }
 
   metadata() {
@@ -529,7 +502,7 @@ export class OAuthServer {
     )
   }
 
-  private signInPage(_req: Request, returnTo: string) {
+  private signInPage(returnTo: string) {
     const signIn = this.o.sessions.signInUrl?.(returnTo)
     if (signIn)
       return new Response(null, {
@@ -650,7 +623,7 @@ export class OAuthServer {
       expires: this.now() + PENDING_TTL,
     }
     await this.state.set('pending', pending.id, pending, pending.expires)
-    if (!user) return this.signInPage(req, `${url.pathname}${url.search}`)
+    if (!user) return this.signInPage(`${url.pathname}${url.search}`)
     return this.consentPage(req, pending, user)
   }
 
@@ -1050,12 +1023,12 @@ ${pending.client.owner ? `<p class="muted">Registered by <strong>${esc(pending.c
         `<h1>Connect a device</h1>${message ? `<p>${esc(message)}</p>` : '<p>Enter the code shown by the application.</p>'}<form method="post" action="${esc(this.url('/device'))}"><input type="hidden" name="csrf" value="${esc(this.o.sessions.csrf(req) ?? '')}"><input type="text" name="user_code" autocomplete="off" maxlength="9" value="${esc(url.searchParams.get('user_code') ?? '')}"><button>Continue</button></form>`,
       )
     if (req.method === 'GET') {
-      if (!user) return this.signInPage(req, `${url.pathname}${url.search}`)
+      if (!user) return this.signInPage(`${url.pathname}${url.search}`)
       return entry()
     }
     if (!this.sameOrigin(req))
       return page('Error', '<h1>Request refused</h1>', 403)
-    if (!user) return this.signInPage(req, url.pathname)
+    if (!user) return this.signInPage(url.pathname)
     const form = await formOf(req)
     if (
       !form ||
@@ -1093,7 +1066,7 @@ ${pending.client.owner ? `<p class="muted">Registered by <strong>${esc(pending.c
             handle: user.handle,
             scopes: d.scopes.filter((s) =>
               s === 'secrets:decrypt'
-                ? (this.o.deviceDecrypt?.(user.handle) ?? true)
+                ? this.o.deviceDecrypt(user.handle)
                 : this.maxScopes(user.handle).includes(s),
             ),
           },

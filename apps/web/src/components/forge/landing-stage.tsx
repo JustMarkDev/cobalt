@@ -7,6 +7,7 @@ import {
   WarningIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
+import { Mark } from '~/components/brand'
 import type { BrandIcon } from '~/components/brand-icons'
 import type { BraceRenderer } from '~/components/brace-shader'
 import type { Mood, Temp } from '~/components/brace'
@@ -48,18 +49,6 @@ const falling: Array<{
     tint: '#D97757',
   },
 ]
-
-function Mark({ icon, className }: { icon: BrandIcon; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={cn('shrink-0 fill-current', className)}
-    >
-      <path d={icon.path} />
-    </svg>
-  )
-}
 
 function ChangeHead({ patch, landed }: { patch: number; landed?: boolean }) {
   return (

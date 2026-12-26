@@ -3,7 +3,7 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { GitForkIcon } from '@phosphor-icons/react'
 import { useSignInGate } from './auth'
-import { Avatar, EmptyState } from './bits'
+import { Avatar, EmptyState, LoadMore } from './bits'
 import type { Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
@@ -261,7 +261,7 @@ function ForkActions({ repo }: { repo: Repo }) {
   )
 }
 
-export function ForksSheet({
+function ForksSheet({
   repo,
   open,
   onClose,
@@ -332,15 +332,7 @@ function ForksList({ repo, onDone }: { repo: Repo; onDone: () => void }) {
           </li>
         ))}
       </ul>
-      {pages.hasNextPage && (
-        <Button
-          size="sm"
-          disabled={pages.isFetchingNextPage}
-          onClick={() => void pages.fetchNextPage()}
-        >
-          {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </Button>
-      )}
+      <LoadMore pages={pages} />
     </div>
   )
 }

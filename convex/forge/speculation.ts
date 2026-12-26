@@ -1,5 +1,4 @@
 import { v } from 'convex/values'
-import { DEFAULT_LANDING } from '@cobaltforge/api/policy-file'
 import { specBranch } from '@cobaltforge/api/speculation-names'
 import type { SpecEntry, SpecInputs } from '@cobaltforge/api/speculation'
 import { query } from '../_generated/server'
@@ -9,8 +8,8 @@ import { repoByKey } from '../lib/access'
 import { out } from '../lib/errors'
 import { counters, emit } from '../lib/events'
 import { dispatchTriggers } from './triggers'
-import { hydrate } from '../lib/changes'
-import type { Doc, Id } from '../_generated/dataModel'
+import { hydrate, loadPolicy } from '../lib/changes'
+import type { Id } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
 
 const specRow = (ctx: QueryCtx, repoId: Id<'repos'>, base: string) =>
@@ -20,19 +19,6 @@ const specRow = (ctx: QueryCtx, repoId: Id<'repos'>, base: string) =>
       q.eq('repoId', repoId).eq('base', base),
     )
     .unique()
-
-async function landingOf(ctx: QueryCtx, repo: Doc<'repos'>) {
-  const row = await ctx.db
-    .query('repoPolicy')
-    .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
-    .unique()
-  return row?.landing
-    ? ({
-        ...DEFAULT_LANDING,
-        ...JSON.parse(row.landing),
-      } as typeof DEFAULT_LANDING)
-    : DEFAULT_LANDING
-}
 
 export const inputs = query({
   args: { owner: v.string(), name: v.string(), base: v.string() },
@@ -67,7 +53,7 @@ export const inputs = query({
         })),
       })
     }
-    const landing = await landingOf(ctx, repo)
+    const landing = (await loadPolicy(ctx, repo)).landing
     const result: SpecInputs = {
       enabled: !!repo.queueSpeculation,
       queue,

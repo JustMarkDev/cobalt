@@ -280,14 +280,25 @@ console.log(
   `${tools > 0 ? '✓' : '✗'}          cb mcp answers tools/list with ${tools} tools`,
 )
 
-const bad = steps.filter((s) => !s.want.includes(s.code))
 const keep = process.argv.includes('--keep')
-if (!keep)
-  await fetch(`${API}/repos/${repo}?confirm=${encodeURIComponent(repo)}`, {
-    method: 'DELETE',
-    headers: { authorization: `Bearer ${token}` },
+let removed = keep
+if (!keep) {
+  const res = await fetch(
+    `${API}/repos/${repo}?confirm=${encodeURIComponent(repo)}`,
+    { method: 'DELETE', headers: { authorization: `Bearer ${token}` } },
+  )
+  const text = res.ok ? '' : await res.text().catch(() => '')
+  steps.push({
+    cmd: 'DELETE scratch repository',
+    code: res.ok ? 0 : res.status,
+    want: [0],
+    ms: 0,
+    out: text.slice(0, 300),
   })
+  removed = res.ok
+}
+const bad = steps.filter((s) => !s.want.includes(s.code))
 console.log(
-  `\n${steps.length - bad.length}/${steps.length} steps did what they should. Scratch repository: ${keep ? `${host}/${repo}` : 'deleted'}`,
+  `\n${steps.length - bad.length}/${steps.length} steps did what they should. Scratch repository: ${keep ? `${host}/${repo}` : removed ? 'deleted' : 'not deleted'}`,
 )
 process.exit(bad.length ? 1 : 0)

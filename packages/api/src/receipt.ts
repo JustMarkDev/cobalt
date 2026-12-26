@@ -3,11 +3,8 @@ import { cleanLabel } from './via'
 import type { Principal } from './auth'
 import type { Receipt } from './via'
 
-export type { Receipt } from './via'
-export { cleanLabel, modelKey, serverReceipt } from './via'
-
-export const TOOL_HEADER = 'cb-tool'
-export const MODEL_HEADER = 'cb-model'
+const TOOL_HEADER = 'cb-tool'
+const MODEL_HEADER = 'cb-model'
 
 type Declared = {
   tool: string | null

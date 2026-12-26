@@ -4,21 +4,7 @@ import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { LIMIT_DURATIONS, LIMIT_LEVELS, REPORT_REASONS } from '../moderation'
 import { SUBJECT } from '../reactions'
-import { repoParams } from './common'
-
-const many = <T>(data: Array<T>) => ({
-  object: 'list' as const,
-  data,
-  has_more: false as const,
-  next_cursor: null,
-})
-const list = <T extends z.ZodType>(item: T) =>
-  z.strictObject({
-    object: z.literal('list'),
-    data: z.array(item),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  })
+import { list, many, repoParams } from './common'
 
 const admin = {
   auth: 'required' as const,
@@ -33,7 +19,7 @@ const admin = {
   >,
 }
 
-export const limitInteractions = defineOp({
+const limitInteractions = defineOp({
   ...admin,
   id: 'repos.interaction_limit.set',
   summary: 'Limit who can interact, for a while',
@@ -68,7 +54,7 @@ export const limitInteractions = defineOp({
     }),
 })
 
-export const unlimitInteractions = defineOp({
+const unlimitInteractions = defineOp({
   ...admin,
   id: 'repos.interaction_limit.remove',
   summary: 'Lift an interaction limit',
@@ -95,7 +81,7 @@ const accountParams = z.object({
   account: z.string().describe('You, or an organization you own or administer'),
 })
 
-export const listBlocks = defineOp({
+const listBlocks = defineOp({
   id: 'blocks.list',
   summary: 'People an account has blocked',
   tags: ['accounts'],
@@ -121,7 +107,7 @@ const blockParams = accountParams.extend({
   handle: z.string().describe('The person'),
 })
 
-export const block = defineOp({
+const block = defineOp({
   id: 'blocks.add',
   summary: 'Block someone',
   description:
@@ -155,7 +141,7 @@ export const block = defineOp({
     }),
 })
 
-export const unblock = defineOp({
+const unblock = defineOp({
   id: 'blocks.remove',
   summary: 'Unblock someone',
   tags: ['accounts'],
@@ -187,7 +173,7 @@ export const unblock = defineOp({
     }),
 })
 
-export const createReport = defineOp({
+const createReport = defineOp({
   id: 'reports.create',
   summary: 'Report an issue, a change or a comment',
   description:
@@ -236,7 +222,7 @@ export const createReport = defineOp({
     }),
 })
 
-export const listReports = defineOp({
+const listReports = defineOp({
   id: 'reports.list',
   summary: 'Reports filed in a repository',
   description: 'Newest first, at most 500. Owners and admins only.',
@@ -269,7 +255,7 @@ export const listReports = defineOp({
     }),
 })
 
-export const resolveReport = defineOp({
+const resolveReport = defineOp({
   id: 'reports.resolve',
   summary: 'Close a report',
   description:

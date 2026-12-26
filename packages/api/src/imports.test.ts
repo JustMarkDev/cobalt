@@ -130,13 +130,16 @@ describe('imports', () => {
   test('a dry run makes nothing', async () => {
     const h = harness()
     const access = await signIn(h)
-    await h.call('POST', '/imports?dry_run=true', {
+    const dry = await h.call('POST', '/imports?dry_run=true', {
       body: {
         host: 'github',
         slug: 'dana-okafor/dotfiles',
         github_access: access,
       },
     })
+    expect(dry.status).toBe(200)
+    expect(dry.headers.get('cb-dry-run')).toBe('true')
+    expect(dry.json).toMatchObject({ owner: 'dana', name: 'dotfiles' })
     expect((await h.call('GET', '/repos/dana/dotfiles')).status).toBe(404)
   })
 })

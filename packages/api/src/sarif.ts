@@ -39,8 +39,13 @@ function severityOf(level: string | null, score: number | null) {
   return level === 'error' ? 'high' : level === 'warning' ? 'medium' : 'low'
 }
 
-function pathOf(uri: string, base: string | null) {
-  let p = decodeURIComponent(uri.replace(/^file:\/\//, ''))
+function pathOf(uri: string, base: string | null): string | null {
+  let p: string
+  try {
+    p = decodeURIComponent(uri.replace(/^file:\/\//, ''))
+  } catch {
+    return null
+  }
   if (base)
     p = p.replace(
       new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?`),
@@ -96,6 +101,11 @@ export function readSarif(log: unknown): {
         skipped.push(`${tool} ${ruleId ?? 'result'}: no file named.`)
         continue
       }
+      const file = pathOf(uri, base)
+      if (file === null) {
+        skipped.push(`${tool} ${ruleId ?? 'result'}: malformed file URI.`)
+        continue
+      }
       const cwe = cweOf(tags)
       const security =
         !!cwe || tags.some((t) => /security/i.test(t)) || Number.isFinite(score)
@@ -117,16 +127,14 @@ export function readSarif(log: unknown): {
         category: security ? 'security' : 'quality',
         rule: cwe ?? ruleId,
         tool,
-        file: pathOf(uri, base),
+        file,
         line: Math.max(1, Math.trunc(line)),
         title: (short || ruleId || 'Finding').slice(0, 200),
         body: [message, help, ruleId && cwe ? `Rule ${ruleId}.` : null]
           .filter(Boolean)
           .join('\n\n')
           .slice(0, 65536),
-        prompt: fixText
-          ? `Fix ${pathOf(uri, base)} line ${line}: ${fixText}`
-          : null,
+        prompt: fixText ? `Fix ${file} line ${line}: ${fixText}` : null,
       })
     }
   }

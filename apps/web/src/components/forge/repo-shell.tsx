@@ -26,7 +26,7 @@ export type RepoPage =
   | 'release'
   | 'settings'
 
-export const tabSlug: Record<RepoPage, string> = {
+const tabSlug: Record<RepoPage, string> = {
   code: 'code',
   issues: 'issues',
   pulls: 'changes',

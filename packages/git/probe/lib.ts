@@ -40,9 +40,6 @@ export const errorOf = (e: unknown): string => {
 export const codeOf = (e: unknown): string | undefined =>
   (e as { code?: string } | null | undefined)?.code
 
-export const statusOf = (e: unknown): number | undefined =>
-  (e as { status?: number } | null | undefined)?.status
-
 export class Log {
   readonly lines: Array<string> = []
   readonly t0 = Date.now()
@@ -470,10 +467,6 @@ export function commitFile(
   )
   if (!c.ok) throw new Error(c.out)
   return sh(['git', 'rev-parse', 'HEAD'], { cwd: dir }).out
-}
-
-export function revParse(dir: string, ref = 'HEAD') {
-  return sh(['git', 'rev-parse', ref], { cwd: dir }).out
 }
 
 export function pierreFromEnv(): Pierre {

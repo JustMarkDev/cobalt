@@ -1,6 +1,6 @@
 const GROWTH = 1.02
 const LOG = Math.log(GROWTH)
-export const BUCKETS = 1200
+const BUCKETS = 1200
 
 export class Histogram {
   counts = Array.from<number>({ length: BUCKETS }).fill(0)

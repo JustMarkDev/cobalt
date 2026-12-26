@@ -34,7 +34,7 @@ export type PgpSignature = {
   mpis: Array<Uint8Array>
 }
 
-export const MAX_PGP_BYTES = 16_000
+const MAX_PGP_BYTES = 16_000
 
 const PUBLIC_BEGIN = '-----BEGIN PGP PUBLIC KEY BLOCK-----'
 const SIGNATURE_BEGIN = '-----BEGIN PGP SIGNATURE-----'
@@ -56,7 +56,7 @@ export function isPgpPublicKey(text: string) {
   return text.trimStart().startsWith(PUBLIC_BEGIN)
 }
 
-export function dearmor(text: string, begin: string): Uint8Array {
+function dearmor(text: string, begin: string): Uint8Array {
   const start = text.indexOf(begin)
   if (start < 0) return bad('Not an armored OpenPGP block.')
   const lines = text.slice(start + begin.length).split(/\r?\n/)
@@ -234,7 +234,7 @@ function subpacketsOf(area: Uint8Array): Array<Subpacket> {
 const u32of = (b: Uint8Array) =>
   ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0
 
-export function parseSignaturePacket(body: Uint8Array): PgpSignature {
+function parseSignaturePacket(body: Uint8Array): PgpSignature {
   const c = new Cursor(body)
   const version = c.u8()
   if (version !== 4) return bad('Only version 4 signatures are supported.')

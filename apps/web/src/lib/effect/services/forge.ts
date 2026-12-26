@@ -53,8 +53,7 @@ export class Callers {
     })
   }
 
-  // oxlint-disable-next-line require-await
-  async for(user: CurrentUser | null): Promise<Client> {
+  for(user: CurrentUser | null): Client {
     if (!user) return (this.visitor ??= this.client())
     const have = this.held.get(user.handle)
     if (have) return have
@@ -78,7 +77,7 @@ export class Callers {
   }
 }
 
-export const failureOf = (id: string, cause: unknown) => {
+const failureOf = (id: string, cause: unknown) => {
   if (!(cause instanceof CbError))
     return new BackendUnavailable({ service: 'api', cause })
   if (cause.status === 404) return new NotFound({ what: id })
@@ -117,23 +116,27 @@ export const forgeOver = (
 
 let callers: Callers | undefined
 
-export const ForgeLive = Layer.succeed(Forge)(
-  forgeOver(async () => {
-    const [{ getRequest }, { currentUser }, { API_MOUNT, getApi }] =
-      await Promise.all([
-        import('@tanstack/react-start/server'),
-        import('~/lib/auth/server'),
-        import('~/lib/api/instance'),
-      ])
-    const request = getRequest()
-    const api = getApi(request.url)
-    callers ??= new Callers(
-      api,
+async function callersFor(request: Request) {
+  if (!callers) {
+    const { API_MOUNT, getApi } = await import('~/lib/api/instance')
+    callers = new Callers(
+      getApi(request.url),
       `${process.env.CB_PUBLIC_URL ?? new URL(request.url).origin}${API_MOUNT}`,
     )
+  }
+  return callers
+}
+
+export const ForgeLive = Layer.succeed(Forge)(
+  forgeOver(async () => {
+    const [{ getRequest }, { currentUser }] = await Promise.all([
+      import('@tanstack/react-start/server'),
+      import('~/lib/auth/server'),
+    ])
+    const request = getRequest()
     const forwarded = request.headers.get('x-forwarded-for')
     return {
-      client: await callers.for(await currentUser()),
+      client: (await callersFor(request)).for(await currentUser()),
       headers: forwarded ? { 'x-forwarded-for': forwarded } : undefined,
     }
   }),
@@ -144,14 +147,6 @@ export async function rawAsCaller(
   path: string,
   init?: RequestInit,
 ) {
-  const [{ currentUser }, { API_MOUNT, getApi }] = await Promise.all([
-    import('~/lib/auth/server'),
-    import('~/lib/api/instance'),
-  ])
-  const api = getApi(request.url)
-  callers ??= new Callers(
-    api,
-    `${process.env.CB_PUBLIC_URL ?? new URL(request.url).origin}${API_MOUNT}`,
-  )
-  return callers.raw(await currentUser(), path, init)
+  const { currentUser } = await import('~/lib/auth/server')
+  return (await callersFor(request)).raw(await currentUser(), path, init)
 }

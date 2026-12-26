@@ -6,7 +6,16 @@ import * as S from '../schemas'
 import { bodies } from '../bodies'
 import { contextMarkdown } from '../markdown'
 import { ApiError, apiError } from '../problem'
-import { afterOf, fp, listOf, pageShape, repoParams, repoTopic } from './common'
+import {
+  afterOf,
+  fp,
+  list,
+  listOf,
+  many,
+  pageShape,
+  repoParams,
+  repoTopic,
+} from './common'
 import { groupAuthors, loginsOf, mergeByHandle } from '../contributors'
 
 const common = {
@@ -16,7 +25,7 @@ const common = {
   idempotent: true,
 }
 
-export const listAccounts = defineOp({
+const listAccounts = defineOp({
   ...common,
   id: 'accounts.list',
   summary: 'Every account you can act as',
@@ -26,26 +35,16 @@ export const listAccounts = defineOp({
   method: 'GET',
   path: '/accounts',
   auth: 'required',
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Account),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Account),
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
       const data = yield* run((d) => d.listAccounts(ctx.principal!))
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const getAccount = defineOp({
+const getAccount = defineOp({
   ...common,
   id: 'accounts.get',
   summary: 'One account',
@@ -64,7 +63,7 @@ export const getAccount = defineOp({
     }),
 })
 
-export const listRepos = defineOp({
+const listRepos = defineOp({
   ...common,
   id: 'repos.list',
   summary: 'Repositories you can see',
@@ -94,7 +93,7 @@ export const listRepos = defineOp({
     }),
 })
 
-export const getRepo = defineOp({
+const getRepo = defineOp({
   ...common,
   id: 'repos.get',
   summary: 'One repository',
@@ -118,7 +117,7 @@ export const getRepo = defineOp({
     }),
 })
 
-export const repoContext = defineOp({
+const repoContext = defineOp({
   ...common,
   id: 'repos.context',
   summary: 'Everything needed to start work, in one request',
@@ -145,7 +144,7 @@ export const repoContext = defineOp({
     }),
 })
 
-export const numberRef = defineOp({
+const numberRef = defineOp({
   ...common,
   id: 'repos.number',
   summary: 'Resolve #n to a change or an issue',
@@ -174,7 +173,7 @@ export const numberRef = defineOp({
     }),
 })
 
-export const updateRepo = defineOp({
+const updateRepo = defineOp({
   id: 'repos.update',
   summary:
     'Rename a repository, change its description, visibility, default branch, maintainers or links',
@@ -230,7 +229,7 @@ export const updateRepo = defineOp({
     }),
 })
 
-export const transferRepo = defineOp({
+const transferRepo = defineOp({
   id: 'repos.transfer',
   summary: 'Give a repository to another account',
   description:
@@ -274,7 +273,7 @@ export const transferRepo = defineOp({
     }),
 })
 
-export const deleteRepo = defineOp({
+const deleteRepo = defineOp({
   id: 'repos.delete',
   summary: 'Delete a repository',
   description:
@@ -318,7 +317,7 @@ const star = {
   response: S.Star,
 }
 
-export const getStar = defineOp({
+const getStar = defineOp({
   ...common,
   ...star,
   id: 'stars.get',
@@ -379,12 +378,12 @@ const setStar = (on: boolean) =>
       }),
   })
 
-export const addStar = setStar(true)
-export const removeStar = setStar(false)
+const addStar = setStar(true)
+const removeStar = setStar(false)
 
 const CONTRIBUTORS_MAX = 100
 
-export const listContributors = defineOp({
+const listContributors = defineOp({
   ...common,
   id: 'repos.contributors',
   summary: 'Who wrote the code',
@@ -394,12 +393,7 @@ export const listContributors = defineOp({
   method: 'GET',
   path: '/repos/{owner}/{repo}/contributors',
   params: repoParams,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Contributor),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Contributor),
   errors: ['not_found', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
@@ -439,16 +433,11 @@ export const listContributors = defineOp({
             last_commit_at: g.last,
           }))
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const repoPermission = defineOp({
+const repoPermission = defineOp({
   ...common,
   id: 'repos.permission',
   summary: 'What you may do in a repository',
@@ -499,7 +488,7 @@ export const repoPermission = defineOp({
     }),
 })
 
-export const getCodeowners = defineOp({
+const getCodeowners = defineOp({
   id: 'codeowners.get',
   summary: 'The CODEOWNERS file, read',
   description:

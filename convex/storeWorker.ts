@@ -43,8 +43,7 @@ export const claim = mutation({
         .take(max)) {
         if (sweeps.length >= max) break
         await ctx.db.patch('sweeps', s._id, { lease: now + LEASE_MS })
-        if (s.kind !== 'provider')
-          sweeps.push({ id: s._id, kind: s.kind, key: s.key })
+        sweeps.push({ id: s._id, kind, key: s.key })
       }
     const measure = a.measure
       ? (

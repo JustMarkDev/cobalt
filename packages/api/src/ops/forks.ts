@@ -1,13 +1,18 @@
 import { Effect } from 'effect'
 import { z } from 'zod'
-import { Domain, defineOp, reply } from '../registry'
+import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
 import { apiError } from '../problem'
-import { afterOf, fp, listOf, pageShape, repoParams } from './common'
+import {
+  afterOf,
+  createdRepo,
+  fp,
+  listOf,
+  pageShape,
+  repoParams,
+} from './common'
 
-const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
-
-export const forkRepo = defineOp({
+const forkRepo = defineOp({
   id: 'repos.fork',
   summary: 'Fork a repository',
   description:
@@ -27,11 +32,7 @@ export const forkRepo = defineOp({
       .string()
       .optional()
       .describe('Account handle. Default: the account you act as'),
-    name: z
-      .string()
-      .regex(NAME, 'Letters, digits, dot, dash and underscore; up to 100')
-      .optional()
-      .describe("Default: the parent's name"),
+    name: S.repoName.optional().describe("Default: the parent's name"),
     visibility: z
       .enum(['public', 'private'])
       .optional()
@@ -67,17 +68,11 @@ export const forkRepo = defineOp({
           ctx.dryRun,
         )
       })
-      return reply(r.repo, {
-        status: r.created ? 201 : 200,
-        headers: {
-          'cb-outcome': r.created ? 'created' : 'unchanged',
-          ...(r.created ? { location: r.repo.url } : {}),
-        },
-      })
+      return createdRepo(r)
     }),
 })
 
-export const listForks = defineOp({
+const listForks = defineOp({
   id: 'repos.forks.list',
   summary: 'Forks of a repository',
   description: 'Newest first. Only forks you can read are listed.',
@@ -106,7 +101,7 @@ export const listForks = defineOp({
     }),
 })
 
-export const syncFork = defineOp({
+const syncFork = defineOp({
   id: 'repos.forks.sync',
   summary: "Bring a fork's branch up to its parent's",
   description:
@@ -192,7 +187,7 @@ export const syncFork = defineOp({
     }),
 })
 
-export const detachFork = defineOp({
+const detachFork = defineOp({
   id: 'repos.detach',
   summary: 'Stop being a fork',
   description:

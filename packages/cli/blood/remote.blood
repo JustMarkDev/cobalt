@@ -64,6 +64,9 @@ pub fn mirror_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { 
         ctx.print(with(r.json, [("created", jbool(created)), ("dryRun", jbool(dry))]), words)
         return EXIT_OK
     }
+    if sub != "sync" && sub != "remove" {
+        fail unknown_command("mirror", sub)
+    }
     let id = arg(rest, 1)
     if id.is_empty() {
         fail fault("mirror_not_found", "mirror $sub needs an id.", "cb mirror list shows ids.", EXIT_NOT_FOUND)
@@ -147,6 +150,9 @@ priv fn import_batch(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { S
     if (host != "github" && host != "gitlab" && host != "codeberg") || rest.len() < 3 {
         fail missing("import batch needs a provider and the repositories to bring in.", "Example: cb import batch gitlab dana/notes dana/zine")
     }
+    if flags.on("dry-run") {
+        fail fault("dry_run_unsupported", "imports.batch has no dry run.", "Call it without --dry-run once you are sure.", EXIT_USAGE)
+    }
     if host != "github" {
         need_connection(mut ctx, host)?
     }
@@ -220,22 +226,14 @@ pub fn import_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { 
         need_connection(mut ctx, host)?
     }
     let wanted = flags.text("as") ?? ""
-    let owner = ""
-    let name = wanted.clone()
-    if wanted.contains("/") {
-        let parts = wanted.split("/")
-        owner = arg(parts, 0)
-        name = arg(parts, 1)
-    } else {
-        owner = text(active_account(mut ctx, flags)?, "handle")
-    }
+    let (owner, name) = owner_and_name(mut ctx, flags, wanted.clone())?
     let dry = flags.on("dry-run")
     let body: Vec<(str, std.json.Value)> = [("host", jstr(host)), ("slug", jstr(slug)), ("owner", jstr(owner))]
     if !name.is_empty() {
         body.push(("name", jstr(name)))
     }
     body.push(("visibility", jstr(if flags.on("private") { "private" } else { "public" })))
-    if host == "github" {
+    if host == "github" && !dry {
         body.push(("github_access", jstr(github_access(mut ctx, flags)?)))
     }
     let r = ctx.send("POST", "/imports", obj(move body), dry)?
@@ -257,8 +255,15 @@ priv fn whole(given: Option<str>) -> Option<i64> {
     if t.is_empty() {
         return .Some(0)
     }
-    let n: Option<i64> = try std.num.parse_i64(t)
-    n
+    let direct: Option<i64> = try std.num.parse_i64(t)
+    if direct is .Some(n) {
+        return .Some(n)
+    }
+    let parsed: Option<f64> = try std.num.parse_f64(t)
+    match parsed {
+        .Some(x) => if std.f64.is_finite(x) && std.f64.trunc(x) == x && x >= -9223372036854775808.0 && x < 9223372036854775808.0 { .Some(x.to_i64()) } else { .None },
+        .None => .None,
+    }
 }
 
 pub fn pipeline_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {

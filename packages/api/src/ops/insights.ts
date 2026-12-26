@@ -4,7 +4,7 @@ import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
 import { repoParams } from './common'
 
-export const repoInsights = defineOp({
+const repoInsights = defineOp({
   id: 'repos.insights',
   summary: 'What a repository adds up to',
   description:
@@ -31,7 +31,7 @@ export const repoInsights = defineOp({
     }),
 })
 
-export const dashboard = defineOp({
+const dashboard = defineOp({
   id: 'dashboard.get',
   summary: 'Your dashboard',
   description:

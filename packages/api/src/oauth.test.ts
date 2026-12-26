@@ -259,7 +259,7 @@ describe('authorization code with PKCE', () => {
     }
   })
 
-  test('a wrong verifier gets nothing, and the code is then dead', async () => {
+  test('a wrong verifier gets nothing, and does not burn the code', async () => {
     const h = setup()
     const { client, code, verifier } = await h.getCode()
     const bad = await h.exchange(

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { planPush, runOf, takesPush } from './actions'
+import { jobName, matrixOf, planPush, runOf, takesPush } from './actions'
 
 const ci = `name: CI
 on:
@@ -74,8 +74,7 @@ test('a push to a matching branch starts the workflow, with what cobalt skips sa
   ])
 })
 
-test('a matrix is one job per combination, include and exclude as GitHub does', async () => {
-  const { matrixOf, jobName } = await import('./actions')
+test('a matrix is one job per combination, include and exclude as GitHub does', () => {
   expect(
     matrixOf({
       strategy: {

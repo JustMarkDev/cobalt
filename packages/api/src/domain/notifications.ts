@@ -2,6 +2,7 @@ import { newId } from '../ids'
 import { mentions } from '../references'
 import { personPrincipal } from '../auth'
 import { apiError } from '../problem'
+import { sliceAfter } from '../cursor'
 import type { CursorPosition } from '../cursor'
 import type { EventRecord } from '../events'
 import type {
@@ -16,7 +17,7 @@ import { DomainSync } from './sync'
 import { effectiveLevel, reaches, subjectOf, watchNotice } from '../watching'
 import type { WatchLevel } from '../watching'
 
-export const defaultPrefs: NotificationPrefs = {
+const defaultPrefs: NotificationPrefs = {
   handoff: true,
   review: true,
   mention: true,
@@ -87,7 +88,6 @@ export abstract class DomainNotifications extends DomainSync {
       if (level === null) mine.delete(subject)
       else mine.set(subject, level)
       if (!mine.size) people.delete(me)
-      this.watchRev.set(me, (this.watchRev.get(me) ?? 0) + 1)
     }
     return this.getWatch(owner, name, p, subject).then((w) =>
       dry
@@ -110,8 +110,6 @@ export abstract class DomainNotifications extends DomainSync {
     }
     return out
   }
-
-  readonly watchRev = new Map<string, number>()
 
   private toWatchers(
     repo: RepoRec,
@@ -367,19 +365,10 @@ export abstract class DomainNotifications extends DomainSync {
     const all = this.visible(p, this.inboxes.get(this.me(p)) ?? []).filter(
       (x) => (!q.unread || x.unread) && (!q.kind || x.kind === q.kind),
     )
-    let start = 0
-    if (q.after) {
-      const k = all.findIndex((x) => x.id === q.after!.id)
-      start = k >= 0 ? k + 1 : all.length
-    }
-    const items = all.slice(start, start + q.limit)
-    const last = items.at(-1)
+    const { items, next } = sliceAfter(all, q.after, q.limit, (x) => x.id)
     return {
       items: items.map((x) => this.presentNotification(x)),
-      next:
-        start + q.limit < all.length && last
-          ? { key: start + q.limit, id: last.id }
-          : null,
+      next,
     }
   }
 

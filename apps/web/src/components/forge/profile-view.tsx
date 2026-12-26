@@ -26,7 +26,6 @@ import { ContributionGraph } from './repo-shell'
 import { MarkdownBody } from './markdown'
 import type { ReactNode } from 'react'
 import type { Repo } from '~/lib/model/data'
-import type { ProfileTab } from './profile-tabs'
 import { GroupedBars, RankedBars, ShareBar } from '~/components/charts'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -35,8 +34,6 @@ import { compact } from '~/lib/model/data'
 import { authClient } from '~/lib/auth/client'
 import { timeAgo, toRepo } from '~/lib/repo'
 import { useOpMaybe, useWrite } from '~/lib/forge'
-
-export type { ProfileTab }
 
 type FeedItem = {
   kind: 'release' | 'push' | 'review' | 'agent'
@@ -55,12 +52,6 @@ const feedIcon = {
 
 const seedOf = (handle: string) =>
   Array.from(handle).reduce((n, c) => n + c.charCodeAt(0), 0)
-
-const monthName = (m: string) =>
-  new Date(`${m}-01T00:00:00Z`).toLocaleString('en', {
-    month: 'short',
-    timeZone: 'UTC',
-  })
 
 function Block({
   id,
@@ -118,52 +109,38 @@ export function ProfileView({
     if (section && loaded)
       document.getElementById(section)?.scrollIntoView({ block: 'start' })
   }, [section, loaded])
-  const projects: Array<Repo> = React.useMemo(
-    () =>
-      (listed?.data ?? [])
-        .map((r) => toRepo(r))
-        .sort((a, b) => b.stars - a.stars),
-    [listed],
-  )
+  const projects: Array<Repo> = (listed?.data ?? [])
+    .map((r) => toRepo(r))
+    .sort((a, b) => b.stars - a.stars)
 
   const seed = seedOf(handle)
-  const charts = React.useMemo(() => {
-    const year = (profile?.contributions.by_month ?? []).map((m) => ({
-      label: monthName(m.month),
-      value: m.count,
-    }))
-    const week = (profile?.contributions.by_weekday ?? []).map((d) => ({
-      label: d.day,
-      commits: d.commits,
-      reviews: d.reviews,
-    }))
-    const shape = (profile?.work ?? []).map((w) => ({
-      label: w.axis,
-      value: w.value,
-    }))
-    const langs = (profile?.languages ?? []).slice(0, 4).map((l) => ({
-      name: l.name,
-      value: l.percent,
-    }))
-    return { year, week, shape, langs }
-  }, [profile])
+  const week = (profile?.contributions.by_weekday ?? []).map((d) => ({
+    label: d.day,
+    commits: d.commits,
+    reviews: d.reviews,
+  }))
+  const shape = (profile?.work ?? []).map((w) => ({
+    label: w.axis,
+    value: w.value,
+  }))
+  const langs = (profile?.languages ?? []).slice(0, 4).map((l) => ({
+    name: l.name,
+    value: l.percent,
+  }))
 
   const downloads = profile?.downloads ?? 0
   const releases = profile?.releases ?? 0
 
-  const feed: Array<FeedItem> = React.useMemo(() => {
-    const done: Array<FeedItem> = (profile?.activity ?? []).map((e) => ({
-      kind: e.kind === 'change' || e.kind === 'issue' ? 'review' : e.kind,
-      title: e.title,
-      repo: e.repo,
-      when: timeAgo(e.at),
-      month: new Date(e.at).toLocaleString('en', {
-        month: 'long',
-        year: 'numeric',
-      }),
-    }))
-    return done
-  }, [profile])
+  const feed: Array<FeedItem> = (profile?.activity ?? []).map((e) => ({
+    kind: e.kind === 'change' || e.kind === 'issue' ? 'review' : e.kind,
+    title: e.title,
+    repo: e.repo,
+    when: timeAgo(e.at),
+    month: new Date(e.at).toLocaleString('en', {
+      month: 'long',
+      year: 'numeric',
+    }),
+  }))
 
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-[260px_minmax(0,1fr)]">
@@ -232,9 +209,9 @@ export function ProfileView({
           </b>{' '}
           following
         </p>
-        {charts.langs.length > 0 && (
+        {langs.length > 0 && (
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {charts.langs.map((l) => (
+            {langs.map((l) => (
               <LangDot key={l.name} language={l.name} />
             ))}
           </div>
@@ -351,15 +328,15 @@ export function ProfileView({
 
           <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
             <Block title="By type">
-              <RankedBars data={charts.shape} />
+              <RankedBars data={shape} />
             </Block>
             <Block title="Languages">
-              <ShareBar data={charts.langs} />
+              <ShareBar data={langs} />
             </Block>
             <Block title="Week by week">
               <div className="h-48">
                 <GroupedBars
-                  data={charts.week}
+                  data={week}
                   series={[
                     { key: 'commits', label: 'Commits' },
                     { key: 'reviews', label: 'Reviews' },

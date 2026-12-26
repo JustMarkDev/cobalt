@@ -6,22 +6,13 @@ import {
   setSystemTime,
   test,
 } from 'bun:test'
-import { fileURLToPath } from 'node:url'
 import { convexTest } from 'convex-test'
 import { makeFunctionReference } from 'convex/server'
 import { internal } from '../../../../convex/_generated/api'
 import schema from '../../../../convex/schema'
+import { modules } from '../convex-testing'
 import { ConvexIdempotencyStore, ConvexLimitStore } from './convex'
 import type { ConvexCall } from './convex'
-
-process.env.API_JWT_ISSUER = 'https://convex.test'
-
-const dir = fileURLToPath(new URL('../../../../convex/', import.meta.url))
-const modules: Record<string, () => Promise<never>> = {}
-for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
-  if (!f.endsWith('.d.ts'))
-    modules[`./${f.replaceAll('\\', '/')}`] = () =>
-      import(`${dir}${f}`) as Promise<never>
 
 const SECRET = 'test-secret-0123456789'
 

@@ -123,7 +123,7 @@ pub fn handoff_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs {
     }
     ctx.api()?
     let h = handoff_prompt(mut ctx, repo, subject)?
-    let base = flags.text("base") ?? default_branch(mut ctx, repo)
+    let base = flags.text("base") ?? default_branch(mut ctx, repo)?
     let named = if subject.starts_with("run:") || subject.starts_with("conflicts:") { subject.clone() } else { "#${drop_hash(subject)}" }
     let title = clip("${repo.slug} $named: ${h.title}", 120)
     let agent = agent_choice(flags.text("provider"), flags.text("model"), flags.text("effort"), .Some(handoff_branch(subject)))?
@@ -161,15 +161,21 @@ pub fn handoff_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs {
     EXIT_OK
 }
 
-pub fn or_null(mut ctx: Ctx, path: str) -> std.json.Value needs { Sys } {
+pub fn or_null(mut ctx: Ctx, path: str) -> std.json.Value needs { Sys } fails { Fault } {
     let r = try ctx.get(path)
     match move r {
         .Ok(v) => v,
-        .Err(_) => .Null,
+        .Err(f) => {
+            if f.code == "not_found" || f.status == EXIT_NOT_FOUND {
+                .Null
+            } else {
+                fail f.clone()
+            }
+        },
     }
 }
 
-pub fn default_branch(mut ctx: Ctx, repo: RepoRef) -> str needs { Sys } { text_opt(or_null(mut ctx, repo.path), "default_branch") ?? "main" }
+pub fn default_branch(mut ctx: Ctx, repo: RepoRef) -> str needs { Sys } fails { Fault } { text_opt(or_null(mut ctx, repo.path)?, "default_branch") ?? "main" }
 
 priv fn t3_run(argv: Vec<str>, cwd: str, input: str) -> Done needs { Sys } fails { Fault } {
     run_text(Run { argv: argv.clone(), cwd: cwd.clone(), input: .Some(input.clone()) })?
@@ -275,7 +281,7 @@ pub fn handoff_prompt(mut ctx: Ctx, repo: RepoRef, subject: str) -> Handoff need
         return Handoff { kind: "conflicts", title: "Resolve the conflicts of #$n", prompt: conflicts_prompt(repo.slug, n, c, found) }
     }
     if dependency(subject) is .Some(dep) {
-        return dependency_prompt(mut ctx, repo, dep.0, dep.1)
+        return dependency_prompt(mut ctx, repo, dep.0, dep.1)?
     }
     if numbered(subject, "run:") is .Some(n) {
         return run_prompt(mut ctx, repo, subject, n)?
@@ -283,8 +289,8 @@ pub fn handoff_prompt(mut ctx: Ctx, repo: RepoRef, subject: str) -> Handoff need
     number_prompt(mut ctx, repo, subject)?
 }
 
-priv fn dependency_prompt(mut ctx: Ctx, repo: RepoRef, ecosystem: str, name: str) -> Handoff needs { Sys } {
-    let report = or_null(mut ctx, "${repo.path}/dependencies")
+priv fn dependency_prompt(mut ctx: Ctx, repo: RepoRef, ecosystem: str, name: str) -> Handoff needs { Sys } fails { Fault } {
+    let report = or_null(mut ctx, "${repo.path}/dependencies")?
     let fixed = ""
     let places: Vec<str> = []
     let advisories: Vec<str> = []
@@ -317,7 +323,7 @@ priv fn dependency_prompt(mut ctx: Ctx, repo: RepoRef, ecosystem: str, name: str
 }
 
 priv fn run_prompt(mut ctx: Ctx, repo: RepoRef, subject: str, n: str) -> Handoff needs { Sys } fails { Fault } {
-    let p = or_null(mut ctx, "${repo.path}/pipelines/$n")
+    let p = or_null(mut ctx, "${repo.path}/pipelines/$n")?
     if p is .Null {
         fail fault("not_found", "$subject is not a pipeline run here.", "Pipeline runs are on the Pipelines tab.", EXIT_NOT_FOUND)
     }
@@ -345,7 +351,7 @@ priv fn run_prompt(mut ctx: Ctx, repo: RepoRef, subject: str, n: str) -> Handoff
 
 priv fn number_prompt(mut ctx: Ctx, repo: RepoRef, subject: str) -> Handoff needs { Sys } fails { Fault } {
     let n = drop_hash(subject)
-    let ref = or_null(mut ctx, "${repo.path}/numbers/$n")
+    let ref = or_null(mut ctx, "${repo.path}/numbers/$n")?
     if ref is .Null {
         fail fault("not_found", "$subject is not an issue or change here.", "cb issue list and cb change list show what exists.", EXIT_NOT_FOUND)
     }
@@ -360,7 +366,7 @@ priv fn number_prompt(mut ctx: Ctx, repo: RepoRef, subject: str) -> Handoff need
     }
     let media: Vec<str> = []
     if !is_change {
-        for m in list(or_null(mut ctx, "$base/evidence"), "data") {
+        for m in list(or_null(mut ctx, "$base/evidence")?, "data") {
             let caption = text(m, "caption")
             media.push("- ${text(m, "kind")}${if caption.is_empty() { "" } else { " \"$caption\"" }}: ${text_opt(m, "upload.content_url") ?? "(still uploading)"}")
         }

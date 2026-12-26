@@ -77,7 +77,7 @@ function start() {
   })
 }
 
-export function setTargetOverride(target: Target | null) {
+function setTargetOverride(target: Target | null) {
   try {
     if (target) localStorage.setItem(OVERRIDE_KEY, JSON.stringify(target))
     else localStorage.removeItem(OVERRIDE_KEY)

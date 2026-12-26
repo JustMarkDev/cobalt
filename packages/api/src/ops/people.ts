@@ -8,7 +8,7 @@ const handleParams = z.strictObject({
   handle: z.string().describe('The account handle'),
 })
 
-export const getAccountPrefs = defineOp({
+const getAccountPrefs = defineOp({
   id: 'preferences.get',
   summary: 'What your profile shows, and how downloads pick a file',
   tags: ['accounts'],
@@ -26,7 +26,7 @@ export const getAccountPrefs = defineOp({
     }),
 })
 
-export const updateAccountPrefs = defineOp({
+const updateAccountPrefs = defineOp({
   id: 'preferences.update',
   summary: 'Change what your profile shows',
   description:
@@ -61,7 +61,7 @@ export const updateAccountPrefs = defineOp({
     }),
 })
 
-export const followAccount = defineOp({
+const followAccount = defineOp({
   id: 'follows.add',
   summary: 'Follow an account',
   description:
@@ -86,7 +86,7 @@ export const followAccount = defineOp({
     }),
 })
 
-export const unfollowAccount = defineOp({
+const unfollowAccount = defineOp({
   id: 'follows.remove',
   summary: 'Stop following an account',
   tags: ['accounts'],
@@ -142,10 +142,10 @@ const followList = (which: 'followers' | 'following') =>
       }),
   })
 
-export const listFollowers = followList('followers')
-export const listFollowing = followList('following')
+const listFollowers = followList('followers')
+const listFollowing = followList('following')
 
-export const getProfile = defineOp({
+const getProfile = defineOp({
   id: 'accounts.profile',
   summary: "An account's profile: what they did, counted",
   description:
@@ -168,7 +168,7 @@ export const getProfile = defineOp({
     }),
 })
 
-export const listPeople = defineOp({
+const listPeople = defineOp({
   id: 'people.list',
   summary: 'The directory of people',
   description:

@@ -7,7 +7,8 @@ import { changeConflicts, resolveConflicts } from '../change-conflicts'
 import { changeHead } from '../push-protection'
 import { merge3 } from '../merge3'
 import { tryAutoLand } from '../auto-land'
-import { specBranch, specVerdict } from '../speculation'
+import { specVerdict } from '../speculation'
+import { specBranch } from '../speculation-names'
 import { changeParams, repoParams } from './common'
 import type { DomainPort } from '../domain/port'
 import type { Viewer } from '../domain/records'
@@ -19,7 +20,7 @@ const authorOf = (p: NonNullable<Viewer>) => ({
   email: `${p.handle}@users.cobaltforge.dev`,
 })
 
-export const getConflicts = defineOp({
+const getConflicts = defineOp({
   id: 'changes.conflicts.get',
   summary: 'What conflicts between a change and its base',
   description:
@@ -70,7 +71,7 @@ export const getConflicts = defineOp({
     }),
 })
 
-export const resolveChangeConflicts = defineOp({
+const resolveChangeConflicts = defineOp({
   id: 'changes.conflicts.resolve',
   summary: 'Resolve the conflicts of a change',
   description:
@@ -165,7 +166,7 @@ async function freeBranch(d: DomainPort, full: string, want: string) {
   throw apiError('invalid_state', `Branches ${want}-2 to ${want}-99 are taken.`)
 }
 
-export const revertChange = defineOp({
+const revertChange = defineOp({
   id: 'changes.revert',
   summary: 'Revert a landed change',
   description:
@@ -371,7 +372,7 @@ const stopOp = (mode: 'auto' | 'queue') =>
       }),
   })
 
-export const listQueue = defineOp({
+const listQueue = defineOp({
   id: 'queues.get',
   summary: "A base branch's queue",
   description:

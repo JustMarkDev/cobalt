@@ -4,7 +4,7 @@ import { INBOX_MAX } from '../inbox'
 import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
 
-export const listInbox = defineOp({
+const listInbox = defineOp({
   id: 'inbox.list',
   summary: 'What needs you now',
   description:

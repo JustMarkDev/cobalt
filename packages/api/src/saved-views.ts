@@ -1,3 +1,5 @@
+import { iso } from './domain/records'
+
 export const VIEW_SCOPES = ['issues', 'work'] as const
 export type ViewScope = (typeof VIEW_SCOPES)[number]
 
@@ -42,8 +44,6 @@ export function viewProblem(
       }
   return null
 }
-
-const iso = (t: number) => new Date(t).toISOString()
 
 export const presentView = (v: ViewRec) => ({
   object: 'saved_view' as const,

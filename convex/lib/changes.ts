@@ -7,7 +7,6 @@ import {
   checksSummary,
   evaluatePolicy,
   evaluateRules,
-  headOf,
   latestReviews,
   policyState,
   presentActor,
@@ -16,9 +15,7 @@ import {
   presentEvidence,
   presentFinding,
   presentPatchSet,
-  presentReview,
   presentReviewComment,
-  ruleMode,
   unmetCount,
 } from '@cobaltforge/api/change-view'
 import type { PolicyConfig } from '@cobaltforge/api/change-view'
@@ -471,16 +468,8 @@ export class ChangeView {
     return presentActor(a)
   }
 
-  head(c: ChangeRec) {
-    return headOf(c)
-  }
-
   checksFor(c: ChangeRec) {
     return checksSummary(c)
-  }
-
-  modeOf(id: string): RuleMode {
-    return ruleMode(this.config, id)
   }
 
   evaluate(c: ChangeRec, assume: Assume = {}): Array<Requirement> {
@@ -543,10 +532,6 @@ export class ChangeView {
     return presentPatchSet(repoUrl(this.repo), c, ps)
   }
 
-  presentReview(r: ReviewRec) {
-    return presentReview(r)
-  }
-
   presentReviewComment(c: ChangeRec, x: ReviewCommentRec) {
     return presentReviewComment(c, x)
   }
@@ -587,7 +572,7 @@ export async function viewFor(
   viewer: Actor | null,
   now: number,
   changes: ReadonlyArray<Pick<ChangeRec, 'stackId' | 'branch' | 'state'>>,
-  opts: { expandRepo?: boolean; assume?: Assume } = {},
+  opts: { expandRepo?: boolean } = {},
 ) {
   const policy = await loadPolicy(ctx, repo)
   const stack = new Map<number, Doc<'changes'>>()

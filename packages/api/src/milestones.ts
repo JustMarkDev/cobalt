@@ -1,3 +1,6 @@
+import { iso } from './domain/records'
+import type { MilestoneRec } from './domain/records'
+
 export type Fail = (
   code: 'invalid_request' | 'invalid_state' | 'not_found',
   detail: string,
@@ -7,23 +10,8 @@ export type Fail = (
   },
 ) => never
 
-export type MilestoneFacts = {
-  id: string
-  number: number
-  title: string
-  description: string
-  due: string | null
-  state: 'open' | 'closed'
-  created: number
-  updated: number
-  closed: number | null
-  version: number
-}
-
-const iso = (ms: number) => new Date(ms).toISOString()
-
 export function presentMilestone(
-  m: MilestoneFacts,
+  m: MilestoneRec,
   counts: { open: number; closed: number },
 ) {
   return {

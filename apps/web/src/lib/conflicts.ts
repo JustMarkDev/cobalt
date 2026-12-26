@@ -36,6 +36,141 @@ const lineAt = (text: string, at: number) =>
 const BRACKETS =
   /\.(c|cc|cpp|cs|css|go|h|hpp|java|js|jsx|json|kt|mjs|cjs|rs|scss|swift|ts|tsx|zig)$/i
 const PAIRS: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
+const BEFORE_REGEX = new Set('([{,:;=!?&|+-*%^~<>'.split(''))
+const REGEX_WORDS = new Set([
+  'return',
+  'case',
+  'typeof',
+  'instanceof',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'yield',
+  'await',
+  'else',
+  'do',
+])
+
+function regexAllowed(text: string, at: number): boolean {
+  let j = at - 1
+  while (j >= 0 && /\s/.test(text[j])) j--
+  if (j < 0) return true
+  const c = text[j]
+  if (/[A-Za-z0-9_$]/.test(c)) {
+    let start = j
+    while (start > 0 && /[A-Za-z0-9_$]/.test(text[start - 1])) start--
+    return REGEX_WORDS.has(text.slice(start, j + 1))
+  }
+  return BEFORE_REGEX.has(c)
+}
+
+function jsonErrorLine(text: string): number {
+  let i = 0
+  const ws = () => {
+    while (i < text.length && /\s/.test(text[i])) i++
+  }
+  const fail = (): never => {
+    throw i
+  }
+  const value = (): void => {
+    ws()
+    const c = text[i]
+    if (c === '{') {
+      i++
+      ws()
+      if (text[i] === '}') {
+        i++
+        return
+      }
+      for (;;) {
+        ws()
+        if (text[i] !== '"') fail()
+        i++
+        for (;;) {
+          if (i >= text.length) fail()
+          const x = text[i++]
+          if (x === '\\') {
+            if (i >= text.length) fail()
+            i++
+          } else if (x === '"') break
+          else if (x === '\n' || x < ' ') fail()
+        }
+        ws()
+        if (text[i] !== ':') fail()
+        i++
+        value()
+        ws()
+        if (text[i] === ',') {
+          i++
+          continue
+        }
+        if (text[i] === '}') {
+          i++
+          return
+        }
+        fail()
+      }
+    }
+    if (c === '[') {
+      i++
+      ws()
+      if (text[i] === ']') {
+        i++
+        return
+      }
+      for (;;) {
+        value()
+        ws()
+        if (text[i] === ',') {
+          i++
+          continue
+        }
+        if (text[i] === ']') {
+          i++
+          return
+        }
+        fail()
+      }
+    }
+    if (c === '"') {
+      i++
+      for (;;) {
+        if (i >= text.length) fail()
+        const x = text[i++]
+        if (x === '\\') {
+          if (i >= text.length) fail()
+          i++
+        } else if (x === '"') return
+        else if (x === '\n' || x < ' ') fail()
+      }
+    }
+    if (c === '-' || (c >= '0' && c <= '9')) {
+      const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(text.slice(i))
+      if (!m) fail()
+      i += m![0].length
+      return
+    }
+    for (const word of ['true', 'false', 'null']) {
+      if (text.startsWith(word, i)) {
+        i += word.length
+        return
+      }
+    }
+    fail()
+  }
+  try {
+    value()
+    ws()
+    if (i < text.length) fail()
+  } catch (at) {
+    if (typeof at !== 'number') throw at
+    return lineAt(text, Math.min(at, text.length))
+  }
+  return 1
+}
 
 function bracketProblems(text: string): Array<Problem> {
   const open: Array<{ ch: string; at: number }> = []
@@ -51,6 +186,26 @@ function bracketProblems(text: string): Array<Problem> {
     if (ch === '/' && next === '*') {
       const end = text.indexOf('*/', i + 2)
       i = end < 0 ? text.length : end + 2
+      continue
+    }
+    if (ch === '/' && regexAllowed(text, i)) {
+      i++
+      let inClass = false
+      while (i < text.length) {
+        const c = text[i]
+        if (c === '\\') {
+          i += 2
+          continue
+        }
+        if (c === '\n') break
+        if (c === '[') inClass = true
+        else if (c === ']') inClass = false
+        else if (c === '/' && !inClass) {
+          i++
+          break
+        }
+        i++
+      }
       continue
     }
     if (ch === '"' || ch === "'" || ch === '`') {
@@ -111,7 +266,11 @@ export function problemsOf(path: string, text: string): Array<Problem> {
       const at = /position (\d+)/.exec(msg)
       const line = /line (\d+)/.exec(msg)
       out.push({
-        line: line ? Number(line[1]) : at ? lineAt(text, Number(at[1])) : 1,
+        line: line
+          ? Number(line[1])
+          : at
+            ? lineAt(text, Number(at[1]))
+            : jsonErrorLine(text),
         level: 'error',
         message: `Not valid JSON: ${msg.replace(/^JSON Parse error: /, '')}`,
       })

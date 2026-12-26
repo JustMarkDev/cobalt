@@ -1,6 +1,6 @@
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
-import { hiddenEvent, parseEvent } from '../events'
+import { eventScope, hiddenEvent, parseEvent } from '../events'
 import { Pre } from '../registry'
 import type { CursorPosition } from '../cursor'
 import type { StoredEvent } from '../events'
@@ -42,9 +42,7 @@ export abstract class DomainSync extends DomainChanges {
     return `${id}.${list.at(-1)?.sequence ?? 0}.${this.events.oldest}`
   }
 
-  canonicalRepoName(full: string): string {
-    const direct = this.repos.get(full) ?? this.byLower(full.toLowerCase())
-    if (direct) return `${direct.owner}/${direct.name}`
+  private aliasKey(full: string): string {
     let key = full.toLowerCase()
     const seen = new Set<string>([key])
     for (let i = 0; i < 10; i++) {
@@ -53,6 +51,13 @@ export abstract class DomainSync extends DomainChanges {
       key = next.toLowerCase()
       seen.add(key)
     }
+    return key
+  }
+
+  canonicalRepoName(full: string): string {
+    const direct = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    if (direct) return `${direct.owner}/${direct.name}`
+    const key = this.aliasKey(full)
     const repo = this.repos.get(key) ?? this.byLower(key)
     return repo ? `${repo.owner}/${repo.name}` : full
   }
@@ -82,14 +87,7 @@ export abstract class DomainSync extends DomainChanges {
         : (this.deletedIds.get(full) ?? null)
     const direct = this.repos.get(full) ?? this.byLower(full.toLowerCase())
     if (direct) return direct.id
-    let key = full.toLowerCase()
-    const seen = new Set<string>([key])
-    for (let i = 0; i < 10; i++) {
-      const next = this.aliases.get(key)
-      if (!next || seen.has(next.toLowerCase())) break
-      key = next.toLowerCase()
-      seen.add(key)
-    }
+    const key = this.aliasKey(full)
     const repo = this.repos.get(key) ?? this.byLower(key)
     if (repo) return repo.id
     const to = this.aliases.get(key)
@@ -110,20 +108,13 @@ export abstract class DomainSync extends DomainChanges {
     },
   ) {
     const can = this.readableRepoIds(p)
-    const canPull = !p || p.scopes.has('pulls:read')
-    const canIssue = !p || p.scopes.has('issues:read')
     const types = q.type ? q.type.split(',') : null
     const typeOk = (t: string) =>
       !types ||
       types.some((x) =>
         x.endsWith('.*') ? t.startsWith(x.slice(0, -1)) : x === t,
       )
-    const scopeOk = (t: string) =>
-      t.startsWith('issue.')
-        ? canIssue
-        : /^(change|finding|check|ci|operation)\./.test(t)
-          ? canPull
-          : true
+    const scopeOk = eventScope(p)
     const repoId = q.repo ? this.repoIdForHistory(q.repo) : null
     const source = q.repo
       ? repoId
@@ -154,6 +145,22 @@ export abstract class DomainSync extends DomainChanges {
     }
   }
 
+  private cursorMismatch(): never {
+    throw apiError(
+      'cursor_mismatch',
+      'This cursor belongs to another repository.',
+      {
+        errors: [
+          {
+            pointer: '/query/cursor',
+            code: 'cursor_mismatch',
+            message: 'Use a cursor returned for this repository.',
+          },
+        ],
+      },
+    )
+  }
+
   async sync(
     p: Viewer,
     q: { repo: string; cursor?: string; limit: number },
@@ -165,12 +172,7 @@ export abstract class DomainSync extends DomainChanges {
     )
     const canPull = !p || p.scopes.has('pulls:read')
     const canIssue = !p || p.scopes.has('issues:read')
-    const scopeOk = (t: string) =>
-      t.startsWith('issue.')
-        ? canIssue
-        : /^(change|finding|check|ci|operation)\./.test(t)
-          ? canPull
-          : true
+    const scopeOk = eventScope(p)
     const hidden = await this.hiddenChanges(repo.id, p)
     const snapshot = (from: number, head: number, reset: boolean) => {
       const all: Array<Record<string, unknown>> = [
@@ -213,20 +215,7 @@ export abstract class DomainSync extends DomainChanges {
     if (!c) return snapshot(0, this.events.head, true)
     const snap = /^s_(.+)_(\d+)_(\d+)$/.exec(c)
     if (snap) {
-      if (snap[1] !== repo.id)
-        throw apiError(
-          'cursor_mismatch',
-          'This cursor belongs to another repository.',
-          {
-            errors: [
-              {
-                pointer: '/query/cursor',
-                code: 'cursor_mismatch',
-                message: 'Use a cursor returned for this repository.',
-              },
-            ],
-          },
-        )
+      if (snap[1] !== repo.id) this.cursorMismatch()
       if (Number(snap[2]) > this.events.head)
         return snapshot(0, this.events.head, true)
       return snapshot(
@@ -246,20 +235,7 @@ export abstract class DomainSync extends DomainChanges {
           },
         ],
       })
-    if (ev[1] !== repo.id)
-      throw apiError(
-        'cursor_mismatch',
-        'This cursor belongs to another repository.',
-        {
-          errors: [
-            {
-              pointer: '/query/cursor',
-              code: 'cursor_mismatch',
-              message: 'Use a cursor returned for this repository.',
-            },
-          ],
-        },
-      )
+    if (ev[1] !== repo.id) this.cursorMismatch()
     const after = Number(ev[2])
     if (after > this.events.head) return snapshot(0, this.events.head, true)
     if (after + 1 < this.events.oldest)

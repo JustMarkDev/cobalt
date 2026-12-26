@@ -221,23 +221,3 @@ export async function commit(
     throw new Error(`commit: ${r.status} ${JSON.stringify(r.body)}`)
   return r.body.commit.sha
 }
-
-export function gitForgejo(cwd: string, args: Array<string>) {
-  return sh(['git', ...args], {
-    cwd,
-    env: {
-      GIT_TERMINAL_PROMPT: '0',
-      GIT_AUTHOR_NAME: 'cobalt-probe',
-      GIT_AUTHOR_EMAIL: 'probe@cobaltforge.dev',
-      GIT_COMMITTER_NAME: 'cobalt-probe',
-      GIT_COMMITTER_EMAIL: 'probe@cobaltforge.dev',
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'http.extraHeader',
-      GIT_CONFIG_VALUE_0: `Authorization: Basic ${btoa(`${USER}:${PASSWORD}`)}`,
-    },
-  })
-}
-
-export function cloneUrl(repo: string, owner = USER) {
-  return `${LOCAL}/${owner}/${repo}.git`
-}

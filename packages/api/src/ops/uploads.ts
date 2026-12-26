@@ -5,7 +5,7 @@ import { apiError } from '../problem'
 import { Domain, Raw, defineOp, reply } from '../registry'
 import { iso } from '../domain'
 import * as S from '../schemas'
-import { changeParams, repoParams } from './common'
+import { changeParams, many, repoParams } from './common'
 import type { DomainPort } from '../domain'
 import type { UploadRec } from '../uploads'
 
@@ -49,7 +49,34 @@ const kindFits: Record<string, (type: string) => boolean> = {
   test_results: (t) => t === 'application/json' || t === 'text/plain',
 }
 
-export const createUpload = defineOp({
+const checkedUpload = (
+  u: UploadRec | null,
+  kind: 'image' | 'recording' | 'preview' | 'test_results',
+  handle: string,
+): UploadRec => {
+  const checked = ownerOnly(u, handle)
+  if (checked.state !== 'uploaded')
+    throw apiError('upload_incomplete', 'Upload the file first.')
+  if (checked.attachedTo)
+    throw apiError('invalid_state', 'This file is already attached.')
+  if (!kindFits[kind](checked.contentType))
+    throw apiError(
+      'invalid_request',
+      `A ${checked.contentType} file cannot be ${kind} evidence.`,
+      {
+        errors: [
+          {
+            pointer: '/body/kind',
+            code: 'type_mismatch',
+            message: `Not a fit for ${checked.contentType}.`,
+          },
+        ],
+      },
+    )
+  return checked
+}
+
+const createUpload = defineOp({
   id: 'uploads.create',
   secretResponse: true,
   summary: 'Announce a file you are about to upload',
@@ -167,7 +194,7 @@ export const createUpload = defineOp({
     }),
 })
 
-export const putUpload = defineOp({
+const putUpload = defineOp({
   id: 'uploads.put',
   summary: 'Send the file',
   description:
@@ -240,7 +267,7 @@ export const putUpload = defineOp({
     }),
 })
 
-export const getUpload = defineOp({
+const getUpload = defineOp({
   id: 'uploads.get',
   summary: 'One of your uploads',
   tags: ['uploads'],
@@ -272,7 +299,7 @@ export const getUpload = defineOp({
     }),
 })
 
-export const uploadContent = defineOp({
+const uploadContent = defineOp({
   id: 'uploads.content',
   summary: 'Read the file',
   description:
@@ -294,20 +321,12 @@ export const uploadContent = defineOp({
       const { run } = yield* Domain
       return yield* run(async (d) => {
         const rec = await d.svc.uploads.get(ctx.params.id)
-        const mine =
+        const canRead =
           rec &&
-          ctx.principal?.handle === rec.owner &&
-          (!rec.attachedRepoId ||
-            (await d.mayReadId(rec.attachedRepoId, ctx.principal)))
-        if (
-          !rec ||
-          !(
-            mine ||
-            (rec.attachedRepoId &&
-              (await d.mayReadId(rec.attachedRepoId, ctx.principal)))
-          )
-        )
-          throw apiError('not_found', 'No such upload.')
+          (rec.attachedRepoId
+            ? await d.mayReadId(rec.attachedRepoId, ctx.principal)
+            : ctx.principal?.handle === rec.owner)
+        if (!canRead) throw apiError('not_found', 'No such upload.')
         if (rec.state !== 'uploaded')
           throw apiError(
             'upload_incomplete',
@@ -346,7 +365,7 @@ export const uploadContent = defineOp({
 
 const evidenceBase = { tags: ['changes', 'uploads'], idempotent: false }
 
-export const createEvidence = defineOp({
+const createEvidence = defineOp({
   ...evidenceBase,
   id: 'evidence.create',
   summary: 'Attach a file to a change as evidence',
@@ -379,28 +398,11 @@ export const createEvidence = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const out = yield* run(async (d) => {
-        const u = ownerOnly(
+        const u = checkedUpload(
           await d.svc.uploads.get(ctx.body.upload),
+          ctx.body.kind,
           ctx.principal!.handle,
         )
-        if (u.state !== 'uploaded')
-          throw apiError('upload_incomplete', 'Upload the file first.')
-        if (u.attachedTo)
-          throw apiError('invalid_state', 'This file is already attached.')
-        if (!kindFits[ctx.body.kind](u.contentType))
-          throw apiError(
-            'invalid_request',
-            `A ${u.contentType} file cannot be ${ctx.body.kind} evidence.`,
-            {
-              errors: [
-                {
-                  pointer: '/body/kind',
-                  code: 'type_mismatch',
-                  message: `Not a fit for ${u.contentType}.`,
-                },
-              ],
-            },
-          )
         return d.addEvidence(
           ctx.params.owner,
           ctx.params.repo,
@@ -414,7 +416,7 @@ export const createEvidence = defineOp({
     }),
 })
 
-export const listEvidence = defineOp({
+const listEvidence = defineOp({
   ...evidenceBase,
   idempotent: true,
   id: 'evidence.list',
@@ -440,12 +442,7 @@ export const listEvidence = defineOp({
           (id) => d.svc.uploads.get(id),
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
@@ -453,7 +450,7 @@ const issueParams = repoParams.extend({
   number: z.coerce.number().int().min(1).describe('The issue number'),
 })
 
-export const createIssueEvidence = defineOp({
+const createIssueEvidence = defineOp({
   ...evidenceBase,
   tags: ['issues', 'uploads'],
   id: 'issue_evidence.create',
@@ -486,28 +483,11 @@ export const createIssueEvidence = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const out = yield* run(async (d) => {
-        const u = ownerOnly(
+        const u = checkedUpload(
           await d.svc.uploads.get(ctx.body.upload),
+          ctx.body.kind,
           ctx.principal!.handle,
         )
-        if (u.state !== 'uploaded')
-          throw apiError('upload_incomplete', 'Upload the file first.')
-        if (u.attachedTo)
-          throw apiError('invalid_state', 'This file is already attached.')
-        if (!kindFits[ctx.body.kind](u.contentType))
-          throw apiError(
-            'invalid_request',
-            `A ${u.contentType} file cannot be ${ctx.body.kind} evidence.`,
-            {
-              errors: [
-                {
-                  pointer: '/body/kind',
-                  code: 'type_mismatch',
-                  message: `Not a fit for ${u.contentType}.`,
-                },
-              ],
-            },
-          )
         return d.addIssueEvidence(
           ctx.params.owner,
           ctx.params.repo,
@@ -521,11 +501,11 @@ export const createIssueEvidence = defineOp({
           ctx.dryRun,
         )
       })
-      return reply(out, { status: ctx.dryRun ? 200 : 201 })
+      return reply(out, { status: 201 })
     }),
 })
 
-export const listIssueEvidence = defineOp({
+const listIssueEvidence = defineOp({
   ...evidenceBase,
   tags: ['issues', 'uploads'],
   idempotent: true,
@@ -552,12 +532,7 @@ export const listIssueEvidence = defineOp({
           (id) => d.svc.uploads.get(id),
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 

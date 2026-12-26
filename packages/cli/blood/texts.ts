@@ -3,12 +3,13 @@ import { join } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import {
-  completions,
+  completionsFor,
   groupHelp,
   topHelp,
   version,
   wordmark,
 } from '@cobaltforge/cli/help'
+import { commandNames } from '@cobaltforge/cli/main'
 import { createSxMcpServer } from '@cobaltforge/cli/mcp'
 import { schema } from '@cobaltforge/cli/schema'
 import { skillBody, skillFile } from '@cobaltforge/cli/skill'
@@ -58,7 +59,7 @@ export async function texts(): Promise<string> {
     constant('MCP_TOOLS', JSON.stringify(tools)),
     constant('MCP_RESOURCES', JSON.stringify(resources)),
     lookup('group_help', groupHelp),
-    lookup('completion', completions),
+    lookup('completion', completionsFor(commandNames)),
   ].join('\n')
 }
 

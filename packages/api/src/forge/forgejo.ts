@@ -1,4 +1,4 @@
-import { call, toMs } from './http'
+import { call, listed, toMs } from './http'
 import { hmacHex, sameText } from './vault'
 import { ProviderError } from './types'
 import type {
@@ -59,7 +59,7 @@ const actor = (u: FjUser | null | undefined): ExternalActor | null =>
       }
     : null
 
-export function repoOfForgejo(
+function repoOfForgejo(
   r: FjRepo,
   provider: ProviderId,
   host: string,
@@ -181,7 +181,6 @@ export function createForgejo(cfg: ForgejoConfig): {
       lfs: false,
       webhooks: 'repo',
       signature: 'hmac-sha256',
-      refreshRotates: true,
     },
 
     async listRepos(auth, o) {
@@ -291,12 +290,7 @@ export function createForgejo(cfg: ForgejoConfig): {
         o.cursor ?? `/repos/${slug}/pulls?state=all&limit=50&sort=recentupdate`,
         o.cursor ? null : o.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(pullOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, pullOf)
     },
 
     async listIssues(auth, slug, o) {
@@ -305,12 +299,7 @@ export function createForgejo(cfg: ForgejoConfig): {
         o.cursor ?? `/repos/${slug}/issues?state=all&type=issues&limit=50`,
         o.cursor ? null : o.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(issueOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, issueOf)
     },
 
     async listReleases(auth, slug, o) {
@@ -319,12 +308,7 @@ export function createForgejo(cfg: ForgejoConfig): {
         o.cursor ?? `/repos/${slug}/releases?limit=50`,
         o.cursor ? null : o.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(releaseOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, releaseOf)
     },
 
     async listLabels(auth, slug) {

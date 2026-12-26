@@ -8,12 +8,8 @@ import type { ActorRef } from './events'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-export function presentIssue(
-  repo: Doc<'repos'>,
-  i: Doc<'issues'>,
-  shown: Partial<Doc<'issues'>> = {},
-) {
-  const x = { ...i, ...shown }
+export function presentIssue(repo: Doc<'repos'>, i: Doc<'issues'>) {
+  const x = i
   return {
     object: 'issue' as const,
     id: x.publicId,

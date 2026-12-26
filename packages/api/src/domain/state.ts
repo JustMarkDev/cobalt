@@ -25,6 +25,33 @@ import type {
   Urls,
 } from './records'
 
+type RepoInit = Partial<
+  Pick<
+    RepoRec,
+    | 'id'
+    | 'storeId'
+    | 'description'
+    | 'visibility'
+    | 'stars'
+    | 'created'
+    | 'env'
+    | 'forks'
+    | 'category'
+    | 'languages'
+    | 'license'
+    | 'website'
+    | 'docsUrl'
+    | 'upstream'
+    | 'install'
+    | 'starsTodayBase'
+    | 'sampleCommitFacts'
+  >
+> & {
+  collaborators?: Array<string>
+  maintainers?: Array<string>
+  maintainerGrants?: Array<string>
+}
+
 export abstract class DomainState {
   readonly events: EventLog
 
@@ -102,36 +129,7 @@ export abstract class DomainState {
     return rec
   }
 
-  seedRepo(
-    owner: string,
-    name: string,
-    init: Partial<
-      Pick<
-        RepoRec,
-        | 'id'
-        | 'storeId'
-        | 'description'
-        | 'visibility'
-        | 'stars'
-        | 'created'
-        | 'env'
-        | 'forks'
-        | 'category'
-        | 'languages'
-        | 'license'
-        | 'website'
-        | 'docsUrl'
-        | 'upstream'
-        | 'install'
-        | 'starsTodayBase'
-        | 'sampleCommitFacts'
-      >
-    > & {
-      collaborators?: Array<string>
-      maintainers?: Array<string>
-      maintainerGrants?: Array<string>
-    } = {},
-  ): RepoRec {
+  seedRepo(owner: string, name: string, init: RepoInit = {}): RepoRec {
     const rec = this.makeRepo(owner, name, init)
     this.repos.set(`${owner}/${name}`, rec)
     this.reposById.set(rec.id, rec)
@@ -142,32 +140,7 @@ export abstract class DomainState {
   protected makeRepo(
     owner: string,
     name: string,
-    init: Partial<
-      Pick<
-        RepoRec,
-        | 'id'
-        | 'storeId'
-        | 'description'
-        | 'visibility'
-        | 'stars'
-        | 'created'
-        | 'env'
-        | 'forks'
-        | 'category'
-        | 'languages'
-        | 'license'
-        | 'website'
-        | 'docsUrl'
-        | 'upstream'
-        | 'install'
-        | 'starsTodayBase'
-        | 'sampleCommitFacts'
-      >
-    > & {
-      collaborators?: Array<string>
-      maintainers?: Array<string>
-      maintainerGrants?: Array<string>
-    } = {},
+    init: RepoInit = {},
   ): RepoRec {
     const at = init.created ?? this.now()
     const id = init.id ?? seededId('repo', at, `${owner}/${name}`)
@@ -251,6 +224,10 @@ export abstract class DomainState {
   protected byLower(key: string) {
     for (const [k, v] of this.repos) if (k.toLowerCase() === key) return v
     return undefined
+  }
+
+  protected repoByFull(full: string) {
+    return this.repos.get(full) ?? this.byLower(full.toLowerCase())
   }
 
   protected repoUrl(r: RepoRec) {

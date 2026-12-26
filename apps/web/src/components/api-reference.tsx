@@ -74,10 +74,6 @@ function configuration(dark: boolean): AnyApiReferenceConfiguration {
         --scalar-sidebar-indent-border-active: var(--border);
       }
 
-      /*
-       * Scalar forces code cards to .dark-mode even on a light page. Give those
-       * cards the app's light syntax colours so they stay readable on white.
-       */
       html.light .scalar-app .dark-mode {
         --scalar-code-keyword: var(--merged);
         --scalar-code-string: var(--info);

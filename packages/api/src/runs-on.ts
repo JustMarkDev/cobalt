@@ -5,12 +5,10 @@ import type { DomainPort } from './domain/port'
 import type { PipelineRunRec } from './domain/records'
 
 async function workflowFiles(d: DomainPort, full: string, sha: string) {
-  const listed = await d.svc.git
-    .files(full, sha)
-    .catch(() => ({ paths: [] as Array<string> }))
+  const listed = await d.svc.git.files(full, sha)
   const files: Record<string, string> = {}
   for (const path of listed.paths.filter(isWorkflowFile).slice(0, 30)) {
-    const bytes = await d.svc.git.blob(full, path, sha).catch(() => null)
+    const bytes = await d.svc.git.blob(full, path, sha)
     if (bytes) files[path] = new TextDecoder().decode(bytes)
   }
   return files
@@ -21,7 +19,19 @@ export async function settleRunsOn(d: DomainPort) {
   for (const p of pending) {
     const full = `${p.owner}/${p.name}`
     if (p.plan) {
-      const plan = planNamed(await workflowFiles(d, full, p.sha), p.workflow, {
+      let files: Record<string, string>
+      try {
+        files = await workflowFiles(d, full, p.sha)
+      } catch (e) {
+        const missing =
+          typeof e === 'object' &&
+          e !== null &&
+          (e as { _tag?: string })._tag === 'ApiError' &&
+          (e as { code?: string }).code === 'not_found'
+        if (missing && !d.svc.git.authoritative) files = {}
+        else continue
+      }
+      const plan = planNamed(files, p.workflow, {
         branch: p.branch,
         sha: p.sha,
         trigger: 'event',

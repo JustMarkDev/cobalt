@@ -72,6 +72,18 @@ async function setup() {
   return { h, secret: runner.json.secret as string }
 }
 
+async function tokenFor(h: H, handle: string, scopes: Array<string>) {
+  return (
+    await h.api.port.svc.auth.create({
+      name: `${handle} deploy approvals`,
+      kind: 'personal',
+      handle,
+      scopes: scopes as never,
+      ttlMs: 86_400_000,
+    })
+  ).secret
+}
+
 async function claim(h: H, secret: string, run: number, job?: string) {
   for (let i = 0; i < 20; i++) {
     const c = await h.call('POST', '/runners/claim', { token: secret })
@@ -179,10 +191,11 @@ describe('environments', () => {
     )
     expect(self.status).toBe(403)
     expect(self.json.detail).toContain('Only hollis')
+    const hollis = await tokenFor(h, 'hollis', ['repo:write'])
     const yes = await h.call(
       'POST',
       `${R}/pipelines/${run.number}/jobs/2/approval`,
-      { token: h.tokens.hollis, body: { state: 'approved', comment: 'go' } },
+      { token: hollis, body: { state: 'approved', comment: 'go' } },
     )
     expect(yes.status).toBe(200)
     expect(yes.json.jobs[1].environment.approval).toMatchObject({
@@ -218,13 +231,12 @@ describe('environments', () => {
     const run = (
       await h.call('POST', `${R}/pipelines`, { body: { workflow: 'Release' } })
     ).json
-    await h.call('POST', '/runners/claim', { token: h.tokens.dana })
-    await h.call('POST', `${R}/pipelines/claim`, { body: { runner: 'x' } })
+    const hollis = await tokenFor(h, 'hollis', ['repo:write'])
     const no = await h.call(
       'POST',
       `${R}/pipelines/${run.number}/jobs/2/approval`,
       {
-        token: h.tokens.hollis,
+        token: hollis,
         body: { state: 'rejected', comment: 'not today' },
       },
     )
@@ -233,7 +245,7 @@ describe('environments', () => {
     const again = await h.call(
       'POST',
       `${R}/pipelines/${run.number}/jobs/2/approval`,
-      { token: h.tokens.hollis, body: { state: 'approved' } },
+      { token: hollis, body: { state: 'approved' } },
     )
     expect(again.status).toBe(409)
   })

@@ -12,13 +12,12 @@ export async function keysetPage<D extends { publicId: string }>(
     after: Position | null
     limit: number
     match?: (d: D) => boolean | Promise<boolean>
-    maxScan?: number
   },
 ): Promise<{ items: Array<D>; next: Position | null }> {
   const items: Array<D> = []
   let more = false
   let scanned = 0
-  const maxScan = opts.maxScan ?? 10_000
+  const maxScan = 10_000
   const sources = opts.after
     ? [
         ranges.sameKey(opts.after.key, opts.after.id),

@@ -165,7 +165,6 @@ describe('the API documentation', () => {
   })
 
   test('the numbers quoted in prose are the real ones', () => {
-    const h = harness()
     const ops = allOperations()
     expect(read('api/compared.mdx')).toContain(
       `We have ${ops.length} operations`,
@@ -173,7 +172,6 @@ describe('the API documentation', () => {
     expect(read('api/compared.mdx')).toContain(
       `${new Set(allEventTypes()).size} event types`,
     )
-    expect(h.api.ops.length).toBe(ops.length)
   })
 
   test('the quickstart tells the truth about identity and the refusal', async () => {

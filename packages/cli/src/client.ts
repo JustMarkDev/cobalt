@@ -155,7 +155,7 @@ function sampleApi(): Promise<SampleApi> {
     (m) =>
       m.createSampleApi({
         mount: '/v1',
-        base: 'https://api.cobaltforge.dev/v1',
+        base: SAMPLE_BASE,
         allowPrivateWebhooks: false,
         ephemeralSecrets: true,
       }) as SampleApi,

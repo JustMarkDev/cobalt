@@ -1,4 +1,4 @@
-export const SMALL_BODY = 128 * 1024 * 1024
+const SMALL_BODY = 128 * 1024 * 1024
 export const BIG_BODY = 6 * 1024 * 1024 * 1024
 
 const big = [

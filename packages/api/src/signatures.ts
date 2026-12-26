@@ -27,7 +27,7 @@ export async function verificationOf(
 
 const COMMITS_MAX = 100
 
-export async function changeCommits(
+async function changeCommits(
   d: DomainPort,
   full: string,
   c: { base: string; sha: string },
@@ -35,7 +35,16 @@ export async function changeCommits(
   const git = d.svc.git
   const cmp = await git.compare(full, c.base, c.sha)
   const stop = cmp.mergeBase
-  const list = await git.commits(full, COMMITS_MAX, { ref: c.sha })
+  let list: Array<{ sha: string }> = []
+  const caps = [COMMITS_MAX, 1000, 5000]
+  for (let i = 0; i < caps.length; i++) {
+    const limit = caps[i]
+    list = await git.commits(full, limit, { ref: c.sha })
+    if (list.length < limit) break
+    if (stop && list.some((k) => k.sha === stop)) break
+    if (i === caps.length - 1)
+      throw new Error('The change has too many commits to check.')
+  }
   const out: Array<string> = []
   for (const k of list) {
     if (k.sha === stop) break
@@ -44,7 +53,7 @@ export async function changeCommits(
   return out
 }
 
-export async function changeSignatures(
+async function changeSignatures(
   d: DomainPort,
   full: string,
   c: { base: string; sha: string },
@@ -72,11 +81,9 @@ export async function signedRequirement(
       blocking: [],
     }
   const bad = all.filter((x) => x.v.state !== 'verified')
-  return {
-    id: 'trust:signed',
-    rule,
-    state: bad.length ? ('fail' as const) : ('pass' as const),
-    detail: bad.length
+  const detail = !all.length
+    ? 'No commits to check.'
+    : bad.length
       ? `${bad
           .slice(0, 5)
           .map(
@@ -86,7 +93,12 @@ export async function signedRequirement(
           .join(
             '; ',
           )}${bad.length > 5 ? `; and ${bad.length - 5} more` : ''}. Sign with an SSH key added to your account (git config gpg.format ssh).`
-      : `${all.length} commit${all.length === 1 ? '' : 's'}, signed by ${[...new Set(all.map((x) => x.v.signer))].join(', ')}.`,
+      : `${all.length} commit${all.length === 1 ? '' : 's'}, signed by ${[...new Set(all.map((x) => x.v.signer))].join(', ')}.`
+  return {
+    id: 'trust:signed',
+    rule,
+    state: bad.length ? ('fail' as const) : ('pass' as const),
+    detail,
     needs: bad.length ? { sign: bad.map((x) => x.sha) } : null,
     blocking: [],
   }

@@ -3,8 +3,6 @@ import type { Landing } from './policy-file'
 import { canMove, landingStepLifecycle } from './lifecycles'
 import type { StepState } from './lifecycles'
 
-export type { StepState } from './lifecycles'
-
 export type LandingStepRec = {
   kind: 'land' | 'run_pipeline' | 'webhook'
   target: string

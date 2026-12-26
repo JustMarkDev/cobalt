@@ -1,12 +1,10 @@
 import * as React from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { cn } from 'cn'
 import { PatchDiff } from '@pierre/diffs/react'
 import {
   CheckCircleIcon,
   CopyIcon,
-  CpuIcon,
   GitBranchIcon,
   MagnifyingGlassIcon,
   XCircleIcon,
@@ -15,7 +13,6 @@ import { Avatar } from './bits'
 import type { Repo } from '~/lib/model/data'
 import type { Committer } from '~/lib/repo'
 import { codeTheme, useCodeOverflow } from '~/lib/highlight'
-import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
@@ -30,22 +27,7 @@ export function Who({
   who: Committer
   className?: string
 }) {
-  return who.kind === 'human' ? (
-    <Avatar handle={who.name} className={className} />
-  ) : (
-    <span
-      className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-muted',
-        className,
-      )}
-    >
-      <CpuIcon className="size-4" />
-    </span>
-  )
-}
-
-function kindBadge(k: Committer['kind']) {
-  return k === 'human' ? null : <Badge>{k === 'agent' ? 'agent' : 'bot'}</Badge>
+  return <Avatar handle={who.name} className={className} />
 }
 
 const commitLink = (repo: Repo, sha: string) =>
@@ -192,7 +174,6 @@ export function HistoryView({
                       </Link>
                       <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
                         <span className="text-foreground">{who.name}</span>
-                        {kindBadge(who.kind)}
                         <span>committed {timeAgo(c.date)}</span>
                         {c.change !== null && (
                           <Link
@@ -287,7 +268,6 @@ export function CommitView({ repo, sha }: { repo: Repo; sha: string }) {
           <span className="inline-flex items-center gap-2">
             <Who who={who} />
             <span className="text-foreground">{who.name}</span>
-            {kindBadge(who.kind)}
           </span>
           <span>committed {timeAgo(c.date)}</span>
           {c.checks && (

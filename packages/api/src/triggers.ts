@@ -62,7 +62,7 @@ export function presentTriggers(
   }
 }
 
-export const runBranch = (type: string, c: { base: string; branch: string }) =>
+const runBranch = (type: string, c: { base: string; branch: string }) =>
   type === 'change.landed' ? c.base : c.branch
 
 export const runAt = (

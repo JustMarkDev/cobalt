@@ -1,4 +1,4 @@
-export const idPrefixes = {
+const idPrefixes = {
   account: 'acc',
   repo: 'rep',
   change: 'chg',

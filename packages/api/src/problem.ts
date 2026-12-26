@@ -316,19 +316,70 @@ export type Problem = {
   [member: string]: unknown
 }
 
-export function toProblem(error: ApiError, requestId: string): Problem {
-  const entry = errorCatalog[error.code]
+type ProblemFields = {
+  type: string
+  title: string
+  status: number
+  code: ErrorCode
+  detail: string
+  hint: string
+  retryable: boolean
+  exit_code: number
+  errors?: ReadonlyArray<FieldError>
+}
+
+export function problemFrom(
+  error: unknown,
+): ProblemFields & Record<string, unknown> {
+  const failure = error as {
+    code?: keyof typeof errorCatalog
+    detail?: string
+    hint?: string
+    retryable?: boolean
+    errors?: ReadonlyArray<FieldError>
+    extra?: Record<string, unknown>
+  }
+  const code: keyof typeof errorCatalog =
+    failure.code !== undefined && failure.code in errorCatalog
+      ? failure.code
+      : 'internal'
+  const entry = errorCatalog[code]
   return {
-    type: `https://cobaltforge.dev/docs/api/errors#${error.code}`,
+    type: `https://cobaltforge.dev/docs/api/errors#${code}`,
     title: entry.title,
     status: entry.status,
-    code: error.code,
-    detail: error.detail,
-    hint: error.hint ?? entry.hint,
-    retryable: error.retryable ?? entry.retryable,
+    code,
+    detail: failure.detail ?? 'Unexpected failure.',
+    hint: failure.hint ?? entry.hint,
+    retryable: failure.retryable ?? entry.retryable,
     exit_code: entry.exit,
+    ...(failure.errors ? { errors: failure.errors } : {}),
+    ...failure.extra,
+  }
+}
+
+export function toProblem(error: ApiError, requestId: string): Problem {
+  const {
+    type,
+    title,
+    status,
+    code,
+    detail,
+    hint,
+    retryable,
+    exit_code,
+    ...extra
+  } = problemFrom(error)
+  return {
+    type,
+    title,
+    status,
+    code,
+    detail,
+    hint,
+    retryable,
+    exit_code,
     request_id: requestId,
-    ...(error.errors ? { errors: error.errors } : {}),
-    ...error.extra,
+    ...extra,
   }
 }

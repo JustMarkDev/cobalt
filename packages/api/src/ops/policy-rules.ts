@@ -47,7 +47,7 @@ const write = {
   dryRun: true,
 }
 
-export const getPolicySet = defineOp({
+const getPolicySet = defineOp({
   id: 'policy.rules',
   summary: "A repository's policy",
   description:
@@ -74,7 +74,7 @@ export const getPolicySet = defineOp({
     }),
 })
 
-export const setRuleMode = defineOp({
+const setRuleMode = defineOp({
   ...write,
   id: 'policy.update_rule',
   summary: 'Enforce a rule, dry-run it, or turn it off',
@@ -109,7 +109,7 @@ export const setRuleMode = defineOp({
     }),
 })
 
-export const addPolicyException = defineOp({
+const addPolicyException = defineOp({
   ...write,
   idempotent: false,
   id: 'policy.add_exception',
@@ -141,11 +141,11 @@ export const addPolicyException = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(e, { status: ctx.dryRun ? 200 : 201 })
+      return reply(e, { status: 201 })
     }),
 })
 
-export const removePolicyException = defineOp({
+const removePolicyException = defineOp({
   ...write,
   id: 'policy.remove_exception',
   summary: 'End an exception now',
@@ -180,7 +180,7 @@ export const removePolicyException = defineOp({
     }),
 })
 
-export const createRule = defineOp({
+const createRule = defineOp({
   ...write,
   id: 'policy.create_rule',
   summary: "Write a rule of the repository's own",
@@ -218,7 +218,7 @@ export const createRule = defineOp({
     }),
 })
 
-export const deleteRule = defineOp({
+const deleteRule = defineOp({
   ...write,
   id: 'policy.delete_rule',
   summary: 'Delete a rule the repository wrote',
@@ -259,7 +259,7 @@ export const deleteRule = defineOp({
     }),
 })
 
-export const proposePolicy = defineOp({
+const proposePolicy = defineOp({
   ...write,
   idempotent: false,
   id: 'policy.proposals.create',
@@ -298,7 +298,7 @@ export const proposePolicy = defineOp({
     }),
 })
 
-export const landability = defineOp({
+const landability = defineOp({
   id: 'changes.landability',
   summary: 'What stops a change from landing',
   description:

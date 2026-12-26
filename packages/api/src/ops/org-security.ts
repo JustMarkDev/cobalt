@@ -7,7 +7,7 @@ const params = z.strictObject({
   handle: z.string().describe('The organization'),
 })
 
-export const getOrgSecurity = defineOp({
+const getOrgSecurity = defineOp({
   id: 'org_security.get',
   summary: "An organization's sign-in rule",
   description:
@@ -30,7 +30,7 @@ export const getOrgSecurity = defineOp({
     }),
 })
 
-export const updateOrgSecurity = defineOp({
+const updateOrgSecurity = defineOp({
   id: 'org_security.update',
   summary: 'Require a second factor in an organization',
   description:

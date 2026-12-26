@@ -1,6 +1,3 @@
-export type Tone = 'dim' | 'ok' | 'bad' | 'warn' | 'add' | 'del'
-export type Line = { t: string; tone?: Tone }
-
 export type Origin = {
   by: string
   kind: 'human' | 'agent' | 'ci'

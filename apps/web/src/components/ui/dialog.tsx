@@ -1,7 +1,14 @@
 import * as React from 'react'
 import { Dialog } from '@base-ui/react/dialog'
+import {
+  CatchBoundary,
+  Link,
+  useNavigate,
+  useSearch,
+} from '@tanstack/react-router'
 import { XIcon } from '@phosphor-icons/react'
 import { cn } from 'cn'
+import { buttonVariants } from './button'
 
 function Modal({
   open,
@@ -52,6 +59,77 @@ function Modal({
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
+  )
+}
+
+export function Sheet({
+  param,
+  label,
+  description,
+  icon,
+  children,
+}: {
+  param: string
+  label: string
+  description: string
+  icon: React.ReactNode
+  children: React.ReactNode
+}) {
+  const search: Record<string, unknown> = useSearch({ strict: false })
+  const navigate = useNavigate()
+  const open = search[param] === true
+  return (
+    <>
+      <Link
+        to="."
+        search={(s: Record<string, unknown>) => ({
+          ...s,
+          [param]: true,
+        })}
+        className={buttonVariants({ variant: 'outline', size: 'icon' })}
+        aria-haspopup="dialog"
+        aria-label={label}
+        title={label}
+      >
+        {icon}
+      </Link>
+      <Modal
+        open={open}
+        onClose={() =>
+          void navigate({
+            to: '.',
+            search: (s: Record<string, unknown>) => ({
+              ...s,
+              [param]: undefined,
+            }),
+            replace: true,
+          })
+        }
+        title={label}
+        description={description}
+        wide
+      >
+        {open && (
+          <CatchBoundary
+            getResetKey={() => description}
+            errorComponent={({ error }) => (
+              <p role="alert" className="text-sm text-danger">
+                {label} did not load.{' '}
+                {error instanceof Error ? error.message : ''}
+              </p>
+            )}
+          >
+            <React.Suspense
+              fallback={
+                <p className="text-sm text-muted-foreground">Loading…</p>
+              }
+            >
+              {children}
+            </React.Suspense>
+          </CatchBoundary>
+        )}
+      </Modal>
+    </>
   )
 }
 

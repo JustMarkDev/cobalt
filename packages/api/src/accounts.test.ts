@@ -146,7 +146,7 @@ describe('creating an organization', () => {
       token: h.tokens.scoped,
       body: { handle: 'agents-inc' },
     })
-    expect([403]).toContain(agent.status)
+    expect(agent.status).toBe(403)
     const limited = await h.call('POST', '/accounts', {
       token: h.tokens.limited,
       body: { handle: 'limited-inc' },

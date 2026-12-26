@@ -1,4 +1,4 @@
-import { call, toMs } from './http'
+import { call, listed, toMs } from './http'
 import { sameText } from './vault'
 import { ProviderError } from './types'
 import type {
@@ -66,7 +66,7 @@ const level = (p: GlProject) =>
     p.permissions?.group_access?.access_level ?? 0,
   )
 
-export function repoOfGitlab(p: GlProject, host = 'gitlab.com'): RemoteRepo {
+function repoOfGitlab(p: GlProject, host = 'gitlab.com'): RemoteRepo {
   const l = p.permissions ? level(p) : null
   return {
     provider: 'gitlab',
@@ -200,7 +200,6 @@ export function createGitlab(cfg: GitlabConfig): {
       lfs: false,
       webhooks: 'repo',
       signature: 'token',
-      refreshRotates: true,
     },
 
     async listRepos(auth, o) {
@@ -311,12 +310,7 @@ export function createGitlab(cfg: GitlabConfig): {
           `/projects/${enc(slug)}/merge_requests?state=all&per_page=100&order_by=updated_at`,
         o.cursor ? null : o.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(mrOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, mrOf)
     },
 
     async listIssues(auth, slug, o) {
@@ -326,12 +320,7 @@ export function createGitlab(cfg: GitlabConfig): {
           `/projects/${enc(slug)}/issues?state=all&per_page=100&order_by=updated_at`,
         o.cursor ? null : o.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(issueOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, issueOf)
     },
 
     async listReleases(auth, slug, o) {
@@ -340,12 +329,7 @@ export function createGitlab(cfg: GitlabConfig): {
         o.cursor ?? `/projects/${enc(slug)}/releases?per_page=100`,
         o.cursor ? null : o.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(releaseOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, releaseOf)
     },
 
     async listLabels(auth, slug) {

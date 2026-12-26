@@ -482,17 +482,7 @@ export abstract class DomainPolicy extends DomainPipelines {
       repo.policyExceptions = content.exceptions
       repo.landing = content.landing
     }
-    repo.policyRev = (repo.policyRev ?? 0) + 1
-    for (const x of repo.changes.values()) x.version++
-    repo.changeRev++
-    this.emit(
-      repo,
-      'repo.policy_changed',
-      by,
-      { object: 'repo', id: repo.id, number: null },
-      [errors.length ? 'source.errors' : 'source'],
-      null,
-    )
+    this.policyChanged(repo, by, errors.length ? 'source.errors' : 'source')
   }
 
   async proposePolicy(
@@ -693,14 +683,14 @@ export abstract class DomainPolicy extends DomainPipelines {
     return `${repo.id}.pol${repo.policyRev ?? 0}.${repo.changeRev}.${this.accessRevision}`
   }
 
-  private policyChanged(repo: RepoRec, p: Viewer, what: string) {
+  private policyChanged(repo: RepoRec, by: ActorRec, what: string) {
     repo.policyRev = (repo.policyRev ?? 0) + 1
     for (const c of repo.changes.values()) c.version++
     repo.changeRev++
     this.emit(
       repo,
       'repo.policy_changed',
-      this.asActor(p!),
+      by,
       { object: 'repo', id: repo.id, number: null },
       [what],
       null,
@@ -774,7 +764,7 @@ export abstract class DomainPolicy extends DomainPipelines {
       ]
       repo.ruleModes ??= new Map()
       repo.ruleModes.set(body.id, body.mode ?? 'enforce')
-      this.policyChanged(repo, p, 'rules')
+      this.policyChanged(repo, this.asActor(p!), 'rules')
     }
     const set = await this.getPolicySet(owner, name, p)
     const shown = set.rules.find((r) => r.id === body.id)
@@ -813,7 +803,7 @@ export abstract class DomainPolicy extends DomainPipelines {
     repo.policyExceptions = repo.policyExceptions?.filter(
       (e) => e.rule !== rule,
     )
-    this.policyChanged(repo, p, 'rules')
+    this.policyChanged(repo, this.asActor(p!), 'rules')
   }
 
   async setRuleMode(
@@ -829,7 +819,7 @@ export abstract class DomainPolicy extends DomainPipelines {
     if (!dry && this.modeOf(repo, rule) !== mode) {
       repo.ruleModes ??= new Map()
       repo.ruleModes.set(rule, mode)
-      this.policyChanged(repo, p, 'rules')
+      this.policyChanged(repo, this.asActor(p!), 'rules')
     }
     const set = await this.getPolicySet(owner, name, p)
     const shown = set.rules.find((r) => r.id === rule)!
@@ -881,7 +871,7 @@ export abstract class DomainPolicy extends DomainPipelines {
     }
     if (!dry) {
       repo.policyExceptions = [...(repo.policyExceptions ?? []), e]
-      this.policyChanged(repo, p, 'exceptions')
+      this.policyChanged(repo, this.asActor(p!), 'exceptions')
     }
     return {
       object: 'policy_exception' as const,
@@ -907,7 +897,7 @@ export abstract class DomainPolicy extends DomainPipelines {
     if (!had) throw apiError('not_found', `No exception ${id}.`)
     if (dry) return
     repo.policyExceptions = repo.policyExceptions!.filter((e) => e.id !== id)
-    this.policyChanged(repo, p, 'exceptions')
+    this.policyChanged(repo, this.asActor(p!), 'exceptions')
   }
 }
 

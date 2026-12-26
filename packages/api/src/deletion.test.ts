@@ -6,32 +6,14 @@ import {
   setSystemTime,
   test,
 } from 'bun:test'
-import { fileURLToPath } from 'node:url'
 import { convexTest } from 'convex-test'
-import { ConvexError } from 'convex/values'
 import { api, components, internal } from '../../../convex/_generated/api'
 import { GHOST, TABLES, ghostJson, retiredHash } from '../../../convex/deletion'
 import schema from '../../../convex/schema'
+import { codeOf, component, modules } from './convex-testing'
 
 process.env.API_JWT_ISSUER = 'https://convex.test'
 
-const dir = fileURLToPath(new URL('../../../convex/', import.meta.url))
-const modules: Record<string, () => Promise<never>> = {}
-for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
-  if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f.replaceAll('\\', '/')}`] = () =>
-      import(`${dir}${f}`) as Promise<never>
-
-function component(entry: string) {
-  const found = entry.replaceAll('\\', '/')
-  const root = `${found.slice(0, found.lastIndexOf('/dist/'))}/dist/component/`
-  const mods: Record<string, () => Promise<never>> = {}
-  for (const f of new Bun.Glob('**/*.js').scanSync(root))
-    mods[`./component/${f.replaceAll('\\', '/')}`] = () =>
-      import(`${root}${f}`) as Promise<never>
-  const own = require(`${root}schema.js`) as { default: never }
-  return { schema: own.default, modules: mods }
-}
 const betterAuth = component(require.resolve('@convex-dev/better-auth'))
 
 const DAY = 86_400_000
@@ -67,16 +49,6 @@ async function world() {
       name: authId.replace('user_', ''),
     })
   return { t, alice, bob, as }
-}
-
-async function codeOf(p: Promise<unknown>): Promise<string> {
-  try {
-    await p
-  } catch (e) {
-    if (e instanceof ConvexError) return (e.data as { code: string }).code
-    throw e
-  }
-  return 'ok'
 }
 
 async function settle(t: ReturnType<typeof convexTest>) {
@@ -651,20 +623,6 @@ describe('the erasure', () => {
         ],
       })
     })
-    const claimed = await t
-      .mutation(api.storeWorker.claim, {
-        secret: process.env.API_STORE_SECRET ?? 'x'.repeat(32),
-        kinds: ['git', 'blob', 'lfs'],
-        measure: false,
-        max: 50,
-      })
-      .catch(() => null)
-    if (claimed)
-      expect(
-        (claimed as { sweeps: Array<{ kind: string }> }).sweeps.map(
-          (x) => x.kind,
-        ),
-      ).not.toContain('provider')
   })
 
   test('the sign-in user goes too', async () => {

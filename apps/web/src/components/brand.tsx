@@ -79,6 +79,24 @@ export function readableOn(hex: string, surface: number, min: number) {
   return `rgb(${c.join(' ')})`
 }
 
+export function Mark({
+  icon,
+  className,
+}: {
+  icon: BrandIcon
+  className?: string
+}) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={cn('shrink-0 fill-current', className)}
+    >
+      <path d={icon.path} />
+    </svg>
+  )
+}
+
 export function BrandLogo({
   id,
   className,

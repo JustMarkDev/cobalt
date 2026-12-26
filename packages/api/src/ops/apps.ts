@@ -2,6 +2,7 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { many } from './common'
 import { apiError } from '../problem'
 import { appProblem, presentApp } from '../oauth-apps'
 import type { DomainPort } from '../domain/port'
@@ -36,7 +37,7 @@ function check(body: {
     })
 }
 
-export const listApps = defineOp({
+const listApps = defineOp({
   id: 'apps.list',
   summary: 'Your OAuth applications',
   description:
@@ -54,18 +55,17 @@ export const listApps = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      return yield* run(async (d) => ({
-        object: 'list' as const,
-        data: (await d.listApps(ctx.principal)).map((a) =>
-          presentApp(a, authorizeUrl(d)),
+      return yield* run(async (d) =>
+        many(
+          (await d.listApps(ctx.principal)).map((a) =>
+            presentApp(a, authorizeUrl(d)),
+          ),
         ),
-        has_more: false,
-        next_cursor: null,
-      }))
+      )
     }),
 })
 
-export const createApp = defineOp({
+const createApp = defineOp({
   id: 'apps.create',
   summary: 'Register an OAuth application',
   description:
@@ -102,11 +102,11 @@ export const createApp = defineOp({
           authorizeUrl(d),
         )
       })
-      return reply(a, { status: 201 })
+      return reply(a)
     }),
 })
 
-export const updateApp = defineOp({
+const updateApp = defineOp({
   id: 'apps.update',
   summary: 'Change an OAuth application',
   description:
@@ -157,7 +157,7 @@ export const updateApp = defineOp({
     }),
 })
 
-export const deleteApp = defineOp({
+const deleteApp = defineOp({
   id: 'apps.delete',
   summary: 'Delete an OAuth application',
   description:

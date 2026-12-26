@@ -3,7 +3,7 @@ import type { ChangeLike, Fact } from '@cobaltforge/api/achievements'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-export async function factsOf(ctx: QueryCtx, handle: string) {
+async function factsOf(ctx: QueryCtx, handle: string) {
   const rows = await ctx.db
     .query('achievementFacts')
     .withIndex('by_handle_and_kind_and_key', (q) => q.eq('handle', handle))
@@ -63,7 +63,7 @@ async function record(ctx: MutationCtx, facts: Array<Fact>) {
   return moved
 }
 
-export async function award(ctx: MutationCtx, handle: string) {
+async function award(ctx: MutationCtx, handle: string) {
   const got = earned(await factsOf(ctx, handle))
   for (const [badge, at] of got) {
     const row = await ctx.db

@@ -64,13 +64,7 @@ describe('an anonymous caller', () => {
     const { load } = await import('../../../convex/seed')
     const { exportWorld } = await import('./seed-export')
     const { createSampleApi } = await import('./index')
-    const { convexFactory } = await import('./convex-testing')
-    const dir = fileURLToPath(new URL('../../../convex/', import.meta.url))
-    const modules: Record<string, () => Promise<never>> = {}
-    for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
-      if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-        modules[`./${f.replaceAll('\\', '/')}`] = () =>
-          import(`${dir}${f}`) as Promise<never>
+    const { convexFactory, modules } = await import('./convex-testing')
     let from: Parameters<typeof convexFactory>[0] | undefined
     createSampleApi({
       ephemeralSecrets: true,

@@ -97,7 +97,7 @@ describe.skipIf(onConvex)('GitHub through the App', () => {
     expect(imports[0].warnings[0]).toContain('Access is decided here')
   })
 
-  test('pushing to a repository mirrored to GitHub needs no GitHub account: commits carry their author', async () => {
+  test('github_bot_writes defaults on and can be turned off', async () => {
     const h = harness()
     const access = await githubAccess(h)
     await h.call('POST', '/imports', {
@@ -107,7 +107,6 @@ describe.skipIf(onConvex)('GitHub through the App', () => {
         github_access: access,
       },
     })
-    await sync(h).beforeGit('dana/dotfiles', true)
     const on = (await h.call('GET', '/repos/dana/dotfiles')).json
     expect(on.github_bot_writes).toBe(true)
     const off = await h.call('PATCH', '/repos/dana/dotfiles', {

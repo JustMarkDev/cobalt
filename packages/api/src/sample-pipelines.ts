@@ -1,6 +1,6 @@
 type Level = 'cmd' | 'info' | 'dim' | 'ok' | 'warn' | 'error'
 type Status = 'success' | 'failure' | 'running' | 'queued' | 'skipped'
-export type SampleRun = {
+type SampleRun = {
   number: number
   workflow: string
   title: string

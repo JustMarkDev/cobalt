@@ -1,4 +1,5 @@
 import { ACCESS_WARNING, LFS_WARNING, labelOf } from './labels'
+import { iso } from '../domain/records'
 import type { z } from 'zod'
 import type * as S from '../schemas'
 import type {
@@ -9,8 +10,6 @@ import type {
   RemoteRec,
 } from './store'
 import type { ForgeProvider, RemoteRepo } from './types'
-
-const iso = (t: number) => new Date(t).toISOString()
 
 export function presentConnection(
   c: ConnectionRec,
@@ -84,7 +83,7 @@ export function warningsOf(
   return out
 }
 
-export const providerUrl = (r: {
+const providerUrl = (r: {
   provider: string
   instance: string
   fullName: string

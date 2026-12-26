@@ -1,5 +1,6 @@
 import { SECRET_RULES } from './secret-scan'
 import type { SecretHit } from './secret-scan'
+import { iso } from './domain/records'
 
 export const RESOLUTIONS = [
   'removed',
@@ -39,10 +40,8 @@ export type SecretBypassRec = {
   expires: number
 }
 
-export const ruleName = (id: string) =>
+const ruleName = (id: string) =>
   SECRET_RULES.find((r) => r.id === id)?.name ?? id
-
-const iso = (t: number) => new Date(t).toISOString()
 
 export function presentSecretAlert(full: string, a: SecretAlertRec) {
   return {

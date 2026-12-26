@@ -148,8 +148,7 @@ pub fn text_opt(v: std.json.Value, path: str) -> Option<str> {
 }
 
 pub fn as_num(v: std.json.Value) -> i64 {
-    let x = v
-    x.as_i64() ?? (x.as_f64() ?? 0.0).to_i64()
+    v.as_i64() ?? (v.as_f64() ?? 0.0).to_i64()
 }
 
 pub fn num(v: std.json.Value, path: str) -> i64 { as_num(at(v, path)) }

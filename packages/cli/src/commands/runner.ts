@@ -185,7 +185,9 @@ async function start(
   let working = false
   const beat = async () => {
     if (!working) return
-    await api.post('/runners/heartbeat')
+    await api.post('/runners/heartbeat').catch((e: unknown) => {
+      ctx.err(`heartbeat failed: ${errText(e)}`)
+    })
   }
   const timer = opts.once ? null : setInterval(() => void beat(), BEAT_MS)
   let idle = IDLE_MIN_MS
@@ -539,6 +541,11 @@ async function runJob(
         env,
         path,
         log: (l) => lines.push(scrub(l)),
+        mask: (value) => {
+          if (value.length < 4) return
+          hidden.push(value)
+          hidden.sort((a, b) => b.length - a.length)
+        },
         upload,
       },
       id,

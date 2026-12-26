@@ -5,7 +5,6 @@ import { MemoryProviderStore } from './store'
 import { ProviderSync } from './sync'
 import { TokenVault } from './vault'
 import type { Github } from '../github'
-import type { ForgeProvider, ProviderId, ProviderOAuth } from './types'
 
 const person = (id: number, username: string, name: string) => ({
   id,
@@ -184,7 +183,7 @@ export function sampleGitlabFetch(now: () => number) {
   }
 }
 
-export function sampleGitlab(now: () => number) {
+function sampleGitlab(now: () => number) {
   return createGitlab({
     clientId: 'sample-gitlab-client',
     clientSecret: 'sample-gitlab-secret',
@@ -197,10 +196,6 @@ export function sampleProviders(
   github: Github | null,
   html: string,
   now: () => number,
-  more: {
-    forges?: Partial<Record<ProviderId, ForgeProvider>>
-    oauth?: Partial<Record<ProviderId, ProviderOAuth>>
-  } = {},
 ) {
   const gitlab = sampleGitlab(now)
   return new ProviderSync({
@@ -208,9 +203,8 @@ export function sampleProviders(
     forges: {
       ...(github ? { github: sampleGithubForge() } : {}),
       gitlab: gitlab.forge,
-      ...more.forges,
     },
-    oauth: { gitlab: gitlab.oauth, ...more.oauth },
+    oauth: { gitlab: gitlab.oauth },
     vault: TokenVault.ephemeral(),
     git: new FakeStores(),
     hookSecret: 'sample-provider-hook-secret',

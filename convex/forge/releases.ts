@@ -324,24 +324,22 @@ async function announce(
   by: ActorRef,
   shown: ReturnType<typeof present>,
 ) {
-  {
-    await emit(
-      ctx,
-      repo,
-      'release.published',
-      by,
-      { object: 'release', id: r.id, number: null },
-      ['releases'],
-      shown,
-    )
-    if (r.channel === 'stable')
-      await ctx.scheduler.runAfter(0, internal.forge.releases.tellStargazers, {
-        repo: repo._id,
-        by: by.handle,
-        title: `${repo.name} ${r.tag} is out: ${r.title}`,
-        after: null,
-      })
-  }
+  await emit(
+    ctx,
+    repo,
+    'release.published',
+    by,
+    { object: 'release', id: r.id, number: null },
+    ['releases'],
+    shown,
+  )
+  if (r.channel === 'stable')
+    await ctx.scheduler.runAfter(0, internal.forge.releases.tellStargazers, {
+      repo: repo._id,
+      by: by.handle,
+      title: `${repo.name} ${r.tag} is out: ${r.title}`,
+      after: null,
+    })
 }
 
 export const tellStargazers = internalMutation({
@@ -444,7 +442,7 @@ export const update = mutation({
       ctx,
       repo,
       a.withdrawn ? 'release.withdrawn' : 'release.updated',
-      await actorFor(ctx, p.handle),
+      by,
       { object: 'release', id: next.id, number: null },
       a.fields,
       shown,
@@ -486,7 +484,8 @@ export const remove = mutation({
         ['releases'],
         present(repo, r),
       )
-    return finish(a.dry, null)
+    const uploads = r.assets.flatMap((x) => (x.uploadId ? [x.uploadId] : []))
+    return finish(a.dry, uploads)
   },
 })
 

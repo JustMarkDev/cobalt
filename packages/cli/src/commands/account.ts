@@ -67,12 +67,12 @@ export const account: Command = async (
       )
     const target = await findAccount(ctx, handle)
     if (!target) throw accountNotFound(handle)
-    const previous = readConfig().account || (await personal(ctx)).handle
-    const savedAccount = readConfig().account
+    const cfg = readConfig()
+    const savedAccount = cfg.account
+    const previous = savedAccount || (await personal(ctx)).handle
     const dry = flags['dry-run'] === true
     const switched = previous !== target.handle
-    if (switched && flags['dry-run'] !== true)
-      writeConfig({ ...readConfig(), account: target.handle })
+    if (switched && !dry) writeConfig({ ...cfg, account: target.handle })
     const overriddenBy =
       process.env.CB_ACCOUNT && process.env.CB_ACCOUNT !== target.handle
         ? 'CB_ACCOUNT'

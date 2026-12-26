@@ -254,11 +254,12 @@ export interface ProviderStore {
   dropRemote: (id: string) => Promise<void>
   stale: (before: number, max: number) => Promise<Array<RemoteRec>>
 
-  seen: (
+  isSeen: (provider: ProviderId, deliveryId: string) => Promise<boolean>
+  markSeen: (
     provider: ProviderId,
     deliveryId: string,
     now: number,
-  ) => Promise<boolean>
+  ) => Promise<void>
 
   createJob: (
     job: Omit<JobRec, 'id' | 'done' | 'failed' | 'state' | 'updated'>,
@@ -481,11 +482,12 @@ export class MemoryProviderStore implements ProviderStore {
       .map((r) => ({ ...r }))
   }
 
-  async seen(provider: ProviderId, deliveryId: string, now: number) {
-    const k = `${provider}:${deliveryId}`
-    if (this.deliveries.has(k)) return true
-    this.deliveries.set(k, now)
-    return false
+  async isSeen(provider: ProviderId, deliveryId: string) {
+    return this.deliveries.has(`${provider}:${deliveryId}`)
+  }
+
+  async markSeen(provider: ProviderId, deliveryId: string, now: number) {
+    this.deliveries.set(`${provider}:${deliveryId}`, now)
   }
 
   async createJob(
@@ -534,8 +536,7 @@ export class MemoryProviderStore implements ProviderStore {
       const job = this.jobs.get(it.jobId)
       if (!job || job.state !== 'running') continue
       const due =
-        (it.state === 'queued' && it.lease <= now) ||
-        (it.state === 'running' && it.lease <= now)
+        (it.state === 'queued' || it.state === 'running') && it.lease <= now
       if (!due) continue
       it.state = 'running'
       it.lease = now + leaseMs
@@ -560,7 +561,7 @@ export class MemoryProviderStore implements ProviderStore {
       return
     }
     it.state = r.state
-    it.error = r.state === 'failed' ? r.error : (r.error ?? null)
+    it.error = r.error ?? null
     if (r.state !== 'failed') it.repo = r.repo
     if (r.state === 'failed') job.failed++
     else job.done++

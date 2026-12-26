@@ -244,10 +244,6 @@ export class SearchIndex {
     if (this.built) this.upsert(doc)
   }
 
-  dispose() {
-    this.off?.()
-  }
-
   reset() {
     this.off?.()
     this.off = null
@@ -558,7 +554,7 @@ export class SearchIndex {
   }
 }
 
-export function docFromEvent(e: EventRecord): SearchDoc | null {
+function docFromEvent(e: EventRecord): SearchDoc | null {
   const d = e.data as Record<string, any> | null
   if (!d || (d.object !== 'change' && d.object !== 'issue')) return null
   return {

@@ -133,8 +133,8 @@ export function addedLines(patch: string): Map<number, string> {
       continue
     }
     if (!n) continue
-    if (l.startsWith('+') && !l.startsWith('+++')) out.set(n++, l.slice(1))
-    else if (l.startsWith('-') && !l.startsWith('---')) continue
+    if (l.startsWith('+')) out.set(n++, l.slice(1))
+    else if (l.startsWith('-')) continue
     else if (l.startsWith('\\')) continue
     else n++
   }

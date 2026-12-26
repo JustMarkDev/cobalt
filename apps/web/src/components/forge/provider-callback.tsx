@@ -1,4 +1,6 @@
 import * as React from 'react'
+import { createFileRoute, useSearch } from '@tanstack/react-router'
+import { RequireAuth } from './auth'
 import { PageTitle } from '~/components/forge/bits'
 import {
   ProviderPicker,
@@ -12,6 +14,63 @@ import { providerCallbackUrl, startProviderLink } from '~/lib/provider-link'
 import type { OAuthProvider } from '~/lib/provider-link'
 
 type Connected = { login: string; returnTo: string | null }
+type CallbackSearch = { code?: string; state?: string; error?: string }
+
+export const oauthCallbackSearch = (
+  s: Record<string, unknown>,
+): CallbackSearch => ({
+  ...(typeof s.code === 'string' ? { code: s.code } : {}),
+  ...(typeof s.state === 'string' ? { state: s.state } : {}),
+  ...(typeof s.error === 'string' ? { error: s.error } : {}),
+})
+
+function CallbackPage({ provider }: { provider: OAuthProvider }) {
+  const s: CallbackSearch = useSearch({ strict: false })
+  return (
+    <RequireAuth>
+      <ProviderCallback
+        provider={provider}
+        code={s.code}
+        state={s.state}
+        denied={s.error}
+      />
+    </RequireAuth>
+  )
+}
+
+function callbackOptions(provider: OAuthProvider, label: string) {
+  return {
+    head: () => ({
+      meta: [{ title: `Bring your ${label} repositories · cobalt` }],
+    }),
+    validateSearch: oauthCallbackSearch,
+    component: () => <CallbackPage provider={provider} />,
+  }
+}
+
+type CodebergCallbackRoute = ReturnType<
+  typeof createFileRoute<'/codeberg/callback'>
+>
+type GitlabCallbackRoute = ReturnType<
+  typeof createFileRoute<'/gitlab/callback'>
+>
+
+export function providerCallbackRoute<P extends OAuthProvider>(
+  provider: P,
+  label: string,
+): P extends 'codeberg' ? CodebergCallbackRoute : GitlabCallbackRoute {
+  if (provider === 'codeberg')
+    return createFileRoute('/codeberg/callback')(
+      callbackOptions(provider, label),
+    ) as unknown as P extends 'codeberg'
+      ? CodebergCallbackRoute
+      : GitlabCallbackRoute
+  return createFileRoute('/gitlab/callback')(
+    callbackOptions(provider, label),
+  ) as unknown as P extends 'codeberg'
+    ? CodebergCallbackRoute
+    : GitlabCallbackRoute
+}
 
 export function ProviderCallback({
   provider,
@@ -33,7 +92,14 @@ export function ProviderCallback({
   const traded = React.useRef(false)
 
   React.useEffect(() => {
-    if (traded.current || !code || !state) return
+    if (traded.current || !code) return
+    if (!state) {
+      traded.current = true
+      setError(
+        `The ${label} sign-in came back incomplete. Connect ${label} again.`,
+      )
+      return
+    }
     traded.current = true
     void write('providers.oauth.finish', {
       provider,
@@ -46,7 +112,7 @@ export function ProviderCallback({
       })
       window.history.replaceState(null, '', `/${provider}/callback`)
     })
-  }, [code, state, write, provider])
+  }, [code, state, write, provider, label])
 
   if (error || (!code && !done))
     return (

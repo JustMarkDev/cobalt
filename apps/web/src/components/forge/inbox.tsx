@@ -23,6 +23,7 @@ import { BrandLogo } from '~/components/brand'
 import { Button } from '~/components/ui/button'
 import { op, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
+import type { Sent } from './hand-off'
 
 const severities: Record<
   InboxItem['severity'],
@@ -198,12 +199,6 @@ const handable = new Set<InboxItem['kind']>([
   'pipeline_waiting',
   'issue_assigned',
 ])
-
-type Sent =
-  | { state: 'idle' }
-  | { state: 'sending' }
-  | { state: 'sent'; agent: boolean; run: number | null }
-  | { state: 'failed'; message: string }
 
 function useHandOff(x: InboxItem) {
   const write = useWrite()

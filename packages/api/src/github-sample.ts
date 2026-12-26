@@ -32,7 +32,7 @@ const sampleRepos = [
   },
 ]
 
-export function sampleGithubFetch(url: string): Promise<Response> {
+function sampleGithubFetch(url: string): Promise<Response> {
   const json = (v: unknown) => Promise.resolve(Response.json(v))
   if (url === 'https://github.com/login/device/code')
     return json({

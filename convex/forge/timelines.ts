@@ -18,7 +18,6 @@ export const get = query({
     name: v.string(),
     kind: v.union(v.literal('change'), v.literal('issue')),
     ref: v.string(),
-    at: v.number(),
   },
   returns: v.string(),
   handler: async (ctx, a) => {

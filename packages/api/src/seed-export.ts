@@ -3,8 +3,6 @@ import type { MemoryDomain } from './domain'
 import type { World } from './world'
 import type { ExtrasStore } from './extras'
 
-export type { World } from './world'
-
 export function exportWorld(d: MemoryDomain, auth: AuthStore): World {
   const accounts = [...d.accounts.values()].map((a) => ({
     publicId: a.id,

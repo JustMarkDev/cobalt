@@ -27,7 +27,7 @@ export type AccountPrefs = {
   } | null
 }
 
-export const defaultAccountPrefs: AccountPrefs = {
+const defaultAccountPrefs: AccountPrefs = {
   combined_total: true,
   private_totals: true,
   show_activity: true,
@@ -168,13 +168,13 @@ export abstract class DomainPeople extends DomainInsights {
       )
     const name = r.profile.name ?? a.name
     const bio = r.profile.bio ?? ''
+    if (source === a.profile?.at(-1)?.source) return this.presentDocument(a, p)
     const entry = { version: version + 1, source, by: p.handle, at: this.now() }
     if (dry)
       return this.presentDocument(
         { ...a, name, bio, profile: [...(a.profile ?? []), entry] },
         p,
       )
-    if (source === a.profile?.at(-1)?.source) return this.presentDocument(a, p)
     a.profile = [...(a.profile ?? []), entry]
     a.name = name
     a.bio = bio

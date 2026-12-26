@@ -1,11 +1,10 @@
 import { SignJWT, importPKCS8 } from 'jose'
 import { createPrivateKey } from 'node:crypto'
 import type { KeyObject } from 'node:crypto'
-import { call, toMs } from './http'
+import { call, listed, toMs } from './http'
 import { hmacHex, sameText } from './vault'
 import { ProviderError } from './types'
 import type {
-  Delivery,
   ExternalActor,
   Fetch,
   ForgeProvider,
@@ -47,7 +46,7 @@ export function githubAppFromEnv(
   }
 }
 
-export class AppTokens {
+class AppTokens {
   private key: Promise<CryptoKey | KeyObject> | undefined
   private readonly cache = new Map<number, { token: string; until: number }>()
   private readonly pending = new Map<number, Promise<string>>()
@@ -148,7 +147,7 @@ const actor = (u: GhUser | null | undefined): ExternalActor | null =>
       }
     : null
 
-export function repoOfGithub(r: GhRepo, installation?: number): RemoteRepo {
+function repoOfGithub(r: GhRepo, installation?: number): RemoteRepo {
   const spdx = r.license?.spdx_id ?? null
   return {
     provider: 'github',
@@ -174,8 +173,6 @@ export function repoOfGithub(r: GhRepo, installation?: number): RemoteRepo {
 }
 
 export type GithubForge = ForgeProvider & {
-  readonly tokens: AppTokens | null
-  userInstallations: (token: string) => Promise<Array<number>>
   pushable: (token: string) => Promise<Map<string, RemoteRepo>>
 }
 
@@ -289,15 +286,12 @@ export function createGithubForge(
   const forge: GithubForge = {
     id: 'github',
     host: 'github.com',
-    tokens,
     capabilities: {
       mode: 'app',
       lfs: true,
       webhooks: 'app',
       signature: 'hmac-sha256',
-      refreshRotates: false,
     },
-    userInstallations,
 
     async listRepos(auth, opts) {
       const per = Math.min(opts.perPage ?? 100, 100)
@@ -455,12 +449,7 @@ export function createGithubForge(
           `/repos/${slug}/pulls?state=all&per_page=100&sort=updated&direction=desc`,
         q.cursor ? null : q.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(pullOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, pullOf)
     },
 
     async listIssues(auth, slug, q) {
@@ -470,14 +459,13 @@ export function createGithubForge(
           `/repos/${slug}/issues?state=all&per_page=100&sort=updated&direction=desc`,
         q.cursor ? null : q.etag,
       )
-      return {
-        items: r.notModified
-          ? []
-          : r.body.filter((i) => !i.pull_request).map(issueOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(
+        {
+          ...r,
+          body: r.notModified ? [] : r.body.filter((i) => !i.pull_request),
+        },
+        issueOf,
+      )
     },
 
     async listReleases(auth, slug, q) {
@@ -486,12 +474,7 @@ export function createGithubForge(
         q.cursor ?? `/repos/${slug}/releases?per_page=100`,
         q.cursor ? null : q.etag,
       )
-      return {
-        items: r.notModified ? [] : r.body.map(releaseOf),
-        etag: r.etag,
-        notModified: r.notModified,
-        next: r.next,
-      }
+      return listed(r, releaseOf)
     },
 
     async setSecret(auth, slug, secret) {
@@ -1061,24 +1044,16 @@ export function githubEvent(kind: string, body: string): WebhookEvent {
     case 'installation':
     case 'installation_repositories': {
       if (!e.installation) return { kind: 'ignored', reason: 'no installation' }
-      const action = e.action as
-        | 'created'
-        | 'deleted'
-        | 'suspend'
-        | 'unsuspend'
-        | 'added'
-        | 'removed'
-      if (
-        ![
-          'created',
-          'deleted',
-          'suspend',
-          'unsuspend',
-          'added',
-          'removed',
-        ].includes(action)
-      )
-        return { kind: 'ignored', reason: `${kind}.${e.action}` }
+      const actions = [
+        'created',
+        'deleted',
+        'suspend',
+        'unsuspend',
+        'added',
+        'removed',
+      ] as const
+      const action = actions.find((a) => a === e.action)
+      if (!action) return { kind: 'ignored', reason: `${kind}.${e.action}` }
       const ids = (xs?: Array<{ id: number }>) =>
         (xs ?? []).map((x) => String(x.id))
       return {
@@ -1124,9 +1099,7 @@ export function githubEvent(kind: string, body: string): WebhookEvent {
   }
 }
 
-export type { Delivery }
-
-export async function sealForGithub(publicKey: string, value: string) {
+async function sealForGithub(publicKey: string, value: string) {
   const { default: sodium } = await import('libsodium-wrappers')
   await sodium.ready
   const sealed = sodium.crypto_box_seal(

@@ -1,3 +1,4 @@
+import { matchesVersion } from '@cobaltforge/api/cursor'
 import { fail, moved } from './errors'
 import { assertRepoWritable } from './plan'
 import type { Actor } from './actor'
@@ -13,6 +14,26 @@ export async function accountByHandle(ctx: Ctx, handle: string) {
     .query('accounts')
     .withIndex('by_handle', (q) => q.eq('handle', handle))
     .unique()
+}
+
+export async function accountOrFail(ctx: Ctx, handle: string) {
+  const a = await accountByHandle(ctx, handle)
+  if (!a) fail('not_found', `No account ${handle}.`)
+  return a
+}
+
+export async function follow(ctx: Ctx, key: string) {
+  const seen = new Set([key])
+  for (let i = 0; i < 10; i++) {
+    const next = await ctx.db
+      .query('repoAliases')
+      .withIndex('by_from', (q) => q.eq('from', key))
+      .unique()
+    if (!next || seen.has(next.to.toLowerCase())) break
+    key = next.to.toLowerCase()
+    seen.add(key)
+  }
+  return key
 }
 
 export async function roleIn(
@@ -172,17 +193,7 @@ export async function resolve(
     const key = `${owner}/${name}`.toLowerCase()
     repo = await repoByKey(ctx, key)
     if (!repo) {
-      let target = key
-      const seen = new Set([target])
-      for (let i = 0; i < 10; i++) {
-        const next = await ctx.db
-          .query('repoAliases')
-          .withIndex('by_from', (q) => q.eq('from', target))
-          .unique()
-        if (!next || seen.has(next.to)) break
-        seen.add(next.to)
-        target = next.to
-      }
+      const target = await follow(ctx, key)
       if (target !== key) {
         const there = await repoByKey(ctx, target)
         if (there && (await canRead(ctx, there, a)))
@@ -265,21 +276,8 @@ export function assertMatch(
   version: string,
   current: () => unknown,
 ) {
-  if (ifMatch === null || ifMatch === undefined) return
-  const tags = ifMatch
-    .split(',')
-    .map((t) => t.trim().replace(/^W\//, '').replace(/"/g, ''))
-  if (
-    tags.includes('*') ||
-    tags.some(
-      (t) =>
-        t === version ||
-        t.startsWith(`${version}-`) ||
-        t.startsWith(`${version}.`),
-    )
-  )
-    return
+  if (matchesVersion(ifMatch, version)) return
   fail('version_mismatch', 'The object changed since you read it.', {
-    extra: { current: current() as never },
+    extra: { current: current() },
   })
 }

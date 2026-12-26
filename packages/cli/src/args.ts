@@ -58,8 +58,12 @@ export function parse(argv: ReadonlyArray<string>): Parsed {
         out.flags[a[1]] = true
       } else if (booleans.has(key)) out.flags[key] = true
       else {
-        out.flags[key] = argv.at(i + 1) ?? true
-        i++
+        const next = argv.at(i + 1)
+        if (next === undefined || next.startsWith('-')) out.flags[key] = true
+        else {
+          out.flags[key] = next
+          i++
+        }
       }
     } else out.positionals.push(a)
   }

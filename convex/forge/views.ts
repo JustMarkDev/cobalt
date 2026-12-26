@@ -3,6 +3,7 @@ import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { signedIn } from '../lib/actor'
 import { fail, finish, out } from '../lib/errors'
+import { accountOrFail } from '../lib/access'
 import { newId } from '@cobaltforge/api/ids'
 import { MAX_VIEWS } from '@cobaltforge/api/saved-views'
 import type { ViewRec } from '@cobaltforge/api/saved-views'
@@ -10,15 +11,6 @@ import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
 
 const scope = v.union(v.literal('issues'), v.literal('work'))
-
-async function accountOf(ctx: QueryCtx, handle: string) {
-  const a = await ctx.db
-    .query('accounts')
-    .withIndex('by_handle', (q) => q.eq('handle', handle))
-    .unique()
-  if (!a) fail('not_found', `No account ${handle}.`)
-  return a
-}
 
 const rec = (d: Doc<'savedViews'>): ViewRec => ({
   id: d.publicId,
@@ -31,7 +23,7 @@ const rec = (d: Doc<'savedViews'>): ViewRec => ({
 })
 
 async function mine(ctx: QueryCtx, handle: string) {
-  const a = await accountOf(ctx, handle)
+  const a = await accountOrFail(ctx, handle)
   return ctx.db
     .query('savedViews')
     .withIndex('by_accountId', (q) => q.eq('accountId', a._id))
@@ -63,7 +55,7 @@ export const create = mutation({
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
-    const acc = await accountOf(ctx, p.handle)
+    const acc = await accountOrFail(ctx, p.handle)
     if ((await mine(ctx, p.handle)).length >= MAX_VIEWS)
       fail('limit_reached', `An account keeps at most ${MAX_VIEWS} views.`)
     const at = Date.now()

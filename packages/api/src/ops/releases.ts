@@ -6,6 +6,7 @@ import { afterOf, fp, listOf, pageShape, repoParams } from './common'
 import { apiError } from '../problem'
 import { notesFromChanges } from '../release-rules'
 import type { CursorPosition } from '../cursor'
+import type { Landed } from '../release-rules'
 
 const channel = z.enum(['stable', 'beta', 'nightly'])
 const tagParams = repoParams.extend({
@@ -32,7 +33,7 @@ const writeOp = {
   safety: 'write' as const,
 }
 
-export const listReleases = defineOp({
+const listReleases = defineOp({
   ...readOp,
   id: 'releases.list',
   summary: 'Releases of a repository',
@@ -66,7 +67,7 @@ export const listReleases = defineOp({
     }),
 })
 
-export const getRelease = defineOp({
+const getRelease = defineOp({
   ...readOp,
   id: 'releases.get',
   summary: 'One release',
@@ -89,7 +90,7 @@ export const getRelease = defineOp({
     }),
 })
 
-export const createRelease = defineOp({
+const createRelease = defineOp({
   ...writeOp,
   id: 'releases.create',
   summary: 'Publish a release',
@@ -176,7 +177,7 @@ export const createRelease = defineOp({
     }),
 })
 
-export const updateRelease = defineOp({
+const updateRelease = defineOp({
   ...writeOp,
   id: 'releases.update',
   summary: 'Edit or withdraw a release',
@@ -212,7 +213,7 @@ export const updateRelease = defineOp({
     }),
 })
 
-export const deleteRelease = defineOp({
+const deleteRelease = defineOp({
   ...writeOp,
   id: 'releases.delete',
   summary: 'Delete a release',
@@ -242,7 +243,7 @@ export const deleteRelease = defineOp({
     }),
 })
 
-export const generateNotes = defineOp({
+const generateNotes = defineOp({
   tags: ['releases'],
   auth: 'optional',
   scopes: ['repo:read'],
@@ -282,7 +283,7 @@ export const generateNotes = defineOp({
         if (ctx.query.since && !prev)
           throw apiError('not_found', `No release ${ctx.query.since}.`)
         const since = prev ? Date.parse(prev.published_at) : null
-        const landed: Array<Parameters<typeof notesFromChanges>[0][number]> = []
+        const landed: Array<Landed> = []
         let after: CursorPosition | null = null
         for (let i = 0; i < 10; i++) {
           const page = await d.listChanges(owner, repo, ctx.principal, {
@@ -293,11 +294,7 @@ export const generateNotes = defineOp({
             after,
             limit: 100,
           })
-          landed.push(
-            ...(JSON.parse(JSON.stringify(page.items)) as Array<
-              Parameters<typeof notesFromChanges>[0][number]
-            >),
-          )
+          landed.push(...page.items.map((p) => p.obj as Landed))
           if (!page.next) break
           after = page.next
         }
@@ -312,7 +309,7 @@ export const generateNotes = defineOp({
     }),
 })
 
-export const downloadAsset = defineOp({
+const downloadAsset = defineOp({
   tags: ['releases'],
   auth: 'optional',
   scopes: ['repo:read'],

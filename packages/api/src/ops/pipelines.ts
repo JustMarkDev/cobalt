@@ -30,7 +30,24 @@ const write = {
   dryRun: true,
 }
 
-export const listPipelineRuns = defineOp({
+const stepParams = runParams.extend({
+  job: z.coerce.number().int().min(1),
+  step: z.coerce.number().int().min(1),
+})
+
+export const logLines = z
+  .array(
+    z.strictObject({
+      text: z.string().max(4000),
+      level: z
+        .enum(['cmd', 'info', 'ok', 'warn', 'error'])
+        .nullable()
+        .optional(),
+    }),
+  )
+  .max(1000)
+
+const listPipelineRuns = defineOp({
   ...read,
   id: 'pipelines.list',
   summary: 'Pipeline runs in a repository',
@@ -72,7 +89,7 @@ export const listPipelineRuns = defineOp({
     }),
 })
 
-export const getPipelineRun = defineOp({
+const getPipelineRun = defineOp({
   ...read,
   id: 'pipelines.get',
   summary: 'One pipeline run, with its jobs and steps',
@@ -99,7 +116,7 @@ export const getPipelineRun = defineOp({
     }),
 })
 
-export const getPipelineLog = defineOp({
+const getPipelineLog = defineOp({
   ...read,
   id: 'pipelines.log',
   summary: 'The log of one step',
@@ -107,10 +124,7 @@ export const getPipelineLog = defineOp({
     'Jobs and steps are numbered from 1, in the order the run lists them.',
   method: 'GET',
   path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/steps/{step}/log',
-  params: runParams.extend({
-    job: z.coerce.number().int().min(1),
-    step: z.coerce.number().int().min(1),
-  }),
+  params: stepParams,
   pool: 'heavy',
   response: S.PipelineLog,
   errors: ['not_found', 'moved'],
@@ -130,7 +144,7 @@ export const getPipelineLog = defineOp({
     }),
 })
 
-export const startPipeline = defineOp({
+const startPipeline = defineOp({
   ...write,
   id: 'pipelines.start',
   summary: 'Start a workflow',
@@ -204,11 +218,11 @@ export const startPipeline = defineOp({
           ctx.dryRun,
         )
       })
-      return reply(r, { status: ctx.dryRun ? 200 : 201 })
+      return reply(r, { status: 201 })
     }),
 })
 
-export const claimPipelineJob = defineOp({
+const claimPipelineJob = defineOp({
   ...write,
   dryRun: false,
   id: 'pipelines.claim',
@@ -244,7 +258,7 @@ export const claimPipelineJob = defineOp({
     }),
 })
 
-export const reportPipelineStep = defineOp({
+const reportPipelineStep = defineOp({
   ...write,
   dryRun: false,
   id: 'pipelines.report',
@@ -254,24 +268,10 @@ export const reportPipelineStep = defineOp({
   method: 'POST',
   path: '/repos/{owner}/{repo}/pipelines/{run}/jobs/{job}/steps/{step}',
   idempotent: false,
-  params: runParams.extend({
-    job: z.coerce.number().int().min(1),
-    step: z.coerce.number().int().min(1),
-  }),
+  params: stepParams,
   body: z.strictObject({
     status: z.enum(['running', 'success', 'failure', 'skipped']),
-    lines: z
-      .array(
-        z.strictObject({
-          text: z.string().max(4000),
-          level: z
-            .enum(['cmd', 'info', 'ok', 'warn', 'error'])
-            .nullable()
-            .optional(),
-        }),
-      )
-      .max(1000)
-      .optional(),
+    lines: logLines.optional(),
     duration_ms: z.number().int().min(0).optional(),
   }),
   response: S.PipelineRun,
@@ -293,7 +293,7 @@ export const reportPipelineStep = defineOp({
     }),
 })
 
-export const rerunPipeline = defineOp({
+const rerunPipeline = defineOp({
   ...write,
   id: 'pipelines.rerun',
   summary: 'Run a workflow again',
@@ -318,11 +318,11 @@ export const rerunPipeline = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(r, { status: ctx.dryRun ? 200 : 201 })
+      return reply(r, { status: 201 })
     }),
 })
 
-export const cancelPipeline = defineOp({
+const cancelPipeline = defineOp({
   ...write,
   id: 'pipelines.cancel',
   summary: 'Cancel a run',
@@ -349,24 +349,7 @@ export const cancelPipeline = defineOp({
     }),
 })
 
-const stepParams = runParams.extend({
-  job: z.coerce.number().int().min(1),
-  step: z.coerce.number().int().min(1),
-})
-
-const logLines = z
-  .array(
-    z.strictObject({
-      text: z.string().max(4000),
-      level: z
-        .enum(['cmd', 'info', 'ok', 'warn', 'error'])
-        .nullable()
-        .optional(),
-    }),
-  )
-  .max(1000)
-
-export const waitPipelineStep = defineOp({
+const waitPipelineStep = defineOp({
   ...write,
   id: 'pipelines.wait',
   summary: 'Pause a running step for a person or an agent',
@@ -417,7 +400,7 @@ export const waitPipelineStep = defineOp({
     }),
 })
 
-export const resumePipelineStep = defineOp({
+const resumePipelineStep = defineOp({
   ...write,
   id: 'pipelines.resume',
   summary: 'Resume a waiting step with how it ended',
@@ -452,7 +435,7 @@ export const resumePipelineStep = defineOp({
     }),
 })
 
-export const startHandoff = defineOp({
+const startHandoff = defineOp({
   ...write,
   dryRun: false,
   id: 'handoffs.start',
@@ -529,7 +512,7 @@ export const pipelineOps = [
   resumePipelineStep,
 ]
 
-export const listTriggers = defineOp({
+const listTriggers = defineOp({
   ...read,
   id: 'triggers.list',
   summary: 'What starts a workflow in a repository',

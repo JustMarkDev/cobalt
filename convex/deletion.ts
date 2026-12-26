@@ -669,6 +669,7 @@ async function dropProviderLinks(ctx: MutationCtx, handle: string) {
       q.eq('handle', handle),
     )
     .take(20)
+  let more = conns.length >= 20
   for (const c of conns) {
     const linked = await ctx.db
       .query('remoteRepos')
@@ -701,13 +702,12 @@ async function dropProviderLinks(ctx: MutationCtx, handle: string) {
         provider: c.provider,
         instance: c.instance,
         token: c.token,
-        refresh: c.refresh,
         repos,
       }),
     )
     if (linked.length < BATCH) await ctx.db.delete('providerConnections', c._id)
+    else more = true
   }
-  let more = conns.length >= 20
   const jobs = await ctx.db
     .query('importJobs')
     .withIndex('by_handle_and_created', (q) => q.eq('handle', handle))
@@ -740,20 +740,45 @@ async function dropRemoteItems(ctx: MutationCtx, repoId: Doc<'repos'>['_id']) {
     .query('remoteItems')
     .withIndex('by_repoId_and_kind_and_key', (q) => q.eq('repoId', repoId))
     .take(20)
+  let more = items.length >= 20
   for (const it of items) {
-    for (const c of await ctx.db
+    const comments = await ctx.db
       .query('remoteComments')
       .withIndex('by_itemId_and_externalId', (q) => q.eq('itemId', it._id))
-      .take(500))
-      await ctx.db.delete('remoteComments', c._id)
-    for (const p of await ctx.db
+      .take(500)
+    for (const c of comments) await ctx.db.delete('remoteComments', c._id)
+    if (
+      comments.length === 500 &&
+      (
+        await ctx.db
+          .query('remoteComments')
+          .withIndex('by_itemId_and_externalId', (q) => q.eq('itemId', it._id))
+          .take(1)
+      ).length
+    ) {
+      more = true
+      continue
+    }
+    const patches = await ctx.db
       .query('remotePatches')
       .withIndex('by_itemId', (q) => q.eq('itemId', it._id))
-      .take(5))
-      await ctx.db.delete('remotePatches', p._id)
+      .take(5)
+    for (const p of patches) await ctx.db.delete('remotePatches', p._id)
+    if (
+      patches.length === 5 &&
+      (
+        await ctx.db
+          .query('remotePatches')
+          .withIndex('by_itemId', (q) => q.eq('itemId', it._id))
+          .take(1)
+      ).length
+    ) {
+      more = true
+      continue
+    }
     await ctx.db.delete('remoteItems', it._id)
   }
-  return items.length >= 20
+  return more
 }
 
 async function wipeRepo(ctx: MutationCtx, repo: Doc<'repos'>) {

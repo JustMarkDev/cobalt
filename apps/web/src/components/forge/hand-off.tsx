@@ -16,6 +16,12 @@ import { Button } from '~/components/ui/button'
 import { Tip } from '~/components/ui/tooltip'
 import { useWrite } from '~/lib/forge'
 
+export type Sent =
+  | { state: 'idle' }
+  | { state: 'sending' }
+  | { state: 'sent'; agent: boolean; run: number | null }
+  | { state: 'failed'; message: string }
+
 type Subject = {
   kind: 'issue' | 'change' | 'run'
   ref: string
@@ -51,12 +57,7 @@ export function HandOff({
     React.useState<(typeof targets)[number]['id']>('t3')
   const command = `cb handoff ${subject.ref.replace(/^#/, '')} -R ${repo} --to ${target}`
   const write = useWrite()
-  const [sent, setSent] = React.useState<
-    | { state: 'idle' }
-    | { state: 'sending' }
-    | { state: 'sent'; agent: boolean; run: number | null }
-    | { state: 'failed'; message: string }
-  >({ state: 'idle' })
+  const [sent, setSent] = React.useState<Sent>({ state: 'idle' })
   const [owner, name] = repo.split('/')
   const send = () => {
     setSent({ state: 'sending' })

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { apiError } from '../problem'
 import { remotePullState, remotePullTarget } from '../lifecycles'
 import { ProviderError } from './types'
+import { iso } from '../domain/records'
 import type { ChangeState } from '../lifecycles'
 import type { ProviderSync } from './sync'
 import type {
@@ -33,14 +34,12 @@ import type {
 
 const FIRST_PAGES = 30
 const BACKOFF_MS = 15 * 60_000
-export const ITEMS_EVERY_MS = 24 * 60 * 60_000
-export const ITEMS_EVERY_UNHOOKED_MS = 3 * 60 * 60_000
+const ITEMS_EVERY_MS = 24 * 60 * 60_000
+const ITEMS_EVERY_UNHOOKED_MS = 3 * 60 * 60_000
 const DOWNLOADS_EVERY_MS = 24 * 60 * 60_000
 const CHECKS_BATCH_MS = 2 * 60_000
 const SETTLE_RETRY_MS = 60_000
 const FORMAT = '2'
-
-const iso = (t: number) => new Date(t).toISOString()
 
 const digestOf = (x: unknown) =>
   createHash('sha256')
@@ -138,10 +137,10 @@ export function parseProgress(raw: string | undefined): ImportProgress | null {
   }
 }
 
-export const hooked = (r: RemoteRec) =>
+const hooked = (r: RemoteRec) =>
   r.webhookId !== null || (r.provider === 'github' && r.installation !== null)
 
-export function checksDigest(sha: string, checks: Array<RemoteCheck>) {
+function checksDigest(sha: string, checks: Array<RemoteCheck>) {
   const parts = checks
     .map((c) => `${c.id}:${c.state}:${c.updated}`)
     .sort()
@@ -149,7 +148,7 @@ export function checksDigest(sha: string, checks: Array<RemoteCheck>) {
   return `${sha}:${parts}`.slice(0, 2048)
 }
 
-export function presentActor(a: (ActorRec & { id: string }) | null) {
+function presentActor(a: (ActorRec & { id: string }) | null) {
   if (!a) return null
   return {
     object: 'external_actor' as const,
@@ -165,7 +164,7 @@ export function presentActor(a: (ActorRec & { id: string }) | null) {
 const removedOf = (i: ItemRec) =>
   i.removed ? { at: iso(i.removed.at), by: presentActor(i.removed.by) } : null
 
-export function presentPull(provider: ProviderId, i: ItemRec) {
+function presentPull(provider: ProviderId, i: ItemRec) {
   return {
     object: 'remote_pull' as const,
     provider,
@@ -190,7 +189,7 @@ export function presentPull(provider: ProviderId, i: ItemRec) {
   }
 }
 
-export function presentIssue(provider: ProviderId, i: ItemRec) {
+function presentIssue(provider: ProviderId, i: ItemRec) {
   return {
     object: 'remote_issue' as const,
     provider,
@@ -209,7 +208,7 @@ export function presentIssue(provider: ProviderId, i: ItemRec) {
   }
 }
 
-export function presentRelease(provider: ProviderId, i: ItemRec) {
+function presentRelease(provider: ProviderId, i: ItemRec) {
   return {
     object: 'remote_release' as const,
     provider,
@@ -226,7 +225,7 @@ export function presentRelease(provider: ProviderId, i: ItemRec) {
   }
 }
 
-export function presentComment(c: CommentRec) {
+function presentComment(c: CommentRec) {
   return {
     object: 'remote_comment' as const,
     author: presentActor(c.author),
@@ -469,9 +468,9 @@ export class RemoteItems {
 
   async syncRepo(r: RemoteRec, o: { full?: boolean } = {}) {
     const forge = this.sync.forge(r.provider)
-    const auth = await this.sync.authOf(r).catch(() => null)
+    const auth = await this.sync.authOf(r)
     if (!auth) {
-      await this.store.setItemsDue(r.repo, null)
+      await this.store.setItemsDue(r.repo, this.sync.now() + BACKOFF_MS)
       return 0
     }
     const saved = parseProgress(r.etags._resume)
@@ -679,7 +678,7 @@ export class RemoteItems {
             if (!o.full && p.updated < o.since) continue
             const key = String(p.number)
             if (progress && done.has(key)) continue
-            if (await this.pullIn(r, forge, auth, p, o.full, actors)) {
+            if (await this.pullIn(r, forge, auth, p, actors)) {
               changed++
               if (progress) {
                 done.add(key)
@@ -732,7 +731,7 @@ export class RemoteItems {
             if (!o.full && i.updated < o.since) continue
             const key = String(i.number)
             if (progress && done.has(key)) continue
-            if (await this.issueIn(r, forge, auth, i, o.full, actors)) {
+            if (await this.issueIn(r, forge, auth, i, actors)) {
               changed++
               if (progress) {
                 done.add(key)
@@ -764,7 +763,6 @@ export class RemoteItems {
     forge: ForgeProvider,
     auth: ProviderAuth,
     p: RemotePull,
-    full: boolean,
     actors: Map<string, string> = new Map(),
   ) {
     const key = String(p.number)
@@ -801,9 +799,7 @@ export class RemoteItems {
       },
       flags: { draft: p.draft, prerelease: false },
     })
-    const id =
-      put ??
-      (full ? ((await this.store.item(r.repo, 'pull', key))?.id ?? null) : null)
+    const id = put ?? (await this.store.item(r.repo, 'pull', key))?.id ?? null
     if (!id) return false
     if (commitsHere === false) {
       const text = await fallbackUnlessRateLimited<string | null>(
@@ -890,7 +886,6 @@ export class RemoteItems {
       w.forge,
       w.write,
       made,
-      true,
       new Map<string, string>(),
     ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return made.number
@@ -901,7 +896,6 @@ export class RemoteItems {
     forge: ForgeProvider,
     auth: ProviderAuth,
     i: RemoteIssue,
-    full: boolean,
     actors: Map<string, string> = new Map(),
   ) {
     const put = await this.store.putItem(r.repo, {
@@ -923,10 +917,8 @@ export class RemoteItems {
     })
     const id =
       put ??
-      (full
-        ? ((await this.store.item(r.repo, 'issue', String(i.number)))?.id ??
-          null)
-        : null)
+      (await this.store.item(r.repo, 'issue', String(i.number)))?.id ??
+      null
     if (!id) return false
     const comments = await forge.listComments(
       auth,
@@ -994,7 +986,6 @@ export class RemoteItems {
       w.forge,
       w.write,
       made,
-      true,
       new Map<string, string>(),
     ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return made.number
@@ -1026,7 +1017,6 @@ export class RemoteItems {
       w.forge,
       w.write,
       made,
-      true,
       new Map<string, string>(),
     ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return true
@@ -1054,7 +1044,6 @@ export class RemoteItems {
       w.forge,
       w.write,
       issue,
-      true,
       new Map<string, string>(),
     ).catch(() => this.store.setItemsDue(w.r.repo, this.sync.now()))
     return made.id
@@ -1287,7 +1276,7 @@ export class RemoteItems {
   }
 }
 
-export function githubLinkRequired(full: string, r: { fullName: string }) {
+function githubLinkRequired(full: string, r: { fullName: string }) {
   return apiError(
     'link_required',
     `${full} is mirrored to GitHub (${r.fullName}): link your GitHub account to write to it, so it shows under your name there.`,

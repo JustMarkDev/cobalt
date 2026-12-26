@@ -61,8 +61,6 @@ export class Limiter {
   constructor(
     private readonly store: LimitStore,
     private readonly options: {
-      leaseShare?: number
-      maxLease?: number
       now?: () => number
     } = {},
   ) {}
@@ -117,11 +115,8 @@ export class Limiter {
         resetSeconds,
       }
     if (lease.left < cost) {
-      const share = this.options.leaseShare ?? 0.05
-      const size = Math.max(
-        cost,
-        Math.min(this.options.maxLease ?? 50, Math.ceil(policy.limit * share)),
-      )
+      const share = 0.05
+      const size = Math.max(cost, Math.min(50, Math.ceil(policy.limit * share)))
       const g = await this.store.take(`${key}@${start}`, size, policy, now)
       lease.left += g.granted
       lease.storeRemaining = g.remaining

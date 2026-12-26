@@ -62,7 +62,7 @@ export function severityOf(v: Vuln): Severity {
   return cvss ? cvssBand(cvss.score) : 'unknown'
 }
 
-export function fixedFor(v: Vuln, dep: Pick<Dependency, 'ecosystem' | 'name'>) {
+function fixedFor(v: Vuln, dep: Pick<Dependency, 'ecosystem' | 'name'>) {
   for (const a of v.affected ?? []) {
     if (a.package?.name !== dep.name || a.package.ecosystem !== dep.ecosystem)
       continue

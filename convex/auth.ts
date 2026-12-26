@@ -67,8 +67,6 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
             twoFactor: Boolean(user.twoFactorEnabled),
           })
           await bumpAccess(ctx)
-        }
-        if (Boolean(user.twoFactorEnabled) !== Boolean(before.twoFactorEnabled))
           await logByAuthId(
             ctx,
             user._id,
@@ -77,6 +75,7 @@ export const authComponent = createClient<DataModel>(components.betterAuth, {
               : 'two_factor_disabled',
             {},
           )
+        }
         if (user.email !== before.email)
           await logByAuthId(ctx, user._id, 'email_changed', {
             detail: `${before.email} to ${user.email}`,

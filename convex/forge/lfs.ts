@@ -7,6 +7,7 @@ import { resolve } from '../lib/access'
 import { out } from '../lib/errors'
 import { assertPushAllowed, limitsOf, planOf } from '../lib/plan'
 import { addUsage, usageOf } from '../lib/usage'
+import type { Actor } from '../lib/actor'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx } from '../_generated/server'
 
@@ -29,6 +30,17 @@ async function heldBytes(ctx: MutationCtx, repo: Doc<'repos'>) {
   return { row, bytes: row?.bytes ?? 0 }
 }
 
+async function lfsAccess(
+  ctx: MutationCtx,
+  a: { owner: string; name: string; operation: 'upload' | 'download' },
+  p: Actor,
+) {
+  const upload = a.operation === 'upload'
+  const repo = await resolve(ctx, a.owner, a.name, p, upload ? 'write' : 'read')
+  if (upload) await assertPushAllowed(ctx, repo)
+  return { upload, repo }
+}
+
 export const batch = mutation({
   args: {
     owner: v.string(),
@@ -38,16 +50,7 @@ export const batch = mutation({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const p = await signedIn(ctx)
-    const upload = a.operation === 'upload'
-    const repo = await resolve(
-      ctx,
-      a.owner,
-      a.name,
-      p,
-      upload ? 'write' : 'read',
-    )
-    if (upload) await assertPushAllowed(ctx, repo)
+    const { upload, repo } = await lfsAccess(ctx, a, await signedIn(ctx))
     const objects = a.objects.slice(0, MAX_OBJECTS)
     const stored = new Map<string, { size: number; ready: boolean }>()
     for (const o of objects) {
@@ -95,16 +98,7 @@ export const object = mutation({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const p = await signedIn(ctx)
-    const upload = a.operation === 'upload'
-    const repo = await resolve(
-      ctx,
-      a.owner,
-      a.name,
-      p,
-      upload ? 'write' : 'read',
-    )
-    if (upload) await assertPushAllowed(ctx, repo)
+    const { upload, repo } = await lfsAccess(ctx, a, await signedIn(ctx))
     const row = await lfsRow(ctx, repo, a.oid)
     if (!row || (!upload && !row.ready))
       return out({ storeId: repo.storeId, found: false, size: 0, ready: false })

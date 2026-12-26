@@ -30,7 +30,7 @@ export const runnerOnlyScopes: ReadonlyArray<Scope> = [
   'runners:report',
 ]
 
-export const runnerScopes: ReadonlyArray<Scope> = [
+const runnerScopes: ReadonlyArray<Scope> = [
   'repo:read',
   'runners:claim',
   'runners:report',
@@ -184,7 +184,7 @@ export function principalOf(record: TokenRecord): Principal {
   return p
 }
 
-export function capabilityKeyOf(
+function capabilityKeyOf(
   handle: string,
   actingAs: string,
   scopes: Iterable<Scope>,
@@ -503,5 +503,3 @@ export class AuthStore implements TokenService {
       }
   }
 }
-
-export { AuthStore as MemoryTokenStore }

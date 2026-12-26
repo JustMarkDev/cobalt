@@ -89,16 +89,15 @@ describe('the work queue', () => {
     expect(seen).toEqual(all.data.map((x) => x.id))
 
     const first = await work(h, 'dana', 'section=everything&limit=1')
-    if (first.next_cursor) {
-      const r = await asPerson(
-        h,
-        'dana',
-        'GET',
-        `/work?section=needs&limit=1&cursor=${first.next_cursor}`,
-      )
-      expect(r.status).toBe(400)
-      expect(r.json.code).toBe('cursor_mismatch')
-    }
+    expect(first.next_cursor).not.toBeNull()
+    const r = await asPerson(
+      h,
+      'dana',
+      'GET',
+      `/work?section=needs&limit=1&cursor=${first.next_cursor}`,
+    )
+    expect(r.status).toBe(400)
+    expect(r.json.code).toBe('cursor_mismatch')
   })
 
   test('notifications carry read state, and counts agree with the lists', async () => {

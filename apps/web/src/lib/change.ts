@@ -25,7 +25,7 @@ const ci = (c: Change): ChangeItem['ci'] =>
       ? 'fail'
       : 'pending'
 
-export function toPatchSet(p: ApiPatchSet): PatchSet {
+function toPatchSet(p: ApiPatchSet): PatchSet {
   return {
     n: p.number,
     when: timeAgo(p.created_at),
@@ -43,7 +43,7 @@ export function toChangeItem(
     title: c.title,
     ...(c.head_repo ? { fromRepo: c.head_repo } : {}),
     author: { name: c.author.handle, kind: 'human', via: c.head.via },
-    state: c.state === 'abandoned' ? 'abandoned' : c.state,
+    state: c.state,
     stack: c.stack ? { index: c.stack.position, of: c.stack.size } : undefined,
     patchSets: patchSets
       ? patchSets.map(toPatchSet)

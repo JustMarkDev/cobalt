@@ -45,7 +45,7 @@ export function checkGuide(
     })
   const seen = new Set<string>()
   for (const [k, item] of body.order.entries()) {
-    if (!(item.path in ps.files))
+    if (!Object.hasOwn(ps.files, item.path))
       fail('invalid_request', `${item.path} is not in patch set ${n}.`, {
         errors: [
           {

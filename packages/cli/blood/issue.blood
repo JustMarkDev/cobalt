@@ -33,27 +33,32 @@ pub fn read_given(file: str) -> str needs { Sys } fails { Fault } {
     body
 }
 
-priv fn attach(mut ctx: Ctx, repo: RepoRef, n: str, file: str, caption: str) -> std.json.Value needs { Sys } fails { Fault } {
+priv fn check_attachment(file: str) -> (str, str, u64) needs { Sys } fails { Fault } {
     let .Some(media) = media_of(file) else {
         fail fault("unsupported_file", "$file is not an image or a recording.", "Attach one of: .png, .jpg, .jpeg, .gif, .webp, .mp4, .webm.", EXIT_USAGE)
     }
     let bytes = std.sys.Fs.read(file) catch {
         std.sys.IoError { .. } => fail fault("file_not_found", "Cannot read $file.", "", EXIT_USAGE),
     }
+    (media.0, media.1, bytes.len())
+}
+
+priv fn attach(mut ctx: Ctx, repo: RepoRef, n: str, file: str, caption: str) -> std.json.Value needs { Sys } fails { Fault } {
+    let (media_type, kind, size) = check_attachment(file)?
     let up = ctx.send("POST", "/uploads", obj([
         ("filename", jstr(basename(file))),
-        ("content_type", jstr(media.0)),
-        ("size", jnum(bytes.len())),
+        ("content_type", jstr(media_type.clone())),
+        ("size", jnum(size)),
         ("purpose", jstr("evidence")),
     ]), false)?
-    let ask = Ask { method: "PUT", url: text(up.json, "upload_url"), headers: [("content-type", media.0.clone())], file: .Some(file.clone()) }
+    let ask = Ask { method: "PUT", url: text(up.json, "upload_url"), headers: [("content-type", media_type.clone())], file: .Some(file.clone()) }
     let sent = fetch(ask) catch {
         Unreachable { reason } => fail bug(reason),
     }
     if sent.status < 200 || sent.status > 299 {
         fail fault("upload_failed", "Uploading $file failed (${sent.status}).", "Try again; the upload address works once, for an hour.", EXIT_ERROR)
     }
-    let r = ctx.send("POST", "${repo.path}/issues/$n/evidence", obj([("upload", key(up.json, "id")), ("kind", jstr(media.1)), ("caption", jstr(caption))]), false)?
+    let r = ctx.send("POST", "${repo.path}/issues/$n/evidence", obj([("upload", key(up.json, "id")), ("kind", jstr(kind)), ("caption", jstr(caption))]), false)?
     r.json.clone()
 }
 
@@ -75,6 +80,9 @@ pub fn issue_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { S
         issue_create(mut ctx, repo, rest, flags, dry)?
         return EXIT_OK
     }
+    if sub != "view" && sub != "presence" && sub != "timeline" && sub != "attach" && sub != "close" {
+        fail unknown_command("issue", sub)
+    }
     let given = arg(rest, 1)
     let n = drop_first(given, "#")
     if !all_digits(n) {
@@ -95,13 +103,26 @@ pub fn issue_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { S
             if files.is_empty() {
                 fail missing("issue attach needs a file.", "Example: cb issue attach 12 crash.png --caption \"On an empty repo\"")
             }
-            let out: Vec<std.json.Value> = []
-            let lines: Vec<str> = []
-            for f in files {
-                out.push(attach(mut ctx, repo, n, f, flags.text("caption") ?? "")?)
-                lines.push("attached ${basename(f)} to #$n")
+            if dry {
+                let names: Vec<str> = []
+                for f in files {
+                    let _ = check_attachment(f)?
+                    names.push(basename(f))
+                }
+                let said: Vec<str> = []
+                for name in names {
+                    said.push("would attach $name to #$n")
+                }
+                ctx.print(obj([("dryRun", jbool(true)), ("issue", jstr(n)), ("files", jstrs(names))]), lines_of(said))
+            } else {
+                let out: Vec<std.json.Value> = []
+                let lines: Vec<str> = []
+                for f in files {
+                    out.push(attach(mut ctx, repo, n, f, flags.text("caption") ?? "")?)
+                    lines.push("attached ${basename(f)} to #$n")
+                }
+                ctx.print(arr(move out), lines_of(lines))
             }
-            ctx.print(arr(move out), lines_of(lines))
         }
         "close" => {
             let r = ctx.send("PATCH", base, obj([("state", jstr("closed"))]), dry)?

@@ -2,7 +2,7 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
-import { repoParams } from './common'
+import { list, many, repoParams } from './common'
 
 const read = {
   auth: 'required' as const,
@@ -33,7 +33,7 @@ const slugRule = z
     'Lower-case letters, digits and dashes; up to 40',
   )
 
-export const listTeams = defineOp({
+const listTeams = defineOp({
   ...read,
   id: 'teams.list',
   summary: "An organization's teams",
@@ -42,12 +42,7 @@ export const listTeams = defineOp({
   method: 'GET',
   path: '/accounts/{handle}/teams',
   params: org,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Team),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Team),
   errors: ['not_found', 'forbidden'],
   handler: (ctx) =>
     Effect.gen(function* () {
@@ -55,16 +50,11 @@ export const listTeams = defineOp({
       const data = yield* run((d) =>
         d.listTeams(ctx.params.handle, ctx.principal!),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createTeam = defineOp({
+const createTeam = defineOp({
   ...write,
   id: 'teams.create',
   summary: 'Create a team',
@@ -97,7 +87,7 @@ export const createTeam = defineOp({
     }),
 })
 
-export const getTeam = defineOp({
+const getTeam = defineOp({
   ...read,
   id: 'teams.get',
   summary: 'One team, with its members and repositories',
@@ -119,7 +109,7 @@ export const getTeam = defineOp({
     }),
 })
 
-export const updateTeam = defineOp({
+const updateTeam = defineOp({
   ...write,
   id: 'teams.update',
   summary: 'Rename a team or change its description',
@@ -150,7 +140,7 @@ export const updateTeam = defineOp({
     }),
 })
 
-export const deleteTeam = defineOp({
+const deleteTeam = defineOp({
   ...write,
   id: 'teams.delete',
   summary: 'Delete a team',
@@ -179,7 +169,7 @@ export const deleteTeam = defineOp({
     }),
 })
 
-export const addTeamMember = defineOp({
+const addTeamMember = defineOp({
   ...write,
   id: 'teams.members.add',
   summary: 'Add a person to a team',
@@ -205,7 +195,7 @@ export const addTeamMember = defineOp({
     }),
 })
 
-export const removeTeamMember = defineOp({
+const removeTeamMember = defineOp({
   ...write,
   id: 'teams.members.remove',
   summary: 'Remove a person from a team',
@@ -233,7 +223,7 @@ export const removeTeamMember = defineOp({
     }),
 })
 
-export const setTeamRepo = defineOp({
+const setTeamRepo = defineOp({
   ...write,
   id: 'teams.repos.set',
   summary: 'Give a team a repository',
@@ -262,7 +252,7 @@ export const setTeamRepo = defineOp({
     }),
 })
 
-export const removeTeamRepo = defineOp({
+const removeTeamRepo = defineOp({
   ...write,
   id: 'teams.repos.remove',
   summary: 'Take a repository away from a team',

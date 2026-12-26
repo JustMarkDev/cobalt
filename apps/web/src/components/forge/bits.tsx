@@ -4,6 +4,7 @@ import { cn } from 'cn'
 import type { BadgeTone } from '~/components/ui/badge'
 import type { Source } from '~/lib/model/data'
 import { Badge } from '~/components/ui/badge'
+import { Button } from '~/components/ui/button'
 import { Segmented } from '~/components/ui/tabs'
 import { languageColors, sources } from '~/lib/model/data'
 
@@ -43,6 +44,39 @@ export function LangDot({
       />
       {language}
     </span>
+  )
+}
+
+export function LoadMore({
+  pages,
+  centered,
+}: {
+  pages: {
+    hasNextPage: boolean
+    isFetchingNextPage: boolean
+    fetchNextPage: () => unknown
+  }
+  centered?: boolean
+}) {
+  if (!pages.hasNextPage) return null
+  const button = (
+    <Button
+      size="sm"
+      disabled={pages.isFetchingNextPage}
+      onClick={() => void pages.fetchNextPage()}
+    >
+      {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
+    </Button>
+  )
+  return centered ? <div className="flex justify-center">{button}</div> : button
+}
+
+export function ErrorLine({ error }: { error: string | null }) {
+  if (!error) return null
+  return (
+    <p role="alert" className="text-sm text-danger">
+      {error}
+    </p>
   )
 }
 

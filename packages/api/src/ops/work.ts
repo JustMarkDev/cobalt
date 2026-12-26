@@ -103,7 +103,7 @@ const filterShape = {
   label: z.string().max(64).optional().describe('Only work with this label'),
 }
 
-export const listWork = defineOp({
+const listWork = defineOp({
   ...read,
   id: 'work.list',
   summary: 'Your work queue',
@@ -158,7 +158,7 @@ export const listWork = defineOp({
     }),
 })
 
-export const countWork = defineOp({
+const countWork = defineOp({
   ...read,
   id: 'work.counts',
   summary: 'How much is in each part of your queue',

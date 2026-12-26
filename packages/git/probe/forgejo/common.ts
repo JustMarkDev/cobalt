@@ -1,13 +1,7 @@
 import { USER, createRepo, forgejo, head } from './env'
 import type { Ctx } from '../lib'
-import type { Forgejo } from './env'
 
-export async function pairForgejo(
-  ctx: Ctx,
-  tag: string,
-  password: string,
-  o: { username?: string } = {},
-) {
+export async function pairForgejo(ctx: Ctx, tag: string, password: string) {
   const f = await forgejo()
   const name = ctx.name(tag)
   await createRepo(f, name)
@@ -25,7 +19,7 @@ export async function pairForgejo(
   })
   const cred = await ctx.pierre.repos.gitCredentials.create({
     repo_name: name,
-    username: o.username ?? USER,
+    username: USER,
     password,
   })
   const synced = await ctx.storeWaitFor(name, 'main', main, 120_000)
@@ -43,6 +37,3 @@ export async function pairForgejo(
     firstSyncMs: Date.now() - t,
   }
 }
-
-export type Pair = Awaited<ReturnType<typeof pairForgejo>>
-export type { Forgejo }

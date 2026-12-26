@@ -1,16 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { asPerson, gitWith, harness } from './testing'
+import { asPerson, gitWith, harness, headOf } from './testing'
 
 const R = '/repos/dana/gitfs'
-
-async function headOf(
-  h: ReturnType<typeof harness>,
-  repo: string,
-  ref = 'main',
-) {
-  return (await h.call('GET', `/repos/${repo}/git/commits?ref=${ref}&limit=1`))
-    .json.data[0].sha as string
-}
 
 async function commit(
   h: ReturnType<typeof harness>,
@@ -149,8 +140,7 @@ describe('forks', () => {
     const inherited = await h.call('POST', '/repos/dana/secret/forks', {
       body: { owner: 'northwind', name: 'secret2' },
     })
-    expect([201, 402]).toContain(inherited.status)
-    if (inherited.status === 201)
-      expect(inherited.json.visibility).toBe('private')
+    expect(inherited.status).toBe(201)
+    expect(inherited.json.visibility).toBe('private')
   })
 })

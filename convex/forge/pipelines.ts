@@ -40,6 +40,7 @@ import { fail, finish, out } from '../lib/errors'
 import { counters, emit } from '../lib/events'
 import { branchOwner, hydrate, saveChange } from '../lib/changes'
 import { newId } from '@cobaltforge/api/ids'
+import { shortHash } from '@cobaltforge/api/cursor'
 import { repoUrl, urls } from '../lib/present'
 import { notify } from './notifications'
 import type { Doc, Id } from '../_generated/dataModel'
@@ -374,17 +375,10 @@ export const version = query({
       )
       .join('|')
     return out(
-      `${repo.publicId}.p${c.pipelines ?? 0}.${c.pipelineRev ?? 0}.${hash(stamp)}.${await accessStamp(ctx, repo)}`,
+      `${repo.publicId}.p${c.pipelines ?? 0}.${c.pipelineRev ?? 0}.${shortHash(stamp)}.${await accessStamp(ctx, repo)}`,
     )
   },
 })
-
-function hash(s: string) {
-  let h = 0
-  for (let i = 0; i < s.length; i++)
-    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
-  return (h >>> 0).toString(36)
-}
 
 export const lastFile = query({
   args: { owner: v.string(), name: v.string(), workflow: v.string() },
@@ -527,6 +521,7 @@ export async function startWorkflow(
     branch?: string
     sha?: string
     runsOn?: { jobs: Record<string, Array<string>>; warnings: Array<string> }
+    inputs?: Record<string, string>
     trigger?: 'event'
   } = {},
 ) {
@@ -564,6 +559,8 @@ export async function startWorkflow(
   r.branch = branch
   r.sha = at.sha ?? last.sha
   r.title = `${workflow} on ${branch}`
+  if (at.inputs) r.inputs = at.inputs
+  else delete r.inputs
   if (at.runsOn) {
     for (const j of r.jobs) j.runsOn = at.runsOn.jobs[j.name] ?? []
     for (const w of at.runsOn.warnings)
@@ -862,6 +859,23 @@ export const resume = mutation({
   },
 })
 
+function recordWaitExpiry(
+  r: PipelineRun,
+  jobIndex: number,
+  stepIndex: number,
+  why: string,
+) {
+  for (const j of r.jobs) j.lease = null
+  const job = r.jobs[jobIndex - 1]
+  const step = job.steps[stepIndex - 1]
+  r.annotations.push({
+    level: 'error',
+    text: `Nobody resumed ${step.name} before its wait ran out: ${why}`,
+    job: job.name,
+    step: step.name,
+  })
+}
+
 async function expireOne(
   ctx: MutationCtx,
   repo: Doc<'repos'>,
@@ -874,13 +888,7 @@ async function expireOne(
   const s = r.jobs.at(job - 1)?.steps.at(step - 1)
   const why = s?.wait?.reason ?? ''
   if (!s || !expireWait(r, job, step, expires, Date.now())) return false
-  for (const j of r.jobs) j.lease = null
-  r.annotations.push({
-    level: 'error',
-    text: `Nobody resumed ${s.name} before its wait ran out: ${why}`,
-    job: r.jobs[job - 1].name,
-    step: s.name,
-  })
+  recordWaitExpiry(r, job, step, why)
   r.version++
   await save(ctx, repo, doc, r)
   return true
@@ -944,13 +952,7 @@ export async function requeueExpired(
           if (st.status === 'waiting' && st.wait && st.wait.expires <= now) {
             const why = st.wait.reason
             if (expireWait(r, ji + 1, si + 1, st.wait.expires, now)) {
-              for (const x of r.jobs) x.lease = null
-              r.annotations.push({
-                level: 'error',
-                text: `Nobody resumed ${st.name} before its wait ran out: ${why}`,
-                job: j.name,
-                step: st.name,
-              })
+              recordWaitExpiry(r, ji + 1, si + 1, why)
               changed = true
             }
           }

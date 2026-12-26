@@ -1,10 +1,9 @@
 import * as React from 'react'
 import { useAction, useConvex, useMutation, useQuery } from 'convex/react'
-import { ConvexError } from 'convex/values'
 import { Link } from '@tanstack/react-router'
 import { api } from '../../../../../convex/_generated/api'
 import { billingMessage } from '~/components/forge/checkout-button'
-import { planName } from '~/lib/pricing'
+import { planName, size, used } from '~/lib/pricing'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
 
@@ -27,19 +26,6 @@ type Mine = {
 
 const day = (ms: number) =>
   new Date(ms).toLocaleDateString('en', { dateStyle: 'long' })
-
-const size = (gb: number) =>
-  gb < 1 ? `${Math.round(gb * 1000)} MB` : `${Math.round(gb * 100) / 100} GB`
-
-const used = (bytes: number) => size(bytes / 1_000_000_000)
-
-function message(e: unknown): string {
-  if (e instanceof ConvexError) {
-    const d = e.data as { detail?: unknown }
-    if (typeof d.detail === 'string') return d.detail
-  }
-  return 'That did not work. Try again in a moment.'
-}
 
 function Card({ children }: { children: React.ReactNode }) {
   return (
@@ -184,7 +170,7 @@ function Export() {
       a.click()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setError(message(e))
+      setError(billingMessage(e))
     } finally {
       setBusy(false)
     }
@@ -215,13 +201,15 @@ function Deletion({ mine }: { mine: Mine }) {
   const run = (p: Promise<unknown>) =>
     p.then(
       () => setError(''),
-      (e: unknown) => setError(message(e)),
+      (e: unknown) => setError(billingMessage(e)),
     )
   if (mine.deletion)
     return (
       <Card>
         <h2 className="text-lg font-semibold">
-          This account will be deleted on {day(mine.deletion.purgeAt)}
+          {mine.deletion.purgeAt > 0
+            ? `This account will be deleted on ${day(mine.deletion.purgeAt)}`
+            : 'This account is being deleted'}
         </h2>
         <p className="text-sm text-muted-foreground">
           Until then nothing is lost: your repositories only read, and you can

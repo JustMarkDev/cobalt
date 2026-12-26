@@ -2,6 +2,7 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
+import { list, many } from './common'
 import {
   IMAGE_HOSTS,
   MAX_LINKS,
@@ -14,7 +15,7 @@ const params = z.object({
 })
 const tags = ['accounts']
 
-export const getProfileDocument = defineOp({
+const getProfileDocument = defineOp({
   id: 'profile_md.get',
   summary: "An account's profile.md",
   description:
@@ -38,7 +39,7 @@ export const getProfileDocument = defineOp({
     }),
 })
 
-export const putProfileDocument = defineOp({
+const putProfileDocument = defineOp({
   id: 'profile_md.put',
   summary: 'Write your profile.md',
   description: `YAML frontmatter (\`name\`, \`bio\`, \`status\`, \`links\`, \`pinned\`, \`show_achievements\`) and a markdown body. At most ${PROFILE_MAX_BYTES / 1024} KB, ${MAX_PINNED} pinned public repositories and ${MAX_LINKS} links (https or mailto). No HTML; images only from your uploads or ${IMAGE_HOSTS.join(', ')}. A file with problems is refused with one entry per problem in \`errors\`, each with a pointer: \`/frontmatter/links/2/url\`, \`/markdown\` (the message names the line) or \`/source\`. The account's name and bio follow the file. Every write is kept; \`profile_md.versions\` lists them. Your own, or an organization you own or administer.`,
@@ -80,7 +81,7 @@ export const putProfileDocument = defineOp({
     }),
 })
 
-export const listProfileVersions = defineOp({
+const listProfileVersions = defineOp({
   id: 'profile_md.versions',
   summary: 'Every profile.md written',
   description: 'Newest first, at most 100. Only to whoever can write it.',
@@ -92,12 +93,7 @@ export const listProfileVersions = defineOp({
   pool: 'read',
   safety: 'read',
   idempotent: true,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.ProfileVersion),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.ProfileVersion),
   errors: ['not_found', 'forbidden'],
   handler: (ctx) =>
     Effect.gen(function* () {
@@ -105,16 +101,11 @@ export const listProfileVersions = defineOp({
       const data = yield* run((d) =>
         d.listProfileVersions(ctx.params.handle, ctx.principal!),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const getAchievements = defineOp({
+const getAchievements = defineOp({
   id: 'achievements.list',
   summary: "A person's achievements",
   description:

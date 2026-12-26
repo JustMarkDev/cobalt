@@ -5,14 +5,14 @@ import * as S from '../schemas'
 import { apiError } from '../problem'
 import { RESOLUTIONS } from '../secret-alerts'
 import { scanText } from '../secret-scan'
-import { repoParams } from './common'
+import { many, repoParams } from './common'
 
 const tags = ['security']
 const alertParams = repoParams.extend({
   id: z.string().describe('The `sal_` id of the alert'),
 })
 
-export const listSecretAlerts = defineOp({
+const listSecretAlerts = defineOp({
   id: 'secret_alerts.list',
   summary: 'Secrets found in a repository',
   description:
@@ -42,16 +42,11 @@ export const listSecretAlerts = defineOp({
           ctx.query.state ?? null,
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const resolveSecretAlert = defineOp({
+const resolveSecretAlert = defineOp({
   id: 'secret_alerts.resolve',
   summary: 'Resolve a secret alert',
   description:
@@ -81,9 +76,7 @@ export const resolveSecretAlert = defineOp({
           const a = await d.getSecretAlert(owner, repo, id, ctx.principal)
           const full = await d.repoAccess(owner, repo, ctx.principal, 'write')
           const st = await d.codeIndexState(full)
-          const bytes = await d.svc.git
-            .blob(full, a.path, st.branch)
-            .catch(() => null)
+          const bytes = await d.svc.git.blob(full, a.path, st.branch)
           const still =
             bytes !== null &&
             scanText(a.path, new TextDecoder().decode(bytes)).some(
@@ -110,7 +103,7 @@ export const resolveSecretAlert = defineOp({
     }),
 })
 
-export const createSecretBypass = defineOp({
+const createSecretBypass = defineOp({
   id: 'secret_bypasses.create',
   summary: 'Let one secret through push protection',
   description:
@@ -147,7 +140,7 @@ export const createSecretBypass = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(b, { status: ctx.dryRun ? 200 : 201 })
+      return reply(b, { status: 201 })
     }),
 })
 

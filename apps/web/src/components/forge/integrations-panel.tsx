@@ -5,7 +5,6 @@ import {
   MagnifyingGlassIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-import { cn } from 'cn'
 import { Modal } from './bits'
 import type { Integration, IntegrationGroup } from '~/lib/model/hub'
 import { BrandTile, brandName } from '~/components/brand'
@@ -25,24 +24,14 @@ const nameOf = (i: Integration) =>
       ? 'Self-hosted reviewer'
       : brandName(i.id)
 
-function Logo({ i, muted }: { i: Integration; muted?: boolean }) {
-  const fade = muted ? 'opacity-50 grayscale' : undefined
+function Logo({ i }: { i: Integration }) {
   if (i.id === 'selfhosted' || i.id === 'selfhostedreviewer')
     return (
-      <span
-        className={cn(
-          'flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card',
-          fade,
-        )}
-      >
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card">
         <HardDriveIcon className="size-5 text-muted-foreground" />
       </span>
     )
-  return <BrandTile id={i.id} className={fade} />
-}
-
-function Planned() {
-  return <Badge>Planned</Badge>
+  return <BrandTile id={i.id} />
 }
 
 function ConnectDialog({
@@ -140,6 +129,7 @@ function useIntegrations(repo?: string) {
   )
   const forRepo = useOpMaybe('integrations.repo', { owner, repo: name }, !!repo)
   const write = useWrite()
+  const [error, setError] = React.useState('')
   const connected = new Set(
     repo
       ? (forRepo?.data.map((r) => r.integration) ?? [])
@@ -169,24 +159,25 @@ function useIntegrations(repo?: string) {
   return {
     connected,
     on,
+    error,
     connect,
     disconnect: (id: string) =>
       void write('integrations.disconnect', {
         handle: account,
         integration: id,
-      }),
+      }).then((r) => setError(r.error?.message ?? '')),
     setEnabled: (id: string, enabled: boolean) =>
       void write('integrations.set', {
         owner,
         repo: name,
         integration: id,
         body: { enabled },
-      }),
+      }).then((r) => setError(r.error?.message ?? '')),
   }
 }
 
 export function IntegrationsPanel({ repo }: { repo?: string }) {
-  const { connected, on, connect, disconnect, setEnabled } =
+  const { connected, on, error, connect, disconnect, setEnabled } =
     useIntegrations(repo)
   const [tab, setTab] = React.useState<IntegrationGroup | 'all'>('all')
   const [query, setQuery] = React.useState('')
@@ -209,6 +200,11 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
     )
     return (
       <div className="space-y-4">
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
         {used.length === 0 ? (
           <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">
             Nothing is connected yet. Add a reviewer, a runner or an agent
@@ -290,6 +286,11 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
 
   return (
     <div className="space-y-8">
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <StateTabs
           label="Kind"
@@ -330,27 +331,15 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
             <ul className="divide-y surface overflow-hidden rounded-2xl border bg-card">
               {rows.map((i) => {
                 const isOn = connected.has(i.id)
-                const planned = i.status === 'planned'
                 return (
                   <li key={i.id} className="flex items-center gap-3 p-4">
-                    <Logo i={i} muted={planned} />
+                    <Logo i={i} />
                     <div className="min-w-0 flex-1">
-                      <div
-                        className={cn(
-                          'flex items-center gap-2 text-sm font-medium',
-                          planned && 'text-muted-foreground',
-                        )}
-                      >
+                      <div className="flex items-center gap-2 text-sm font-medium">
                         {nameOf(i)}
                         {isOn && <Badge tone="success">Connected</Badge>}
-                        {i.status === 'planned' && <Planned />}
                       </div>
-                      <p
-                        className={cn(
-                          'truncate text-sm text-muted-foreground',
-                          planned && 'opacity-60',
-                        )}
-                      >
+                      <p className="truncate text-sm text-muted-foreground">
                         {i.tagline}
                       </p>
                     </div>
@@ -359,16 +348,7 @@ export function IntegrationsPanel({ repo }: { repo?: string }) {
                         Disconnect
                       </Button>
                     ) : (
-                      <Button
-                        size="sm"
-                        disabled={i.status === 'planned'}
-                        title={
-                          i.status === 'planned'
-                            ? 'Planned. Not available yet.'
-                            : undefined
-                        }
-                        onClick={() => setConnecting(i)}
-                      >
+                      <Button size="sm" onClick={() => setConnecting(i)}>
                         Connect
                       </Button>
                     )}

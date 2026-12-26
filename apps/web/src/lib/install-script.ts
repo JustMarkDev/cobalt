@@ -1,9 +1,9 @@
-export const CLI_RELEASES = 'https://github.com/JustMarkDev/cobalt/releases'
+const CLI_RELEASES = 'https://github.com/JustMarkDev/cobalt/releases'
 
 export const installCommand = (origin: string) =>
   `curl -fsSL ${origin}/install.sh | sh`
 
-export const installCommandWindows = (origin: string) =>
+const installCommandWindows = (origin: string) =>
   `irm ${origin}/install.ps1 | iex`
 
 export function installSh(origin: string): string {

@@ -1,7 +1,7 @@
 import { planLimits, seatPool } from '@cobaltforge/api/plans'
 import type { PaidPlanId, PlanLimits, Pool } from '@cobaltforge/api/plans'
 
-export type { PaidPlanId, PlanId } from '@cobaltforge/api/plans'
+export type { PaidPlanId } from '@cobaltforge/api/plans'
 
 export type Limits = PlanLimits
 
@@ -43,7 +43,7 @@ export const team10: Plan = {
   seat: seatPool.business,
 }
 
-export const personalPlans: Array<Plan> = [pro]
+const personalPlans: Array<Plan> = [pro]
 export const organizationPlans: Array<Plan> = [team5, team10]
 export const plans: Array<Plan> = [...personalPlans, ...organizationPlans]
 
@@ -68,6 +68,8 @@ export function size(gb: number): string {
 }
 
 export const megabytes = (mb: number): string => size(mb / 1000)
+
+export const used = (bytes: number) => size(bytes / 1_000_000_000)
 
 export function pool(base: number, seat: number): string {
   return seat > 0 ? `${size(base)} + ${size(seat)} per seat` : size(base)

@@ -12,7 +12,6 @@ import {
   ArrowLeftIcon,
   CheckCircleIcon,
   CheckIcon,
-  CpuIcon,
   NotePencilIcon,
   RobotIcon,
   SealCheckIcon,
@@ -405,11 +404,9 @@ function QueueStrip({ repo }: { repo: Repo }) {
 
 type FindingState =
   | { s: 'open' }
-  | { s: 'sending' }
-  | { s: 'fixed'; in: string }
   | { s: 'dismissed'; reason: string }
   | { s: 'resolved' }
-  | { s: 'applied'; ps?: number }
+  | { s: 'applied' }
 
 function SuggestedChange({ f }: { f: Finding }) {
   const s = f.suggestion
@@ -460,10 +457,7 @@ function FindingCard({
   const [dismissing, setDismissing] = React.useState(false)
   const [reason, setReason] = React.useState('Not a problem here')
   const closed =
-    st.s === 'dismissed' ||
-    st.s === 'resolved' ||
-    st.s === 'fixed' ||
-    (st.s === 'applied' && st.ps !== undefined)
+    st.s === 'dismissed' || st.s === 'resolved' || st.s === 'applied'
   return (
     <div
       className={cn(
@@ -500,32 +494,18 @@ function FindingCard({
         />
       </div>
       {f.body && <p className="text-muted-foreground">{f.body}</p>}
-      {(st.s === 'open' || st.s === 'sending') && <SuggestedChange f={f} />}
+      {st.s === 'open' && <SuggestedChange f={f} />}
       {st.s === 'applied' && (
-        <Chip tone={st.ps ? 'success' : 'warning'}>
+        <Chip tone="warning">
           <CheckIcon className="size-3" />
-          {st.ps
-            ? `Applied in patch set ${st.ps}`
-            : 'Applied to your draft. Save it as a patch set to share it.'}
+          Applied to your draft. Save it as a patch set to share it.
         </Chip>
       )}
       {st.s === 'open' && f.suggestion && !applicable && (
         <Chip tone="muted">Outdated</Chip>
       )}
-      {st.s === 'fixed' && (
-        <Chip tone="success">
-          <CheckIcon className="size-3" />
-          Addressed in #{st.in}
-        </Chip>
-      )}
       {st.s === 'dismissed' && <Chip>Dismissed: {st.reason}</Chip>}
       {st.s === 'resolved' && <Chip tone="success">Resolved</Chip>}
-      {st.s === 'sending' && (
-        <Chip tone="warning">
-          <CpuIcon className="size-3" />
-          Working
-        </Chip>
-      )}
       {st.s === 'open' && !dismissing && (
         <div className="flex flex-wrap gap-2">
           {f.suggestion && (
@@ -717,11 +697,7 @@ function ChangeDetail({
 
   const openFindings = list.filter((f) => {
     const st = state[f.id]
-    return (
-      st.s === 'open' ||
-      st.s === 'sending' ||
-      (st.s === 'applied' && st.ps === undefined)
-    )
+    return st.s === 'open' || st.s === 'applied'
   })
   const highOpen = openFindings.filter((f) => f.severity === 'high')
   const approved = api.reviewers
@@ -856,14 +832,14 @@ function ChangeDetail({
       Object.fromEntries(
         Object.entries(all).map(([k, v]) => [
           k,
-          v.s === 'applied' && v.ps === undefined ? { s: 'open' } : v,
+          v.s === 'applied' ? { s: 'open' } : v,
         ]),
       ),
     )
   }
   const saveDraft = async () => {
     const ids = Object.entries(state)
-      .filter(([, v]) => v.s === 'applied' && v.ps === undefined)
+      .filter(([, v]) => v.s === 'applied')
       .map(([k]) => k)
     const summary = ids.length
       ? `Applied ${ids.join(', ')}`
@@ -1065,7 +1041,7 @@ function ChangeDetail({
               landed={landing.phase === 'landed'}
               {...followed}
             />
-            <TrustCard at={at} api={api} />
+            <TrustCard api={api} />
             <MirrorCard change={change} />
           </aside>
         </div>
@@ -1334,6 +1310,7 @@ function CodeReview({
             value={String(ps)}
             onChange={(v) => {
               const n = Number(v)
+              setSince(null)
               setPs(n)
               if (n === 1) setCompare(false)
             }}

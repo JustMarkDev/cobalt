@@ -140,9 +140,6 @@ export function allOperations(base?: string): Array<Op> {
   return list
 }
 
-export type { Api } from './pipeline'
-export { createApi } from './pipeline'
-
 export function createSampleApi(
   overrides: Omit<Partial<ApiOptions>, 'domain'> & {
     seed?: (d: MemoryDomain) => void
@@ -174,14 +171,17 @@ export function createSampleApi(
     (overrides.tokens as AuthStore | undefined) ??
     sampleTokenStore(now(), new AuthStore(now))
   domain.svc.auth = auth
-  domain.svc.hooks = new WebhookService({
-    events,
-    now,
-    scheduler: overrides.scheduler,
+  const hooks = {
     transport:
       overrides.transport ??
       new HttpTransport(overrides.allowPrivateWebhooks ?? false),
+    scheduler: overrides.scheduler,
     allowPrivate: overrides.allowPrivateWebhooks ?? false,
+  }
+  domain.svc.hooks = new WebhookService({
+    events,
+    now,
+    ...hooks,
   })
   domain.svc.search = new SearchIndex(() => domain.searchDocs(), events)
   domain.svc.uploads = new UploadService(new MemoryBlobStore(), now)
@@ -214,13 +214,7 @@ export function createSampleApi(
       urls,
       now,
       events,
-      hooks: {
-        transport:
-          overrides.transport ??
-          new HttpTransport(overrides.allowPrivateWebhooks ?? false),
-        scheduler: overrides.scheduler,
-        allowPrivate: overrides.allowPrivateWebhooks ?? false,
-      },
+      hooks,
     }) ?? domain
   const tokens = port.svc.auth
   const issuer = overrides.issuer ?? urls.html

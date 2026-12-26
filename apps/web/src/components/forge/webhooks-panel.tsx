@@ -367,7 +367,10 @@ function HookRow({
               size="sm"
               type="button"
               variant="ghost"
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setEvents(hook.events)
+                setEditing(false)
+              }}
             >
               Cancel
             </Button>

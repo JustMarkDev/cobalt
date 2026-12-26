@@ -10,6 +10,32 @@ const webAddress = z
   .max(300)
   .regex(/^https?:\/\/[^\s<>"']+$/, 'An http or https address')
 
+const ruleDraft = z.strictObject({
+  id: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{1,39}$/, 'Lowercase letters, digits and dashes'),
+  name: z.string().trim().min(1).max(100),
+  kind: z.enum([
+    'required_check',
+    'path_approval',
+    'max_lines',
+    'allowed_paths',
+  ]),
+  check: z.string().min(1).max(100).optional(),
+  paths: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
+  approvals: z.number().int().min(1).max(5).optional(),
+  from: z.array(z.string()).max(20).optional(),
+  max_lines: z.number().int().min(1).max(100000).optional(),
+  mode: mode.optional(),
+})
+
+const exceptionDraft = z.strictObject({
+  rule: z.string(),
+  who: z.string(),
+  reason: z.string().min(1).max(500),
+  expires_at: z.iso.datetime(),
+})
+
 export const bodies = {
   'repos.update': z.strictObject({
     name: z
@@ -271,27 +297,7 @@ export const bodies = {
     key: z.string().min(3).max(500).optional(),
   }),
   'policy.update_rule': z.strictObject({ mode }),
-  'policy.create_rule': z.strictObject({
-    id: z
-      .string()
-      .regex(
-        /^[a-z0-9][a-z0-9-]{1,39}$/,
-        'Lowercase letters, digits and dashes',
-      ),
-    name: z.string().trim().min(1).max(100),
-    kind: z.enum([
-      'required_check',
-      'path_approval',
-      'max_lines',
-      'allowed_paths',
-    ]),
-    check: z.string().min(1).max(100).optional(),
-    paths: z.array(z.string().min(1).max(200)).min(1).max(20).optional(),
-    approvals: z.number().int().min(1).max(5).optional(),
-    from: z.array(z.string()).max(20).optional(),
-    max_lines: z.number().int().min(1).max(100000).optional(),
-    mode: mode.optional(),
-  }),
+  'policy.create_rule': ruleDraft,
   'policy.proposals.create': z.strictObject({
     edits: z
       .array(
@@ -303,37 +309,12 @@ export const bodies = {
           }),
           z.strictObject({
             op: z.literal('create_rule'),
-            id: z
-              .string()
-              .regex(
-                /^[a-z0-9][a-z0-9-]{1,39}$/,
-                'Lowercase letters, digits and dashes',
-              ),
-            name: z.string().trim().min(1).max(100),
-            kind: z.enum([
-              'required_check',
-              'path_approval',
-              'max_lines',
-              'allowed_paths',
-            ]),
-            check: z.string().min(1).max(100).optional(),
-            paths: z
-              .array(z.string().min(1).max(200))
-              .min(1)
-              .max(20)
-              .optional(),
-            approvals: z.number().int().min(1).max(5).optional(),
-            from: z.array(z.string()).max(20).optional(),
-            max_lines: z.number().int().min(1).max(100000).optional(),
-            mode: mode.optional(),
+            ...ruleDraft.shape,
           }),
           z.strictObject({ op: z.literal('delete_rule'), rule: z.string() }),
           z.strictObject({
             op: z.literal('add_exception'),
-            rule: z.string(),
-            who: z.string(),
-            reason: z.string().min(1).max(500),
-            expires_at: z.iso.datetime(),
+            ...exceptionDraft.shape,
           }),
           z.strictObject({
             op: z.literal('remove_exception'),
@@ -379,12 +360,7 @@ export const bodies = {
       .min(1)
       .max(50),
   }),
-  'policy.add_exception': z.strictObject({
-    rule: z.string(),
-    who: z.string(),
-    reason: z.string().min(1).max(500),
-    expires_at: z.iso.datetime(),
-  }),
+  'policy.add_exception': exceptionDraft,
   'notifications.update_preferences': z.strictObject({
     handoff: z.boolean().optional(),
     review: z.boolean().optional(),

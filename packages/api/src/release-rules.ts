@@ -42,7 +42,7 @@ export function deleteRefusal(
     : null
 }
 
-type Landed = {
+export type Landed = {
   number: number
   title: string
   labels: Array<string>

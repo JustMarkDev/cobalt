@@ -39,8 +39,10 @@ export function useLandingOperation(
     ...opQuery('operations.get', { id: operation ?? '' }),
     enabled: !!operation,
     refetchInterval: (q) => {
-      const state = (q.state.data as { state?: string } | undefined)?.state
-      return state === 'succeeded' || state === 'failed' ? false : 1000
+      const state = q.state.data?.state
+      return state === 'succeeded' || state === 'failed' || state === 'canceled'
+        ? false
+        : 1000
     },
   }).data
   return { operation, op: operation ? op : undefined }

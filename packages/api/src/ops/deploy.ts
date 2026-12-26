@@ -5,6 +5,7 @@ import { parse } from 'yaml'
 import { Domain, Raw, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { apiError } from '../problem'
+import { iso } from '../domain/records'
 import { isWorkflowFile, workflowName } from '../actions'
 import {
   ARTIFACT_RETENTION_DAYS,
@@ -14,7 +15,7 @@ import {
   MAX_ARTIFACTS,
   dispatchInputs,
 } from '../deployments'
-import { repoParams } from './common'
+import { many, repoParams } from './common'
 import type { DomainPort } from '../domain/port'
 import type { EnvSettings } from '../deployments'
 
@@ -25,8 +26,6 @@ const jobParams = runParams.extend({
   job: z.coerce.number().int().min(1).describe('The job, counted from 1'),
 })
 const environment = z.enum(DEPLOY_ENVIRONMENTS)
-const iso = (t: number) => new Date(t).toISOString()
-
 export async function workflowFiles(d: DomainPort, full: string, ref?: string) {
   const sha = (
     await d.svc.git.commits(full, 1, ref ? { ref } : undefined).catch(() => [])
@@ -42,7 +41,7 @@ export async function workflowFiles(d: DomainPort, full: string, ref?: string) {
   return { sha, files }
 }
 
-export const listWorkflows = defineOp({
+const listWorkflows = defineOp({
   id: 'workflows.list',
   summary: 'The workflows of a repository',
   description:
@@ -94,12 +93,7 @@ export const listWorkflows = defineOp({
               dispatch: inputs ? { inputs } : null,
             }
           })
-        return {
-          object: 'list' as const,
-          data,
-          has_more: false,
-          next_cursor: null,
-        }
+        return many(data)
       })
     }),
 })
@@ -116,7 +110,7 @@ const presentEnvs = (s: EnvSettings) =>
     }
   })
 
-export const listEnvironments = defineOp({
+const listEnvironments = defineOp({
   id: 'environments.list',
   summary: 'Where pipeline jobs deploy',
   description:
@@ -135,22 +129,21 @@ export const listEnvironments = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      return yield* run(async (d) => ({
-        object: 'list' as const,
-        data: presentEnvs(
-          await d.environments(
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.principal,
+      return yield* run(async (d) =>
+        many(
+          presentEnvs(
+            await d.environments(
+              ctx.params.owner,
+              ctx.params.repo,
+              ctx.principal,
+            ),
           ),
         ),
-        has_more: false,
-        next_cursor: null,
-      }))
+      )
     }),
 })
 
-export const updateEnvironment = defineOp({
+const updateEnvironment = defineOp({
   id: 'environments.update',
   summary: 'Protect an environment',
   description:
@@ -188,7 +181,7 @@ export const updateEnvironment = defineOp({
     }),
 })
 
-export const decideJob = defineOp({
+const decideJob = defineOp({
   id: 'pipelines.approve',
   summary: 'Approve or reject a job for its environment',
   description:
@@ -202,7 +195,7 @@ export const decideJob = defineOp({
     comment: z.string().max(2000).optional(),
   }),
   auth: 'required',
-  scopes: ['repo:read'],
+  scopes: ['repo:write'],
   pool: 'write',
   safety: 'write',
   idempotent: false,
@@ -227,7 +220,7 @@ export const decideJob = defineOp({
     }),
 })
 
-export const jobValues = defineOp({
+const jobValues = defineOp({
   id: 'pipelines.env',
   summary: "A running job's environment values, for its runner",
   description:
@@ -303,7 +296,7 @@ export const jobValues = defineOp({
 const blobKey = (repoId: string, run: number, name: string) =>
   `art_${createHash('sha256').update(`${repoId}\0${run}\0${name}`).digest('hex').slice(0, 40)}`
 
-export const putArtifact = defineOp({
+const putArtifact = defineOp({
   id: 'pipelines.artifacts.put',
   summary: 'Keep a file from a job, as its runner',
   description: `The runner holding the job sends the bytes as the body (at most 50 MB) with a Content-Type of ${ARTIFACT_TYPES.join(', ')}. Kept ${ARTIFACT_RETENTION_DAYS} days unless \`retention_days\` says otherwise (at most ${ARTIFACT_RETENTION_MAX_DAYS}); a run keeps at most ${MAX_ARTIFACTS}. The same name again replaces it.`,
@@ -358,11 +351,13 @@ export const putArtifact = defineOp({
           )
         const bytes = ctx.bytes ?? new Uint8Array()
         const access = await d.secretsAccess(owner, repo, ctx.principal)
-        const existing = await d
-          .getPipelineRun(owner, repo, ctx.params.run, ctx.principal)
-          .catch(() => null)
+        const existing = await d.getPipelineRun(
+          owner,
+          repo,
+          ctx.params.run,
+          ctx.principal,
+        )
         if (
-          existing &&
           existing.artifacts.length >= MAX_ARTIFACTS &&
           !existing.artifacts.some((a) => a.name === name)
         )
@@ -382,13 +377,6 @@ export const putArtifact = defineOp({
           created: now,
           expires: now + days * 86_400_000,
         }
-        await d.addPipelineArtifact(
-          owner,
-          repo,
-          ctx.params.run,
-          ctx.principal,
-          rec,
-        )
         const blobs = d.svc.uploads.blobs
         if (
           blobs.capacity !== undefined &&
@@ -396,6 +384,13 @@ export const putArtifact = defineOp({
         )
           throw apiError('limit_reached', 'Storage is full. Try again later.')
         await blobs.put(rec.upload, bytes)
+        await d.addPipelineArtifact(
+          owner,
+          repo,
+          ctx.params.run,
+          ctx.principal,
+          rec,
+        )
         return {
           object: 'artifact' as const,
           name: rec.name,
@@ -412,7 +407,7 @@ export const putArtifact = defineOp({
     }),
 })
 
-export const getArtifact = defineOp({
+const getArtifact = defineOp({
   id: 'pipelines.artifacts.get',
   summary: 'Download an artifact',
   description:

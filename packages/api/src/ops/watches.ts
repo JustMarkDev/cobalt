@@ -25,7 +25,7 @@ const shape = (
   effective: effectiveLevel(w.repo, subj ? w.subject : null),
 })
 
-export const getWatch = defineOp({
+const getWatch = defineOp({
   id: 'watches.get',
   summary: 'How closely you follow a repository, issue or change',
   description:
@@ -52,7 +52,7 @@ export const getWatch = defineOp({
     }),
 })
 
-export const setWatch = defineOp({
+const setWatch = defineOp({
   id: 'watches.set',
   summary: 'Follow a repository, issue or change at a level',
   description:

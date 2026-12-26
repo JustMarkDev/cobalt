@@ -4,6 +4,8 @@ import { z } from 'zod'
 import { MAX_CONCURRENCY, MAX_LABELS } from '../runners'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { many } from './common'
+import { logLines } from './pipelines'
 
 const manage = {
   tags: ['runners'],
@@ -39,7 +41,7 @@ const fields = {
   concurrency: z.number().int().min(1).max(MAX_CONCURRENCY),
 }
 
-export const createRunner = defineOp({
+const createRunner = defineOp({
   ...manage,
   id: 'runners.create',
   secretResponse: true,
@@ -83,13 +85,13 @@ export const createRunner = defineOp({
         d.createRunner(ctx.principal, ctx.body, ctx.dryRun),
       )
       return reply(r, {
-        status: ctx.dryRun ? 200 : 201,
+        status: 201,
         headers: { location: r.url, 'cache-control': 'no-store' },
       })
     }),
 })
 
-export const listRunners = defineOp({
+const listRunners = defineOp({
   ...manage,
   id: 'runners.list',
   summary: 'Runners of an account',
@@ -116,16 +118,11 @@ export const listRunners = defineOp({
       const data = yield* run((d) =>
         d.listRunners(ctx.principal, ctx.query.account),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const getRunner = defineOp({
+const getRunner = defineOp({
   ...manage,
   id: 'runners.get',
   summary: 'One runner',
@@ -144,7 +141,7 @@ export const getRunner = defineOp({
     }),
 })
 
-export const updateRunner = defineOp({
+const updateRunner = defineOp({
   ...manage,
   id: 'runners.update',
   summary: 'Change a runner',
@@ -174,7 +171,7 @@ export const updateRunner = defineOp({
     }),
 })
 
-export const deleteRunner = defineOp({
+const deleteRunner = defineOp({
   ...manage,
   id: 'runners.delete',
   summary: 'Revoke a runner',
@@ -198,7 +195,7 @@ export const deleteRunner = defineOp({
     }),
 })
 
-export const runnerHeartbeat = defineOp({
+const runnerHeartbeat = defineOp({
   ...asRunner,
   scopes: ['runners:claim'],
   id: 'runners.heartbeat',
@@ -217,7 +214,7 @@ export const runnerHeartbeat = defineOp({
     }),
 })
 
-export const runnerClaim = defineOp({
+const runnerClaim = defineOp({
   ...asRunner,
   scopes: ['runners:claim'],
   id: 'runners.claim',
@@ -238,7 +235,7 @@ export const runnerClaim = defineOp({
     }),
 })
 
-export const runnerReport = defineOp({
+const runnerReport = defineOp({
   ...asRunner,
   scopes: ['runners:report'],
   id: 'runners.report',
@@ -254,18 +251,7 @@ export const runnerReport = defineOp({
     job: z.number().int().min(1),
     step: z.number().int().min(1),
     status: z.enum(['running', 'success', 'failure', 'skipped']),
-    lines: z
-      .array(
-        z.strictObject({
-          text: z.string().max(4000),
-          level: z
-            .enum(['cmd', 'info', 'ok', 'warn', 'error'])
-            .nullable()
-            .optional(),
-        }),
-      )
-      .max(1000)
-      .optional(),
+    lines: logLines.optional(),
     duration_ms: z.number().int().min(0).optional(),
   }),
   response: S.PipelineRun,
@@ -277,7 +263,7 @@ export const runnerReport = defineOp({
     }),
 })
 
-export const runnerWait = defineOp({
+const runnerWait = defineOp({
   ...asRunner,
   scopes: ['runners:report'],
   id: 'runners.wait',
@@ -306,7 +292,7 @@ export const runnerWait = defineOp({
     }),
 })
 
-export const runnerJobs = defineOp({
+const runnerJobs = defineOp({
   tags: ['runners'],
   auth: 'required',
   id: 'runners.jobs',
@@ -325,12 +311,7 @@ export const runnerJobs = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const data = yield* run((d) => d.runnerJobs(ctx.principal, ctx.params.id))
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 

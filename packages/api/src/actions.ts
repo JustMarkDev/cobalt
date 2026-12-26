@@ -4,14 +4,14 @@ import { newId } from './ids'
 import { environmentOf } from './deployments'
 import type { PipelineRunRec } from './domain/records'
 
-export const WORKFLOWS_DIR = '.github/workflows'
+const WORKFLOWS_DIR = '.github/workflows'
 
 export const isWorkflowFile = (path: string) =>
   path.startsWith(`${WORKFLOWS_DIR}/`) &&
   !path.slice(WORKFLOWS_DIR.length + 1).includes('/') &&
   /\.ya?ml$/.test(path)
 
-export type PushEvent = {
+type PushEvent = {
   ref: string
   sha: string
   actor: string
@@ -37,7 +37,7 @@ const strings = (x: unknown): Array<string> | null =>
       ? x
       : null
 
-export type Matrix = Record<string, unknown>
+type Matrix = Record<string, unknown>
 
 export function matrixOf(job: Record<string, unknown>): Array<Matrix> {
   const strategy = job.strategy
@@ -77,7 +77,7 @@ export function matrixOf(job: Record<string, unknown>): Array<Matrix> {
           (k) => !(k in add) || JSON.stringify(c[k]) === JSON.stringify(add[k]),
         ),
       )
-      if (hits.length && base.some((k) => k in add))
+      if (hits.length && base.length)
         for (const h of hits) Object.assign(h, add)
       else combos.push({ ...add })
     }
@@ -94,7 +94,7 @@ export function jobName(base: string, m: Matrix): string {
   return `${base} (${values.join(', ')})`
 }
 
-export function substituteMatrix(text: string, m: Matrix): string {
+function substituteMatrix(text: string, m: Matrix): string {
   return text.replace(/\$\{\{\s*matrix\.([\w-]+)\s*\}\}/g, (_, k: string) =>
     k in m ? String(m[k]) : '',
   )
@@ -197,7 +197,7 @@ export function planPush(
     if (!isWorkflowFile(file)) continue
     const doc = readWorkflow(text)
     if (!doc) continue
-    const on = doc.on ?? (doc as Record<string, unknown>)['true']
+    const on = doc.on
     const takes = takesPush(on, push.ref)
     if (!takes.yes) continue
     const annotations: Planned['annotations'] = []
@@ -237,7 +237,7 @@ export function planNamed(
   return null
 }
 
-export function calledWorkflow(
+function calledWorkflow(
   uses: string,
   files: Record<string, string>,
 ): string | null {
@@ -263,12 +263,39 @@ function planJobs(
       isObj(raw) && typeof raw.name === 'string' && raw.name ? raw.name : key
     return `${o.prefix}${b}`
   }
-  const planned = new Map<string, Array<string>>()
-  const namesOf = (key: string): Array<string> =>
-    planned.get(key) ??
-    (isObj(all[key])
-      ? matrixOf(all[key]).map((m) => jobName(baseOf(key), m))
-      : [])
+  const namesIn = (
+    workflowJobs: Record<string, unknown>,
+    prefix: string,
+    depth: number,
+  ): Map<string, Array<string>> => {
+    const names = new Map<string, Array<string>>()
+    for (const [key, raw] of Object.entries(workflowJobs)) {
+      if (!isObj(raw)) continue
+      const base = `${prefix}${typeof raw.name === 'string' && raw.name ? raw.name : key}`
+      if (typeof raw.uses === 'string') {
+        const text = depth < 4 ? calledWorkflow(raw.uses, o.files) : null
+        let called: unknown = null
+        try {
+          called = text ? parse(text) : null
+        } catch {
+          called = null
+        }
+        names.set(
+          key,
+          isObj(called) && isObj(called.jobs)
+            ? [...namesIn(called.jobs, `${base} / `, depth + 1).values()].flat()
+            : [base],
+        )
+      } else
+        names.set(
+          key,
+          matrixOf(raw).map((m) => jobName(base, m)),
+        )
+    }
+    return names
+  }
+  const planned = namesIn(all, o.prefix, o.depth)
+  const namesOf = (key: string): Array<string> => planned.get(key) ?? []
   for (const [key, raw] of Object.entries(all)) {
     if (!isObj(raw)) continue
     const base = baseOf(key)

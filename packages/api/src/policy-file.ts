@@ -4,11 +4,11 @@ import { LineCounter, isMap, isSeq, parseDocument } from 'yaml'
 import type { Document, YAMLMap, YAMLSeq } from 'yaml'
 
 export const POLICY_FILE = '.source/policy/main.yml'
-export const POLICY_DIR = '.source/policy/'
+const POLICY_DIR = '.source/policy/'
 
 export type RuleMode = 'enforce' | 'dry-run' | 'off'
 
-export const RETIRED_RULES: ReadonlySet<string> = new Set([
+const RETIRED_RULES: ReadonlySet<string> = new Set([
   'core-paths',
   'agent-authored',
   'big-change',
@@ -197,7 +197,13 @@ export function parsePolicy(
         `Unknown key ${k}. Use rules, exceptions, landing or trust.`,
       )
   }
-  const js = d.toJS({ maxAliasCount: 0 }) as Record<string, unknown>
+  let js: Record<string, unknown>
+  try {
+    js = d.toJS({ maxAliasCount: 0 }) as Record<string, unknown>
+  } catch (e) {
+    err('', root, e instanceof Error ? e.message : String(e))
+    return { content: null, errors }
+  }
   const content = emptyContent()
   const known = new Set(builtins.map((b) => b.id))
   const ids = new Set<string>()
@@ -633,7 +639,7 @@ export function lineStats(before: string, after: string) {
   }
 }
 
-export const POLICY_RULE = 'policy-file'
+const POLICY_RULE = 'policy-file'
 
 export function policyFileCheck(
   head: {
@@ -679,6 +685,15 @@ export function policyFileCheck(
   }
 }
 
+function latestRun<
+  T extends { key?: string; name: string; tree: string; updated: number },
+>(checks: ReadonlyArray<T>, name: string, tree: string) {
+  return checks
+    .filter((k) => (k.key === name || k.name === name) && k.tree === tree)
+    .sort((a, b) => b.updated - a.updated)
+    .at(0)
+}
+
 export function landingWaits(
   landing: Landing,
   checks: ReadonlyArray<{
@@ -696,12 +711,7 @@ export function landingWaits(
   for (const step of landing.steps) {
     if (!('wait_checks' in step)) continue
     for (const name of step.wait_checks) {
-      const run = checks
-        .filter(
-          (k) => (k.key === name || k.name === name) && k.tree === head.tree,
-        )
-        .sort((a, b) => b.updated - a.updated)
-        .at(0)
+      const run = latestRun(checks, name, head.tree)
       const state = run?.state ?? 'pending'
       if (state === 'pass') continue
       out.push({
@@ -744,12 +754,7 @@ export function landingVerification(
   ]
   if (!names.length) return null
   const results = names.map((name) => {
-    const run = checks
-      .filter(
-        (k) => (k.key === name || k.name === name) && k.tree === head.tree,
-      )
-      .sort((a, b) => b.updated - a.updated)
-      .at(0)
+    const run = latestRun(checks, name, head.tree)
     return { name, state: run?.state ?? ('pending' as const) }
   })
   return {

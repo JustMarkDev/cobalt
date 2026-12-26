@@ -1,5 +1,5 @@
 import { newId } from '../ids'
-import { pageSorted } from '../cursor'
+import { pageSorted, sliceAfter } from '../cursor'
 import { apiError } from '../problem'
 import {
   closedAsAfter,
@@ -283,7 +283,7 @@ export abstract class DomainIssues extends DomainTeams {
           ? { parent: undefined }
           : { parent: body.parent }),
       closed:
-        body.state === 'closed'
+        body.state === 'closed' && i.state !== 'closed'
           ? this.now()
           : body.state === 'open'
             ? null
@@ -638,19 +638,16 @@ export abstract class DomainIssues extends DomainTeams {
     const repo = this.resolve(owner, name, p)
     const i = this.issueOf(repo, n)
     const all = i.comments ?? []
-    let start = 0
-    if (q.after) {
-      const k = all.findIndex((c) => c.id === q.after!.id)
-      start = k >= 0 ? k + 1 : Math.min(Number(q.after.key), all.length)
-    }
-    const items = all.slice(start, start + q.limit)
-    const last = items.at(-1)
+    const { items, next } = sliceAfter(
+      all,
+      q.after,
+      q.limit,
+      (c) => c.id,
+      (after) => Math.min(Number(after.key), all.length),
+    )
     return {
       items: items.map((c) => this.presentComment(repo, i, c)),
-      next:
-        start + q.limit < all.length && last
-          ? { key: start + q.limit, id: last.id }
-          : null,
+      next,
     }
   }
 

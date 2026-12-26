@@ -1,9 +1,8 @@
-import { changeConflicts } from './change-conflicts'
+import { changeConflicts, isBinary } from './change-conflicts'
 import { specBranch } from './speculation-names'
-export { SPEC_PREFIX, specBranch, specNumber } from './speculation-names'
 import type { DomainPort } from './domain/port'
 
-export const SPEC_DEPTH = 4
+const SPEC_DEPTH = 4
 export type SpecEntry = {
   number: number
   head: string
@@ -35,8 +34,6 @@ export type SpecInputs = {
   queue: Array<SpecChange>
   waitChecks: Array<string>
 }
-
-const isBinary = (b: Uint8Array) => b.subarray(0, 8192).includes(0)
 
 async function tip(d: DomainPort, full: string, branch: string) {
   const git = d.svc.git
@@ -148,7 +145,7 @@ export async function speculate(
         : await sameContent(d, full, old.parent, prevSha))
     if (reusable) {
       out.push(old)
-      prevRef = specBranch(old.number)
+      if (old.commit !== old.parent) prevRef = specBranch(old.number)
       prevSha = old.commit!
       continue
     }
@@ -183,6 +180,7 @@ export async function speculate(
         reason: null,
         built: now,
       })
+      prevRef = prevSha
       continue
     }
     const sha = await git

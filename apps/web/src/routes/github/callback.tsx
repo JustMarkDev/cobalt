@@ -7,6 +7,7 @@ import { BrandLogo } from '~/components/brand'
 import { Button } from '~/components/ui/button'
 import { Callout } from '~/components/ui/callout'
 import { ProviderPicker } from '~/components/forge/provider-picker'
+import { oauthCallbackSearch } from '~/components/forge/provider-callback'
 import { safeRedirect } from '~/lib/auth/client'
 import { useWrite } from '~/lib/forge'
 import {
@@ -15,17 +16,11 @@ import {
   startGithubLink,
 } from '~/lib/github-link'
 
-type Search = { code?: string; state?: string; error?: string }
-
 export const Route = createFileRoute('/github/callback')({
   head: () => ({
     meta: [{ title: 'Bring your GitHub repositories · cobalt' }],
   }),
-  validateSearch: (s: Record<string, unknown>): Search => ({
-    ...(typeof s.code === 'string' ? { code: s.code } : {}),
-    ...(typeof s.state === 'string' ? { state: s.state } : {}),
-    ...(typeof s.error === 'string' ? { error: s.error } : {}),
-  }),
+  validateSearch: oauthCallbackSearch,
   component: () => (
     <RequireAuth>
       <Callback />

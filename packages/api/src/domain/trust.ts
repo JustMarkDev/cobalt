@@ -356,8 +356,8 @@ export abstract class DomainTrust extends DomainCode {
     return this.apps.get(clientId) ?? null
   }
 
-  private repoByFull(full: string): RepoRec {
-    const r = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+  private repoNeeded(full: string): RepoRec {
+    const r = this.repoByFull(full)
     if (!r) throw apiError('not_found', `No repository ${full}.`)
     return r
   }
@@ -373,7 +373,7 @@ export abstract class DomainTrust extends DomainCode {
       bypass: { by: string; reason: string } | null
     },
   ) {
-    const repo = this.repoByFull(full)
+    const repo = this.repoNeeded(full)
     const all = (repo.secretAlerts ??= [])
     const now = this.now()
     let added = 0
@@ -484,22 +484,22 @@ export abstract class DomainTrust extends DomainCode {
   }
 
   async markSignedLanding(full: string, number: number) {
-    const c = this.repoByFull(full).changes.get(number)
+    const c = this.repoNeeded(full).changes.get(number)
     if (c) c.signed = true
   }
 
   private depScans = new Map<string, DependencyScan>()
 
   async getDependencyScan(full: string) {
-    return this.depScans.get(this.repoByFull(full).id) ?? null
+    return this.depScans.get(this.repoNeeded(full).id) ?? null
   }
 
   async putDependencyScan(full: string, scan: DependencyScan) {
-    this.depScans.set(this.repoByFull(full).id, scan)
+    this.depScans.set(this.repoNeeded(full).id, scan)
   }
 
   async secretAllowances(full: string, fingerprints: Array<string>) {
-    const repo = this.repoByFull(full)
+    const repo = this.repoNeeded(full)
     const now = this.now()
     const out = new Map<string, { by: string; reason: string }>()
     for (const f of fingerprints) {

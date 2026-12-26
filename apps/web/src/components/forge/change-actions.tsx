@@ -10,7 +10,7 @@ import {
   XCircleIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { Panel } from './bits'
+import { ErrorLine, Panel } from './bits'
 import type { Change } from '@cobaltforge/sdk'
 import type { Repo } from '~/lib/model/data'
 import { Button } from '~/components/ui/button'
@@ -21,15 +21,6 @@ import { manages, useAccounts, useMe } from '~/lib/auth/accounts'
 import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 
 type At = { owner: string; repo: string; number: string }
-
-function ErrorLine({ error }: { error: string | null }) {
-  if (!error) return null
-  return (
-    <p role="alert" className="text-sm text-danger">
-      {error}
-    </p>
-  )
-}
 
 export function NewChangeForm({
   repo,

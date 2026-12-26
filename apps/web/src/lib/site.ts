@@ -10,5 +10,3 @@ export const socials: ReadonlyArray<{
   { id: 'youtube', label: 'YouTube', href: null },
   { id: 'github', label: 'GitHub', href: null },
 ]
-
-export type SocialId = (typeof socials)[number]['id']

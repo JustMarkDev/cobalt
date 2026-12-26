@@ -17,6 +17,7 @@ import {
   expandSchema,
   fp,
   listOf,
+  many,
   mayInteract,
   pageShape,
   repoParams,
@@ -44,9 +45,15 @@ const read = {
 
 const expandChange = ['repo', 'findings', 'check_runs']
 const states = ['draft', 'open', 'landed', 'abandoned', 'all']
-const list = <T extends z.ZodType>(item: T) => S.listOf(item)
 
-export const listChanges = defineOp({
+const autoLand = (
+  d: DomainPort,
+  dryRun: boolean,
+  p: { owner: string; repo: string },
+  number: string,
+) => (dryRun ? undefined : tryAutoLand(d, p.owner, p.repo, number))
+
+const listChanges = defineOp({
   ...read,
   id: 'changes.list',
   summary: 'Changes in a repository',
@@ -76,7 +83,7 @@ export const listChanges = defineOp({
       .default('-updated_at'),
     expand: expandSchema(expandChange),
   }),
-  response: list(S.Change),
+  response: S.listOf(S.Change),
   errors: ['not_found', 'moved', 'cursor_mismatch'],
   shapeable: true,
   waitOn: (p, _q, d) => repoTopic(p, d),
@@ -119,7 +126,7 @@ export const listChanges = defineOp({
     }),
 })
 
-export const getChange = defineOp({
+const getChange = defineOp({
   ...read,
   id: 'changes.get',
   summary: 'One change',
@@ -221,7 +228,7 @@ async function forkBranch(
   return { fork: fork.full_name, mirror, sha }
 }
 
-export const createChange = defineOp({
+const createChange = defineOp({
   ...write,
   id: 'changes.create',
   summary: 'Create a change from a branch',
@@ -335,7 +342,7 @@ export const createChange = defineOp({
     }),
 })
 
-export const approveRuns = defineOp({
+const approveRuns = defineOp({
   ...write,
   id: 'changes.approve_runs',
   summary: "Let a first-time contributor's change run its pipelines",
@@ -364,7 +371,7 @@ export const approveRuns = defineOp({
     }),
 })
 
-export const updateChange = defineOp({
+const updateChange = defineOp({
   ...write,
   id: 'changes.update',
   summary: 'Edit title, description or labels',
@@ -397,19 +404,13 @@ export const updateChange = defineOp({
           ctx.ifMatch,
           ctx.dryRun,
         )
-        if (!ctx.dryRun)
-          await tryAutoLand(
-            d,
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.params.number,
-          )
+        await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
         return out
       })
     }),
 })
 
-export const listPatchSets = defineOp({
+const listPatchSets = defineOp({
   ...read,
   id: 'patch_sets.list',
   summary: 'Patch sets of a change, oldest first',
@@ -430,16 +431,11 @@ export const listPatchSets = defineOp({
           ctx.principal,
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const getPatchSet = defineOp({
+const getPatchSet = defineOp({
   ...read,
   id: 'patch_sets.get',
   summary: 'One patch set',
@@ -466,7 +462,7 @@ export const getPatchSet = defineOp({
     }),
 })
 
-export const createPatchSet = defineOp({
+const createPatchSet = defineOp({
   ...write,
   id: 'patch_sets.create',
   summary: 'Add a patch set',
@@ -525,20 +521,14 @@ export const createPatchSet = defineOp({
           ctx.body,
           ctx.dryRun,
         )
-        if (!ctx.dryRun)
-          await tryAutoLand(
-            d,
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.params.number,
-          )
+        await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
         return out
       })
-      return reply(ps, { status: 201, headers: { location: ps.url } })
+      return reply(ps, { headers: { location: ps.url } })
     }),
 })
 
-export const patchSetFiles = defineOp({
+const patchSetFiles = defineOp({
   ...read,
   id: 'patch_sets.files',
   summary: 'The files of a patch set, whole',
@@ -568,7 +558,7 @@ export const patchSetFiles = defineOp({
     }),
 })
 
-export const comparePatchSets = defineOp({
+const comparePatchSets = defineOp({
   ...read,
   id: 'patch_sets.compare',
   summary: 'What changed between two patch sets',
@@ -610,7 +600,7 @@ export const comparePatchSets = defineOp({
     }),
 })
 
-export const createReview = defineOp({
+const createReview = defineOp({
   ...write,
   id: 'reviews.create',
   summary: 'Approve, comment or ask for changes',
@@ -644,20 +634,14 @@ export const createReview = defineOp({
           ctx.body,
           ctx.dryRun,
         )
-        if (!ctx.dryRun)
-          await tryAutoLand(
-            d,
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.params.number,
-          )
+        await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
         return out
       })
-      return reply(r, { status: 201 })
+      return reply(r)
     }),
 })
 
-export const listFindings = defineOp({
+const listFindings = defineOp({
   ...read,
   id: 'findings.list',
   summary: 'Findings left by reviewers',
@@ -682,16 +666,11 @@ export const listFindings = defineOp({
           ctx.query.state,
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const importSarif = defineOp({
+const importSarif = defineOp({
   ...write,
   id: 'findings.import_sarif',
   summary: "Turn a scanner's SARIF into findings",
@@ -792,7 +771,7 @@ export const importSarif = defineOp({
           ],
         }
       })
-      return reply(out, { status: ctx.dryRun ? 200 : 201 })
+      return reply(out, { status: 201 })
     }),
 })
 
@@ -802,7 +781,7 @@ const findingParams = changeParams.extend({
     .describe('The finding `fnd_` id, or its label such as F-2'),
 })
 
-export const raiseFinding = defineOp({
+const raiseFinding = defineOp({
   ...write,
   id: 'findings.create',
   summary: 'Raise a finding on a line',
@@ -849,11 +828,11 @@ export const raiseFinding = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(f, { status: ctx.dryRun ? 200 : 201 })
+      return reply(f, { status: 201 })
     }),
 })
 
-export const resolveFinding = defineOp({
+const resolveFinding = defineOp({
   ...write,
   id: 'findings.resolve',
   summary: 'Mark a finding resolved',
@@ -879,19 +858,13 @@ export const resolveFinding = defineOp({
           null,
           ctx.dryRun,
         )
-        if (!ctx.dryRun)
-          await tryAutoLand(
-            d,
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.params.number,
-          )
+        await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
         return out
       })
     }),
 })
 
-export const dismissFinding = defineOp({
+const dismissFinding = defineOp({
   ...write,
   id: 'findings.dismiss',
   summary: 'Dismiss a finding with a reason',
@@ -918,19 +891,13 @@ export const dismissFinding = defineOp({
           ctx.body.reason,
           ctx.dryRun,
         )
-        if (!ctx.dryRun)
-          await tryAutoLand(
-            d,
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.params.number,
-          )
+        await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
         return out
       })
     }),
 })
 
-export const listChecks = defineOp({
+const listChecks = defineOp({
   ...read,
   id: 'checks.list',
   summary: 'Check runs reported on a change',
@@ -951,16 +918,11 @@ export const listChecks = defineOp({
           ctx.principal,
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const reportCheck = defineOp({
+const reportCheck = defineOp({
   ...write,
   id: 'checks.report',
   summary: 'Report a check run',
@@ -1033,13 +995,7 @@ export const reportCheck = defineOp({
           { ...rest, ...(quality ? { quality } : {}) },
           ctx.dryRun,
         )
-        if (!ctx.dryRun)
-          await tryAutoLand(
-            d,
-            ctx.params.owner,
-            ctx.params.repo,
-            ctx.params.number,
-          )
+        await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
         return out
       })
       return reply(r.check, {
@@ -1049,7 +1005,7 @@ export const reportCheck = defineOp({
     }),
 })
 
-export const getPolicy = defineOp({
+const getPolicy = defineOp({
   ...read,
   id: 'policy.get',
   summary: 'Each policy requirement for a change',
@@ -1066,7 +1022,7 @@ export const getPolicy = defineOp({
     d.changeVersion(
       ctx.params.owner,
       ctx.params.repo,
-      String(ctx.params.number),
+      ctx.params.number,
       ctx.principal,
     ),
   handler: (ctx) =>
@@ -1083,7 +1039,7 @@ export const getPolicy = defineOp({
     }),
 })
 
-export const simulatePolicy = defineOp({
+const simulatePolicy = defineOp({
   ...read,
   id: 'policy.simulate',
   summary: 'Ask what policy would say if something were true',
@@ -1119,7 +1075,7 @@ export const simulatePolicy = defineOp({
     }),
 })
 
-export const landChange = defineOp({
+const landChange = defineOp({
   ...write,
   id: 'changes.land',
   summary: 'Land a change',
@@ -1226,35 +1182,21 @@ const transitionOp = (
             action,
             ctx.dryRun,
           )
-          if (!ctx.dryRun)
-            await tryAutoLand(
-              d,
-              ctx.params.owner,
-              ctx.params.repo,
-              ctx.params.number,
-            )
+          await autoLand(d, ctx.dryRun, ctx.params, ctx.params.number)
           return out
         })
       }),
   })
 
-export const markReady = transitionOp(
-  'ready',
-  'Take a draft out of draft',
-  'write',
-)
-export const abandonChange = transitionOp(
-  'abandon',
-  'Abandon a change',
-  'destructive',
-)
-export const restoreChange = transitionOp(
+const markReady = transitionOp('ready', 'Take a draft out of draft', 'write')
+const abandonChange = transitionOp('abandon', 'Abandon a change', 'destructive')
+const restoreChange = transitionOp(
   'restore',
   'Reopen an abandoned change',
   'write',
 )
 
-export const landStack = defineOp({
+const landStack = defineOp({
   ...write,
   id: 'stacks.land',
   summary: 'Land a stack, bottom first',
@@ -1318,7 +1260,7 @@ const reviewCommentParams = changeParams.extend({
   comment: z.string().describe('The comment `cmt_` id'),
 })
 
-export const listReviewComments = defineOp({
+const listReviewComments = defineOp({
   ...read,
   id: 'change_comments.list',
   summary: 'Review comments on a change',
@@ -1358,16 +1300,11 @@ export const listReviewComments = defineOp({
           ctx.query,
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createReviewComment = defineOp({
+const createReviewComment = defineOp({
   ...write,
   id: 'change_comments.create',
   summary: 'Comment on a line, a file or a change',
@@ -1398,11 +1335,11 @@ export const createReviewComment = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(c, { status: ctx.dryRun ? 200 : 201 })
+      return reply(c, { status: 201 })
     }),
 })
 
-export const addressReviewComment = defineOp({
+const addressReviewComment = defineOp({
   ...write,
   idempotent: true,
   id: 'change_comments.address',
@@ -1442,7 +1379,7 @@ export const addressReviewComment = defineOp({
     }),
 })
 
-export const updateReviewComment = defineOp({
+const updateReviewComment = defineOp({
   ...write,
   idempotent: true,
   id: 'change_comments.update',
@@ -1474,7 +1411,7 @@ export const updateReviewComment = defineOp({
     }),
 })
 
-export const deleteReviewComment = defineOp({
+const deleteReviewComment = defineOp({
   ...write,
   idempotent: true,
   safety: 'destructive',
@@ -1507,7 +1444,7 @@ export const deleteReviewComment = defineOp({
     }),
 })
 
-export const getGuide = defineOp({
+const getGuide = defineOp({
   ...read,
   id: 'changes.guide.get',
   summary: "A change's guide",
@@ -1533,7 +1470,7 @@ export const getGuide = defineOp({
     }),
 })
 
-export const putGuide = defineOp({
+const putGuide = defineOp({
   ...write,
   idempotent: true,
   id: 'changes.guide.put',
@@ -1572,7 +1509,7 @@ const seenBase = {
   response: S.ChangeSeen,
 }
 
-export const getSeen = defineOp({
+const getSeen = defineOp({
   ...seenBase,
   id: 'changes.seen.get',
   summary: 'Which files of a change you have seen',
@@ -1599,7 +1536,7 @@ export const getSeen = defineOp({
     }),
 })
 
-export const putSeen = defineOp({
+const putSeen = defineOp({
   ...seenBase,
   id: 'changes.seen.put',
   summary: 'Mark files of a change as seen',

@@ -192,6 +192,17 @@ async function commit(
     })
 }
 
+const autoLandActor = (by: string): Actor => ({
+  handle: by,
+  actingAs: by,
+  via: serverReceipt('auto-land'),
+  session: false,
+  scopes: new Set(['pulls:merge', 'repo:read']),
+  repos: null,
+  tokenId: null,
+  system: false,
+})
+
 async function autoLandReady(
   ctx: QueryCtx,
   owner: string,
@@ -212,16 +223,7 @@ async function autoLandReady(
   const c = l.rec
   if (c.state !== 'open' || c.stackId) return null
   if (c.patchSets[c.patchSets.length - 1].kind === 'rebase') return null
-  const as: Actor = {
-    handle: by,
-    actingAs: by,
-    via: serverReceipt('auto-land'),
-    session: false,
-    scopes: new Set(['pulls:merge', 'repo:read']),
-    repos: null,
-    tokenId: null,
-    system: false,
-  }
+  const as = autoLandActor(by)
   if (!(await canWrite(ctx, repo, as))) return null
   const view = await viewFor(ctx, repo, as, Date.now(), [c])
   if (hasAfterSteps(view.policy.landing)) return null
@@ -358,16 +360,7 @@ export const queueHead = query({
     if (!head) return out(null)
     const l = await hydrate(ctx, head)
     const by = head.autoMerge!.by
-    const as: Actor = {
-      handle: by,
-      actingAs: by,
-      via: serverReceipt('auto-land'),
-      session: false,
-      scopes: new Set(['pulls:merge', 'repo:read']),
-      repos: null,
-      tokenId: null,
-      system: false,
-    }
+    const as = autoLandActor(by)
     const view = await viewFor(ctx, repo, as, Date.now(), [l.rec])
     const ps = l.rec.patchSets[l.rec.patchSets.length - 1]
     const failed = [
@@ -711,12 +704,19 @@ export const provenance = query({
       ps = c.patchSets[at - 1]
     } else if (a.sha) {
       const sha = a.sha
-      for (const doc of await ctx.db
-        .query('changes')
-        .withIndex('by_repoId_and_headSha', (q) =>
-          q.eq('repoId', repo._id).eq('headSha', sha),
+      for (const doc of await changesIn(ctx, repo._id, CHANGE_STATES, 5000)) {
+        const parts = await ctx.db
+          .query('changeParts')
+          .withIndex('by_changeId_and_kind_and_seq', (q) =>
+            q.eq('changeId', doc._id).eq('kind', 'patchSet'),
+          )
+          .take(1000)
+        if (
+          !parts.some(
+            (part) => (JSON.parse(part.json) as { sha?: string }).sha === sha,
+          )
         )
-        .take(10)) {
+          continue
         const { rec } = await hydrate(ctx, doc)
         const hit = rec.patchSets.find((y) => y.sha === sha)
         if (hit && (!c || rec.state === 'landed')) {
@@ -1693,7 +1693,7 @@ export const policy = query({
     const repo = await resolve(ctx, a.owner, a.name, p)
     const { rec: c } = await loadChange(ctx, repo, a.ref, p)
     const as = assumeOf(a.assume)
-    const view = await viewFor(ctx, repo, p, a.at, [c], { assume: as })
+    const view = await viewFor(ctx, repo, p, a.at, [c])
     const reqs = view.evaluate(c, as ?? {})
     const assumed: Array<string> = []
     for (const h of as?.approve ?? []) assumed.push(`approve:${h}`)
@@ -1769,7 +1769,7 @@ export const transition = mutation({
   },
 })
 
-export { presentOp, doLand, commit, pushPatchSet, patchSetEvent, shown, hex }
+export { doLand, commit, pushPatchSet, patchSetEvent, hex }
 
 export function checkLandable(
   view: ChangeView,
@@ -2716,7 +2716,7 @@ export const setSeen = mutation({
     const { doc, rec: c } = await loadChange(ctx, repo, a.ref, p, ['patchSet'])
     const head = c.patchSets[c.patchSets.length - 1]
     for (const [k, path] of a.paths.entries())
-      if (!(path in head.files))
+      if (!Object.hasOwn(head.files, path))
         fail(
           'invalid_request',
           `${path} is not in patch set ${head.n} of #${c.number}.`,

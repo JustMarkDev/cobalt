@@ -81,7 +81,7 @@ export const schema: Array<CommandSpec> = [
   {
     command: 'import',
     summary:
-      'Bring a repository in from GitHub, GitLab, Codeberg or Gitea, history and all. It keeps pulling from there through a mirror.',
+      'Bring a repository in from GitHub, GitLab or Codeberg, history and all. It keeps pulling from there through a mirror.',
     args: '<host> <owner/name> | <url> [--as name|owner/name] [--private]',
     mutates: true,
     idempotent: true,
@@ -345,16 +345,6 @@ export const schema: Array<CommandSpec> = [
     idempotent: false,
     exits: [1, 4],
     example: 'CB_RUNNER_TOKEN=cbr_... cb runner start',
-  },
-  {
-    command: 'agent start',
-    summary:
-      'Build the prompt for an issue or change and print the command that starts an agent.',
-    args: '<number> [--target t3|boat|e2b] [--runtime r]',
-    mutates: false,
-    idempotent: true,
-    exits: [2, 3],
-    example: 'cb agent start #4 --target t3',
   },
   {
     command: 'upgrade',

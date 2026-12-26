@@ -74,12 +74,9 @@ try {
   while (Date.now() < deadline) {
     try {
       const page = await pierre.repos.branches.list({ repo_name: name })
-      const branches =
-        (page as any).body?.branches ?? (page as any).branches ?? []
+      const branches = page.body.branches
       if (branches.length) {
-        seen = branches
-          .map((b: any) => b.name ?? b.branch ?? JSON.stringify(b))
-          .join(', ')
+        seen = branches.map((b) => b.name).join(', ')
         break
       }
       last = 'no branches yet'

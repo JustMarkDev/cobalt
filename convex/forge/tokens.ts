@@ -25,7 +25,6 @@ export const find = query({
   args: {
     hash: v.string(),
     audience: v.union(v.literal('api'), v.literal('mcp')),
-    at: v.optional(v.number()),
   },
   returns: v.string(),
   handler: async (ctx, args) => {
@@ -37,8 +36,6 @@ export const find = query({
     if (!t) return out({ ok: false, reason: 'unknown' })
     if (t.revokedAt !== null || t.kind === 'bot' || t.kind === 'run')
       return out({ ok: false, reason: 'revoked' })
-    if (args.at !== undefined && t.expiresAt <= args.at)
-      return out({ ok: false, reason: 'expired' })
     if (!t.audience.includes(args.audience))
       return out({ ok: false, reason: 'audience', expiresAt: t.expiresAt })
     return out({ ok: true, record: await record(ctx, t) })

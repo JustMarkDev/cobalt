@@ -13,7 +13,12 @@ import {
 } from '~/components/forge/auth'
 import { Callout } from '~/components/ui/callout'
 import { Input } from '~/components/ui/input'
-import { authClient, safeRedirect, verifiedUrl } from '~/lib/auth/client'
+import {
+  authClient,
+  isEmail,
+  safeRedirect,
+  verifiedUrl,
+} from '~/lib/auth/client'
 
 export const Route = createFileRoute('/sign-up')({
   head: () => ({ meta: [{ title: 'Create your account · cobalt' }] }),
@@ -43,7 +48,7 @@ function SignUp() {
 
   const errors = {
     name: !name.trim() ? 'Tell us your full name.' : null,
-    email: !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email.' : null,
+    email: !isEmail(email) ? 'Enter a valid email.' : null,
     password: password.length < 8 ? 'Use at least 8 characters.' : null,
   }
   const show = (k: keyof typeof errors) => (tried ? errors[k] : null)

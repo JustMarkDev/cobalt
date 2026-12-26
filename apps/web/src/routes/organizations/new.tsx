@@ -1,17 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { RequireAuth } from '~/components/forge/auth'
 import { PageTitle } from '~/components/forge/bits'
-import { NewOrganizationForm } from '~/components/forge/organization'
-import type { PlanChoice } from '~/components/forge/organization'
+import {
+  NewOrganizationForm,
+  planChoiceSearch,
+} from '~/components/forge/organization'
 
 export const Route = createFileRoute('/organizations/new')({
   head: () => ({ meta: [{ title: 'New organization · cobalt' }] }),
-  validateSearch: (s: Record<string, unknown>): Partial<PlanChoice> => ({
-    ...(s.plan === 'team' || s.plan === 'business' ? { plan: s.plan } : {}),
-    ...(typeof s.seats === 'number' && s.seats >= 1
-      ? { seats: Math.min(500, Math.floor(s.seats)) }
-      : {}),
-  }),
+  validateSearch: planChoiceSearch,
   component: NewOrganization,
 })
 

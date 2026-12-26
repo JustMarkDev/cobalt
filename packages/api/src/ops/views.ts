@@ -2,6 +2,7 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { many } from './common'
 import { apiError } from '../problem'
 import {
   VIEW_KEYS,
@@ -19,7 +20,7 @@ const viewParams = z.strictObject({
   id: z.string().describe('The `svw_` id of the view'),
 })
 
-export const listViews = defineOp({
+const listViews = defineOp({
   id: 'views.list',
   summary: 'Your saved views',
   description:
@@ -51,17 +52,12 @@ export const listViews = defineOp({
           ctx.query.scope,
           ctx.query.repo,
         )
-        return {
-          object: 'list' as const,
-          data: views.map(presentView),
-          has_more: false,
-          next_cursor: null,
-        }
+        return many(views.map(presentView))
       })
     }),
 })
 
-export const createView = defineOp({
+const createView = defineOp({
   id: 'views.create',
   summary: 'Save a view',
   description: `Name a set of filters to open again. An issues view belongs to one repository you can read and filters by ${VIEW_KEYS.issues.join(', ')}; a Work view filters by ${VIEW_KEYS.work.join(', ')}. Values are kept as given and applied when the view is opened. At most 50 per account.`,
@@ -114,7 +110,7 @@ export const createView = defineOp({
     }),
 })
 
-export const updateView = defineOp({
+const updateView = defineOp({
   id: 'views.update',
   summary: 'Rename a view or change its filters',
   description:
@@ -163,7 +159,7 @@ export const updateView = defineOp({
     }),
 })
 
-export const deleteView = defineOp({
+const deleteView = defineOp({
   id: 'views.delete',
   summary: 'Delete a saved view',
   description: 'Only the view goes; what it showed stays as it is.',

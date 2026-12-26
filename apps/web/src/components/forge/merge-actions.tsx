@@ -17,6 +17,7 @@ import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
 import { op, useOpMaybe, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
+import { shortHash } from '@cobaltforge/api/cursor'
 import { codeTheme, reachableCode, useCodeOverflow } from '~/lib/highlight'
 import { useIsDark } from '~/lib/theme'
 import { blocks, problemsOf, resolveAll, resolveBlock } from '~/lib/conflicts'
@@ -581,7 +582,7 @@ function ConflictFile({
           file={{
             name: f.path,
             contents: text,
-            cacheKey: `${f.path}:${text.length}:${hashOf(text)}`,
+            cacheKey: `${f.path}:${text.length}:${shortHash(text)}`,
           }}
           options={options}
           lineAnnotations={problems.map((p) => ({
@@ -672,11 +673,4 @@ function ConflictFile({
       {body}
     </section>
   )
-}
-
-function hashOf(s: string) {
-  let h = 0
-  for (let i = 0; i < s.length; i++)
-    h = (Math.imul(31, h) + s.charCodeAt(i)) | 0
-  return (h >>> 0).toString(36)
 }

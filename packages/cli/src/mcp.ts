@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import { ENVIRONMENTS } from '@cobaltforge/api/extras'
 import { run } from './main'
 import { skillFile } from './skill'
 import { schema } from './schema'
@@ -326,7 +327,7 @@ export function createSxMcpServer(
     'Environment variables: names, kinds and whether each environment has a value. Never values.',
     {
       repo: repoArg,
-      env: z.enum(['development', 'preview', 'production']).optional(),
+      env: z.enum(ENVIRONMENTS).optional(),
     },
     (a) => ['env', 'list', ...repo(a), ...(a.env ? ['--env', a.env] : [])],
     { readOnly: true },
@@ -354,9 +355,9 @@ export function createSxMcpServer(
   )
   tool(
     'import_repository',
-    'Bring a repository in from GitHub, GitLab, Codeberg or Gitea with its whole history. It keeps pulling from there through a mirror. Calling it again returns the one already imported.',
+    'Bring a repository in from GitHub, GitLab or Codeberg with its whole history. It keeps pulling from there through a mirror. Calling it again returns the one already imported.',
     {
-      host: z.enum(['github', 'gitlab', 'codeberg', 'gitea']),
+      host: z.enum(['github', 'gitlab', 'codeberg']),
       slug: z.string().describe('owner/name on that host.'),
       as: z
         .string()

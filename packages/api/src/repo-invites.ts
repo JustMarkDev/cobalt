@@ -1,4 +1,4 @@
-export const INVITE_TTL_MS = 7 * 86_400_000
+const INVITE_TTL_MS = 7 * 86_400_000
 export const MAX_PENDING_INVITES = 50
 
 export type RepoInviteRec = {

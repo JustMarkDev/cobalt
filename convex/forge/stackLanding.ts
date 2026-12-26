@@ -1,6 +1,6 @@
 import { v } from 'convex/values'
 import { ConvexError } from 'convex/values'
-import { errorCatalog } from '@cobaltforge/api/problem'
+import { problemFrom } from '@cobaltforge/api/problem'
 import { newId } from '@cobaltforge/api/ids'
 import { skipRest } from '@cobaltforge/api/landing'
 import { internal } from '../_generated/api'
@@ -98,27 +98,14 @@ export const step = internalMutation({
       const more = data?.more
         ? (JSON.parse(data.more) as Record<string, unknown>)
         : {}
-      const code = (
-        data?.code && data.code in errorCatalog ? data.code : 'internal'
-      ) as keyof typeof errorCatalog
-      const entry = errorCatalog[code]
       move('failed')
       s.finished = Date.now()
       s.detail = data?.detail ?? 'Unexpected failure.'
       skipRest(steps, a.i + 1)
       await finished('failed', {
-        error: JSON.stringify({
-          type: `https://cobaltforge.dev/docs/api/errors#${code}`,
-          title: entry.title,
-          status: entry.status,
-          code,
-          detail: data?.detail ?? 'Unexpected failure.',
-          hint: (more.hint as string | undefined) ?? entry.hint,
-          retryable: (more.retryable as boolean | undefined) ?? entry.retryable,
-          exit_code: entry.exit,
-          ...(more.errors ? { errors: more.errors } : {}),
-          ...(more.extra as Record<string, unknown> | undefined),
-        }),
+        error: JSON.stringify(
+          problemFrom({ ...more, code: data?.code, detail: data?.detail }),
+        ),
       })
       return null
     }

@@ -121,6 +121,9 @@ export function PublishRelease({
     setChanged('')
     setFixed('')
     setFiles([])
+    setDraft(false)
+    setPrerelease(false)
+    setChannel('stable')
   }
   const fail = (message: string) => {
     setBusy('')

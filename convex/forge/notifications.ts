@@ -10,7 +10,7 @@ import {
   watchNotice,
 } from '@cobaltforge/api/watching'
 import type { WatchLevel } from '@cobaltforge/api/watching'
-import { internalMutation, query } from '../_generated/server'
+import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { bodyOf } from '../lib/input'
 import { signedIn } from '../lib/actor'
@@ -20,13 +20,14 @@ import {
   repoByKey,
   repoByPublicId,
 } from '../lib/access'
+import { sliceAfter } from '@cobaltforge/api/cursor'
 import { fail, out } from '../lib/errors'
 import { iso, urls } from '../lib/present'
 import type { Actor } from '../lib/actor'
 import type { Doc } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-export const defaultPrefs: Record<string, boolean> = {
+const defaultPrefs: Record<string, boolean> = {
   handoff: true,
   review: true,
   mention: true,
@@ -223,23 +224,7 @@ export async function fanOutEvent(ctx: MutationCtx, e: Event) {
         repo && rules.length ? await findChange(ctx, repo, String(n)) : null
       if (repo && doc) {
         const { rec } = await hydrate(ctx, doc)
-        mayKnow = (who) =>
-          seesChange(
-            ctx,
-            repo,
-            rec,
-            {
-              handle: who,
-              actingAs: who,
-              via: { machine: null, tool: null, model: null },
-              session: false,
-              scopes: new Set(),
-              repos: null,
-              tokenId: null,
-              system: false,
-            },
-            rules,
-          )
+        mayKnow = (who) => seesChange(ctx, repo, rec, personActor(who), rules)
       }
     }
     const tell = async (
@@ -356,21 +341,6 @@ export async function fanOutEvent(ctx: MutationCtx, e: Event) {
   }
 }
 
-export const deliver = internalMutation({
-  args: {
-    handle: v.string(),
-    kind: v.string(),
-    title: v.string(),
-    repo: v.union(v.null(), v.string()),
-    path: v.string(),
-  },
-  returns: v.null(),
-  handler: async (ctx, a) => {
-    await notify(ctx, a.handle, a)
-    return null
-  },
-})
-
 function readerFor(ctx: QueryCtx, p: Actor) {
   const repos = new Map<string, Promise<Doc<'repos'> | null>>()
   const access = new Map<string, Promise<boolean>>()
@@ -461,19 +431,15 @@ export const list = query({
     const items = (await all(ctx, p, reader)).filter(
       (x) => (!q.unread || x.unread) && (!q.kind || x.kind === q.kind),
     )
-    let start = 0
-    if (q.after) {
-      const k = items.findIndex((x) => x.publicId === q.after!.id)
-      start = k >= 0 ? k + 1 : items.length
-    }
-    const page = items.slice(start, start + q.limit)
-    const last = page.at(-1)
+    const { items: page, next } = sliceAfter(
+      items,
+      q.after,
+      q.limit,
+      (x) => x.publicId,
+    )
     return out({
       items: await Promise.all(page.map((x) => present(reader, x))),
-      next:
-        start + q.limit < items.length && last
-          ? { key: start + q.limit, id: last.publicId }
-          : null,
+      next,
     })
   },
 })
@@ -562,8 +528,7 @@ export const updatePrefs = mutation({
     const p = await who(ctx)
     const box = await inbox(ctx, p.handle)
     const next = { ...defaultPrefs, ...box?.prefs }
-    for (const [k, on] of Object.entries(prefs))
-      if (k in defaultPrefs) next[k] = on
+    for (const [k, on] of Object.entries(prefs)) next[k] = on
     if (box) await ctx.db.patch('inboxes', box._id, { prefs: next })
     else
       await ctx.db.insert('inboxes', {

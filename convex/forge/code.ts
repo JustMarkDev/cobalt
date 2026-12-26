@@ -10,6 +10,7 @@ import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { actorOf, signedIn, system } from '../lib/actor'
 import { canRead, repoByKey, resolve } from '../lib/access'
+import { reach } from './insights'
 import { out } from '../lib/errors'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
@@ -246,20 +247,10 @@ export const search = query({
     } else {
       filters.push({ visibility: 'public' })
       if (p) {
-        const owners = new Set<string>([p.handle.toLowerCase()])
-        const me = await ctx.db
-          .query('accounts')
-          .withIndex('by_handle', (x) => x.eq('handle', p.handle))
-          .unique()
-        if (me)
-          for (const m of await ctx.db
-            .query('memberships')
-            .withIndex('by_personId', (x) => x.eq('personId', me._id))
-            .take(20)) {
-            const org = await ctx.db.get('accounts', m.organizationId)
-            if (org) owners.add(org.handle.toLowerCase())
-          }
-        for (const o of owners) filters.push({ owner: o })
+        for (const o of new Set(
+          (await reach(ctx, p.handle)).map((h) => h.toLowerCase()),
+        ))
+          filters.push({ owner: o })
         for (const t of await ctx.db
           .query('teamMembers')
           .withIndex('by_handle', (x) => x.eq('handle', p.handle))

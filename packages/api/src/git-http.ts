@@ -96,7 +96,7 @@ function matchRoute(url: URL) {
   if (!m) return null
   const [, owner = '', name = '', endpoint = ''] = m
   const path = endpoint + url.search
-  return { owner, name, path, access: routes.get(path) }
+  return { owner, name, path }
 }
 
 function turnedAway(
@@ -295,6 +295,7 @@ export function createGitHttp(o: GitHttpOptions) {
       const done = updates.filter((u) => took?.has(u.ref))
       const at = { full, storeId: access.storeId, by: principal.handle }
       let refused = new Map<string, Array<string>>()
+      let whyText = 'push protection: a secret'
       try {
         refused = await o.guardPush(
           { full, by: principal.handle, defaultBranch: access.defaultBranch },
@@ -302,12 +303,19 @@ export function createGitHttp(o: GitHttpOptions) {
         )
       } catch (e) {
         log({ msg: 'push not scanned', error: String(e) })
+        whyText = 'push protection: not checked'
+        refused = new Map(
+          done.map((u) => [
+            u.ref,
+            [
+              'Push protection could not check this push, so it was not kept. Try again.',
+            ],
+          ]),
+        )
       }
       if (refused.size && took) {
         const why = new Map(
-          [...refused.keys()].map(
-            (ref) => [ref, 'push protection: a secret'] as const,
-          ),
+          [...refused.keys()].map((ref) => [ref, whyText] as const),
         )
         answer = reportOf(
           updates.filter((u) => took.has(u.ref)),

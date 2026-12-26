@@ -24,13 +24,7 @@ const filesOf = (v: string | undefined) =>
     .map((f) => f.trim())
     .filter(Boolean)
 
-export async function attachEvidence(
-  api: ApiClient,
-  path: string,
-  n: string | number,
-  file: string,
-  caption: string,
-) {
+function prepareAttachment(file: string) {
   const media = MEDIA[extname(file).toLowerCase()] as
     | (typeof MEDIA)[string]
     | undefined
@@ -47,6 +41,17 @@ export async function attachEvidence(
   } catch {
     throw new CbError('file_not_found', `Cannot read ${file}.`, '', exit.usage)
   }
+  return { media, bytes }
+}
+
+export async function attachEvidence(
+  api: ApiClient,
+  path: string,
+  n: string | number,
+  file: string,
+  caption: string,
+) {
+  const { media, bytes } = prepareAttachment(file)
   const up = (
     await api.post('/uploads', {
       body: {
@@ -145,6 +150,13 @@ export const issue: Command = async (
     )
     return
   }
+  if (!['view', 'presence', 'timeline', 'attach', 'close'].includes(sub))
+    throw new CbError(
+      'unknown_command',
+      `issue ${sub} is not a command.`,
+      'cb issue --help lists them.',
+      exit.usage,
+    )
   const n = (rest.at(0) ?? '').replace('#', '')
   if (!/^\d+$/.test(n))
     throw new CbError(
@@ -179,6 +191,16 @@ export const issue: Command = async (
         'Example: cb issue attach 12 crash.png --caption "On an empty repo"',
         exit.usage,
       )
+    if (has(flags, 'dry-run')) {
+      const names = files.map((f) => {
+        prepareAttachment(f)
+        return basename(f)
+      })
+      print(ctx, { dryRun: true, issue: n, files: names }, () =>
+        names.map((name) => `would attach ${name} to #${n}`).join('\n'),
+      )
+      return
+    }
     const out: Array<{ id: string }> = []
     for (const f of files)
       out.push(
@@ -204,10 +226,4 @@ export const issue: Command = async (
     )
     return
   }
-  throw new CbError(
-    'unknown_command',
-    `issue ${sub} is not a command.`,
-    'cb issue --help lists them.',
-    exit.usage,
-  )
 }

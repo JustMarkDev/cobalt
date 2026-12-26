@@ -79,12 +79,12 @@ pub fn drop_hash(id: str) -> str { drop_prefix(id, "#") }
 pub fn policy_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { Sys } fails { Fault } {
     let sub = head(rest, "check")
     let repo = resolve_repo(flags)?
+    if sub != "check" && sub != "explain" {
+        fail unknown_command("policy", sub)
+    }
     let id = drop_hash(rest.get_cloned(1) ?? (flags.text("change") ?? ""))
     if id.is_empty() {
         fail fault("change_not_found", "policy check needs a change.", "Example: cb policy check 216", EXIT_USAGE)
-    }
-    if sub != "check" && sub != "explain" {
-        fail unknown_command("policy", sub)
     }
     let p = ctx.get("${repo.path}/changes/$id/policy")?
     let why = blockers(list(p, "requirements"))

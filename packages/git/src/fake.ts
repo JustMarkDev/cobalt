@@ -382,7 +382,7 @@ function bySha(ws: FakeWrites, id: string, sha: string): Built | undefined {
   )
 }
 
-export function copyFakeRepo(ws: FakeWrites, from: string, to: string) {
+function copyFakeRepo(ws: FakeWrites, from: string, to: string) {
   if (!ws.has(from) && !history(from)) return
   const w = writtenOf(ws, from)
   ws.set(to, {
@@ -675,7 +675,7 @@ export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
   }
 }
 
-export const fakeReadCache = createReadCache()
+const fakeReadCache = createReadCache()
 
 export function fakeGitStore(): ((id: string) => GitRepo) & {
   copy: (from: string, to: string) => void

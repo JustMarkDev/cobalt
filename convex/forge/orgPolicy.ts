@@ -1,6 +1,10 @@
 import { v } from 'convex/values'
 import { hasBusiness } from '@cobaltforge/api/plans'
-import { describeCustomRule } from '@cobaltforge/api/policy-builtins'
+import {
+  describeCustomRule,
+  ruleFields,
+  ruleNeeds,
+} from '@cobaltforge/api/policy-builtins'
 import { internal } from '../_generated/api'
 import { internalMutation, query } from '../_generated/server'
 import { mutation } from '../lib/functions'
@@ -8,7 +12,8 @@ import { bodyOf } from '../lib/input'
 import { signedIn } from '../lib/actor'
 import { accountByHandle, orgFor } from '../lib/access'
 import { fail } from '../lib/errors'
-import { actorFor, counters, emit } from '../lib/events'
+import { actorFor } from '../lib/events'
+import { policyBumped } from '../lib/policyFile'
 import { audit } from '../lib/audit'
 import { planOf } from '../lib/plan'
 import { ORG_RULE, orgRules } from '../lib/orgPolicy'
@@ -123,13 +128,7 @@ export const setRule = mutation({
       fail('invalid_request', message, {
         errors: [{ pointer, code: 'invalid', message }],
       })
-    const need = {
-      required_check: ['check'],
-      path_approval: ['paths'],
-      max_lines: ['max_lines'],
-      allowed_paths: ['paths'],
-    } as const
-    for (const k of need[a.kind])
+    for (const k of ruleNeeds(a.kind))
       if (a[k] === undefined) bad(`/body/${k}`, `A ${a.kind} rule needs ${k}.`)
     for (const h of a.from ?? [])
       if ((await accountByHandle(ctx, h))?.kind !== 'person')
@@ -151,12 +150,7 @@ export const setRule = mutation({
       id: a.id,
       name: checked.name,
       kind: a.kind,
-      ...(a.kind === 'required_check' ? { check: a.check } : {}),
-      ...(a.kind === 'path_approval'
-        ? { paths: a.paths, approvals: a.approvals ?? 1, from: a.from ?? [] }
-        : {}),
-      ...(a.kind === 'max_lines' ? { maxLines: a.max_lines } : {}),
-      ...(a.kind === 'allowed_paths' ? { paths: a.paths } : {}),
+      ...ruleFields(a),
       teams,
       createdBy: have?.createdBy ?? p.handle,
       created: have?.created ?? Date.now(),
@@ -226,23 +220,8 @@ export const touchRepos = internalMutation({
 })
 
 async function touch(ctx: MutationCtx, repo: Doc<'repos'>, by: string) {
-  for (const c of await ctx.db
-    .query('changes')
-    .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
-    .take(1000))
-    await ctx.db.patch('changes', c._id, { version: c.version + 1 })
-  const c = await counters(ctx, repo)
-  await ctx.db.patch('repoCounters', c._id, {
-    policyRev: c.policyRev + 1,
-    changeRev: c.changeRev + 1,
+  await policyBumped(ctx, repo, await actorFor(ctx, by), ['organization'], {
+    take: 1000,
+    policyRev: true,
   })
-  await emit(
-    ctx,
-    repo,
-    'repo.policy_changed',
-    await actorFor(ctx, by),
-    { object: 'repo', id: repo.publicId, number: null },
-    ['organization'],
-    null,
-  )
 }

@@ -122,6 +122,43 @@ export function allowedPathsRequirement(
   }
 }
 
+export function ruleNeeds(
+  kind: CustomRuleRec['kind'],
+): ReadonlyArray<'check' | 'paths' | 'max_lines'> {
+  const need: Record<
+    CustomRuleRec['kind'],
+    ReadonlyArray<'check' | 'paths' | 'max_lines'>
+  > = {
+    required_check: ['check'],
+    path_approval: ['paths'],
+    max_lines: ['max_lines'],
+    allowed_paths: ['paths'],
+  }
+  return need[kind]
+}
+
+export function ruleFields(input: {
+  kind: CustomRuleRec['kind']
+  check?: string
+  paths?: Array<string>
+  approvals?: number
+  from?: Array<string>
+  max_lines?: number
+}) {
+  return {
+    ...(input.kind === 'required_check' ? { check: input.check } : {}),
+    ...(input.kind === 'path_approval'
+      ? {
+          paths: input.paths,
+          approvals: input.approvals ?? 1,
+          from: input.from ?? [],
+        }
+      : {}),
+    ...(input.kind === 'max_lines' ? { maxLines: input.max_lines } : {}),
+    ...(input.kind === 'allowed_paths' ? { paths: input.paths } : {}),
+  }
+}
+
 export function describeCustomRule(r: CustomRuleRec) {
   if (r.kind === 'required_check')
     return {

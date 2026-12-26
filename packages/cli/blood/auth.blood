@@ -26,7 +26,7 @@ priv fn auth_status(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Faul
     let network = api.from != "default"
     let saved = if network { read_credentials(drop_suffix(api.value, "/")) } else { Option<std.json.Value>.None }
     let given = env_text("CB_TOKEN")
-    let signed_in = if std.sys.Env.var("CB_TOKEN") is .Some(t) { !t.is_empty() } else { saved.is_some() }
+    let signed_in = if !given.is_empty() { true } else { saved.is_some() }
     let account: std.json.Value = .Null
     let login: std.json.Value = .Null
     let scopes: std.json.Value = .Null
@@ -63,10 +63,10 @@ priv fn machine() -> str {
 
 priv fn login_failed(message: str, hint: str) -> Fault { fault("login_failed", message, hint, EXIT_ERROR) }
 
-priv fn answered(a: Result<Answer, Unreachable>) -> (u64, std.json.Value) fails { Fault } {
+priv fn answered(base: str, a: Result<Answer, Unreachable>) -> (u64, std.json.Value) fails { Fault } {
     match a {
         .Ok(x) => (x.status, parse_or_null(x.words())),
-        .Err(e) => fail bug(e.reason),
+        .Err(e) => fail network_fault(base, e.reason),
     }
 }
 
@@ -74,14 +74,14 @@ priv fn sign_in(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Fault } 
     let given = api_base()?
     let api = if given.is_empty() { "${drop_suffix(setting_value("host")?, "/")}/api/v1" } else { given.clone() }
     let hello = obj([("client_name", jstr("cb command line")), ("redirect_uris", jstrs(["http://127.0.0.1/callback"]))])
-    let (made, client) = answered(try fetch(Ask { method: "POST", url: "$api/oauth/register", headers: [("content-type", "application/json")], body: .Some(hello.encode()) }))?
+    let (made, client) = answered(api.clone(), try fetch(Ask { method: "POST", url: "$api/oauth/register", headers: [("content-type", "application/json")], body: .Some(hello.encode()) }))?
     if made != 201 {
         fail login_failed("Could not register this tool: ${text_opt(client, "error_description") ?? "$made"}", "Try again later.")
     }
     let id = text(client, "client_id")
     let scope = flags.text("scope") ?? SCOPES
     let device = flags.text("device") ?? machine()
-    let (began, d) = answered(try post_form("$api/oauth/device_authorization", [("client_id", id.clone()), ("scope", scope), ("device_name", device)]))?
+    let (began, d) = answered(api.clone(), try post_form("$api/oauth/device_authorization", [("client_id", id.clone()), ("scope", scope), ("device_name", device)]))?
     if began != 200 {
         fail login_failed(text_opt(d, "error_description") ?? "The server refused.", "Check --scope.")
     }
@@ -90,7 +90,7 @@ priv fn sign_in(mut ctx: Ctx, flags: Flags) -> u8 needs { Sys } fails { Fault } 
     let deadline = now_ms() + num(d, "expires_in") * 1000
     while now_ms() < deadline {
         wait_ms(interval.to_u64())
-        let (status, t) = answered(try post_form("$api/oauth/token", [
+        let (status, t) = answered(api.clone(), try post_form("$api/oauth/token", [
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
             ("device_code", text(d, "device_code")),
             ("client_id", id.clone()),
@@ -200,7 +200,9 @@ pub fn profile_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs {
             let kept = ""
             if flags.text("file") is .Some(file) {
                 source = read_given(file)?
-                kept = file
+                if file != "-" {
+                    kept = file
+                }
             } else {
                 let (edited, at_path) = edit_here(text(current, "source"))?
                 if edited == text(current, "source") {

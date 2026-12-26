@@ -1,9 +1,17 @@
 import type { Receipt } from './via'
 import { newId } from './ids'
+import { iso } from './domain/records'
+import type { Principal } from './auth'
 
-export type ActorLike = {
-  id: string
-  handle: string
+export function eventScope(p: Principal | null | undefined) {
+  const canPull = !p || p.scopes.has('pulls:read')
+  const canIssue = !p || p.scopes.has('issues:read')
+  return (t: string) =>
+    t.startsWith('issue.')
+      ? canIssue
+      : /^(change|finding|check|ci|operation)\./.test(t)
+        ? canPull
+        : true
 }
 
 export type EventRecord = {
@@ -49,16 +57,6 @@ export function parseEvent(s: StoredEvent): EventRecord {
   return JSON.parse(s.json) as EventRecord
 }
 
-let stampMs = Number.NaN
-let stampText = ''
-function stamp(ms: number) {
-  if (ms !== stampMs) {
-    stampText = new Date(ms).toISOString()
-    stampMs = ms
-  }
-  return stampText
-}
-
 export class EventLog {
   private events: Array<StoredEvent> = []
   private byRepo = new Map<string, Array<StoredEvent>>()
@@ -94,7 +92,7 @@ export class EventLog {
       object: 'event',
       id: newId('event', at),
       sequence: this.next++,
-      created_at: stamp(at),
+      created_at: iso(at),
       ...event,
     }
     return this.store(record)

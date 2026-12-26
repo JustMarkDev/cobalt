@@ -11,7 +11,7 @@ export const RETRY_DELAYS_MS = [
   5_000, 300_000, 1_800_000, 7_200_000, 18_000_000, 36_000_000, 36_000_000,
 ]
 export const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1
-export const DISABLE_AFTER = 5
+const DISABLE_AFTER = 5
 export const MAX_HOOKS_PER_REPO = 10
 const MAX_DELIVERIES_PER_HOOK = 1000
 const SECRET_OVERLAP_MS = 24 * 3_600_000
@@ -88,7 +88,6 @@ export function isBlockedAddress(ip: string): boolean {
       v.startsWith('ff') ||
       v.startsWith('64:ff9b:') ||
       v.startsWith('2001:db8') ||
-      v === '2001::' ||
       v.startsWith('2001::') ||
       v.startsWith('2001:0:')
     )
@@ -237,7 +236,7 @@ export type Hook = {
 
 export const newSecret = () => `whsec_${randomBuffer(24).toString('base64')}`
 
-export function sign(
+function sign(
   secret: string,
   id: string,
   timestamp: number,
@@ -595,21 +594,15 @@ export class WebhookService implements HookPort {
     }
     const t = this.now()
     const body = JSON.stringify(d.event)
-    const ts = Math.floor(t / 1000)
-    const live = hook.secrets.filter(
-      (s) => s.expiresAt === null || s.expiresAt > t,
+    const headers = deliveryHeaders(
+      d.event,
+      d.id,
+      hook.secrets
+        .filter((s) => s.expiresAt === null || s.expiresAt > t)
+        .map((s) => s.value),
+      body,
+      t,
     )
-    const headers = {
-      'content-type': 'application/json',
-      'user-agent': 'cobalt-webhooks/1',
-      'webhook-id': d.event.id,
-      'webhook-timestamp': String(ts),
-      'webhook-signature': live
-        .map((s) => sign(s.value, d.event.id, ts, body))
-        .join(' '),
-      'cb-delivery': d.id,
-      'cb-event': d.event.type,
-    }
     await this.slot()
     if (!this.hooks.has(hook.id) || this.deliveries.get(d.id) !== d) {
       this.release()

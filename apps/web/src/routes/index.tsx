@@ -3,6 +3,7 @@ import * as React from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { cn } from 'cn'
 import type { BrandIcon } from '~/components/brand-icons'
+import { Mark } from '~/components/brand'
 import {
   siBitbucket,
   siCodeberg,
@@ -33,18 +34,6 @@ const hosts: Array<BrandIcon> = [
   siForgejo,
 ]
 
-function Mark({ icon, className }: { icon: BrandIcon; className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      className={cn('fill-current', className)}
-    >
-      <path d={icon.path} />
-    </svg>
-  )
-}
-
 function Lit({
   as: Tag = 'h2',
   children,
@@ -60,7 +49,7 @@ function Lit({
   React.useEffect(() => {
     const el = ref.current
     if (!el || prefersLessMotion()) return
-    const spans = [...el.querySelectorAll('span')]
+    const spans = [...el.querySelectorAll('span[aria-hidden="true"]')]
     const paint = () => {
       const mid = window.innerHeight * 0.66
       setLit(spans.filter((s) => s.getBoundingClientRect().top < mid).length)

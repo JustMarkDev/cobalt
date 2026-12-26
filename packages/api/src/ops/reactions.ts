@@ -4,6 +4,9 @@ import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
 import { LOCK_REASONS, REACTIONS, SUBJECT } from '../reactions'
 import { mayInteract, repoParams } from './common'
+import type { Principal } from '../auth'
+import type { DomainPort } from '../domain/port'
+import type { LockReason } from '../reactions'
 
 const subject = z
   .string()
@@ -13,7 +16,7 @@ const subject = z
   )
   .describe('`issue:N`, `change:N`, or a comment on one: `issue:N/comment:ID`')
 
-export const listReactions = defineOp({
+const listReactions = defineOp({
   id: 'reactions.list',
   summary: 'Reactions to an issue, a change or a comment',
   tags: ['issues'],
@@ -56,7 +59,7 @@ const write = {
   >,
 }
 
-export const addReaction = defineOp({
+const addReaction = defineOp({
   ...write,
   id: 'reactions.add',
   summary: 'React',
@@ -84,7 +87,7 @@ export const addReaction = defineOp({
     }),
 })
 
-export const removeReaction = defineOp({
+const removeReaction = defineOp({
   ...write,
   id: 'reactions.remove',
   summary: 'Take a reaction back',
@@ -130,10 +133,48 @@ const lockOp = {
   >,
 }
 
+type LockCtx = {
+  params: { owner: string; repo: string; number: number | string }
+  principal: Principal | null
+  body?: { reason?: LockReason }
+  dryRun: boolean
+}
+
+const lockHandler =
+  <T>(
+    kind: 'issue' | 'change',
+    reasonOf: (body: { reason?: LockReason } | undefined) => LockReason | null,
+    read: (
+      d: DomainPort,
+      owner: string,
+      repo: string,
+      number: number | string,
+      p: Principal,
+    ) => Promise<T>,
+  ) =>
+  (ctx: LockCtx) =>
+    Effect.gen(function* () {
+      const { run } = yield* Domain
+      const { owner, repo, number } = ctx.params
+      const p = ctx.principal!
+      return yield* run(async (d) => {
+        const n =
+          kind === 'change'
+            ? (
+                (await d.getChange(owner, repo, String(number), p)).obj as {
+                  number: number
+                }
+              ).number
+            : Number(number)
+        await d.setLock(owner, repo, kind, n, p, reasonOf(ctx.body), ctx.dryRun)
+        return read(d, owner, repo, number, p)
+      })
+    })
+
 const LOCK_TEXT =
   'Only people with write access comment or react until it is unlocked; the reason is shown on it. Owners and admins only. Written to the audit log.'
 
-export const lockIssue = defineOp({
+const lockIssue = defineOp({
   ...lockOp,
   id: 'issues.lock',
   summary: "Lock an issue's conversation",
@@ -145,26 +186,14 @@ export const lockIssue = defineOp({
   scopes: ['issues:write'],
   body: lockBody,
   response: S.Issue,
-  handler: (ctx) =>
-    Effect.gen(function* () {
-      const { run } = yield* Domain
-      const { owner, repo, number } = ctx.params
-      return yield* run(async (d) => {
-        await d.setLock(
-          owner,
-          repo,
-          'issue',
-          number,
-          ctx.principal!,
-          ctx.body.reason,
-          ctx.dryRun,
-        )
-        return d.getIssue(owner, repo, number, ctx.principal)
-      })
-    }),
+  handler: lockHandler(
+    'issue',
+    (body) => body?.reason ?? null,
+    (d, owner, repo, number, p) => d.getIssue(owner, repo, Number(number), p),
+  ),
 })
 
-export const unlockIssue = defineOp({
+const unlockIssue = defineOp({
   ...lockOp,
   id: 'issues.unlock',
   summary: "Unlock an issue's conversation",
@@ -174,26 +203,14 @@ export const unlockIssue = defineOp({
   params: issueParams,
   scopes: ['issues:write'],
   response: S.Issue,
-  handler: (ctx) =>
-    Effect.gen(function* () {
-      const { run } = yield* Domain
-      const { owner, repo, number } = ctx.params
-      return yield* run(async (d) => {
-        await d.setLock(
-          owner,
-          repo,
-          'issue',
-          number,
-          ctx.principal!,
-          null,
-          ctx.dryRun,
-        )
-        return d.getIssue(owner, repo, number, ctx.principal)
-      })
-    }),
+  handler: lockHandler(
+    'issue',
+    () => null,
+    (d, owner, repo, number, p) => d.getIssue(owner, repo, Number(number), p),
+  ),
 })
 
-export const lockChange = defineOp({
+const lockChange = defineOp({
   ...lockOp,
   id: 'changes.lock',
   summary: "Lock a change's conversation",
@@ -205,26 +222,14 @@ export const lockChange = defineOp({
   scopes: ['pulls:write'],
   body: lockBody,
   response: S.Change,
-  handler: (ctx) =>
-    Effect.gen(function* () {
-      const { run } = yield* Domain
-      const { owner, repo, number } = ctx.params
-      return yield* run(async (d) => {
-        await d.setLock(
-          owner,
-          repo,
-          'change',
-          Number(number),
-          ctx.principal!,
-          ctx.body.reason,
-          ctx.dryRun,
-        )
-        return d.getChange(owner, repo, number, ctx.principal)
-      })
-    }),
+  handler: lockHandler(
+    'change',
+    (body) => body?.reason ?? null,
+    (d, owner, repo, number, p) => d.getChange(owner, repo, String(number), p),
+  ),
 })
 
-export const unlockChange = defineOp({
+const unlockChange = defineOp({
   ...lockOp,
   id: 'changes.unlock',
   summary: "Unlock a change's conversation",
@@ -234,23 +239,11 @@ export const unlockChange = defineOp({
   params: changeParams,
   scopes: ['pulls:write'],
   response: S.Change,
-  handler: (ctx) =>
-    Effect.gen(function* () {
-      const { run } = yield* Domain
-      const { owner, repo, number } = ctx.params
-      return yield* run(async (d) => {
-        await d.setLock(
-          owner,
-          repo,
-          'change',
-          Number(number),
-          ctx.principal!,
-          null,
-          ctx.dryRun,
-        )
-        return d.getChange(owner, repo, number, ctx.principal)
-      })
-    }),
+  handler: lockHandler(
+    'change',
+    () => null,
+    (d, owner, repo, number, p) => d.getChange(owner, repo, String(number), p),
+  ),
 })
 
 export const reactionOps = [

@@ -1,4 +1,4 @@
-import { hiddenEvent } from '../events'
+import { eventScope, hiddenEvent } from '../events'
 import { Effect } from 'effect'
 import { z } from 'zod'
 import { hashToken, principalOf } from '../auth'
@@ -15,7 +15,7 @@ const repoWaitTopic = (repo: string | undefined) => {
     : `repo:${repo.toLowerCase()}`
 }
 
-export const listEvents = defineOp({
+const listEvents = defineOp({
   id: 'events.list',
   summary: 'The event log, oldest first',
   description:
@@ -71,7 +71,7 @@ export const listEvents = defineOp({
     }),
 })
 
-export const syncRepo = defineOp({
+const syncRepo = defineOp({
   id: 'sync.get',
   summary: 'Keep a local copy of a repository up to date',
   description:
@@ -119,7 +119,7 @@ export const syncRepo = defineOp({
     }),
 })
 
-export const streamEvents = defineOp({
+const streamEvents = defineOp({
   id: 'events.stream',
   summary: 'Events as they happen (Server-Sent Events)',
   description:
@@ -204,14 +204,7 @@ export const streamEvents = defineOp({
             if (!found?.ok) break
             const current = principalOf(found.record)
             const can = domain.canSeeId(current)
-            const canPull = current.scopes.has('pulls:read')
-            const canIssue = current.scopes.has('issues:read')
-            const scopeOk = (t: string) =>
-              t.startsWith('issue.')
-                ? canIssue
-                : /^(change|finding|check|ci|operation)\./.test(t)
-                  ? canPull
-                  : true
+            const scopeOk = eventScope(current)
             const { events: scanned, scannedTo } = events.since(after, 100)
             const hidden = new Map<string, Set<number>>()
             const batch: typeof scanned = []
@@ -280,7 +273,7 @@ export const streamEvents = defineOp({
     }),
 })
 
-export const getOperation = defineOp({
+const getOperation = defineOp({
   id: 'operations.get',
   summary: 'A long-running operation',
   description:

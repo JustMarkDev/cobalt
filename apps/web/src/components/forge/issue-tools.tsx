@@ -9,7 +9,7 @@ import {
   TrashIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { EmptyState, Panel, SectionLabel, Tile } from './bits'
+import { EmptyState, ErrorLine, Panel, SectionLabel, Tile } from './bits'
 import { Link } from '@tanstack/react-router'
 import type { Issue, Label, Milestone } from '@cobaltforge/sdk'
 import type { Repo } from '~/lib/model/data'
@@ -32,14 +32,6 @@ export const labelTone: Record<LabelColor, string> = {
 }
 
 const colors = Object.keys(labelTone) as Array<LabelColor>
-
-function ErrorLine({ error }: { error: string | null }) {
-  return error ? (
-    <p role="alert" className="text-sm text-danger">
-      {error}
-    </p>
-  ) : null
-}
 
 function Picker({
   label,
@@ -339,7 +331,7 @@ export function CloseButtons({
   )
 }
 
-export function LabelsManager({ repo }: { repo: Repo }) {
+function LabelsManager({ repo }: { repo: Repo }) {
   const at = { owner: repo.owner, repo: repo.name }
   const labels = useOp('labels.list', at).data
   const write = useWrite()

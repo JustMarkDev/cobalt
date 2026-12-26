@@ -156,19 +156,19 @@ priv fn repo_list(mut ctx: Ctx, flags: Flags) needs { Sys } fails { Fault } {
     ctx.print(arr(move shown_repos), table(rows, ["REPO", "VISIBILITY", "STARS"]))
 }
 
+pub fn owner_and_name(mut ctx: Ctx, flags: Flags, given: str) -> (str, str) needs { Sys } fails { Fault } {
+    if given.contains("/") {
+        let parts = given.split("/")
+        return (arg(parts, 0), arg(parts, 1))
+    }
+    (text(active_account(mut ctx, flags)?, "handle"), given.clone())
+}
+
 priv fn repo_create(mut ctx: Ctx, given: str, flags: Flags) needs { Sys } fails { Fault } {
     if given.is_empty() {
         fail missing("repo create needs a name.", "Example: cb repo create notes (as the account you are acting as), or cb repo create dana/notes")
     }
-    let owner = ""
-    let name = given.clone()
-    if given.contains("/") {
-        let parts = given.split("/")
-        owner = arg(parts, 0)
-        name = arg(parts, 1)
-    } else {
-        owner = text(active_account(mut ctx, flags)?, "handle")
-    }
+    let (owner, name) = owner_and_name(mut ctx, flags, given.clone())?
     let dry = flags.on("dry-run")
     let body: Vec<(str, std.json.Value)> = [
         ("name", jstr(name)),

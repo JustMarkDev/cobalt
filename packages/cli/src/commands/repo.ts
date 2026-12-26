@@ -31,7 +31,7 @@ export const repo: Command = async (
       ),
     )
     const shown = lists
-      .flatMap((l) => l.json.data as Array<ApiRepo & { full_name: string }>)
+      .flatMap((l) => l.json.data as Array<ApiRepo>)
       .map(withSlug)
     print(ctx, shown, () =>
       table(
@@ -88,9 +88,7 @@ export const repo: Command = async (
   }
   if (sub === 'view') {
     const r = resolveRepo(str(flags, 'repo'))
-    const got = (await api().get(r.path)).json as ApiRepo & {
-      full_name: string
-    }
+    const got = (await api().get(r.path)).json as ApiRepo
     print(
       ctx,
       { ...withSlug(got), branch: gitContext().branch ?? null },

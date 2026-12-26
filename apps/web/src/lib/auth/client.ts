@@ -5,6 +5,8 @@ import * as React from 'react'
 import { isValidHandle } from '@cobaltforge/api/handles'
 import { randomHandle } from '@cobaltforge/api/handles'
 
+export const isEmail = (email: string) => /^\S+@\S+\.\S+$/.test(email)
+
 export type AuthUser = {
   id: string
   name: string
@@ -195,7 +197,7 @@ export const authClient = {
     if (renames && !isValidHandle(handle))
       return fail('INVALID_ADDRESS', 'Use 1 to 24 letters, numbers or dashes.')
     const email = input.email?.trim().toLowerCase()
-    if (email !== undefined && !/^\S+@\S+\.\S+$/.test(email))
+    if (email !== undefined && !isEmail(email))
       return fail('INVALID_EMAIL', 'Enter a valid email.')
     const name = input.name?.trim()
     if (name !== undefined && !name)

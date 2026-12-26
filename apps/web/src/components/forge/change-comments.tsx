@@ -107,9 +107,15 @@ function FixDiff({
   const after = useOpMaybe('patch_sets.files', { ...at, patchSet: to })
   if (before === undefined || after === undefined)
     return <p className="text-xs text-muted-foreground">Loading the fix…</p>
-  const a = before?.files.find((f) => f.path === file)?.content ?? null
-  const b = after?.files.find((f) => f.path === file)?.content ?? null
-  if (!before?.available || !after?.available)
+  if (before === null || after === null)
+    return (
+      <p className="text-xs text-muted-foreground">
+        The fix could not be loaded.
+      </p>
+    )
+  const a = before.files.find((f) => f.path === file)?.content ?? null
+  const b = after.files.find((f) => f.path === file)?.content ?? null
+  if (!before.available || !after.available)
     return (
       <p className="text-xs text-muted-foreground">
         These patch sets came without their files, so the fix cannot be shown

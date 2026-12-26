@@ -15,7 +15,7 @@ import type { Actor } from '../lib/actor'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-export const defaultAccountPrefs = {
+const defaultAccountPrefs = {
   combined_total: true,
   private_totals: true,
   show_activity: true,
@@ -77,7 +77,7 @@ async function person(ctx: QueryCtx, handle: string) {
   return a
 }
 
-export async function contributed(
+async function contributed(
   ctx: MutationCtx,
   c: {
     handle: string
@@ -175,7 +175,7 @@ export const updatePrefs = mutation({
     for (const [k, x] of Object.entries(
       JSON.parse(body) as Record<string, unknown>,
     ))
-      if (x !== undefined && k in defaultAccountPrefs) next[k] = x
+      if (k in defaultAccountPrefs) next[k] = x
     const row = await ctx.db
       .query('accountPrefs')
       .withIndex('by_handle', (q) => q.eq('handle', p.handle))
@@ -436,15 +436,7 @@ export const profile = query({
           downloads += s.n
       }
     const st = await stats(ctx, target.handle)
-    const viewerFollows =
-      p && p.handle !== target.handle
-        ? !!(await ctx.db
-            .query('follows')
-            .withIndex('by_who_and_whom', (q) =>
-              q.eq('who', p.handle).eq('whom', target.handle),
-            )
-            .unique())
-        : null
+    const viewerFollows = await viewerFollowsOf(ctx, p, target.handle)
     return out(
       presentProfile({
         person: target,

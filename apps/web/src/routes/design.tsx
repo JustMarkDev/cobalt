@@ -179,7 +179,7 @@ function Design() {
           <p className="max-w-[65ch] text-muted-foreground">
             Everything the product is built from, in one place. Components are
             shadcn/ui underneath, on Base UI, restyled with our own tokens and
-            variants. Icons are Heroicons. Charts are our own SVG. Brand logos
+            variants. Icons are Phosphor. Charts are our own SVG. Brand logos
             are the vendors&apos; own.
           </p>
           <nav

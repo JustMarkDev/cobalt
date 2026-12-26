@@ -248,7 +248,7 @@ export function OrgSettings({
         }))}
       />
       {section === 'general' ? (
-        <General key={`${org.id}.${org.name}`} {...ctx} />
+        <General key={org.id} {...ctx} />
       ) : section === 'members' ? (
         <div className="space-y-10">
           <Members key={org.id} {...ctx} />
@@ -715,6 +715,15 @@ export type PlanChoice = {
   plan: 'team' | 'business'
   seats: number
 }
+
+export const planChoiceSearch = (
+  s: Record<string, unknown>,
+): Partial<PlanChoice> => ({
+  ...(s.plan === 'team' || s.plan === 'business' ? { plan: s.plan } : {}),
+  ...(typeof s.seats === 'number' && s.seats >= 1
+    ? { seats: Math.min(500, Math.floor(s.seats)) }
+    : {}),
+})
 
 export function NewOrganizationForm({
   choice = null,

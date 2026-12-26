@@ -1,16 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { asPerson, gitWith, harness, onConvex } from './testing'
+import { asPerson, gitWith, harness, headOf, onConvex } from './testing'
 
 const R = '/repos/dana/gitfs'
-
-async function headOf(
-  h: ReturnType<typeof harness>,
-  repo: string,
-  ref = 'main',
-) {
-  return (await h.call('GET', `/repos/${repo}/git/commits?ref=${ref}&limit=1`))
-    .json.data[0].sha as string
-}
 
 async function contributor() {
   const h = harness({ git: gitWith({}) })

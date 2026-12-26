@@ -132,7 +132,7 @@ export async function op<TId extends OperationId>(
   return r.value
 }
 
-export async function opOrNull<TId extends OperationId>(
+async function opOrNull<TId extends OperationId>(
   id: TId,
   input: Operations[TId]['input'],
 ): Promise<Operations[TId]['output'] | null> {
@@ -338,7 +338,7 @@ export function useOpMaybe<TId extends OperationId>(
         ? options
         : { ...opQueryOrNull(id, input), enabled }) as typeof options,
   )
-  if (live && q.isError) return null
+  if (q.isError) return null
   return q.data
 }
 

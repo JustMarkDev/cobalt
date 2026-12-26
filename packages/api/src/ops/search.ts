@@ -9,7 +9,7 @@ import { afterOf, fp, listOf, pageShape } from './common'
 
 const built = new WeakMap<object, Pre>()
 
-export const searchOp = defineOp({
+const searchOp = defineOp({
   id: 'search.query',
   summary: 'Search repositories, changes and issues',
   description:

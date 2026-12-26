@@ -14,7 +14,7 @@ import { cn } from 'cn'
 import { ReceiptNote, Tile } from './bits'
 import type { Via } from './bits'
 
-export type TimelineKind =
+type TimelineKind =
   | 'opened'
   | 'patchset'
   | 'review'
@@ -69,7 +69,7 @@ const ago = (h: number) =>
   h === 0
     ? 'just now'
     : h < 1
-      ? 'minutes ago'
+      ? `${Math.max(1, Math.round(h * 60))}m ago`
       : h < 24
         ? `${Math.round(h)}h ago`
         : ''

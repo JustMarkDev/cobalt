@@ -1,5 +1,6 @@
 import { createInflate } from 'node:zlib'
 import type { Inflate } from 'node:zlib'
+import { concat } from './transfer'
 
 export type PackLimits = {
   maxObjectBytes: number
@@ -36,22 +37,12 @@ type State =
   | 'done'
 
 type Current = {
-  type: number
   declared: number
   inflate: Inflate
-  used: number
   out: number
   head: Array<number>
   needsResult: boolean
   failed: string | null
-  ended: boolean
-}
-
-function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length + b.length)
-  out.set(a, 0)
-  out.set(b, a.length)
-  return out
 }
 
 function deltaResult(head: ReadonlyArray<number>): number | null {
@@ -120,7 +111,7 @@ export class PackScanner {
   async push(chunk: Uint8Array): Promise<PackFinding | null> {
     if (this.found) return this.found
     this.fed += chunk.length
-    this.buf = this.buf.length ? concat(this.buf, chunk) : chunk
+    this.buf = this.buf.length ? concat([this.buf, chunk]) : chunk
     await this.run()
     if (!this.finding && this.packStart >= 0) {
       const bytes = this.fed - this.packStart
@@ -295,15 +286,12 @@ export class PackScanner {
     this.buf = b.subarray(at)
     const inflate = createInflate()
     const cur: Current = {
-      type,
       declared: size,
       inflate,
-      used: 0,
       out: 0,
       head: [],
       needsResult: type === 6 || type === 7,
       failed: null,
-      ended: false,
     }
     inflate.on('data', (d: Buffer) => {
       cur.out += d.length
@@ -337,7 +325,6 @@ export class PackScanner {
       return EMPTY
     }
     const took = cur.inflate.bytesWritten - before
-    cur.used += took
     if (cur.needsResult && cur.head.length >= 2) {
       const made = deltaResult(cur.head)
       if (made !== null && made > this.limits.maxObjectBytes) {
@@ -358,14 +345,21 @@ export class PackScanner {
 
   private finishObject(rest: Uint8Array): Uint8Array {
     const cur = this.cur!
-    if (!cur.needsResult && cur.out !== cur.declared) {
+    if (cur.out !== cur.declared) {
       this.fail({
         kind: 'malformed',
         reason: 'An object is not the size it says.',
       })
       return EMPTY
     }
-    const made = cur.needsResult ? (deltaResult(cur.head) ?? cur.out) : cur.out
+    const made = cur.needsResult ? deltaResult(cur.head) : cur.out
+    if (made === null) {
+      this.fail({
+        kind: 'malformed',
+        reason: 'A delta header has no result size.',
+      })
+      return EMPTY
+    }
     if (made > this.stats.largest) this.stats.largest = made
     this.stats.objects++
     cur.inflate.destroy()

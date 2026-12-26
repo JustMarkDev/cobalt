@@ -16,7 +16,7 @@ export function serverReceipt(tool: string): Receipt {
   return { machine: null, tool, model: null }
 }
 
-export function modelKey(model: string): string {
+function modelKey(model: string): string {
   return model.toLowerCase().replace(/\s+/g, ' ').trim()
 }
 

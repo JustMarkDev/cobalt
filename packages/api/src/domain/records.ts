@@ -9,7 +9,13 @@ import type { PlanId } from '../plans'
 import type { SecretBox } from '../secret-box'
 import type { Receipt } from '../via'
 import type { LandingStepRec } from '../landing'
-import type { FileError, Landing } from '../policy-file'
+import type {
+  CustomRule,
+  FileError,
+  Landing,
+  PolicyException,
+  RuleMode,
+} from '../policy-file'
 import type { AccessRule } from '../access-rules'
 import type { Trigger, FileError as TriggerFileError } from '../trigger-file'
 import type { Addressed, Anchor, Placement } from '../anchors'
@@ -616,26 +622,6 @@ export type PipelineRunRec = {
   version: number
 }
 
-export type RuleMode = 'enforce' | 'dry-run' | 'off'
-export type PolicyExceptionRec = {
-  id: string
-  rule: string
-  who: string
-  reason: string
-  createdBy: string
-  created: number
-  expires: number
-}
-
-export type CustomRuleRec = {
-  id: string
-  name: string
-  kind: 'required_check' | 'path_approval' | 'max_lines' | 'allowed_paths'
-  check?: string
-  paths?: Array<string>
-  approvals?: number
-  from?: Array<string>
-  maxLines?: number
-  createdBy: string
-  created: number
-}
+export type { RuleMode }
+export type CustomRuleRec = CustomRule
+export type PolicyExceptionRec = PolicyException

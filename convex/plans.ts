@@ -8,7 +8,7 @@ import {
 import { internalMutation, internalQuery, query } from './_generated/server'
 import { signedIn } from './lib/actor'
 import { fail, out } from './lib/errors'
-import { accountByHandle, roleIn } from './lib/access'
+import { accountByHandle, accountOrFail, roleIn } from './lib/access'
 import { planOf, seatsOf } from './lib/plan'
 import { usageOf } from './lib/usage'
 import { audit } from './lib/audit'
@@ -94,15 +94,6 @@ export const ofOrganization = query({
   },
 })
 
-async function accountOf(
-  ctx: Parameters<typeof accountByHandle>[0],
-  handle: string,
-) {
-  const account = await accountByHandle(ctx, handle)
-  if (!account) fail('not_found', `No account ${handle}.`)
-  return account
-}
-
 export const grant = internalMutation({
   args: {
     handle: v.string(),
@@ -113,7 +104,7 @@ export const grant = internalMutation({
     by: v.optional(v.string()),
   },
   handler: async (ctx, { handle, plan, days, standing, reason, by }) => {
-    const account = await accountOf(ctx, handle)
+    const account = await accountOrFail(ctx, handle)
     if (!reason.trim()) fail('invalid_request', 'Say why in `reason`.')
     const now = Date.now()
     if (standing) {
@@ -147,7 +138,7 @@ export const grant = internalMutation({
 export const revokeGrants = internalMutation({
   args: { handle: v.string() },
   handler: async (ctx, { handle }) => {
-    const account = await accountOf(ctx, handle)
+    const account = await accountOrFail(ctx, handle)
     const now = Date.now()
     let revoked = 0
     for (const g of await ctx.db
@@ -165,7 +156,7 @@ export const revokeGrants = internalMutation({
 export const grants = internalQuery({
   args: { handle: v.string() },
   handler: async (ctx, { handle }) => {
-    const account = await accountOf(ctx, handle)
+    const account = await accountOrFail(ctx, handle)
     const now = Date.now()
     return (
       await ctx.db
@@ -197,7 +188,7 @@ export const setSubscription = internalMutation({
     at: v.optional(v.number()),
   },
   handler: async (ctx, a) => {
-    const account = await accountOf(ctx, a.handle)
+    const account = await accountOrFail(ctx, a.handle)
     const now = Date.now()
     const row = await ctx.db
       .query('subscriptions')

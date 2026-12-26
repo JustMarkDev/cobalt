@@ -1,10 +1,5 @@
 import * as React from 'react'
-import {
-  CatchBoundary,
-  Link,
-  useNavigate,
-  useSearch,
-} from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { CheckCircleIcon, ShieldCheckIcon } from '@phosphor-icons/react'
 import type { DependencyReport, SecretAlert } from '@cobaltforge/sdk'
 import { trustOfPolicy } from '@cobaltforge/api/quality'
@@ -12,69 +7,23 @@ import type { TrustRequire } from '@cobaltforge/api/quality'
 import { Chip, EmptyState } from './bits'
 import { useCanWrite } from './file-editor'
 import type { Repo } from '~/lib/model/data'
-import { Button, buttonVariants } from '~/components/ui/button'
-import { Modal } from '~/components/ui/dialog'
+import { Button } from '~/components/ui/button'
+import { Sheet } from '~/components/ui/dialog'
 import { StateTabs } from '~/components/ui/tabs'
 import { Select, SelectItem } from '~/components/ui/select'
 import { useOp, useWrite } from '~/lib/forge'
 import { timeAgo } from '~/lib/repo'
 
 export function TrustSheet({ repo }: { repo: Repo }) {
-  const search: { trust?: true } = useSearch({ strict: false })
-  const navigate = useNavigate()
-  const open = search.trust === true
   return (
-    <>
-      <Link
-        to="."
-        search={(s: Record<string, unknown>) => ({
-          ...s,
-          trust: true as const,
-        })}
-        className={buttonVariants({ variant: 'outline', size: 'icon' })}
-        aria-haspopup="dialog"
-        aria-label="Trust"
-        title="Trust"
-      >
-        <ShieldCheckIcon />
-      </Link>
-      <Modal
-        open={open}
-        onClose={() =>
-          void navigate({
-            to: '.',
-            search: (s: Record<string, unknown>) => ({
-              ...s,
-              trust: undefined,
-            }),
-            replace: true,
-          })
-        }
-        title="Trust"
-        description={`What stands behind the code of ${repo.owner}/${repo.name}.`}
-        wide
-      >
-        {open && (
-          <CatchBoundary
-            getResetKey={() => `${repo.owner}/${repo.name}`}
-            errorComponent={({ error }) => (
-              <p role="alert" className="text-sm text-danger">
-                Trust did not load.{' '}
-                {error instanceof Error ? error.message : ''}
-              </p>
-            )}
-          >
-            <React.Suspense
-              fallback={
-                <p className="text-sm text-muted-foreground">Loading…</p>
-              }
-            >
-              <TrustBody repo={repo} />
-            </React.Suspense>
-          </CatchBoundary>
-        )}
-      </Modal>
-    </>
+    <Sheet
+      param="trust"
+      label="Trust"
+      description={`What stands behind the code of ${repo.owner}/${repo.name}.`}
+      icon={<ShieldCheckIcon />}
+    >
+      <TrustBody repo={repo} />
+    </Sheet>
   )
 }
 
@@ -212,8 +161,7 @@ function Dependencies({ repo, canWrite }: { repo: Repo; canWrite: boolean }) {
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">
-        {r.dependencies} dependencies in{' '}
-        {r.lockfiles.length ? r.lockfiles.join(', ') : 'no lockfile'}, read at{' '}
+        {r.dependencies} dependencies in {r.lockfiles.join(', ')}, read at{' '}
         {r.sha.slice(0, 7)} on {r.branch}. Advisories from OSV, which is sent
         only the names and versions of public packages.
         {r.not_looked_up > 0 &&

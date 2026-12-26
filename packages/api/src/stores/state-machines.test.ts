@@ -8,14 +8,8 @@ import {
 } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import { ConvexError } from 'convex/values'
-import { convexTest } from 'convex-test'
 import { api as forge, internal } from '../../../../convex/_generated/api'
-import schema from '../../../../convex/schema'
-import { load } from '../../../../convex/seed'
-import { createSampleApi } from '../index'
-import { exportWorld } from '../seed-export'
-
-process.env.API_JWT_ISSUER = 'https://convex.test'
+import { startConvexSample } from '../convex-testing'
 
 const dir = fileURLToPath(new URL('../../../../convex/', import.meta.url))
 
@@ -38,12 +32,6 @@ void mock.module(pipelinesPath, () => ({
   },
 }))
 
-const modules: Record<string, () => Promise<never>> = {}
-for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
-  if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f.replaceAll('\\', '/')}`] = () =>
-      import(`${dir}${f}`) as Promise<never>
-
 const SECRET = 'test-secret-0123456789'
 const START = new Date('2026-11-08T12:00:00Z').getTime()
 const MINUTE = 60_000
@@ -64,11 +52,7 @@ const advance = (ms: number) => setSystemTime(new Date(Date.now() + ms))
 
 async function setup() {
   process.env.API_STORE_SECRET = SECRET
-  const sample = createSampleApi({})
-  const t = convexTest(schema, modules)
-  await t.run((ctx) =>
-    load(ctx, exportWorld(sample.domain, sample.domain.svc.auth as never)),
-  )
+  const t = await startConvexSample()
   const sys = t.withIdentity(SYSTEM)
   const dana = (extra: Record<string, unknown> = {}) =>
     t.withIdentity({

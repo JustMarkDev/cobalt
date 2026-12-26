@@ -4,9 +4,8 @@ import { waitingForLabels } from './runners'
 import type { RunnerLike } from './runners'
 import { newId } from './ids'
 import { presentJobEnvironment } from './deployments'
+import { iso } from './domain/records'
 import type { PipelineRunRec } from './domain/records'
-
-const iso = (t: number) => new Date(t).toISOString()
 
 const presentWait = (w: PipelineWait | null | undefined) =>
   w

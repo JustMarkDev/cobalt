@@ -187,6 +187,7 @@ const bitbucket: Array<Probe> = [
 ].map((p) => ({ ...p, headers: anon }))
 
 function pct(sorted: Array<number>, p: number) {
+  if (!sorted.length) return 0
   return sorted[
     Math.min(sorted.length - 1, Math.floor((p / 100) * sorted.length))
   ]
@@ -212,7 +213,7 @@ async function run(
     let status = 0
     let timeouts = 0
     let bytes = 0
-    let seen: Record<string, string> = {}
+    const seen: Record<string, string> = {}
     const count = p.n ?? N
     for (let i = 0; i < count + 3; i++) {
       const t0 = performance.now()
@@ -253,18 +254,17 @@ async function run(
       bytes,
       n: sorted.length,
       timeouts,
-      min: sorted[0],
+      min: sorted[0] ?? 0,
       p50: pct(sorted, 50),
       p95: pct(sorted, 95),
       p99: pct(sorted, 99),
-      max: sorted[sorted.length - 1],
+      max: sorted[sorted.length - 1] ?? 0,
       headers: seen,
     })
     const r = out[out.length - 1]
     console.error(
       `${target.padEnd(8)} ${p.name.padEnd(32)} ${r.status}  p50 ${r.p50.toFixed(0)} ms  p95 ${r.p95.toFixed(0)}  p99 ${r.p99.toFixed(0)}  ${r.bytes} B`,
     )
-    seen = {}
   }
   return out
 }

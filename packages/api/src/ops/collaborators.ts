@@ -3,14 +3,14 @@ import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { presentRepoInvite } from '../repo-invites'
-import { repoParams } from './common'
+import { many, repoParams } from './common'
 
 const tags = ['repositories']
 const loginParams = repoParams.extend({
   login: z.string().min(1).max(39).describe('The handle of the person'),
 })
 
-export const listCollaborators = defineOp({
+const listCollaborators = defineOp({
   id: 'collaborators.list',
   summary: 'Outside collaborators of a repository',
   description:
@@ -29,20 +29,19 @@ export const listCollaborators = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      return yield* run(async (d) => ({
-        object: 'list' as const,
-        data: await d.listCollaborators(
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.principal,
+      return yield* run(async (d) =>
+        many(
+          await d.listCollaborators(
+            ctx.params.owner,
+            ctx.params.repo,
+            ctx.principal,
+          ),
         ),
-        has_more: false,
-        next_cursor: null,
-      }))
+      )
     }),
 })
 
-export const inviteCollaborator = defineOp({
+const inviteCollaborator = defineOp({
   id: 'collaborators.invite',
   summary: 'Invite someone to write to one repository',
   description:
@@ -74,7 +73,7 @@ export const inviteCollaborator = defineOp({
     }),
 })
 
-export const removeCollaborator = defineOp({
+const removeCollaborator = defineOp({
   id: 'collaborators.remove',
   summary: 'Take away an outside collaborator, or an invitation',
   description:
@@ -112,7 +111,7 @@ const inviteParams = z.strictObject({
   id: z.string().describe('The `rin_` id of the invitation'),
 })
 
-export const listRepoInvites = defineOp({
+const listRepoInvites = defineOp({
   id: 'repository_invitations.list',
   summary: 'Repositories you are invited to',
   description: 'Invitations to write to a repository, waiting for your answer.',
@@ -129,18 +128,17 @@ export const listRepoInvites = defineOp({
   handler: (ctx) =>
     Effect.gen(function* () {
       const { run } = yield* Domain
-      return yield* run(async (d) => ({
-        object: 'list' as const,
-        data: (await d.myRepoInvites(ctx.principal)).map((i) =>
-          presentRepoInvite(i, d.urls.html),
+      return yield* run(async (d) =>
+        many(
+          (await d.myRepoInvites(ctx.principal)).map((i) =>
+            presentRepoInvite(i, d.urls.html),
+          ),
         ),
-        has_more: false,
-        next_cursor: null,
-      }))
+      )
     }),
 })
 
-export const acceptRepoInvite = defineOp({
+const acceptRepoInvite = defineOp({
   id: 'repository_invitations.accept',
   summary: 'Accept an invitation to a repository',
   description: 'You can write to it from now on.',
@@ -167,7 +165,7 @@ export const acceptRepoInvite = defineOp({
     }),
 })
 
-export const declineRepoInvite = defineOp({
+const declineRepoInvite = defineOp({
   id: 'repository_invitations.decline',
   summary: 'Decline an invitation to a repository',
   description: 'It goes; nothing changes for you.',

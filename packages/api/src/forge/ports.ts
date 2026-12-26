@@ -11,7 +11,7 @@ type Access = (
   need: 'read' | 'write',
 ) => Promise<string>
 
-export const needSync = (s: ProviderSync | null | undefined): ProviderSync => {
+const needSync = (s: ProviderSync | null | undefined): ProviderSync => {
   if (!s)
     throw apiError(
       'backend_unavailable',

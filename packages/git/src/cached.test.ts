@@ -302,7 +302,7 @@ describe('sharing and failure', () => {
     await cached.listCommits({ limit: 2 })
     await cached.listCommits({ limit: 3 })
     await cached.listCommits({ limit: 1 })
-    expect(calls.total).toBeGreaterThan(4)
+    expect(calls.total).toBe(5)
   })
 })
 

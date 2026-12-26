@@ -10,7 +10,7 @@ import type { About } from './about'
 import type { Materialize } from './items'
 import { ACCESS_WARNING, LFS_WARNING, hostLabel } from './labels'
 
-export { ACCESS_WARNING, LFS_WARNING, labelOf } from './labels'
+export { labelOf } from './labels'
 import {
   presentAudit,
   presentConnection,
@@ -38,8 +38,8 @@ import type {
   WebhookEvent,
 } from './types'
 
-export const PULL_TTL_MS = 60_000
-export const STALE_MS = 24 * 60 * 60_000
+const PULL_TTL_MS = 60_000
+const STALE_MS = 24 * 60 * 60_000
 const REFRESH_MARGIN_MS = 2 * 60_000
 const REFRESH_LEASE_MS = 30_000
 const ITEM_LEASE_MS = 10 * 60_000
@@ -139,7 +139,7 @@ export function percents(
 const codeOf = (e: unknown) => (e as { code?: string } | null)?.code
 const statusOf = (e: unknown) => (e as { status?: number } | null)?.status
 
-export function delegated(handle: string, now: number): Principal {
+function delegated(handle: string, now: number): Principal {
   return {
     tokenId: 'tok_import_worker',
     loginId: `import:${handle}`,
@@ -311,6 +311,7 @@ export class ProviderSync {
         `You are connected to ${hostLabel[provider]} as ${had.login}, and repositories sync through that account.`,
         { hint: `Disconnect ${had.login} first, or sign in as ${had.login}.` },
       )
+    const v = await this.vault()
     const saved = await this.store.saveConnection(
       {
         handle: p.handle,
@@ -328,16 +329,40 @@ export class ProviderSync {
       },
       this.now(),
     )
-    const v = await this.vault()
+    let token: string
+    let refresh: string | null
+    try {
+      token = await v.seal(this.slot(saved, 'token'), tokens.access)
+      refresh = tokens.refresh
+        ? await v.seal(this.slot(saved, 'refresh'), tokens.refresh)
+        : null
+    } catch (e) {
+      if (had)
+        await this.store
+          .saveConnection(
+            {
+              handle: had.handle,
+              provider: had.provider,
+              instance: had.instance,
+              externalId: had.externalId,
+              login: had.login,
+              token: had.token,
+              refresh: had.refresh,
+              keyId: had.keyId,
+              expiresAt: had.expiresAt,
+              scopes: had.scopes,
+              state: had.state,
+              problem: had.problem,
+            },
+            this.now(),
+          )
+          .catch(() => undefined)
+      else await this.store.deleteConnection(saved.id).catch(() => undefined)
+      throw e
+    }
     await this.store.patchConnection(
       saved.id,
-      {
-        token: await v.seal(this.slot(saved, 'token'), tokens.access),
-        refresh: tokens.refresh
-          ? await v.seal(this.slot(saved, 'refresh'), tokens.refresh)
-          : null,
-        keyId: v.current,
-      },
+      { token, refresh, keyId: v.current },
       this.now(),
     )
     await this.store.audit({
@@ -563,10 +588,6 @@ export class ProviderSync {
     }
     await this.store.patchConnection(c.id, patch, this.now())
     return { ...leased, ...patch }
-  }
-
-  async connections(handle: string) {
-    return this.store.connections(handle)
   }
 
   async disconnect(p: Principal, provider: ProviderId) {
@@ -1154,10 +1175,12 @@ export class ProviderSync {
     if (!secret || !(await forge.verifyWebhook(headers, body, secret)))
       return { status: 401, text: 'The signature does not match.' }
     if (!delivery.id) return { status: 400, text: 'No delivery id.' }
-    if (await this.store.seen(provider, delivery.id, this.now()))
+    if (await this.store.isSeen(provider, delivery.id))
       return { status: 200, text: 'duplicate' }
     try {
-      return { status: 200, text: await this.act(provider, ev, remote) }
+      const text = await this.act(provider, ev, remote)
+      await this.store.markSeen(provider, delivery.id, this.now())
+      return { status: 200, text }
     } catch (e) {
       this.deps.log?.({
         msg: 'webhook failed',
@@ -1793,7 +1816,6 @@ export type SweepJob =
       provider: ProviderId
       instance: string
       token: string | null
-      refresh: string | null
       repos: Array<{
         storeId: string | null
         slug: string
@@ -1802,7 +1824,7 @@ export type SweepJob =
       }>
     }
 
-export const defaultHost: Record<ProviderId, string> = {
+const defaultHost: Record<ProviderId, string> = {
   github: 'github.com',
   gitlab: 'gitlab.com',
   codeberg: 'codeberg.org',

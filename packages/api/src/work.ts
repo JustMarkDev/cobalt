@@ -1,7 +1,8 @@
-import { inboxSeverities } from './inbox'
+import { rank } from './inbox'
 import type { z } from 'zod'
 import type { SearchDoc } from './search'
 import type * as S from './schemas'
+import { iso } from './domain/records'
 
 export type WorkItem = z.output<typeof S.WorkItem>
 export type WorkSection = WorkItem['section']
@@ -14,8 +15,6 @@ export type WorkFilter = {
   author?: string
   label?: string
 }
-
-const iso = (ms: number) => new Date(ms).toISOString()
 
 export function workFromNeed(x: z.output<typeof S.InboxItem>): WorkItem {
   return {
@@ -108,7 +107,7 @@ export type Watched = {
   subjects: ReadonlyMap<string, 'all' | 'participating' | 'none'>
 }
 
-export const noWatches: Watched = { repos: new Map(), subjects: new Map() }
+const noWatches: Watched = { repos: new Map(), subjects: new Map() }
 
 export function involves(
   doc: SearchDoc,
@@ -148,12 +147,10 @@ export function matches(x: WorkItem, f: WorkFilter): boolean {
   return true
 }
 
-const rank = Object.fromEntries(inboxSeverities.map((s, i) => [s, i]))
-
 export function sortKey(x: WorkItem): string {
   const newest = String(9e15 - Date.parse(x.updated_at)).padStart(16, '0')
   return x.section === 'needs'
-    ? `${rank[x.severity ?? 'mention'] ?? 9}:${newest}`
+    ? `${rank[x.severity ?? 'mention']}:${newest}`
     : newest
 }
 

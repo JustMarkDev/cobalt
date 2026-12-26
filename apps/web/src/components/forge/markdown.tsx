@@ -265,7 +265,7 @@ const components: Components = {
   },
 }
 
-export function headingsOf(
+function headingsOf(
   source: string,
 ): Array<{ id: string; text: string; level: number }> {
   let fenced = false

@@ -183,10 +183,6 @@ export function createReadCache(opts: ReadCacheOptions = {}) {
   return {
     stats,
     invalidate,
-    purge(id: string) {
-      for (const key of entries.keys())
-        if (key.startsWith(`${id}\u0000`)) entries.delete(key)
-    },
     wrap(id: string, repo: GitRepo): GitRepo {
       const merge = repo.merge?.bind(repo)
       const commitFiles = repo.commitFiles?.bind(repo)

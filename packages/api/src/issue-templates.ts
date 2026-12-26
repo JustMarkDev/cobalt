@@ -1,7 +1,4 @@
-export const TEMPLATE_DIRS = [
-  '.cobalt/ISSUE_TEMPLATE/',
-  '.github/ISSUE_TEMPLATE/',
-]
+const TEMPLATE_DIRS = ['.cobalt/ISSUE_TEMPLATE/', '.github/ISSUE_TEMPLATE/']
 export const TEMPLATE_MAX = 64 * 1024
 export const TEMPLATES_MAX = 50
 

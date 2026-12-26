@@ -42,7 +42,7 @@ function argMatches(check: ArgCheck, value: unknown): boolean {
 const stringify = (v: unknown) =>
   typeof v === 'string' ? v : JSON.stringify(v ?? '')
 
-export function callMatches(m: CallMatch, c: Call): boolean {
+function callMatches(m: CallMatch, c: Call): boolean {
   if (m.tool !== c.tool) return false
   return Object.entries(m.args ?? {}).every(([k, check]) =>
     argMatches(check, c.args[k]),

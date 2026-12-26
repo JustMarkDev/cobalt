@@ -3,18 +3,10 @@ import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { signedIn, system } from '../lib/actor'
 import { fail, finish, out } from '../lib/errors'
+import { accountOrFail } from '../lib/access'
 import type { AppRec } from '@cobaltforge/api/oauth-apps'
 import type { Doc } from '../_generated/dataModel'
 import type { QueryCtx } from '../_generated/server'
-
-async function accountOf(ctx: QueryCtx, handle: string) {
-  const a = await ctx.db
-    .query('accounts')
-    .withIndex('by_handle', (q) => q.eq('handle', handle))
-    .unique()
-  if (!a) fail('not_found', `No account ${handle}.`)
-  return a
-}
 
 const rec = (d: Doc<'oauthApps'>): AppRec => ({
   id: d.clientId,
@@ -45,7 +37,7 @@ export const list = query({
   returns: v.string(),
   handler: async (ctx) => {
     const p = await signedIn(ctx)
-    const a = await accountOf(ctx, p.handle)
+    const a = await accountOrFail(ctx, p.handle)
     const rows = await ctx.db
       .query('oauthApps')
       .withIndex('by_accountId', (q) => q.eq('accountId', a._id))
@@ -67,7 +59,7 @@ export const create = mutation({
   returns: v.string(),
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
-    const acc = await accountOf(ctx, p.handle)
+    const acc = await accountOrFail(ctx, p.handle)
     const have = await ctx.db
       .query('oauthApps')
       .withIndex('by_accountId', (q) => q.eq('accountId', acc._id))

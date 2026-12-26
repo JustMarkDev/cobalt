@@ -84,9 +84,11 @@ pub fn parse_args(argv: Vec<str>) -> Parsed {
             if long_name(short) is .Some(name) {
                 if is_boolean(name) {
                     flags.set(name, .None)
-                } else {
-                    flags.set(name, argv.get_cloned(i))
+                } else if i < argv.len() && !argv[i].starts_with("-") {
+                    flags.set(name, .Some(argv[i].clone()))
                     i += 1
+                } else {
+                    flags.set(name, .None)
                 }
             } else {
                 flags.set(short, .None)

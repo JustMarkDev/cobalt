@@ -30,6 +30,16 @@ const unsigned: Verification = {
   fingerprint: null,
 }
 
+const unverified = (
+  reason: Exclude<Verification['reason'], null>,
+  fingerprint: string | null = null,
+): Verification => ({
+  state: 'unverified',
+  reason,
+  signer: null,
+  fingerprint,
+})
+
 class Reader {
   at = 0
   constructor(readonly b: Uint8Array) {}
@@ -216,43 +226,38 @@ async function verifyPgp(
   payload: string,
   lookup: PgpLookup | undefined,
 ): Promise<Verification> {
-  const fail = (
-    reason: Exclude<Verification['reason'], null>,
-    fingerprint: string | null = null,
-  ): Verification => ({
-    state: 'unverified',
-    reason,
-    signer: null,
-    fingerprint,
-  })
   let sig: ReturnType<typeof parseSignature>
   try {
     sig = parseSignature(armored)
   } catch {
-    return fail('malformed')
+    return unverified('malformed')
   }
   const hash = HASHES[sig.hashAlgo]
-  if (sig.type !== 0x00 && sig.type !== 0x01) return fail('malformed')
-  if (!hash) return fail('unsupported_key', sig.issuerFingerprint)
+  if (sig.type !== 0x00 && sig.type !== 0x01) return unverified('malformed')
+  if (!hash) return unverified('unsupported_key', sig.issuerFingerprint)
   const issuer = sig.issuerFingerprint
-  if (!issuer || !lookup) return fail('unknown_key', issuer)
+  if (!issuer || !lookup) return unverified('unknown_key', issuer)
   const held = await lookup(issuer)
-  if (!held) return fail('unknown_key', issuer)
+  if (!held) return unverified('unknown_key', issuer)
   try {
     const key = parsePgpRing(held.key).keys.find(
       (k) => k.fingerprint === issuer,
     )
-    if (!key?.canSign || !key.material) return fail('unsupported_key', issuer)
+    if (!key?.canSign || !key.material)
+      return unverified('unsupported_key', issuer)
     if (!pgpVerifies(key, sig, payload, hash))
-      return fail('bad_signature', issuer)
-    if (key.revoked) return fail('key_revoked', issuer)
+      return unverified('bad_signature', issuer)
+    if (key.revoked) return unverified('key_revoked', issuer)
     if (sig.created !== null) {
-      if (sig.created < key.created) return fail('bad_signature', issuer)
+      if (sig.created < key.created) return unverified('bad_signature', issuer)
       if (key.expires !== null && sig.created >= key.expires)
-        return fail('key_expired', issuer)
+        return unverified('key_expired', issuer)
     }
   } catch (e) {
-    return fail(e instanceof PgpError ? 'malformed' : 'bad_signature', issuer)
+    return unverified(
+      e instanceof PgpError ? 'malformed' : 'bad_signature',
+      issuer,
+    )
   }
   return {
     state: 'verified',
@@ -275,16 +280,7 @@ export async function verifyCommit(
     /-----BEGIN SSH SIGNATURE-----([\s\S]+?)-----END SSH SIGNATURE-----/.exec(
       signature,
     )
-  const bad = (
-    reason: Exclude<Verification['reason'], null>,
-    fingerprint: string | null = null,
-  ): Verification => ({
-    state: 'unverified',
-    reason,
-    signer: null,
-    fingerprint,
-  })
-  if (!m) return bad('malformed')
+  if (!m) return unverified('malformed')
   let fingerprint: string | null = null
   try {
     const blob = Uint8Array.from(
@@ -293,7 +289,7 @@ export async function verifyCommit(
     const r = new Reader(blob)
     const magic = new TextDecoder().decode(blob.subarray(0, 6))
     r.at = 6
-    if (magic !== 'SSHSIG' || r.u32() !== 1) return bad('malformed')
+    if (magic !== 'SSHSIG' || r.u32() !== 1) return unverified('malformed')
     const publicKey = r.bytes()
     const namespace = r.text()
     const reserved = r.bytes()
@@ -301,9 +297,9 @@ export async function verifyCommit(
     const sigBlob = r.bytes()
     fingerprint = sshFingerprint(publicKey)
     if (namespace !== 'git' || (hashAlg !== 'sha512' && hashAlg !== 'sha256'))
-      return bad('malformed', fingerprint)
+      return unverified('malformed', fingerprint)
     const k = keyOf(publicKey)
-    if (!k) return bad('unsupported_key', fingerprint)
+    if (!k) return unverified('unsupported_key', fingerprint)
     const digest = createHash(hashAlg).update(payload).digest()
     const signed = Uint8Array.from([
       ...enc('SSHSIG'),
@@ -335,12 +331,12 @@ export async function verifyCommit(
               k.key,
               ecdsaDer(raw),
             )
-    if (!ok) return bad('bad_signature', fingerprint)
+    if (!ok) return unverified('bad_signature', fingerprint)
   } catch {
-    return bad('malformed', fingerprint)
+    return unverified('malformed', fingerprint)
   }
   const signer = await ownerOf(fingerprint)
-  if (!signer) return bad('unknown_key', fingerprint)
+  if (!signer) return unverified('unknown_key', fingerprint)
   return { state: 'verified', reason: null, signer, fingerprint }
 }
 

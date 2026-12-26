@@ -17,6 +17,13 @@ export type Answer<T> = {
   notModified: boolean
 }
 
+export const listed = <T, U>(r: Answer<Array<T>>, map: (x: T) => U) => ({
+  items: r.notModified ? [] : r.body.map(map),
+  etag: r.etag,
+  notModified: r.notModified,
+  next: r.next,
+})
+
 export async function call<T>(
   provider: ProviderId,
   f: Fetch,

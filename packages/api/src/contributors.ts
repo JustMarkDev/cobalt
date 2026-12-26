@@ -8,14 +8,14 @@ export type ContributorGroup = {
   logins: Array<string>
 }
 
-const NOREPLY = /^(?:\d+\+)?([^@+]+)@users\.noreply\.github\.com$/i
+const NOREPLY = /^(?:(\d+)\+)?([^@+]+)@users\.noreply\.github\.com$/i
 const LOGIN = /^[a-z\d](?:[a-z\d-]{0,38})$/i
 const BOT_NAMES =
   /^(?:github-actions|actions-user|renovate|dependabot|semantic-release|release-please|web-flow|copilot-swe-agent)$/i
 
 export function loginOfEmail(email: string): string | null {
   const m = NOREPLY.exec(email.trim())
-  return m && !m[1].endsWith('[bot]') ? m[1] : null
+  return m && !m[2].endsWith('[bot]') ? m[2] : null
 }
 
 export type AuthorIdentity = {
@@ -24,12 +24,10 @@ export type AuthorIdentity = {
   ids: ReadonlyArray<string>
 }
 
-const NOREPLY_ID = /^(?:(\d+)\+)?([^@+]+)@users\.noreply\.github\.com$/i
-
 export function isAuthoredBy(email: string, who: AuthorIdentity): boolean {
   const e = email.trim().toLowerCase()
   if (e === `${who.handle.toLowerCase()}@users.cobaltforge.dev`) return true
-  const m = NOREPLY_ID.exec(e)
+  const m = NOREPLY.exec(e)
   if (!m) return false
   if (m[1]) return who.ids.includes(m[1])
   return who.logins.some((l) => l.toLowerCase() === m[2])

@@ -45,7 +45,7 @@ const page = (
   return listOf(p.items, p.next, f)
 }
 
-export const changeTimeline = defineOp({
+const changeTimeline = defineOp({
   ...base,
   errors: [...base.errors],
   scopes: ['pulls:read'],
@@ -72,7 +72,7 @@ export const changeTimeline = defineOp({
     }),
 })
 
-export const issueTimeline = defineOp({
+const issueTimeline = defineOp({
   ...base,
   errors: [...base.errors],
   scopes: ['issues:read'],

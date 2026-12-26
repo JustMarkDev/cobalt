@@ -3,10 +3,11 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 const enc = new TextEncoder()
 const dec = new TextDecoder()
-const ZERO = '0'.repeat(40)
+const HASH = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+const isZero = (sha: string) => /^0+$/.test(sha)
 
-export function pkt(line: string): Uint8Array {
-  const body = enc.encode(line)
+export function pkt(line: string | Uint8Array): Uint8Array {
+  const body = typeof line === 'string' ? enc.encode(line) : line
   const head = (body.length + 4).toString(16).padStart(4, '0')
   return concat([enc.encode(head), body])
 }
@@ -45,15 +46,15 @@ export function readPkts(
   return { lines, next: at }
 }
 
-export function advertised(buf: Uint8Array): Map<string, string> {
+function advertised(buf: Uint8Array): Map<string, string> {
   const refs = new Map<string, string>()
   for (const line of readPkts(buf).lines) {
     if (!line || line.startsWith('#')) continue
     const [sha, rest = ''] = line.replace(/\n$/, '').split(' ')
     const name = rest.split('\0')[0]
     if (
-      /^[0-9a-f]{40}$/.test(sha) &&
-      sha !== ZERO &&
+      HASH.test(sha) &&
+      !isZero(sha) &&
       /^refs\/(heads|tags)\//.test(name) &&
       !name.endsWith('^{}')
     )
@@ -71,6 +72,58 @@ async function infoRefs(f: Fetch, e: Endpoint, service: string) {
   return new Uint8Array(await res.arrayBuffer())
 }
 
+async function uploadPack(
+  f: Fetch,
+  from: Endpoint,
+  ask: Uint8Array,
+): Promise<Uint8Array> {
+  const up = await f(`${from.url}/git-upload-pack`, {
+    method: 'POST',
+    headers: {
+      authorization: from.authorization,
+      'content-type': 'application/x-git-upload-pack-request',
+      accept: 'application/x-git-upload-pack-result',
+      'user-agent': 'git/cobalt',
+    },
+    body: ask as BodyInit,
+  })
+  if (!up.ok) throw new Error(`upload-pack answered ${up.status}`)
+  const got = new Uint8Array(await up.arrayBuffer())
+  const start = indexOf(got, enc.encode('PACK'))
+  if (start < 0) throw new Error('upload-pack sent no pack')
+  return got.subarray(start)
+}
+
+async function receivePack(
+  f: Fetch,
+  to: Endpoint,
+  send: Uint8Array,
+): Promise<void> {
+  const down = await f(`${to.url}/git-receive-pack`, {
+    method: 'POST',
+    headers: {
+      authorization: to.authorization,
+      'content-type': 'application/x-git-receive-pack-request',
+      accept: 'application/x-git-receive-pack-result',
+      'user-agent': 'git/cobalt',
+    },
+    body: send as BodyInit,
+  })
+  if (!down.ok) throw new Error(`receive-pack answered ${down.status}`)
+  const report = readPkts(new Uint8Array(await down.arrayBuffer()))
+    .lines.filter((l): l is string => l !== null)
+    .map((l) => l.trim())
+  const unpack = report.find((l) => l.startsWith('unpack '))
+  if (unpack !== 'unpack ok')
+    throw new Error(
+      unpack
+        ? `push failed: ${unpack}`
+        : 'push failed: receive-pack sent no status.',
+    )
+  const refused = report.filter((l) => l.startsWith('ng '))
+  if (refused.length) throw new Error(`push refused: ${refused.join('; ')}`)
+}
+
 export async function copyHistory(
   from: Endpoint,
   to: Endpoint,
@@ -79,7 +132,7 @@ export async function copyHistory(
     fetch?: Fetch
   } = {},
 ): Promise<Map<string, string>> {
-  const f: Fetch = o.fetch ?? ((u, i) => fetch(u, i))
+  const f: Fetch = o.fetch ?? fetch
   const all = advertised(await infoRefs(f, from, 'git-upload-pack'))
   const head = o.first !== undefined ? all.get(o.first) : undefined
   const refs = new Map(
@@ -97,46 +150,15 @@ export async function copyHistory(
     FLUSH,
     pkt('done\n'),
   ])
-  const up = await f(`${from.url}/git-upload-pack`, {
-    method: 'POST',
-    headers: {
-      authorization: from.authorization,
-      'content-type': 'application/x-git-upload-pack-request',
-      accept: 'application/x-git-upload-pack-result',
-      'user-agent': 'git/cobalt',
-    },
-    body: ask as BodyInit,
-  })
-  if (!up.ok) throw new Error(`upload-pack answered ${up.status}`)
-  const got = new Uint8Array(await up.arrayBuffer())
-  const start = indexOf(got, enc.encode('PACK'))
-  if (start < 0) throw new Error('upload-pack sent no pack')
-  const pack = got.subarray(start)
+  const pack = await uploadPack(f, from, ask)
 
+  const zero = '0'.repeat(wants[0].length)
   const commands = [...refs].map(
     ([name, sha], i) =>
-      `${there.get(name) ?? ZERO} ${sha} ${name}${i === 0 ? '\0report-status ofs-delta' : ''}\n`,
+      `${there.get(name) ?? zero} ${sha} ${name}${i === 0 ? '\0report-status ofs-delta' : ''}\n`,
   )
   const send = concat([...commands.map(pkt), FLUSH, pack])
-  const down = await f(`${to.url}/git-receive-pack`, {
-    method: 'POST',
-    headers: {
-      authorization: to.authorization,
-      'content-type': 'application/x-git-receive-pack-request',
-      accept: 'application/x-git-receive-pack-result',
-      'user-agent': 'git/cobalt',
-    },
-    body: send as BodyInit,
-  })
-  if (!down.ok) throw new Error(`receive-pack answered ${down.status}`)
-  const report = readPkts(new Uint8Array(await down.arrayBuffer()))
-    .lines.filter((l): l is string => l !== null)
-    .map((l) => l.trim())
-  const unpack = report.find((l) => l.startsWith('unpack '))
-  if (unpack && unpack !== 'unpack ok')
-    throw new Error(`push failed: ${unpack}`)
-  const refused = report.filter((l) => l.startsWith('ng '))
-  if (refused.length) throw new Error(`push refused: ${refused.join('; ')}`)
+  await receivePack(f, to, send)
   return refs
 }
 
@@ -158,49 +180,20 @@ export async function pushRef(
   o: { fetch?: Fetch } = {},
 ): Promise<void> {
   if (old === sha) return
-  const f: Fetch = o.fetch ?? ((u, i) => fetch(u, i))
+  const f: Fetch = o.fetch ?? fetch
   const ask = concat([
     pkt(`want ${sha} ofs-delta no-progress\n`),
     FLUSH,
     ...(old ? [pkt(`have ${old}\n`)] : []),
     pkt('done\n'),
   ])
-  const up = await f(`${from.url}/git-upload-pack`, {
-    method: 'POST',
-    headers: {
-      authorization: from.authorization,
-      'content-type': 'application/x-git-upload-pack-request',
-      accept: 'application/x-git-upload-pack-result',
-      'user-agent': 'git/cobalt',
-    },
-    body: ask as BodyInit,
-  })
-  if (!up.ok) throw new Error(`upload-pack answered ${up.status}`)
-  const got = new Uint8Array(await up.arrayBuffer())
-  const start = indexOf(got, enc.encode('PACK'))
-  if (start < 0) throw new Error('upload-pack sent no pack')
+  const pack = await uploadPack(f, from, ask)
   const send = concat([
-    pkt(`${old ?? ZERO} ${sha} ${ref}\0report-status ofs-delta\n`),
+    pkt(
+      `${old ?? '0'.repeat(sha.length)} ${sha} ${ref}\0report-status ofs-delta\n`,
+    ),
     FLUSH,
-    got.subarray(start),
+    pack,
   ])
-  const down = await f(`${to.url}/git-receive-pack`, {
-    method: 'POST',
-    headers: {
-      authorization: to.authorization,
-      'content-type': 'application/x-git-receive-pack-request',
-      accept: 'application/x-git-receive-pack-result',
-      'user-agent': 'git/cobalt',
-    },
-    body: send as BodyInit,
-  })
-  if (!down.ok) throw new Error(`receive-pack answered ${down.status}`)
-  const report = readPkts(new Uint8Array(await down.arrayBuffer()))
-    .lines.filter((l): l is string => l !== null)
-    .map((l) => l.trim())
-  const unpack = report.find((l) => l.startsWith('unpack '))
-  if (unpack && unpack !== 'unpack ok')
-    throw new Error(`push failed: ${unpack}`)
-  const refused = report.filter((l) => l.startsWith('ng '))
-  if (refused.length) throw new Error(`push refused: ${refused.join('; ')}`)
+  await receivePack(f, to, send)
 }

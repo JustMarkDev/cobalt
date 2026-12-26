@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { list, many } from './common'
 
 const read = {
   auth: 'required' as const,
@@ -37,7 +38,7 @@ const handleRule = z
   )
 const role = z.enum(['owner', 'admin', 'member'])
 
-export const createAccount = defineOp({
+const createAccount = defineOp({
   ...write,
   id: 'accounts.create',
   summary: 'Create an organization',
@@ -69,7 +70,7 @@ export const createAccount = defineOp({
     }),
 })
 
-export const updateAccount = defineOp({
+const updateAccount = defineOp({
   ...write,
   id: 'accounts.update',
   summary: 'Change the name or the bio of an account',
@@ -100,7 +101,7 @@ export const updateAccount = defineOp({
     }),
 })
 
-export const listMembers = defineOp({
+const listMembers = defineOp({
   ...read,
   id: 'members.list',
   auth: 'optional',
@@ -110,12 +111,7 @@ export const listMembers = defineOp({
   method: 'GET',
   path: '/accounts/{handle}/members',
   params: org,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Member),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Member),
   errors: ['not_found'],
   probe: (ctx, d) => d.membersVersion(ctx.params.handle, ctx.principal),
   handler: (ctx) =>
@@ -124,16 +120,11 @@ export const listMembers = defineOp({
       const data = yield* run((d) =>
         d.listMembers(ctx.params.handle, ctx.principal),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const setMember = defineOp({
+const setMember = defineOp({
   ...write,
   id: 'members.set',
   summary: 'Add a person to an organization, or change their role',
@@ -164,7 +155,7 @@ export const setMember = defineOp({
     }),
 })
 
-export const removeMember = defineOp({
+const removeMember = defineOp({
   ...write,
   id: 'members.remove',
   summary: 'Remove a person from an organization',
@@ -196,7 +187,7 @@ const invitation = org.extend({
   invitation: z.string().describe('Invitation id'),
 })
 
-export const listInvitations = defineOp({
+const listInvitations = defineOp({
   ...read,
   id: 'invitations.list',
   summary: 'Invitations that were not accepted yet',
@@ -205,12 +196,7 @@ export const listInvitations = defineOp({
   method: 'GET',
   path: '/accounts/{handle}/invitations',
   params: org,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Invitation),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Invitation),
   errors: ['not_found', 'forbidden'],
   probe: (ctx, d) => d.membersVersion(ctx.params.handle, ctx.principal),
   handler: (ctx) =>
@@ -219,16 +205,11 @@ export const listInvitations = defineOp({
       const data = yield* run((d) =>
         d.listInvitations(ctx.params.handle, ctx.principal!),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createInvitation = defineOp({
+const createInvitation = defineOp({
   ...write,
   id: 'invitations.create',
   summary: 'Invite someone to an organization by email',
@@ -254,7 +235,7 @@ export const createInvitation = defineOp({
     }),
 })
 
-export const revokeInvitation = defineOp({
+const revokeInvitation = defineOp({
   ...write,
   id: 'invitations.revoke',
   summary: 'Revoke an invitation',
@@ -282,7 +263,7 @@ export const revokeInvitation = defineOp({
     }),
 })
 
-export const acceptInvitation = defineOp({
+const acceptInvitation = defineOp({
   ...write,
   id: 'invitations.accept',
   scopes: ['repo:read'],

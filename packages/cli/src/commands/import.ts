@@ -70,9 +70,7 @@ async function needConnection(
   )
 }
 
-export function source(
-  rest: Array<string>,
-): { host: Host; slug: string } | null {
+function source(rest: Array<string>): { host: Host; slug: string } | null {
   const [a, b] = rest
   if (a && b && (hosts as ReadonlyArray<string>).includes(a))
     return { host: a as Host, slug: b.replace(/\.git$/, '') }
@@ -116,6 +114,13 @@ export const importCommand: Command = async ({ rest, flags }, ctx) => {
         'missing_argument',
         'import batch needs a provider and the repositories to bring in.',
         'Example: cb import batch gitlab dana/notes dana/zine',
+        exit.usage,
+      )
+    if (has(flags, 'dry-run'))
+      throw new CbError(
+        'dry_run_unsupported',
+        'imports.batch has no dry run.',
+        'Call it without --dry-run once you are sure.',
         exit.usage,
       )
     if (host !== 'github')
@@ -205,7 +210,7 @@ export const importCommand: Command = async ({ rest, flags }, ctx) => {
       owner,
       ...(name ? { name } : {}),
       visibility: flags.private === true ? 'private' : 'public',
-      ...(from.host === 'github'
+      ...(from.host === 'github' && !dry
         ? { github_access: await githubAccess(ctx, api, flags) }
         : {}),
     },

@@ -53,15 +53,11 @@ export class GitNotConfigured extends Error {
 
 let shared: Pierre | undefined
 
-export function pierreFromEnv(
-  env: Record<string, string | undefined> = process.env,
-): Pierre {
+export function pierreFromEnv(): Pierre {
   if (shared) return shared
-  if (!env.PIERRE_ORG || !env.PIERRE_PRIVATE_KEY) throw new GitNotConfigured()
-  shared = new Pierre({
-    org: env.PIERRE_ORG,
-    privateKey: env.PIERRE_PRIVATE_KEY,
-  })
+  const { PIERRE_ORG, PIERRE_PRIVATE_KEY } = process.env
+  if (!PIERRE_ORG || !PIERRE_PRIVATE_KEY) throw new GitNotConfigured()
+  shared = new Pierre({ org: PIERRE_ORG, privateKey: PIERRE_PRIVATE_KEY })
   return shared
 }
 
@@ -149,7 +145,12 @@ export function pierreRepo(pierre: Pierre, storeId: string): GitRepo {
           source_ref: o.source,
           expected_source_sha: o.sha,
           target_branch: o.target,
-          strategy: o.strategy === 'merge' ? 'merge' : 'ff_prefer',
+          strategy:
+            o.strategy === 'merge'
+              ? 'merge'
+              : o.strategy === 'rebase'
+                ? 'ff_only'
+                : 'ff_prefer',
           ...(o.strategy === 'squash' ? { squash: true } : {}),
           author: o.author,
           commit_message: o.message,
@@ -264,7 +265,18 @@ export function pierreRepo(pierre: Pierre, storeId: string): GitRepo {
           sha: d.sha,
           ...(d.base_sha ? { baseSha: d.base_sha } : {}),
           ...(d.merge_base_sha ? { mergeBaseSha: d.merge_base_sha } : {}),
-          files: d.files.map(diffOf),
+          files: [
+            ...d.files.map(diffOf),
+            ...(
+              (d.filtered_files as typeof d.filtered_files | undefined) ?? []
+            ).map((f): FileDiff => ({
+              path: f.path,
+              state: stateOf(f.state),
+              additions: 0,
+              deletions: 0,
+              raw: '',
+            })),
+          ],
         }
       }),
   }

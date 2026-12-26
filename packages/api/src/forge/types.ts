@@ -40,7 +40,6 @@ export type Capabilities = {
   lfs: boolean
   webhooks: 'app' | 'repo'
   signature: 'hmac-sha256' | 'token'
-  refreshRotates: boolean
 }
 
 export type ExternalActor = {

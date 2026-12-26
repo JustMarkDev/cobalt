@@ -8,7 +8,12 @@ import {
 } from '~/components/forge/auth'
 import { Callout } from '~/components/ui/callout'
 import { Input } from '~/components/ui/input'
-import { TWO_FACTOR, authClient, safeRedirect } from '~/lib/auth/client'
+import {
+  TWO_FACTOR,
+  authClient,
+  isEmail,
+  safeRedirect,
+} from '~/lib/auth/client'
 
 export const Route = createFileRoute('/sign-in')({
   head: () => ({ meta: [{ title: 'Sign in · cobalt' }] }),
@@ -55,8 +60,7 @@ function SignIn() {
     if (!isPending && session && !submitted.current) go()
   }, [isPending, session, go])
 
-  const emailError =
-    tried && !/^\S+@\S+\.\S+$/.test(email) ? 'Enter a valid email.' : null
+  const emailError = tried && !isEmail(email) ? 'Enter a valid email.' : null
   const passwordError = tried && !password ? 'Enter your password.' : null
 
   const finish = async (
@@ -94,7 +98,7 @@ function SignIn() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!/^\S+@\S+\.\S+$/.test(email) || !password) return
+    if (!isEmail(email) || !password) return
     void finish(() => authClient.signIn.email({ email, password }), 'email')
   }
 

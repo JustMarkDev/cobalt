@@ -3,25 +3,13 @@ import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { list, many } from './common'
 
 const host = z.enum(['github', 'gitlab', 'codeberg', 'gitea'])
-const many = <T>(data: Array<T>) => ({
-  object: 'list' as const,
-  data,
-  has_more: false as const,
-  next_cursor: null,
-})
-const list = <T extends z.ZodType>(item: T) =>
-  z.strictObject({
-    object: z.literal('list'),
-    data: z.array(item),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  })
 const person = z.strictObject({ handle: z.string() })
 const tags = ['imports']
 
-export const listLinks = defineOp({
+const listLinks = defineOp({
   id: 'links.list',
   summary: 'Your accounts on other hosts',
   tags,
@@ -43,7 +31,7 @@ export const listLinks = defineOp({
     }),
 })
 
-export const linkAccount = defineOp({
+const linkAccount = defineOp({
   id: 'links.set',
   summary: 'Say who you are on another host',
   description:
@@ -74,7 +62,7 @@ export const linkAccount = defineOp({
     }),
 })
 
-export const unlinkAccount = defineOp({
+const unlinkAccount = defineOp({
   id: 'links.remove',
   summary: 'Forget an account on another host',
   tags,
@@ -114,7 +102,7 @@ export const unlinkAccount = defineOp({
     }),
 })
 
-export const listImports = defineOp({
+const listImports = defineOp({
   id: 'imports.list',
   summary: 'What you imported',
   description:
@@ -134,7 +122,7 @@ export const listImports = defineOp({
     }),
 })
 
-export const importRepo = defineOp({
+const importRepo = defineOp({
   id: 'imports.create',
   summary: 'Import a repository from another host',
   description:
@@ -154,11 +142,7 @@ export const importRepo = defineOp({
       .string()
       .regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/, 'owner/name on that host'),
     owner: z.string().optional().describe('Default: the account you act as'),
-    name: z
-      .string()
-      .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/)
-      .optional()
-      .describe('Default: its name on that host'),
+    name: S.repoName.optional().describe('Default: its name on that host'),
     visibility: z.enum(['public', 'private']).default('public'),
     github_access: z
       .string()

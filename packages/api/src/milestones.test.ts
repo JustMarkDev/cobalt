@@ -94,7 +94,7 @@ describe('milestones', () => {
     const reader = await asPerson(h, 'stranger', 'POST', `${R}/milestones`, {
       title: 'Nope',
     })
-    expect([403, 404]).toContain(reader.status)
+    expect(reader.status).toBe(403)
   })
 })
 

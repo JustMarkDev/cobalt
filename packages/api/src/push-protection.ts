@@ -7,9 +7,8 @@ import type { SecretHit } from './secret-scan'
 import type { DomainPort } from './domain/port'
 
 const ZERO = /^0+$/
-const FILES_MAX = 2000
 
-export async function secretsAdded(
+async function secretsAdded(
   d: DomainPort,
   full: string,
   o: { before: string; after: string; base: string },
@@ -20,24 +19,14 @@ export async function secretsAdded(
     const diff = await git.compare(full, from, o.after)
     return scanDiff(diff.files)
   } catch {
-    const listed = await git.files(full, o.after)
-    const out: Array<SecretHit> = []
-    for (const path of listed.paths.slice(0, FILES_MAX)) {
-      const bytes = await git.blob(full, path, o.after).catch(() => null)
-      if (bytes && bytes.length < 1 << 20)
-        out.push(...scanText(path, new TextDecoder().decode(bytes)))
-    }
-    return out
+    const diff = await git.diff(full, o.after, from)
+    return scanDiff(diff.files)
   }
 }
 
 const byBypass = (b: { reason: string }) => !b.reason.startsWith('Resolved as ')
 
-export async function sortHits(
-  d: DomainPort,
-  full: string,
-  hits: Array<SecretHit>,
-) {
+async function sortHits(d: DomainPort, full: string, hits: Array<SecretHit>) {
   const allowed = await d.secretAllowances(full, [
     ...new Set(hits.map((h) => h.fingerprint)),
   ])
@@ -155,16 +144,6 @@ export async function assertNoSecrets(
   return bypassed
 }
 
-export function refusalLines(full: string, secrets: Array<string>) {
-  return [
-    'Push protection: this push adds a secret, so the branch was left where it was.',
-    ...secrets.map((s) => `  ${s}`),
-    'Remove it from the commits (rewrite them) and push again. If it is not a real secret,',
-    `someone with write access records a bypass for its fingerprint, with a reason:`,
-    `POST /v1/repos/${full}/secret-bypasses. It lets that one secret through for an hour.`,
-  ]
-}
-
 type Requirement = {
   id: string
   rule: string
@@ -177,7 +156,7 @@ type Requirement = {
 const scanned = new Map<string, Array<SecretHit>>()
 const SCANNED_MAX = 500
 
-export async function changeSecrets(
+async function changeSecrets(
   d: DomainPort,
   full: string,
   c: { base: string; sha: string },
@@ -200,43 +179,52 @@ export async function secretsRequirement(
   c: { base: string; sha: string },
 ): Promise<Requirement> {
   const rule = 'No secrets in the diff'
+  let found: Awaited<ReturnType<typeof changeSecrets>>
   try {
-    const { blocked, bypassed } = await changeSecrets(d, full, c)
-    if (blocked.length)
+    found = await changeSecrets(d, full, c)
+  } catch (e) {
+    const missing =
+      typeof e === 'object' &&
+      e !== null &&
+      (e as { _tag?: string })._tag === 'ApiError' &&
+      (e as { code?: string }).code === 'not_found'
+    if (missing && !d.svc.git.authoritative)
       return {
         id: 'secrets',
         rule,
-        state: 'fail',
-        detail: `${blocked.map(describeHit).join('; ')}. Remove it, or someone with write access records a bypass.`,
-        needs: {
-          remove: blocked.map((h) => ({
-            path: h.path,
-            line: h.line,
-            rule: h.rule,
-            fingerprint: h.fingerprint,
-          })),
-        },
+        state: 'na',
+        detail: 'This git store does not keep the change branches.',
+        needs: null,
         blocking: [],
       }
+    throw e
+  }
+  const { blocked, bypassed } = found
+  if (blocked.length)
     return {
       id: 'secrets',
       rule,
-      state: 'pass',
-      detail: bypassed.length
-        ? `${bypassed.length} let through by a bypass: ${bypassed.map((b) => `${b.hit.path} line ${b.hit.line} (${b.by.by}: ${b.by.reason})`).join('; ')}.`
-        : 'No secrets found in what this change adds.',
-      needs: null,
+      state: 'fail',
+      detail: `${blocked.map(describeHit).join('; ')}. Remove it, or someone with write access records a bypass.`,
+      needs: {
+        remove: blocked.map((h) => ({
+          path: h.path,
+          line: h.line,
+          rule: h.rule,
+          fingerprint: h.fingerprint,
+        })),
+      },
       blocking: [],
     }
-  } catch {
-    return {
-      id: 'secrets',
-      rule,
-      state: 'na',
-      detail: 'The diff could not be read, so it was not scanned.',
-      needs: null,
-      blocking: [],
-    }
+  return {
+    id: 'secrets',
+    rule,
+    state: 'pass',
+    detail: bypassed.length
+      ? `${bypassed.length} let through by a bypass: ${bypassed.map((b) => `${b.hit.path} line ${b.hit.line} (${b.by.by}: ${b.by.reason})`).join('; ')}.`
+      : 'No secrets found in what this change adds.',
+    needs: null,
+    blocking: [],
   }
 }
 

@@ -44,7 +44,8 @@ function DispatchDialog({
   onClose: () => void
 }) {
   const at = { owner: repo.owner, repo: repo.name }
-  const workflows = useOpMaybe('workflows.list', at)?.data
+  const listed = useOpMaybe('workflows.list', at)
+  const workflows = listed?.data
   const write = useWrite()
   const navigate = useNavigate()
   const [file, setFile] = React.useState('')
@@ -88,8 +89,13 @@ function DispatchDialog({
       title="Run a workflow"
       description="Planned from its file on the branch you pick, as it is now."
     >
-      {!workflows && (
+      {listed === undefined && (
         <p className="text-sm text-muted-foreground">Reading the workflows…</p>
+      )}
+      {listed === null && (
+        <p className="text-sm text-danger">
+          The workflows could not be read. Close this and try again.
+        </p>
       )}
       {workflows?.length === 0 && (
         <p className="text-sm text-muted-foreground">

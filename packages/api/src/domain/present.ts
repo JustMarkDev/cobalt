@@ -16,6 +16,7 @@ import {
   unmetCount,
 } from '../change-view'
 import type { PolicyConfig } from '../change-view'
+import { policyRules } from '../policy-builtins'
 import { Pre } from '../registry'
 import type { UploadRec } from '../uploads'
 import type { z } from 'zod'
@@ -171,6 +172,22 @@ export abstract class DomainPresent extends DomainAccess {
 
   protected modeOf(repo: RepoRec, id: string): RuleMode {
     return ruleMode(this.policyConfig(repo), id)
+  }
+
+  protected policySummary(repo: RepoRec) {
+    const ids = [
+      ...policyRules.map((r) => r.id),
+      ...(repo.customRules ?? []).map((r) => r.id),
+    ]
+    const modes = ids.map((id) => this.modeOf(repo, id))
+    return {
+      rules: ids.length,
+      mode: modes.includes('enforce')
+        ? 'enforce'
+        : modes.includes('dry-run')
+          ? 'dry-run'
+          : 'off',
+    }
   }
 
   protected evaluateFresh(

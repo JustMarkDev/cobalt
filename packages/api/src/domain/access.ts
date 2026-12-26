@@ -1,4 +1,5 @@
 import { apiError } from '../problem'
+import { assertVersionMatches } from '../cursor'
 import { changeSearchDoc, issueSearchDoc, repoSearchDoc } from '../search'
 import type { SearchDoc } from '../search'
 import type { Principal } from '../auth'
@@ -202,11 +203,6 @@ export abstract class DomainAccess extends DomainState {
     }
   }
 
-  mayRead(repoFull: string, p: Viewer) {
-    const r = this.repos.get(repoFull)
-    return !!r && this.canRead(r, p)
-  }
-
   *searchDocs(): Iterable<SearchDoc> {
     for (const r of this.repos.values()) {
       const full = `${r.owner}/${r.name}`
@@ -225,7 +221,7 @@ export abstract class DomainAccess extends DomainState {
     const acct = this.accounts.get(handle)
     if (!acct || acct.kind !== 'organization')
       throw apiError('not_found', `No organization ${handle}.`)
-    const role = acct.members.get(p.handle)
+    const role = this.roleIn(acct, p.handle)
     if (!role) throw apiError('not_found', `No organization ${handle}.`)
     if (need === 'admin' && role !== 'owner' && role !== 'admin')
       throw apiError(
@@ -324,27 +320,7 @@ export abstract class DomainAccess extends DomainState {
     version: string,
     current: () => unknown,
   ) {
-    if (ifMatch === null) return
-    const tags = ifMatch
-      .split(',')
-      .map((t) => t.trim().replace(/^W\//, '').replace(/"/g, ''))
-    if (
-      tags.includes('*') ||
-      tags.some(
-        (t) =>
-          t === version ||
-          t.startsWith(`${version}-`) ||
-          t.startsWith(`${version}.`),
-      )
-    )
-      return
-    throw apiError(
-      'version_mismatch',
-      'The object changed since you read it.',
-      {
-        extra: { current: current() },
-      },
-    )
+    assertVersionMatches(ifMatch, version, current)
   }
 
   canSee(p: Viewer) {

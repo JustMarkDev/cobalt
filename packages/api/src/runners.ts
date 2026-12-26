@@ -1,4 +1,4 @@
-export const OFFLINE_AFTER_MS = 3 * 60_000
+const OFFLINE_AFTER_MS = 3 * 60_000
 export const LEASE_MS = 15 * 60_000
 export const MAX_LABELS = 50
 export const MAX_RUNNERS = 100

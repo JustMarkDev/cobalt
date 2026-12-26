@@ -3,6 +3,7 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, Raw, defineOp } from '../registry'
 import * as S from '../schemas'
+import { many } from './common'
 import { ApiError, apiError, errorCatalog } from '../problem'
 import { pools } from '../limiter'
 import { apiRateOf, planNames, planOrder } from '../plans'
@@ -23,7 +24,7 @@ const open = {
   idempotent: true,
 }
 
-export const rootOp = defineOp({
+const rootOp = defineOp({
   ...open,
   id: 'api.root',
   summary: 'Where to start',
@@ -57,7 +58,7 @@ export const rootOp = defineOp({
     }),
 })
 
-export const errorsOp = defineOp({
+const errorsOp = defineOp({
   ...open,
   id: 'api.errors',
   summary: 'Every error code',
@@ -67,22 +68,21 @@ export const errorsOp = defineOp({
   path: '/errors',
   response: S.ErrorCatalog,
   handler: () =>
-    Effect.succeed({
-      object: 'list' as const,
-      data: Object.entries(errorCatalog).map(([code, e]) => ({
-        code,
-        status: e.status,
-        title: e.title,
-        retryable: e.retryable,
-        exit_code: e.exit,
-        hint: e.hint,
-      })),
-      has_more: false as const,
-      next_cursor: null,
-    }),
+    Effect.succeed(
+      many(
+        Object.entries(errorCatalog).map(([code, e]) => ({
+          code,
+          status: e.status,
+          title: e.title,
+          retryable: e.retryable,
+          exit_code: e.exit,
+          hint: e.hint,
+        })),
+      ),
+    ),
 })
 
-export const limitsOp = defineOp({
+const limitsOp = defineOp({
   ...open,
   id: 'api.limits',
   summary: 'Rate, page and body limits',
@@ -114,7 +114,7 @@ export const limitsOp = defineOp({
     }),
 })
 
-export const principalOp = defineOp({
+const principalOp = defineOp({
   ...open,
   id: 'auth.principal',
   summary: 'Who this token is',
@@ -191,7 +191,7 @@ export function openapiOp(spec: () => unknown): Op {
   })
 }
 
-export const batchOp = defineOp({
+const batchOp = defineOp({
   id: 'api.batch',
   secretResponse: true,
   summary: 'Several requests in one',
@@ -260,7 +260,7 @@ export const batchOp = defineOp({
     }),
 })
 
-export const statusOp = defineOp({
+const statusOp = defineOp({
   id: 'status.get',
   summary: 'How the service is doing',
   description:

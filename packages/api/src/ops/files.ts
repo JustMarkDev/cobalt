@@ -7,7 +7,7 @@ import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { repoParams } from './common'
 
-export const FILE_PUT_MAX = 1 << 20
+const FILE_PUT_MAX = 1 << 20
 
 const SHA = /^[0-9a-f]{40}$/
 
@@ -34,7 +34,7 @@ const branchName = z
     { message: 'Not a valid branch name.' },
   )
 
-export const putFile = defineOp({
+const putFile = defineOp({
   id: 'files.put',
   summary: 'Create, update or delete one file with a commit',
   description: `One commit, from the browser or an agent without a clone. \`base_sha\` is the commit you read the file at; when the branch has moved since, the answer is \`stale_base\` and nothing is written. \`content: null\` deletes the file. To commit to a new branch, name it in \`branch\` and the branch it starts from in \`from\`. \`open_change\` then opens a change from \`branch\` into \`from\`. Paths that an access rule hides from you, and paths under \`.git\`, are refused. Files over ${FILE_PUT_MAX / 1024} KB are edited with git.`,
@@ -240,7 +240,7 @@ export const putFile = defineOp({
           change,
         }
       })
-      return reply(out, { status: ctx.dryRun ? 200 : 201 })
+      return reply(out, { status: 201 })
     }),
 })
 

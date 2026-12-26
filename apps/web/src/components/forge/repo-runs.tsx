@@ -593,7 +593,10 @@ function RunView({ repo, detail }: { repo: Repo; detail: RunDetail }) {
 function WaitingPanel({ repo, detail }: { repo: Repo; detail: RunDetail }) {
   const write = useWrite()
   const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState('')
+  const [error, setError] = React.useState<{
+    key: string
+    message: string
+  } | null>(null)
   const waiting = detail.jobs.flatMap((j, ji) =>
     j.steps.flatMap((s, si) =>
       s.status === 'waiting' && s.wait
@@ -603,6 +606,7 @@ function WaitingPanel({ repo, detail }: { repo: Repo; detail: RunDetail }) {
   )
   if (!waiting.length) return null
   const resume = (job: number, step: number, status: 'success' | 'failure') => {
+    const key = `${job}/${step}`
     setBusy(true)
     void write('pipelines.resume', {
       owner: repo.owner,
@@ -613,7 +617,7 @@ function WaitingPanel({ repo, detail }: { repo: Repo; detail: RunDetail }) {
       body: { status },
     }).then((r) => {
       setBusy(false)
-      setError(r.error?.message ?? '')
+      setError(r.error?.message ? { key, message: r.error.message } : null)
     })
   }
   return (
@@ -641,7 +645,9 @@ function WaitingPanel({ repo, detail }: { repo: Repo; detail: RunDetail }) {
               cb pipeline resume {detail.run.id} --job {w.job} --step {w.step}{' '}
               --status success --note "…"
             </p>
-            {error && <p className="text-danger">{error}</p>}
+            {error?.key === `${w.job}/${w.step}` && (
+              <p className="text-danger">{error.message}</p>
+            )}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button

@@ -1,6 +1,6 @@
 import { blameLine, splitLines } from './lines'
 
-export type Fail = (
+type Fail = (
   code: string,
   detail: string,
   more?: {

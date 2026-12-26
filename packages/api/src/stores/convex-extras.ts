@@ -71,12 +71,12 @@ export class ConvexExtras implements ExtrasPort {
   drop() {}
 }
 
-export function withoutAudit(json: string) {
+function withoutAudit(json: string) {
   const { audit: _audit, ...rest } = JSON.parse(json) as Record<string, unknown>
   return JSON.stringify(rest)
 }
 
-export function addedAudit(before: string, after: string): Array<unknown> {
+function addedAudit(before: string, after: string): Array<unknown> {
   const a0 = (JSON.parse(before) as { audit?: Array<unknown> }).audit ?? []
   const a1 = (JSON.parse(after) as { audit?: Array<unknown> }).audit ?? []
   if (a0.length === 0) return a1

@@ -82,8 +82,7 @@ stopForgejo()
 const HEAD = `# Code Storage probe: results
 
 Written by \`packages/git/probe/run.ts\`. Each section is the last run of one
-scenario: outcome, timings, the exact answers, and what it means for the risk
-table in \`docs/plans/provider-sync.md\`. Re-run a scenario with
+scenario: outcome, timings, and the exact answers. Re-run a scenario with
 \`railway run -- bun packages/git/probe/run.ts --scenario <id>\`.
 `
 

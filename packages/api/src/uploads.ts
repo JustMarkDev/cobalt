@@ -214,20 +214,14 @@ export class UploadService implements UploadPort {
   private completedFrom = 0
   private readonly pendingBy = new Map<string, number>()
   private readonly counted = new WeakSet<UploadRec>()
-  private readonly secret: Buffer
+  private readonly signer: UploadSigner
 
   constructor(
     readonly blobs: BlobStore,
     private readonly now: () => number = Date.now,
     secret?: Buffer,
   ) {
-    this.secret = secret ?? randomBuffer(32)
-  }
-
-  private mac(id: string, exp: number, type: string, size: number) {
-    return createHmac('sha256', this.secret)
-      .update(`${id}.${exp}.${type}.${size}`)
-      .digest()
+    this.signer = new UploadSigner(secret)
   }
 
   create(
@@ -342,14 +336,11 @@ export class UploadService implements UploadPort {
   }
 
   sign(rec: UploadRec): string {
-    return `exp=${rec.expires}&sig=${this.mac(rec.id, rec.expires, rec.contentType, rec.size).toString('base64url')}`
+    return this.signer.sign(rec)
   }
 
   verify(rec: UploadRec, exp: number, sig: string): boolean {
-    if (exp !== rec.expires || exp < this.now()) return false
-    const want = this.mac(rec.id, exp, rec.contentType, rec.size)
-    const got = Buffer.from(sig, 'base64url')
-    return got.length === want.length && timingSafeEqual(got, want)
+    return this.signer.verify(rec, exp, sig, this.now())
   }
 
   put(rec: UploadRec, bytes: Uint8Array, contentType: string): string | null {

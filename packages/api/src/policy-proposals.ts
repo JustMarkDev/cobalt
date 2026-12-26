@@ -1,4 +1,5 @@
 import { POLICY_FILE } from './policy-file'
+import { ruleFields, ruleNeeds } from './policy-builtins'
 import type { Landing, PolicyEdit, RuleMode } from './policy-file'
 import type { ActorRec, FileStat } from './domain/records'
 
@@ -56,19 +57,9 @@ export function proposalEdits(
       return { op: 'set_landing', landing }
     }
     if (e.op === 'create_rule') {
-      const need: Record<typeof e.kind, keyof typeof e> = {
-        required_check: 'check',
-        path_approval: 'paths',
-        max_lines: 'max_lines',
-        allowed_paths: 'paths',
-      }
-      if (e[need[e.kind]] === undefined)
-        bad(
-          k,
-          need[e.kind],
-          'required',
-          `A ${e.kind} rule needs ${need[e.kind]}.`,
-        )
+      for (const field of ruleNeeds(e.kind))
+        if (e[field] === undefined)
+          bad(k, field, 'required', `A ${e.kind} rule needs ${field}.`)
       for (const h of e.from ?? [])
         if (!env.isPerson(h))
           bad(k, 'from', 'not_a_person', `${h} is not a person.`)
@@ -78,16 +69,7 @@ export function proposalEdits(
           id: e.id,
           name: e.name,
           kind: e.kind,
-          ...(e.kind === 'required_check' ? { check: e.check } : {}),
-          ...(e.kind === 'path_approval'
-            ? {
-                paths: e.paths,
-                approvals: e.approvals ?? 1,
-                from: e.from ?? [],
-              }
-            : {}),
-          ...(e.kind === 'max_lines' ? { maxLines: e.max_lines } : {}),
-          ...(e.kind === 'allowed_paths' ? { paths: e.paths } : {}),
+          ...ruleFields(e),
           mode: e.mode,
         },
       }

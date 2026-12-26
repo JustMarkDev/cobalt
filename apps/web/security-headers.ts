@@ -1,4 +1,4 @@
-export const baseHeaders: Record<string, string> = {
+const baseHeaders: Record<string, string> = {
   'strict-transport-security': 'max-age=31536000',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',

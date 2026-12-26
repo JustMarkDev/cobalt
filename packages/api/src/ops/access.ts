@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { MAX_RULE_PATTERNS, MAX_RULE_READERS } from '../access-rules'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
-import { repoParams } from './common'
+import { many, repoParams } from './common'
 
 const ruleParams = repoParams.extend({
   rule: z
@@ -12,7 +12,7 @@ const ruleParams = repoParams.extend({
     .describe('The rule id: lowercase letters, digits and dashes'),
 })
 
-export const listAccessRules = defineOp({
+const listAccessRules = defineOp({
   id: 'access_rules.list',
   summary: 'Branches and paths only some people may see',
   description:
@@ -34,16 +34,11 @@ export const listAccessRules = defineOp({
       const data = yield* run((d) =>
         d.listAccessRules(ctx.params.owner, ctx.params.repo, ctx.principal),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const putAccessRule = defineOp({
+const putAccessRule = defineOp({
   id: 'access_rules.put',
   summary: 'Make branches or paths private to some people',
   description: `Creates the rule, or replaces it. \`kind: branch\` hides branches matching \`patterns\` (\`secret/*\`) and the changes on them; \`kind: path\` hides files matching \`patterns\` (\`finance/**\`, \`*.key\`) and every change touching one. \`readers\` are handles and \`team:<slug>\`; the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to or edit what it hides. Only an owner or admin. At most 20 rules, ${MAX_RULE_PATTERNS} patterns and ${MAX_RULE_READERS} readers each.`,
@@ -90,7 +85,7 @@ export const putAccessRule = defineOp({
     }),
 })
 
-export const deleteAccessRule = defineOp({
+const deleteAccessRule = defineOp({
   id: 'access_rules.delete',
   summary: 'Remove an access rule',
   description:

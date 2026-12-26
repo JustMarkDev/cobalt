@@ -14,7 +14,7 @@ import { Button } from '~/components/ui/button'
 import { availableOses, osLabel } from '~/lib/platform'
 import { compact, latestStable } from '~/lib/model/data'
 
-export const repoLink = (r: Repo, tab: string = 'code') =>
+const repoLink = (r: Repo, tab: string = 'code') =>
   ({
     to: '/$handle/$repo/$tab',
     params: { handle: r.owner, repo: r.name, tab },

@@ -3,10 +3,10 @@ import { isMap, isScalar, isSeq, parseDocument, stringify } from 'yaml'
 export const PROFILE_MAX_BYTES = 16 * 1024
 export const MAX_PINNED = 6
 export const MAX_LINKS = 10
-export const MAX_NAME = 100
-export const MAX_BIO = 300
-export const MAX_STATUS = 80
-export const MAX_LINK_LABEL = 40
+const MAX_NAME = 100
+const MAX_BIO = 300
+const MAX_STATUS = 80
+const MAX_LINK_LABEL = 40
 export const IMAGE_HOSTS = ['img.shields.io'] as const
 
 const KEYS = [
@@ -77,8 +77,7 @@ export function imageAllowed(src: string): boolean {
     const u = new URL(src)
     return (
       u.protocol === 'https:' &&
-      ((IMAGE_HOSTS as ReadonlyArray<string>).includes(u.hostname) ||
-        /^\/uploads\/[\w-]+$/.test(u.pathname))
+      (IMAGE_HOSTS as ReadonlyArray<string>).includes(u.hostname)
     )
   } catch {
     return false

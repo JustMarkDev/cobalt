@@ -107,7 +107,7 @@ pub fn review_here(mut api: Ctx, repo: str, n: str, patch_set: str, dir: str) ->
     }
     let review = if via == "t3" { review_in_t3(prompt, dir, "Review $repo#$n PS$patch_set")? } else { review_with(argv, prompt, dir)? }
     let lines = info([], "${review.tool} reviewed patch set $patch_set: ${review.findings.len()} findings.")
-    let open = list(or_null(mut api, "$base/findings"), "data")
+    let open = list(or_null(mut api, "$base/findings")?, "data")
     open.retain { f => text(f, "state") == "open" }
     let fresh: Vec<std.json.Value> = []
     for f in review.findings {

@@ -428,7 +428,8 @@ describe('registered runners', () => {
     const other = await h.call('POST', '/runners', {
       body: { name: 'x', repos: ['northwind/atlas'] },
     })
-    expect([400, 404]).toContain(other.status)
+    expect(other.status).toBe(404)
+    expect(other.json.code).toBe('not_found')
     await register(h, { name: 'dup' })
     const dup = await h.call('POST', '/runners', { body: { name: 'DUP' } })
     expect(dup.status).toBe(400)

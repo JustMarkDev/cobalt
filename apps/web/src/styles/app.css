@@ -810,30 +810,10 @@ header[data-open] {
   }
 }
 
-@keyframes sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
 .brace-blink {
   transform-box: fill-box;
   transform-origin: center;
   animation: brace-blink 4.6s infinite;
-}
-.brace-breathe {
-  animation: brace-breathe 3.2s ease-in-out infinite;
-}
-.brace-pulse {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: brace-pulse 1s ease-in-out infinite;
-}
-.brace-steam {
-  animation: brace-steam 1s ease-out infinite;
 }
 @keyframes brace-blink {
   0%,
@@ -843,30 +823,6 @@ header[data-open] {
   }
   96% {
     transform: scaleY(0.12);
-  }
-}
-@keyframes brace-breathe {
-  50% {
-    transform: scale(1.025, 0.975) translateY(1px);
-  }
-}
-@keyframes brace-pulse {
-  50% {
-    transform: scale(1.18);
-    opacity: 0.7;
-  }
-}
-@keyframes brace-steam {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  40% {
-    opacity: 0.9;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-10px);
   }
 }
 .brace-look {
@@ -884,12 +840,6 @@ header[data-open] {
 .brace-face-out {
   animation: brace-face-out var(--brace-swap, 0.22s) ease-in both;
 }
-.brace-zzz text {
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: brace-z 3.3s ease-out infinite;
-}
 @keyframes brace-face-in {
   from {
     opacity: 0;
@@ -902,34 +852,14 @@ header[data-open] {
     transform: scale(1.06);
   }
 }
-@keyframes brace-z {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) scale(0.5) rotate(-8deg);
-  }
-  18% {
-    opacity: 0.95;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(16px, -40px) scale(1.15) rotate(10deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .brace-blink,
-  .brace-breathe,
-  .brace-pulse,
-  .brace-steam,
   .brace-face-in,
   .brace-face-out {
     animation: none;
   }
   .brace-look {
     transition: none;
-  }
-  .brace-zzz text {
-    animation: none;
-    opacity: 0.85;
   }
 }
 

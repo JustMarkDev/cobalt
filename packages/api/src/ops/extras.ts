@@ -8,15 +8,20 @@ import { presentMirror } from '../mirror'
 import { Domain, defineOp, reply } from '../registry'
 import { iso } from '../domain'
 import * as S from '../schemas'
-import { repoParams } from './common'
+import { createdRepo, many, repoParams } from './common'
 import { applyEnvSchema, parseEnvSchema } from '../env-schema'
-import type { ConfirmationRec, Environment, RepoExtras } from '../extras'
+import type {
+  ConfirmationRec,
+  EnvVarRec,
+  Environment,
+  RepoExtras,
+} from '../extras'
 import type { Principal } from '../auth'
 import type { DomainPort } from '../domain'
 
 const environment = z.enum(ENVIRONMENTS)
 
-export const createRepo = defineOp({
+const createRepo = defineOp({
   id: 'repos.create',
   summary: 'Create a repository',
   description:
@@ -31,12 +36,7 @@ export const createRepo = defineOp({
   idempotent: true,
   dryRun: true,
   body: z.strictObject({
-    name: z
-      .string()
-      .regex(
-        /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/,
-        'Letters, digits, dot, dash and underscore; up to 100',
-      ),
+    name: S.repoName,
     owner: z
       .string()
       .optional()
@@ -60,13 +60,7 @@ export const createRepo = defineOp({
       const r = yield* run((d) =>
         d.createRepo(ctx.principal!, ctx.body, ctx.dryRun),
       )
-      return reply(r.repo, {
-        status: r.created ? 201 : 200,
-        headers: {
-          'cb-outcome': r.created ? 'created' : 'unchanged',
-          ...(r.created ? { location: r.repo.url } : {}),
-        },
-      })
+      return createdRepo(r)
     }),
 })
 
@@ -82,7 +76,7 @@ const hosts = [
   'bitbucket',
 ] as const
 
-export const listMirrors = defineOp({
+const listMirrors = defineOp({
   id: 'mirrors.list',
   summary: 'Copies of the repository on other hosts',
   tags: ['mirrors'],
@@ -110,16 +104,11 @@ export const listMirrors = defineOp({
           presentMirror(d.urls.api, full, m),
         )
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createMirror = defineOp({
+const createMirror = defineOp({
   id: 'mirrors.create',
   summary: 'Add a mirror',
   description:
@@ -169,7 +158,7 @@ export const createMirror = defineOp({
     }),
 })
 
-export const syncMirror = defineOp({
+const syncMirror = defineOp({
   id: 'mirrors.sync',
   summary: 'Sync one mirror now',
   tags: ['mirrors'],
@@ -199,7 +188,7 @@ export const syncMirror = defineOp({
     }),
 })
 
-export const updateMirror = defineOp({
+const updateMirror = defineOp({
   id: 'mirrors.update',
   summary: 'Pause, resume or change the direction of a mirror',
   description:
@@ -236,7 +225,7 @@ export const updateMirror = defineOp({
     }),
 })
 
-export const deleteMirror = defineOp({
+const deleteMirror = defineOp({
   id: 'mirrors.delete',
   summary: 'Remove a mirror',
   description: 'The copy on the other host is left as it is.',
@@ -394,7 +383,7 @@ const schemaRead = {
   tags: ['secrets'],
 }
 
-export const listEnv = defineOp({
+const listEnv = defineOp({
   ...schemaRead,
   id: 'env.list',
   summary: 'Variable names, kinds and where they are set',
@@ -434,16 +423,11 @@ export const listEnv = defineOp({
           rotated_by: v.rotated?.by ?? null,
         }))
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const setEnv = defineOp({
+const setEnv = defineOp({
   id: 'env.set',
   summary: 'Set a variable in an environment',
   description:
@@ -494,19 +478,19 @@ export const setEnv = defineOp({
         const box = await boxOf(d)
         const access = await teamOf(d, ctx.params.owner, ctx.params.repo, p)
         const x = await withSchema(d, full)
-        if (
+        const declared: EnvVarRec | null =
           ctx.body.declare &&
           !x.env.some((e) => e.name === ctx.params.name) &&
           /^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(ctx.params.name)
-        )
-          x.env.push({
-            name: ctx.params.name,
-            kind: 'string',
-            secret: true,
-            set: [],
-            description: `Declared by ${p.handle} with its value; .env.schema names it once that commit lands.`,
-          })
-        const v = x.env.find((e) => e.name === ctx.params.name)
+            ? {
+                name: ctx.params.name,
+                kind: 'string',
+                secret: true,
+                set: [],
+                description: `Declared by ${p.handle} with its value; .env.schema names it once that commit lands.`,
+              }
+            : null
+        const v = x.env.find((e) => e.name === ctx.params.name) ?? declared
         if (!v)
           throw apiError(
             'invalid_request',
@@ -547,6 +531,7 @@ export const setEnv = defineOp({
               'invalid_state',
               'The repository moved while the value was being set. Nothing was kept.',
             )
+          if (declared) x.env.push(declared)
           ;(x.sealed[v.name] ??= {})[ctx.params.environment] = sealed
           if (first) v.set.push(ctx.params.environment)
           v.rotated = { at: ctx.now(), by: p.handle }
@@ -605,7 +590,7 @@ export const setEnv = defineOp({
     }),
 })
 
-export const envValues = defineOp({
+const envValues = defineOp({
   id: 'env.values',
   summary: 'Read values',
   description:
@@ -721,7 +706,7 @@ export const envValues = defineOp({
     }),
 })
 
-export const listConfirmations = defineOp({
+const listConfirmations = defineOp({
   ...schemaRead,
   id: 'confirmations.list',
   summary: 'Your requests to use production values, and their answers',
@@ -747,16 +732,11 @@ export const listConfirmations = defineOp({
           .filter((c) => c.handle === ctx.principal!.handle)
           .map((c) => presentConfirmation(d, full, c, ctx.now()))
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const confirmConfirmation = defineOp({
+const confirmConfirmation = defineOp({
   id: 'confirmations.confirm',
   summary: 'Confirm a login may use production values',
   description: `Only from a signed-in page, and only by the person whose login asked: a token can confirm nothing, not even its own request, so an agent holding your token cannot let itself in. Holds for up to ${MAX_CONFIRM_MINUTES / 60} hours, for that one login.`,
@@ -815,8 +795,6 @@ export const confirmConfirmation = defineOp({
             'invalid_state',
             'That request is over. Ask again from the machine that needs the values.',
           )
-        if (!canMove(grantLifecycle, c.state, 'active'))
-          throw apiError('invalid_state', 'That request was revoked.')
         const answered = {
           ...c,
           state: 'active' as const,
@@ -835,7 +813,7 @@ export const confirmConfirmation = defineOp({
     }),
 })
 
-export const revokeConfirmation = defineOp({
+const revokeConfirmation = defineOp({
   id: 'confirmations.revoke',
   summary: 'End a confirmation, or turn down a request',
   description:
@@ -885,7 +863,7 @@ export const revokeConfirmation = defineOp({
     }),
 })
 
-export const envAudit = defineOp({
+const envAudit = defineOp({
   ...schemaRead,
   id: 'env.audit',
   summary: 'Who did what with values',
@@ -916,12 +894,7 @@ export const envAudit = defineOp({
           kind: a.kind ?? null,
         }))
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 

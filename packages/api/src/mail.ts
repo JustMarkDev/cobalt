@@ -31,12 +31,11 @@ export class NightmailMailer implements Mailer {
   constructor(
     key: string,
     private readonly from: string,
-    fetchImpl: typeof fetch = fetch,
   ) {
     this.client = createClient({
       baseUrl: 'https://nightmail.dev',
       auth: (scheme) => (scheme.scheme === 'bearer' ? key : undefined),
-      fetch: fetchImpl,
+      fetch,
     })
   }
 

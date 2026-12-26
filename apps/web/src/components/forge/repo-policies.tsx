@@ -28,22 +28,18 @@ const modeLabel = {
 
 type Probe = {
   paths: Set<string>
-  size: number
-}
-
-const matches: Record<string, (p: Probe) => boolean> = {
-  'ci-evidence': () => true,
-  findings: () => true,
-  reviewed: () => true,
 }
 
 function fromWhen(when: string): (p: Probe) => boolean {
-  if (!when.startsWith('paths ')) return () => true
-  const tops = when
+  if (when === 'any change') return () => true
+  if (!when.startsWith('paths ')) return () => false
+  const globs = when
     .slice(6)
     .split(',')
-    .map((g) => g.trim().split('/')[0])
-  return (p) => tops.some((t) => p.paths.has(t) || t.includes('*'))
+    .map((g) => g.trim())
+    .filter(Boolean)
+  return (p) =>
+    globs.some((g) => [...p.paths].some((x) => g.startsWith(`${x}/`)))
 }
 
 function RuleCard({
@@ -114,11 +110,8 @@ function RuleCard({
 
 function Tester({ rules }: { rules: Array<Rule> }) {
   const [paths, setPaths] = React.useState<Set<string>>(new Set(['src']))
-  const [size, setSize] = React.useState(120)
-  const probe: Probe = { paths, size }
-  const hit = rules.filter(
-    (r) => r.mode !== 'off' && (matches[r.id] ?? fromWhen(r.when))(probe),
-  )
+  const probe: Probe = { paths }
+  const hit = rules.filter((r) => r.mode !== 'off' && fromWhen(r.when)(probe))
   const toggle = (p: string) =>
     setPaths((s) => {
       const next = new Set(s)
@@ -151,25 +144,6 @@ function Tester({ rules }: { rules: Array<Rule> }) {
               <span className="font-mono text-xs">{label}</span>
             </label>
           ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="w-16 text-muted-foreground">Size</span>
-          <input
-            type="range"
-            min={10}
-            max={900}
-            step={10}
-            value={size}
-            onChange={(e) => setSize(Number(e.target.value))}
-            aria-label="Lines changed"
-            style={
-              {
-                '--range-fill': `${((size - 10) / 890) * 100}%`,
-              } as React.CSSProperties
-            }
-            className="h-6 w-48"
-          />
-          <span className="font-mono text-xs tabular-nums">{size} lines</span>
         </div>
       </div>
       <ul className="space-y-2 border-t pt-4">

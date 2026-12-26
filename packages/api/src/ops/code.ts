@@ -20,6 +20,7 @@ import {
 } from '../code-search'
 import { repoParams } from './common'
 import type { CodeHit, CodeIndexState, CodeQuery } from '../code-search'
+import { iso } from '../domain/records'
 import type { DomainPort } from '../domain'
 import type { Viewer } from '../domain/records'
 
@@ -27,16 +28,13 @@ const SCAN_MAX = 300
 const REGEX_FILES_MAX = 2000
 const REGEX_MS = 8000
 
-const iso = (t: number | null) =>
-  t === null ? null : new Date(t).toISOString()
-
 const presentIndex = (full: string, s: CodeIndexState) => ({
   object: 'code_index' as const,
   repo: full,
   branch: s.branch,
   sha: s.sha,
   files: s.files,
-  updated_at: iso(s.updated),
+  updated_at: s.updated === null ? null : iso(s.updated),
   pending: s.wanted || s.sha === null,
 })
 
@@ -83,7 +81,7 @@ async function scanBranch(
   return { hits: rankHits(hits), partial }
 }
 
-export const searchCode = defineOp({
+const searchCode = defineOp({
   id: 'search.code',
   summary: 'Search code',
   description: `Files in every repository you can read, at the tip of its default branch. Words must all match, as whole identifiers or their parts (\`parseQuery\` matches parse and query); the last may be the start of one. \`"Quoted text"\` matches exactly, ignoring case, anywhere: inside a word too (\`"seQuer"\` finds parseQuery). \`/regular expression/\` (or \`/…/i\` to ignore case) is matched line by line, in one \`repo:\` only, reading at most ${REGEX_FILES_MAX} files for ${REGEX_MS / 1000} seconds; repeats nested in a repeated group and back-references are refused. Qualifiers: \`repo:owner/name\` \`org:owner\` \`path:src/lib\` \`lang:rust\`, and \`branch:name\` with one \`repo:\` to read another branch directly (at most ${SCAN_MAX} files; \`partial\` says when it stopped). Ranked by the file's name and path, then the names it defines, then the newest repository. Files over 1 MB, binaries, lockfiles and vendored folders are not searched. Paths and branches an access rule hides from you are left out. A repository is searched once it has been indexed: after its first push here, or soon after it was made.`,
@@ -250,7 +248,7 @@ export const searchCode = defineOp({
     }),
 })
 
-export const getCodeIndex = defineOp({
+const getCodeIndex = defineOp({
   id: 'repos.code_index.get',
   summary: "How far a repository's code is indexed",
   description:
@@ -280,7 +278,7 @@ export const getCodeIndex = defineOp({
     }),
 })
 
-export const reindexCode = defineOp({
+const reindexCode = defineOp({
   id: 'repos.code_index.reindex',
   summary: "Index a repository's code again",
   description:

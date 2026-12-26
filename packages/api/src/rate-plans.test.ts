@@ -62,7 +62,7 @@ describe.skipIf(onConvex)('API rate limits by plan', () => {
     expect(policyOf(await h.call('GET', '/repos'))).toBe('"read";q=50;w=60')
   })
 
-  test('every pool is multiplied, and the budget is spent against the new limit', async () => {
+  test('the read pool is multiplied, and its budget is spent against the new limit', async () => {
     const h = harness({
       pools: base,
       seed: (d) => plan(d, 'dana', 'team'),

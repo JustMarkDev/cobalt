@@ -15,7 +15,7 @@ const KEEP_SAMPLES = 2_000
 type Day = { requests: number; errors: number }
 type Sample = { at: number; ms: number; error: boolean }
 
-export const LATENCY_BOUNDS = [
+const LATENCY_BOUNDS = [
   5, 10, 25, 50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000,
 ] as const
 
@@ -39,16 +39,11 @@ export interface HealthReader {
   since: number
 }
 
-export function reportFrom(
-  now: number,
-  days: ReadonlyArray<{ day: number; requests: number; errors: number }>,
-  minutes: ReadonlyArray<Omit<MinuteBucket, 'area'>>,
-): AreaReport {
+function daySeries(now: number, days: ReadonlyMap<number, Day>) {
   const today = Math.floor(now / DAY)
-  const byDay = new Map(days.map((d) => [d.day, d]))
   const series = Array.from({ length: KEEP_DAYS }, (_, i) => {
     const k = today - (KEEP_DAYS - 1) + i
-    const d = byDay.get(k)
+    const d = days.get(k)
     return {
       date: new Date(k * DAY).toISOString().slice(0, 10),
       requests: d?.requests ?? 0,
@@ -57,6 +52,21 @@ export function reportFrom(
   })
   const total = series.reduce((n, d) => n + d.requests, 0)
   const failed = series.reduce((n, d) => n + d.errors, 0)
+  return { series, total, failed }
+}
+
+const uptimeOf = (total: number, failed: number) =>
+  total ? Math.round(((total - failed) / total) * 10_000) / 100 : null
+
+export function reportFrom(
+  now: number,
+  days: ReadonlyArray<{ day: number; requests: number; errors: number }>,
+  minutes: ReadonlyArray<Omit<MinuteBucket, 'area'>>,
+): AreaReport {
+  const { series, total, failed } = daySeries(
+    now,
+    new Map(days.map((d) => [d.day, d])),
+  )
   const minute = Math.floor(now / 60_000)
   const hour = minutes.filter((m) => m.minute > minute - 60)
   const hist = Array.from({ length: LATENCY_BOUNDS.length + 1 }, () => 0)
@@ -78,9 +88,7 @@ export function reportFrom(
   return {
     requests: total,
     errors: failed,
-    uptime: total
-      ? Math.round(((total - failed) / total) * 10_000) / 100
-      : null,
+    uptime: uptimeOf(total, failed),
     last_hour: {
       requests: hour.reduce((n, m) => n + m.requests, 0),
       p50_ms: pct(0.5),
@@ -166,19 +174,10 @@ export class Health {
 
   report(area: HealthArea) {
     const at = this.now()
-    const today = Math.floor(at / DAY)
-    const days = this.days.get(area) ?? new Map<number, Day>()
-    const series = Array.from({ length: KEEP_DAYS }, (_, i) => {
-      const k = today - (KEEP_DAYS - 1) + i
-      const d = days.get(k)
-      return {
-        date: new Date(k * DAY).toISOString().slice(0, 10),
-        requests: d?.requests ?? 0,
-        errors: d?.errors ?? 0,
-      }
-    })
-    const total = series.reduce((n, d) => n + d.requests, 0)
-    const failed = series.reduce((n, d) => n + d.errors, 0)
+    const { series, total, failed } = daySeries(
+      at,
+      this.days.get(area) ?? new Map<number, Day>(),
+    )
     const hour = (this.recent.get(area) ?? []).filter((s) => s.at > at - HOUR)
     const sorted = hour.map((s) => s.ms).sort((a, b) => a - b)
     const pct = (p: number) =>
@@ -192,9 +191,7 @@ export class Health {
     return {
       requests: total,
       errors: failed,
-      uptime: total
-        ? Math.round(((total - failed) / total) * 10_000) / 100
-        : null,
+      uptime: uptimeOf(total, failed),
       last_hour: { requests: hour.length, p50_ms: pct(0.5), p95_ms: pct(0.95) },
       recent_error_rate: lastFive.length ? recentErrors / lastFive.length : 0,
       days: series,

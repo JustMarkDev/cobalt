@@ -7,7 +7,7 @@ import {
 } from '@cobaltforge/api/sample'
 
 export const HUGE = 'dana/huge'
-export const TOKENS = 1000
+const TOKENS = 1000
 export const manyToken = (i: number) =>
   `cbp_bench_token_${String(i % TOKENS).padStart(6, '0')}`
 

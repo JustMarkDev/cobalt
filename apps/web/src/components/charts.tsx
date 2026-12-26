@@ -3,7 +3,7 @@ import { cn } from 'cn'
 import { scaleLinear } from 'd3-scale'
 import { area, curveMonotoneX, line } from 'd3-shape'
 
-export type Point = { label: string; value: number }
+type Point = { label: string; value: number }
 
 const SERIES = [
   'var(--chart-1)',

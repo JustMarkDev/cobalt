@@ -226,7 +226,7 @@ export async function reach(ctx: QueryCtx, handle: string) {
   return owners
 }
 
-export async function reposOf(ctx: QueryCtx, owner: string) {
+async function reposOf(ctx: QueryCtx, owner: string) {
   return await ctx.db
     .query('repos')
     .withIndex('by_owner_and_created_and_publicId', (q) => q.eq('owner', owner))

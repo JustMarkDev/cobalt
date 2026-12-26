@@ -1,5 +1,7 @@
 import { newId } from '../ids'
 import { apiError } from '../problem'
+import { sliceAfter } from '../cursor'
+import { iso } from './records'
 import type { CursorPosition } from '../cursor'
 import type {
   AssetRec,
@@ -13,7 +15,6 @@ import { deleteRefusal, editRefusal, presentFlags } from '../release-rules'
 
 export abstract class DomainReleases extends DomainNotifications {
   protected presentRelease(repo: RepoRec, r: ReleaseRec) {
-    const iso = (t: number) => new Date(t).toISOString()
     return {
       object: 'release' as const,
       id: r.id,
@@ -83,19 +84,10 @@ export abstract class DomainReleases extends DomainNotifications {
     const all = (repo.releases ?? []).filter(
       (r) => (!q.channel || r.channel === q.channel) && (drafts || !r.draft),
     )
-    let start = 0
-    if (q.after) {
-      const k = all.findIndex((r) => r.id === q.after!.id)
-      start = k >= 0 ? k + 1 : all.length
-    }
-    const items = all.slice(start, start + q.limit)
-    const last = items.at(-1)
+    const { items, next } = sliceAfter(all, q.after, q.limit, (r) => r.id)
     return {
       items: items.map((r) => this.presentRelease(repo, r)),
-      next:
-        start + q.limit < all.length && last
-          ? { key: start + q.limit, id: last.id }
-          : null,
+      next,
     }
   }
 
@@ -214,25 +206,23 @@ export abstract class DomainReleases extends DomainNotifications {
     by: ReturnType<DomainReleases['asActor']>,
     shown: ReturnType<DomainReleases['presentRelease']>,
   ) {
-    {
-      this.emit(
-        repo,
-        'release.published',
-        by,
-        { object: 'release', id: r.id, number: null },
-        ['releases'],
-        shown,
-      )
-      if (r.channel === 'stable')
-        for (const h of repo.starredBy)
-          if (h !== by.handle)
-            this.notify(h, {
-              kind: 'release',
-              title: `${repo.name} ${r.tag} is out: ${r.title}`,
-              repo: `${repo.owner}/${repo.name}`,
-              path: `/${repo.owner}/${repo.name}/releases`,
-            })
-    }
+    this.emit(
+      repo,
+      'release.published',
+      by,
+      { object: 'release', id: r.id, number: null },
+      ['releases'],
+      shown,
+    )
+    if (r.channel === 'stable')
+      for (const h of repo.starredBy)
+        if (h !== by.handle)
+          this.notify(h, {
+            kind: 'release',
+            title: `${repo.name} ${r.tag} is out: ${r.title}`,
+            repo: `${repo.owner}/${repo.name}`,
+            path: `/${repo.owner}/${repo.name}/releases`,
+          })
   }
 
   async updateRelease(

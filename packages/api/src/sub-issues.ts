@@ -1,4 +1,4 @@
-export const MAX_SUB_ISSUES = 100
+const MAX_SUB_ISSUES = 100
 
 type Fail = (
   code: 'invalid_request',

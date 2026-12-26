@@ -102,7 +102,7 @@ const REPORT_REASONS = [
 ] as const
 type ReportReason = (typeof REPORT_REASONS)[number][0]
 
-export function ReportButton({ at, subject }: { at: At; subject: string }) {
+function ReportButton({ at, subject }: { at: At; subject: string }) {
   const [open, setOpen] = React.useState(false)
   const [reason, setReason] = React.useState<ReportReason>('spam')
   const [note, setNote] = React.useState('')

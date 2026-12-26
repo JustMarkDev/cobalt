@@ -2,10 +2,11 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
+import { many } from './common'
 
 const tags = ['imports']
 
-export const githubDeviceStart = defineOp({
+const githubDeviceStart = defineOp({
   id: 'github.device.start',
   summary: 'Start signing in with GitHub',
   description:
@@ -28,7 +29,7 @@ export const githubDeviceStart = defineOp({
     }),
 })
 
-export const githubDevicePoll = defineOp({
+const githubDevicePoll = defineOp({
   id: 'github.device.poll',
   summary: 'Ask whether the GitHub sign-in is done',
   description:
@@ -53,7 +54,7 @@ export const githubDevicePoll = defineOp({
     }),
 })
 
-export const githubRepos = defineOp({
+const githubRepos = defineOp({
   id: 'github.repos.list',
   summary: 'The GitHub repositories you can import',
   description:
@@ -75,12 +76,7 @@ export const githubRepos = defineOp({
       const data = yield* run((d) =>
         d.githubRepos(ctx.principal!, ctx.body.access),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
@@ -93,7 +89,7 @@ const callback = z
   })
   .describe("Where GitHub sends the person back: this site's /github/callback")
 
-export const githubOauthStart = defineOp({
+const githubOauthStart = defineOp({
   id: 'github.oauth.start',
   summary: 'Start signing in with GitHub in the browser',
   description:
@@ -131,7 +127,7 @@ export const githubOauthStart = defineOp({
     }),
 })
 
-export const githubOauthFinish = defineOp({
+const githubOauthFinish = defineOp({
   id: 'github.oauth.finish',
   summary: 'Finish signing in with GitHub in the browser',
   description:

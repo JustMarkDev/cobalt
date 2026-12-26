@@ -45,6 +45,37 @@ export abstract class DomainRepos extends DomainAccounts {
       )
   }
 
+  private emptyMaintainers(): never {
+    throw apiError(
+      'invalid_request',
+      'A repository needs at least one maintainer.',
+      {
+        errors: [
+          {
+            pointer: '/body/maintainers',
+            code: 'empty',
+            message: 'Name at least one person.',
+          },
+        ],
+      },
+    )
+  }
+
+  private checkMaintainers(list: ReadonlyArray<string>) {
+    if (list.length === 0) this.emptyMaintainers()
+    for (const h of list)
+      if (this.accounts.get(h)?.kind !== 'person')
+        throw apiError('invalid_request', `${h} is not a person.`, {
+          errors: [
+            {
+              pointer: '/body/maintainers',
+              code: 'not_a_person',
+              message: `${h} is not a person.`,
+            },
+          ],
+        })
+  }
+
   async createRepo(
     p: Principal,
     input: {
@@ -80,33 +111,8 @@ export abstract class DomainRepos extends DomainAccounts {
       )
     if (input.visibility === 'private') this.assertPrivateAllowed(acct)
     const maintainers = new Set(input.maintainers ?? [])
-    if (input.maintainers) {
-      if (input.maintainers.length === 0)
-        throw apiError(
-          'invalid_request',
-          'A repository needs at least one maintainer.',
-          {
-            errors: [
-              {
-                pointer: '/body/maintainers',
-                code: 'empty',
-                message: 'Name at least one person.',
-              },
-            ],
-          },
-        )
-      for (const h of input.maintainers)
-        if (this.accounts.get(h)?.kind !== 'person')
-          throw apiError('invalid_request', `${h} is not a person.`, {
-            errors: [
-              {
-                pointer: '/body/maintainers',
-                code: 'not_a_person',
-                message: `${h} is not a person.`,
-              },
-            ],
-          })
-    } else {
+    if (input.maintainers) this.checkMaintainers(input.maintainers)
+    else {
       if (acct.kind === 'person') maintainers.add(acct.handle)
       for (const [h, r] of acct.members)
         if (
@@ -117,20 +123,7 @@ export abstract class DomainRepos extends DomainAccounts {
       if (this.accounts.get(p.handle)?.kind === 'person')
         maintainers.add(p.handle)
     }
-    if (maintainers.size === 0)
-      throw apiError(
-        'invalid_request',
-        'A repository needs at least one maintainer.',
-        {
-          errors: [
-            {
-              pointer: '/body/maintainers',
-              code: 'empty',
-              message: 'Name at least one person.',
-            },
-          ],
-        },
-      )
+    if (maintainers.size === 0) this.emptyMaintainers()
     const existing =
       this.repos.get(`${owner}/${input.name}`) ??
       this.byLower(`${owner}/${input.name}`.toLowerCase())
@@ -368,33 +361,18 @@ export abstract class DomainRepos extends DomainAccounts {
           hint: 'Use a token that is not limited to repositories.',
         },
       )
-    if (body.maintainers !== undefined) {
-      if (body.maintainers.length === 0)
-        throw apiError(
-          'invalid_request',
-          'A repository needs at least one maintainer.',
-          {
-            errors: [
-              {
-                pointer: '/body/maintainers',
-                code: 'empty',
-                message: 'Name at least one person.',
-              },
-            ],
-          },
-        )
-      for (const h of body.maintainers)
-        if (this.accounts.get(h)?.kind !== 'person')
-          throw apiError('invalid_request', `${h} is not a person.`, {
-            errors: [
-              {
-                pointer: '/body/maintainers',
-                code: 'not_a_person',
-                message: `${h} is not a person.`,
-              },
-            ],
-          })
-    }
+    if (body.maintainers !== undefined) this.checkMaintainers(body.maintainers)
+    const parent = repo.forkedFrom
+      ? this.reposById.get(repo.forkedFrom)
+      : undefined
+    if (parent && body.visibility)
+      assertForkVisibility(parent.visibility, body.visibility, fail)
+    if (
+      body.visibility !== undefined &&
+      body.visibility !== repo.visibility &&
+      body.visibility === 'private'
+    )
+      this.assertPrivateAllowed(this.accounts.get(repo.owner))
     if (dry)
       return this.presentRepo({
         ...repo,
@@ -429,11 +407,6 @@ export abstract class DomainRepos extends DomainAccounts {
           ? new Set(nextMaintainers)
           : repo.maintainers,
       })
-    const parent = repo.forkedFrom
-      ? this.reposById.get(repo.forkedFrom)
-      : undefined
-    if (parent && body.visibility)
-      assertForkVisibility(parent.visibility, body.visibility, fail)
     const changed: Array<string> = []
     if (
       body.description !== undefined &&
@@ -443,8 +416,6 @@ export abstract class DomainRepos extends DomainAccounts {
       changed.push('description')
     }
     if (body.visibility !== undefined && body.visibility !== repo.visibility) {
-      if (body.visibility === 'private')
-        this.assertPrivateAllowed(this.accounts.get(repo.owner))
       repo.visibility = body.visibility
       changed.push('visibility')
     }
@@ -987,8 +958,10 @@ export abstract class DomainRepos extends DomainAccounts {
       repo.starTimes.push(this.now())
       if (repo.starTimes.length > 10_000) repo.starTimes.shift()
     } else {
+      const at = [...repo.starredBy].indexOf(p.handle)
+      const offset = Math.max(0, repo.starTimes.length - 10_000)
       repo.starredBy.delete(p.handle)
-      repo.starTimes.pop()
+      if (at >= offset) repo.starTimes.splice(at - offset, 1)
     }
     repo.stars += on ? 1 : -1
     repo.version++
@@ -1099,7 +1072,7 @@ export abstract class DomainRepos extends DomainAccounts {
         title: i.title,
         labels: i.labels,
       })),
-      policy: { rules: 4, mode: 'enforce' },
+      policy: this.policySummary(r),
       env:
         p?.scopes.has('secrets:schema') && this.hasRepoGrant(r, p)
           ? this.memExtras.for(`${r.owner}/${r.name}`).env.map((v) => ({

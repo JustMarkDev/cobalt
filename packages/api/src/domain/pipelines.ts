@@ -13,7 +13,10 @@ import type {
   EnvSettings,
 } from '../deployments'
 import { runOf as planRun } from '../actions'
+import { handoffPlan } from '../agent-runs'
+import { depSubject } from '../dependency-scan'
 import { apiError } from '../problem'
+import { iso } from './records'
 import {
   WAIT_DEFAULT_MS,
   WAIT_MAX_MS,
@@ -50,6 +53,7 @@ import {
   queuedCopy,
 } from '../pipeline-view'
 import type { PipelineWait } from '../lifecycles'
+import { sliceAfter } from '../cursor'
 import type { CursorPosition } from '../cursor'
 import type {
   ResumeBody,
@@ -74,7 +78,6 @@ type Line = {
   level?: Job['steps'][number]['lines'][number]['level']
 }
 
-const iso = (t: number) => new Date(t).toISOString()
 const RUNNER_TTL_MS = 365 * 86_400_000
 
 export abstract class DomainPipelines extends DomainReleases {
@@ -224,19 +227,10 @@ export abstract class DomainPipelines extends DomainReleases {
         (!q.status || r.status === q.status) &&
         (!q.workflow || r.workflow === q.workflow),
     )
-    let start = 0
-    if (q.after) {
-      const k = all.findIndex((r) => r.id === q.after!.id)
-      start = k >= 0 ? k + 1 : all.length
-    }
-    const items = all.slice(start, start + q.limit)
-    const last = items.at(-1)
+    const { items, next } = sliceAfter(all, q.after, q.limit, (r) => r.id)
     return {
       items: items.map((r) => this.presentPipelineRun(repo, r, false)),
-      next:
-        start + q.limit < all.length && last
-          ? { key: start + q.limit, id: last.id }
-          : null,
+      next,
     }
   }
 
@@ -289,9 +283,6 @@ export abstract class DomainPipelines extends DomainReleases {
     const repo = this.resolve(owner, name, p, 'write')
     const from = this.runOf(repo, n)
     const r = this.queuedFrom(repo, from, p!.handle)
-    r.branch = from.branch
-    r.sha = from.sha
-    r.title = from.title
     if (!dry) this.seedPipelineRun(repo, r)
     return this.presentPipelineRun(repo, r, true)
   }
@@ -753,27 +744,25 @@ export abstract class DomainPipelines extends DomainReleases {
     this.settleTimers(repo)
     const live = this.runOf(repo, n)
     const r: PipelineRunRec = dry ? structuredClone(live) : live
-    const s = r.jobs.at(job - 1)?.steps.at(step - 1)
     const refused = resumeStep(r, job, step, body.status, this.now())
     if (refused) throw apiError('invalid_state', refused.refusal)
     const j = r.jobs[job - 1]
-    if (s) {
-      for (const l of body.lines ?? [])
-        s.lines.push({ t: l.text, level: l.level ?? null })
-      if (body.summary)
-        s.lines.push({
-          t: `Resumed by ${p!.handle}: ${body.summary}`,
-          level: body.status === 'failure' ? 'error' : 'ok',
-        })
-      if (s.lines.length > 5000) s.lines.splice(0, s.lines.length - 5000)
-      if (body.status === 'failure')
-        r.annotations.push({
-          level: 'error',
-          text: body.summary ?? `${s.name} failed while it waited`,
-          job: j.name,
-          step: s.name,
-        })
-    }
+    const s = j.steps[step - 1]
+    for (const l of body.lines ?? [])
+      s.lines.push({ t: l.text, level: l.level ?? null })
+    if (body.summary)
+      s.lines.push({
+        t: `Resumed by ${p!.handle}: ${body.summary}`,
+        level: body.status === 'failure' ? 'error' : 'ok',
+      })
+    if (s.lines.length > 5000) s.lines.splice(0, s.lines.length - 5000)
+    if (body.status === 'failure')
+      r.annotations.push({
+        level: 'error',
+        text: body.summary ?? `${s.name} failed while it waited`,
+        job: j.name,
+        step: s.name,
+      })
     if (j.runnerId && j.status === 'running') j.lease = this.now() + LEASE_MS
     if (!dry) r.version++
     return this.presentPipelineRun(repo, r, true)
@@ -897,13 +886,62 @@ export abstract class DomainPipelines extends DomainReleases {
     owner: string,
     name: string,
     p: Principal,
-    _subject: string,
+    subject: string,
   ) {
-    this.resolve(owner, name, p)
+    const repo = this.resolve(owner, name, p, 'write')
+    const full = `${repo.owner}/${repo.name}`
     const agent = [...this.runners.values()].some(
       (r) => r.account === owner && r.labels.includes('t3') && !r.disabled,
     )
-    return { run: null, agent }
+    const queue = (plan: ReturnType<typeof handoffPlan>) => {
+      const number =
+        Math.max(0, ...(repo.pipelines ?? []).map((r) => r.number)) + 1
+      const r = planRun(plan, { number, actor: p.handle, at: this.now() })
+      this.seedPipelineRun(repo, r)
+      return { run: r.number, agent }
+    }
+    const conflicts = /^conflicts:(\d+)$/.exec(subject)
+    if (conflicts) {
+      const c = this.getChangeRec(repo, conflicts[1], p)
+      if (c.state !== 'open' && c.state !== 'draft')
+        throw apiError('invalid_state', `Change #${c.number} is ${c.state}.`)
+      return queue(
+        handoffPlan({
+          subject,
+          title: `Resolve the conflicts of #${c.number}: ${c.title}`,
+          branch: c.branch,
+          sha: this.head(c).sha,
+        }),
+      )
+    }
+    const run_ = /^run:(\d+)$/.exec(subject)
+    const dep = depSubject(subject)
+    let title = subject
+    if (dep) title = `Update ${dep.name} (${dep.ecosystem})`
+    else if (run_) {
+      const prior = repo.pipelines?.find((x) => x.number === Number(run_[1]))
+      if (prior) title = prior.title
+    } else {
+      const n = Number(subject.replace(/^#/, ''))
+      const issue = repo.issues.get(n)
+      const change = issue ? undefined : repo.changes.get(n)
+      if (!issue && !change)
+        throw apiError(
+          'not_found',
+          `#${n} is not an issue or change in ${full}.`,
+        )
+      title = (issue ?? change)!.title
+    }
+    const sha =
+      (await this.svc.git.commits(full, 1).catch(() => []))[0]?.sha ?? ''
+    return queue(
+      handoffPlan({
+        subject: subject.replace(/^#/, ''),
+        title,
+        branch: repo.defaultBranch,
+        sha,
+      }),
+    )
   }
 
   async createRunner(p: Viewer, body: RunnerBody, dry: boolean) {

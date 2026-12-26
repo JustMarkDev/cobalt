@@ -3,7 +3,7 @@ import { aboutPatch } from '@cobaltforge/api/forge/about'
 import { query } from '../_generated/server'
 import { mutation } from '../lib/functions'
 import { signedIn, system } from '../lib/actor'
-import { repoByKey, resolve, roleIn } from '../lib/access'
+import { assertAdmin, repoByKey, resolve } from '../lib/access'
 import { fail, out } from '../lib/errors'
 import { provider } from '../schema'
 import type { Doc, Id } from '../_generated/dataModel'
@@ -490,6 +490,21 @@ export const stale = query({
   },
 })
 
+export const isSeen = query({
+  args: { provider, deliveryId: v.string() },
+  returns: v.string(),
+  handler: async (ctx, a) => {
+    await system(ctx)
+    const had = await ctx.db
+      .query('hookDeliveries')
+      .withIndex('by_provider_and_deliveryId', (q) =>
+        q.eq('provider', a.provider).eq('deliveryId', a.deliveryId),
+      )
+      .unique()
+    return out(Boolean(had))
+  },
+})
+
 export const seen = mutation({
   args: { provider, deliveryId: v.string(), now: v.number() },
   returns: v.string(),
@@ -501,13 +516,13 @@ export const seen = mutation({
         q.eq('provider', a.provider).eq('deliveryId', a.deliveryId),
       )
       .unique()
-    if (had) return out(true)
+    if (had) return out(null)
     await ctx.db.insert('hookDeliveries', {
       provider: a.provider,
       deliveryId: a.deliveryId,
       at: a.now,
     })
-    return out(false)
+    return out(null)
   },
 })
 
@@ -819,19 +834,7 @@ export const requireAdmin = query({
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
-    const acct = await ctx.db.get('accounts', repo.ownerId)
-    const ok =
-      acct &&
-      (acct.kind === 'person'
-        ? acct.handle === p.handle
-        : ['owner', 'admin'].includes(
-            (await roleIn(ctx, acct, p.handle)) ?? '',
-          ))
-    if (!ok)
-      fail(
-        'forbidden',
-        `Only an admin of ${repo.owner}/${repo.name} can do this.`,
-      )
+    await assertAdmin(ctx, repo, p)
     return out(null)
   },
 })
@@ -1063,6 +1066,11 @@ export const putItem = mutation({
         had.state === doc.state &&
         had.title === doc.title &&
         had.body === doc.body &&
+        had.closed === doc.closed &&
+        had.merged === doc.merged &&
+        JSON.stringify(had.labels) === JSON.stringify(doc.labels) &&
+        JSON.stringify(had.flags ?? null) ===
+          JSON.stringify(doc.flags ?? null) &&
         JSON.stringify(had.head ?? null) === JSON.stringify(doc.head ?? null) &&
         had.removed === null
       if (same) return out(null)

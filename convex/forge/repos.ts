@@ -19,6 +19,7 @@ import {
   assertMatch,
   canRead,
   canWrite,
+  follow,
   hasGrant,
   isMember,
   mayReadId as mayRead,
@@ -32,10 +33,12 @@ import { actorFor, counters, emit } from '../lib/events'
 import { mergeOrdered } from '../lib/openChanges'
 import { keysetPage } from '../lib/paginate'
 import { presentRepo, repoUrl } from '../lib/present'
-import { hydrate, viewFor } from '../lib/changes'
+import { hydrate, loadPolicy, viewFor } from '../lib/changes'
 import { knownActor } from '../lib/issues'
 import { bumpAcl } from './accounts'
+import { policySummary } from './policy'
 import { bumpAccess } from '../lib/acl'
+import { sampleCommitFacts } from '@cobaltforge/api/sample-facts'
 import { syncGrants } from '../lib/grants'
 import {
   assertMayHavePrivate,
@@ -57,6 +60,25 @@ const position = v.union(
 const maintainerError = (pointer: string, code: string, message: string) => ({
   errors: [{ pointer, code, message }],
 })
+
+async function clearTeamRepos(
+  ctx: MutationCtx,
+  repoId: Doc<'repos'>['_id'],
+  at: number,
+) {
+  for (const g of await ctx.db
+    .query('teamRepos')
+    .withIndex('by_repoId', (q) => q.eq('repoId', repoId))
+    .take(1000)) {
+    await ctx.db.delete('teamRepos', g._id)
+    const t = await ctx.db.get('teams', g.teamId)
+    if (t)
+      await ctx.db.patch('teams', t._id, {
+        updated: at,
+        version: t.version + 1,
+      })
+  }
+}
 
 async function assertPeople(ctx: QueryCtx, list: Array<string>) {
   if (list.length === 0)
@@ -90,7 +112,6 @@ export const create = mutation({
     visibility: v.union(v.literal('public'), v.literal('private')),
     maintainers: v.optional(v.array(v.string())),
     forkOf: v.optional(v.string()),
-    at: v.optional(v.number()),
     dry: v.optional(v.boolean()),
   },
   returns: v.string(),
@@ -137,16 +158,7 @@ export const create = mutation({
       if ((await accountByHandle(ctx, p.handle))?.kind === 'person')
         maintainers.add(p.handle)
     }
-    if (maintainers.size === 0)
-      fail(
-        'invalid_request',
-        'A repository needs at least one maintainer.',
-        maintainerError(
-          '/body/maintainers',
-          'empty',
-          'Name at least one person.',
-        ),
-      )
+    await assertPeople(ctx, [...maintainers])
     const existing = await repoByKey(ctx, `${owner}/${args.name}`)
     if (existing && src && existing.forkedFrom !== src._id)
       fail(
@@ -557,18 +569,7 @@ export const transfer = mutation({
       })
     const changed = repo.owner === acct.handle ? ['name'] : ['owner']
     if (repo.owner !== acct.handle) {
-      for (const g of await ctx.db
-        .query('teamRepos')
-        .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
-        .take(1000)) {
-        await ctx.db.delete('teamRepos', g._id)
-        const t = await ctx.db.get('teams', g.teamId)
-        if (t)
-          await ctx.db.patch('teams', t._id, {
-            updated: at,
-            version: t.version + 1,
-          })
-      }
+      await clearTeamRepos(ctx, repo._id, at)
       if (toName !== repo.name) changed.push('name')
       const old = await ctx.db.get('accounts', repo.ownerId)
       if (old) await bumpAcl(ctx, old)
@@ -673,18 +674,7 @@ export const remove = mutation({
       .withIndex('by_from', (q) => q.eq('from', full.toLowerCase()))
       .take(10))
       await ctx.db.delete('repoAliases', a._id)
-    for (const g of await ctx.db
-      .query('teamRepos')
-      .withIndex('by_repoId', (q) => q.eq('repoId', repo._id))
-      .take(1000)) {
-      await ctx.db.delete('teamRepos', g._id)
-      const t = await ctx.db.get('teams', g.teamId)
-      if (t)
-        await ctx.db.patch('teams', t._id, {
-          updated: Date.now(),
-          version: t.version + 1,
-        })
-    }
+    await clearTeamRepos(ctx, repo._id, Date.now())
     await tally(ctx, 'repo.deleted')
     await ctx.db.insert('deletedRepos', {
       publicId: repo.publicId,
@@ -902,20 +892,6 @@ export const canActAs = query({
     return out(await isMember(ctx, args.account, args.login))
   },
 })
-
-async function follow(ctx: QueryCtx, key: string) {
-  const seen = new Set([key])
-  for (let i = 0; i < 10; i++) {
-    const next = await ctx.db
-      .query('repoAliases')
-      .withIndex('by_from', (q) => q.eq('from', key))
-      .unique()
-    if (!next || seen.has(next.to.toLowerCase())) break
-    key = next.to.toLowerCase()
-    seen.add(key)
-  }
-  return key
-}
 
 async function deletedId(ctx: QueryCtx, key: string) {
   return (
@@ -1169,17 +1145,10 @@ export const context = query({
         !!p?.scopes.has('secrets:schema') && (await hasGrant(ctx, r, p)),
       full: `${r.owner}/${r.name}`,
       id: r.publicId,
+      policy: policySummary(await loadPolicy(ctx, r)),
     })
   },
 })
-
-function sampleFacts(sha: string) {
-  const n = parseInt(sha.slice(0, 6), 16) || 0
-  return {
-    change: n % 9 < 5 ? 100 + ((n >>> 4) % 120) : null,
-    checks: n % 17 === 0 ? ('fail' as const) : ('pass' as const),
-  }
-}
 
 export const commitFacts = query({
   args: {
@@ -1219,7 +1188,7 @@ export const commitFacts = query({
         }
       } else
         f = repo?.sampleFacts
-          ? sampleFacts(c.sha)
+          ? sampleCommitFacts(c.sha)
           : { change: null, checks: null }
       facts.push({ actor: who ? { object: 'actor', ...who } : null, ...f })
     }

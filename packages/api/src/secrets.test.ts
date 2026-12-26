@@ -1,31 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { personPrincipal } from './auth'
 import { sampleTokens } from './sample'
-import { clock, harness, onConvex } from './testing'
+import { asPerson, clock, harness, onConvex } from './testing'
 import type { ExtrasStore } from './extras'
 
 const R = '/repos/dana/gitfs'
 const E = `${R}/env`
 const DEV_DB = 'postgres://dev:hunter2-dev-only@localhost:5432/gitfs'
-
-async function asSession(
-  h: ReturnType<typeof harness>,
-  handle: string,
-  method: string,
-  path: string,
-  body?: unknown,
-) {
-  const res = await h.api.fetchAs(
-    personPrincipal(handle, h.now()),
-    new Request(`https://api.test/v1${path}`, {
-      method,
-      headers: body ? { 'content-type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
-    }),
-  )
-  const text = await res.text()
-  return { status: res.status, json: text ? JSON.parse(text) : null }
-}
 
 async function tokenFor(
   h: ReturnType<typeof harness>,
@@ -88,7 +68,7 @@ describe('who gets values: the team, and nobody else', () => {
 
   test('a page in a browser never gets values, so a script in it cannot read them', async () => {
     const h = harness()
-    const r = await asSession(h, 'dana', 'GET', `${E}/development/values`)
+    const r = await asPerson(h, 'dana', 'GET', `${E}/development/values`)
     expect(r.status).toBe(403)
     expect(r.json.code).toBe('forbidden')
   })
@@ -142,7 +122,7 @@ describe('production needs you to confirm, from a signed-in page', () => {
     const asked = await h.call('GET', `${E}/production/values`, {
       token: sampleTokens.scoped,
     })
-    const r = await asSession(
+    const r = await asPerson(
       h,
       'hollis',
       'POST',
@@ -161,7 +141,7 @@ describe('production needs you to confirm, from a signed-in page', () => {
     const asked = await h.call('GET', `${E}/production/values`, {
       token: sampleTokens.scoped,
     })
-    const ok = await asSession(
+    const ok = await asPerson(
       h,
       'dana',
       'POST',
@@ -189,14 +169,14 @@ describe('production needs you to confirm, from a signed-in page', () => {
       token: sampleTokens.scoped,
     })
     const id = asked.json.confirmation.id
-    await asSession(h, 'dana', 'POST', `${E}/confirmations/${id}/confirm`, {
+    await asPerson(h, 'dana', 'POST', `${E}/confirmations/${id}/confirm`, {
       ttl_minutes: 5,
     })
     const read = () =>
       h.call('GET', `${E}/production/values`, { token: sampleTokens.scoped })
     expect((await read()).status).toBe(200)
     expect(
-      (await asSession(h, 'dana', 'POST', `${E}/confirmations/${id}/revoke`))
+      (await asPerson(h, 'dana', 'POST', `${E}/confirmations/${id}/revoke`))
         .json.state,
     ).toBe('revoked')
     expect((await read()).json.code).toBe('confirmation_required')
@@ -204,7 +184,7 @@ describe('production needs you to confirm, from a signed-in page', () => {
     const again = await h.call('GET', `${E}/production/values`, {
       token: sampleTokens.scoped,
     })
-    await asSession(
+    await asPerson(
       h,
       'dana',
       'POST',
@@ -223,7 +203,7 @@ describe('production needs you to confirm, from a signed-in page', () => {
       token: sampleTokens.scoped,
     })
     now.advance(11 * 60_000)
-    const r = await asSession(
+    const r = await asPerson(
       h,
       'dana',
       'POST',
@@ -241,7 +221,7 @@ describe('production needs you to confirm, from a signed-in page', () => {
     })
     expect(r.status).toBe(403)
     expect(r.json.code).toBe('confirmation_required')
-    const page = await asSession(
+    const page = await asPerson(
       h,
       'dana',
       'PUT',
@@ -421,7 +401,7 @@ describe('a confirmation belongs to the login', () => {
       token: first,
     })
     expect(asked.json.code).toBe('confirmation_required')
-    await asSession(
+    await asPerson(
       h,
       'dana',
       'POST',
@@ -545,13 +525,13 @@ test('a token limited to a repository does not follow it to a new owner', async 
 
 test('a signed-in page cannot make itself a token that reads values', async () => {
   const h = harness()
-  const r = await asSession(h, 'dana', 'POST', '/tokens', {
+  const r = await asPerson(h, 'dana', 'POST', '/tokens', {
     name: 'from a page',
     scopes: ['repo:read', 'secrets:decrypt'],
     expires_in_days: 30,
   })
   expect(r.status).toBe(403)
-  const ok = await asSession(h, 'dana', 'POST', '/tokens', {
+  const ok = await asPerson(h, 'dana', 'POST', '/tokens', {
     name: 'from a page',
     scopes: ['repo:read'],
     expires_in_days: 30,

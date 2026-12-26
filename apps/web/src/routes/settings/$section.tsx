@@ -7,7 +7,6 @@ import {
   notFound,
   redirect,
 } from '@tanstack/react-router'
-import { Dialog } from '@base-ui/react/dialog'
 import {
   CpuIcon,
   CreditCardIcon,
@@ -22,7 +21,7 @@ import type { AuthUser } from '~/lib/auth/client'
 import { RequireAuth } from '~/components/forge/auth'
 import { useOp, useOpMaybe, useWrite } from '~/lib/forge'
 import { useMe } from '~/lib/auth/accounts'
-import { Input, field, fieldShell } from '~/components/ui/input'
+import { field, fieldShell } from '~/components/ui/input'
 import { Chip, SectionLabel, SourceBadge } from '~/components/forge/bits'
 import { BrandLogo } from '~/components/brand'
 import { TargetPicker } from '~/components/forge/download-button'
@@ -31,9 +30,8 @@ import { RunnersPanel } from '~/components/forge/runners-panel'
 import { PlanAndData } from '~/components/forge/account-data'
 import { SecurityPanel } from '~/components/forge/security-panel'
 import { IntegrationsPanel } from '~/components/forge/integrations-panel'
-import { Toggle } from '~/components/forge/repo-pages'
+import { SwitchRow as Toggle } from '~/components/ui/switch'
 import { Button } from '~/components/ui/button'
-import { Badge } from '~/components/ui/badge'
 import { authClient } from '~/lib/auth/client'
 import { startGithubLink } from '~/lib/github-link'
 import { startProviderLink } from '~/lib/provider-link'
@@ -124,7 +122,7 @@ function Settings() {
         )}
         {current === 'agents' && (
           <div className="max-w-4xl">
-            <Header id="agents" title="Agents" />
+            <Header title="Agents" />
             <MachinesPanel />
             <div className="mt-10">
               <AppsPanel />
@@ -133,20 +131,20 @@ function Settings() {
         )}
         {current === 'runners' && (
           <div className="max-w-4xl">
-            <Header id="runners" title="Runners" />
+            <Header title="Runners" />
             <RunnersPanel />
           </div>
         )}
         {current === 'preferences' && <Preferences />}
         {current === 'security' && (
           <>
-            <Header id="security" title="Security" />
+            <Header title="Security" />
             <SecurityPanel />
           </>
         )}
         {current === 'plan' && (
           <>
-            <Header id="plan" title="Plan" />
+            <Header title="Plan" />
             <PlanAndData />
           </>
         )}
@@ -155,23 +153,10 @@ function Settings() {
   )
 }
 
-function Header({
-  id,
-  title,
-  children,
-}: {
-  id: SectionId
-  title: string
-  children?: React.ReactNode
-}) {
+function Header({ title }: { title: string }) {
   return (
-    <div className="mb-6" data-section={id}>
+    <div className="mb-6">
       <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {children && (
-        <p className="mt-1 max-w-[65ch] text-sm text-muted-foreground">
-          {children}
-        </p>
-      )}
     </div>
   )
 }
@@ -285,7 +270,7 @@ function ProfileForm({ user }: { user: AuthUser }) {
     problem?.field === f ? problem.message : null
   return (
     <div className="max-w-2xl">
-      <Header id="profile" title="Profile" />
+      <Header title="Profile" />
       <div className="space-y-6">
         <Card>
           <Field label="Full name" error={errorOf('name')}>
@@ -395,25 +380,15 @@ function Accounts() {
     !((id === 'gitlab' || id === 'codeberg') && liveProviders.has(id))
   const session = authClient.useSession().data
   const write = useWrite()
-  const [dialog, setDialog] = React.useState<(typeof hosts)[number] | null>(
-    null,
-  )
-  const [login, setLogin] = React.useState('')
-  const [instance, setInstance] = React.useState('')
   const [error, setError] = React.useState('')
   const [confirm, setConfirm] = React.useState<string | null>(null)
   const [sent, setSent] = React.useState(false)
-  const instanceOk = /^https:\/\/[^\s/]+\.[^\s/]+/.test(instance)
-  const close = () => {
-    setDialog(null)
-    setLogin('')
-    setInstance('')
-    setError('')
-  }
 
   return (
     <div className="max-w-3xl">
-      <Header id="connections" title="Connections" />
+      <Header title="Connections" />
+
+      {error && <p className="text-sm text-danger">{error}</p>}
 
       <div className="space-y-3">
         {hosts
@@ -457,9 +432,7 @@ function Accounts() {
                       connection={connections.find((c) => c.provider === p.id)}
                       onError={setError}
                     />
-                  ) : (
-                    <Badge>Planned</Badge>
-                  )}
+                  ) : null}
                 </div>
                 {mine.map((link) => {
                   const key = `${p.id}:${link.login}`
@@ -622,69 +595,6 @@ function Accounts() {
           </ul>
         </Card>
       )}
-
-      <Dialog.Root open={dialog !== null} onOpenChange={(o) => !o && close()}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="overlay-backdrop fixed inset-0 z-50 bg-background/80" />
-          <Dialog.Popup className="overlay-popup fixed top-[18vh] left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 space-y-4 rounded-2xl border bg-popover p-6 floating outline-none">
-            {dialog && (
-              <>
-                <Dialog.Title className="text-lg font-semibold tracking-tight">
-                  Link {dialog.name}
-                </Dialog.Title>
-                <Dialog.Description className="text-sm text-muted-foreground">
-                  Say who you are there. Until cobalt can sign in with{' '}
-                  {dialog.name}, it is shown as not verified.
-                </Dialog.Description>
-                <Field label={`Your ${dialog.name} username`}>
-                  <Input
-                    value={login}
-                    onChange={(e) => setLogin(e.target.value)}
-                    className="font-mono"
-                  />
-                </Field>
-                {dialog.id === 'gitea' && (
-                  <Field label="Server address">
-                    <Input
-                      value={instance}
-                      onChange={(e) => setInstance(e.target.value)}
-                      placeholder="https://git.example.com"
-                      className="font-mono"
-                    />
-                  </Field>
-                )}
-                {error && <p className="text-sm text-danger">{error}</p>}
-                <div className="flex justify-end gap-2">
-                  <Button variant="ghost" onClick={close}>
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="brand"
-                    size="lg"
-                    disabled={
-                      !login.trim() || (dialog.id === 'gitea' && !instanceOk)
-                    }
-                    onClick={() =>
-                      void write('links.set', {
-                        handle,
-                        host: dialog.id,
-                        body: {
-                          login: login.trim(),
-                          ...(dialog.id === 'gitea' ? { instance } : {}),
-                        },
-                      }).then((r) =>
-                        r.error ? setError(r.error.message) : close(),
-                      )
-                    }
-                  >
-                    Link
-                  </Button>
-                </div>
-              </>
-            )}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
     </div>
   )
 }
@@ -835,7 +745,7 @@ function Preferences() {
       )
   return (
     <div className="max-w-2xl">
-      <Header id="preferences" title="Preferences" />
+      <Header title="Preferences" />
       <Appearance />
       {error && <p className="mb-3 text-sm text-danger">{error}</p>}
       <div className="space-y-8">

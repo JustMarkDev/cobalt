@@ -214,7 +214,7 @@ export function cancelPipeline(
     for (const s of j.steps)
       if (!pipelineDone(s.status)) {
         s.status = 'canceled'
-        if ('wait' in s) (s as { wait?: unknown }).wait = null
+        s.wait = null
       }
   }
 }
@@ -253,14 +253,7 @@ export function waitStep(
     return { refusal: `Run ${r.number} has no job ${job} step ${step}.` }
   if (pipelineDone(r.status))
     return { refusal: `Run ${r.number} has already finished.` }
-  if (
-    !canMove(
-      pipelineStepLifecycle,
-      s.status as PipelineStepStatus,
-      'waiting',
-    ) ||
-    s.status !== 'running'
-  )
+  if (s.status !== 'running')
     return {
       refusal: `Step ${step} of job ${job} is ${s.status}; only a running step can wait.`,
     }
@@ -303,11 +296,7 @@ export function resumeStep(
   s.status = to
   s.wait = null
   j.status = 'running'
-  if (r.status === 'waiting') {
-    if (!canMove(pipelineLifecycle, 'waiting', 'running'))
-      return { refusal: `Run ${r.number} cannot resume.` }
-    r.status = 'running'
-  }
+  if (r.status === 'waiting') r.status = 'running'
   if (to === 'failure')
     for (const rest of j.steps.slice(step))
       if (rest.status === 'queued') rest.status = 'skipped'
@@ -339,7 +328,7 @@ export function expireWait(
     for (const x of other.steps)
       if (!pipelineDone(x.status)) {
         x.status = 'canceled'
-        if ('wait' in x) (x as { wait?: unknown }).wait = null
+        x.wait = null
       }
   }
   r.status = 'failure'
@@ -354,7 +343,6 @@ export function requeueJob(
   const j = r.jobs.at(job - 1)
   if (!j || !canMove(pipelineLifecycle, j.status as PipelineStatus, 'queued'))
     return false
-  if (j.status !== 'running') return false
   j.status = 'queued'
   for (const s of j.steps)
     if (

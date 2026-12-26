@@ -151,7 +151,6 @@ function PagePreview({ title, src }: { title: string; src: string }) {
     staleTime: Infinity,
     retry: false,
   })
-  const html = page.data ?? null
   if (page.isError)
     return (
       <p className="text-sm text-muted-foreground">
@@ -161,14 +160,14 @@ function PagePreview({ title, src }: { title: string; src: string }) {
   return (
     <iframe
       title={title}
-      srcDoc={html ?? ''}
+      srcDoc={page.data ?? ''}
       sandbox="allow-scripts"
       className="h-64 w-full rounded-xl border bg-white"
     />
   )
 }
 
-export function MediaCard({ m }: { m: Media }) {
+function MediaCard({ m }: { m: Media }) {
   return (
     <Panel className="space-y-3 p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -270,8 +269,9 @@ const isProblem = (c: TestCase) => c.head === 'fail' || c.head === 'skipped'
 
 export function TestReport({ run }: { run: TestRun }) {
   const [filter, setFilter] = React.useState<Filter>('all')
+  const first = run.cases.find((c) => c.shot)
   const [open, setOpen] = React.useState<string | null>(
-    run.cases.find((c) => c.shot)?.name ?? null,
+    first ? `${first.suite}::${first.name}` : null,
   )
   const pass = run.cases.filter((c) => c.head === 'pass').length
   const fail = run.cases.filter((c) => c.head === 'fail').length
@@ -321,14 +321,14 @@ export function TestReport({ run }: { run: TestRun }) {
         <ul className="divide-y">
           {shown.map((c) => {
             const key = `${c.suite}::${c.name}`
-            const expanded = open === c.name && Boolean(c.shot)
+            const expanded = open === key && Boolean(c.shot)
             return (
               <li key={key}>
                 <button
                   type="button"
                   disabled={!c.shot}
                   aria-expanded={c.shot ? expanded : undefined}
-                  onClick={() => setOpen(expanded ? null : c.name)}
+                  onClick={() => setOpen(expanded ? null : key)}
                   className={cn(
                     'grid w-full grid-cols-[minmax(0,1fr)_4rem_4rem_3.5rem] items-center gap-x-2 px-4 py-2 text-left focus-ring-inset',
                     c.shot && 'hover:bg-muted/50',

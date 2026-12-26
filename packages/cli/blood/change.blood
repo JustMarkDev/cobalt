@@ -30,6 +30,9 @@ pub fn change_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { 
         change_create(mut ctx, repo, flags, dry)?
         return EXIT_OK
     }
+    if sub != "guide" && sub != "presence" && sub != "timeline" && sub != "view" && sub != "ready" && sub != "land" && sub != "conflicts" && sub != "resolve" && sub != "checkout" {
+        fail unknown_command("change", sub)
+    }
     let c = find_change(mut ctx, repo, arg(rest, 1))?
     let n = text(c, "number")
     let base = "${repo.path}/changes/$n"

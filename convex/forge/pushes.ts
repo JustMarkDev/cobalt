@@ -1,6 +1,7 @@
 import { askOwners } from '../lib/codeowners'
 import { dispatchTriggers } from './triggers'
 import { v } from 'convex/values'
+import type { ObjectType } from 'convex/values'
 import { tally } from '../lib/stats'
 import { internalMutation } from '../_generated/server'
 import type { MutationCtx } from '../_generated/server'
@@ -39,16 +40,7 @@ const pushArgs = {
   stats: v.optional(fileStatsValidator),
 }
 
-type PushArgs = {
-  storeId: string
-  ref: string
-  before: string
-  after: string
-  pushedAt: number
-  message?: string
-  by?: string
-  stats?: Array<{ path: string; add: number; del: number }>
-}
+type PushArgs = ObjectType<typeof pushArgs>
 
 async function record(
   ctx: MutationCtx,

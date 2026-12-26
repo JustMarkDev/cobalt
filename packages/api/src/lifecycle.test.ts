@@ -234,18 +234,17 @@ describe('git data', () => {
     )
     const dir = root.json.entries.find(
       (e: { type: string }) => e.type === 'tree',
+    )!
+    const inner = await h.call(
+      'GET',
+      `${G}/tree?path=${encodeURIComponent(dir.path)}`,
     )
-    if (dir) {
-      const inner = await h.call(
-        'GET',
-        `${G}/tree?path=${encodeURIComponent(dir.path)}`,
-      )
-      expect(
-        inner.json.entries.every((e: { path: string }) =>
-          e.path.startsWith(`${dir.path}/`),
-        ),
-      ).toBe(true)
-    }
+    expect(inner.json.entries.length).toBeGreaterThan(0)
+    expect(
+      inner.json.entries.every((e: { path: string }) =>
+        e.path.startsWith(`${dir.path}/`),
+      ),
+    ).toBe(true)
     const blob = await h.call('GET', `${G}/blob?path=README.md`)
     expect(blob.json).toMatchObject({
       object: 'blob',

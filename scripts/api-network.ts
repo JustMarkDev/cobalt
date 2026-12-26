@@ -80,7 +80,6 @@ const auth = {
 type Scenario = {
   name: string
   hops: number
-  why: string
   request: (i: number) => { url: string; init: RequestInit }
   prepare?: () => Promise<Record<string, string>>
 }
@@ -89,7 +88,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'One change, from the body cache',
     hops: 0,
-    why: 'served from the node',
     request: () => ({
       url: `${base}/repos/dana/gitfs/changes/216`,
       init: { headers: auth },
@@ -98,7 +96,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'One change, If-None-Match (304)',
     hops: 0,
-    why: 'answered from the node',
     prepare: async () => {
       const res = await fetch(`${base}/repos/dana/gitfs/changes/216`, {
         headers: auth,
@@ -114,7 +111,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'One change, not cached',
     hops: 1,
-    why: 'one database read',
     request: (i) => ({
       url: `${base}/repos/${HUGE}/changes/${1 + ((i * 7919) % 10000)}`,
       init: { headers: auth },
@@ -123,7 +119,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'List of 50 changes',
     hops: 1,
-    why: 'one query for the page',
     request: () => ({
       url: `${base}/repos/${HUGE}/changes?state=all&limit=50`,
       init: { headers: auth },
@@ -132,7 +127,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'Search, 50 results',
     hops: 1,
-    why: 'one query',
     request: () => ({
       url: `${base}/search?q=change&limit=50`,
       init: { headers: auth },
@@ -141,7 +135,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'POST an issue',
     hops: 2,
-    why: 'read, then commit',
     request: (i) => ({
       url: `${base}/repos/${HUGE}/issues`,
       init: {
@@ -154,7 +147,6 @@ const scenarios: Array<Scenario> = [
   {
     name: 'Agent start-up: context',
     hops: 1,
-    why: 'one query for the bundle',
     request: () => ({
       url: `${base}/repos/dana/gitfs/context`,
       init: { headers: auth },
@@ -207,12 +199,11 @@ for (const rtt of RTTS) {
   }
 }
 
-const head = [
-  '| Request | Hops | ' +
-    RTTS.map((r) => (r === 0 ? 'same machine' : `RTT ${r} ms`)).join(' | ') +
-    ' |',
-  '| --- | ---: | ' + RTTS.map(() => '---:').join(' | ') + ' |',
-]
+const rttCols = RTTS.map((r) =>
+  r === 0 ? 'same machine' : `RTT ${r} ms`,
+).join(' | ')
+const numCols = RTTS.map(() => '---:').join(' | ')
+const head = [`| Request | Hops | ${rttCols} |`, `| --- | ---: | ${numCols} |`]
 const rows = scenarios.map(
   (s) =>
     `| ${s.name} | ${s.hops} | ${table[s.name].map((c) => `${c.p50.toFixed(0)} / ${c.p99.toFixed(0)}`).join(' | ')} |`,
@@ -229,13 +220,7 @@ console.log(
   `\n**p50 ms on a new connection (kept-alive p50 plus TCP and TLS round trips)**\n`,
 )
 console.log(
-  [
-    '| Request | ' +
-      RTTS.map((r) => (r === 0 ? 'same machine' : `RTT ${r} ms`)).join(' | ') +
-      ' |',
-    '| --- | ' + RTTS.map(() => '---:').join(' | ') + ' |',
-    ...cold,
-  ].join('\n'),
+  [`| Request | ${rttCols} |`, `| --- | ${numCols} |`, ...cold].join('\n'),
 )
 if (OUT)
   writeFileSync(

@@ -207,7 +207,7 @@ describe('the batch API and the basic transfer', () => {
         [{ oid: sha(data), size: 10 }],
         sampleTokens.hollis,
       )
-      expect([403, 404]).toContain(nope.status)
+      expect(nope.status).toBe(403)
     } finally {
       s.stop()
     }

@@ -24,39 +24,33 @@ export function DownloadButton({
   onDownload,
 }: {
   release: Release
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'md' | 'lg'
   className?: string
   onDownload?: (file: string) => void
 }) {
   const { target, isOverridden } = useTarget()
   const { asset: best, fit } = matchAsset(release, target)
   const oses = availableOses(release)
-  const height = { sm: 'h-7 text-xs', md: 'h-9 text-sm', lg: 'h-11 text-base' }[
-    size
-  ]
+  const height = { md: 'h-9 text-sm', lg: 'h-11 text-base' }[size]
   const empty = release.assets.length === 0
   const none = (fit === 'none' && target) || empty
   const label = empty
     ? 'No downloads'
     : none && target
       ? `No ${osLabel[target.os]} build`
-      : target && size !== 'sm'
+      : target
         ? `Download for ${osLabel[target.os]}`
         : 'Download'
   const hint = empty
     ? ''
     : none
-      ? size === 'sm'
-        ? ''
-        : `Only ${oses.map((o) => osLabel[o]).join(', ')}`
+      ? `Only ${oses.map((o) => osLabel[o]).join(', ')}`
       : fit === 'os' && best
         ? `${best.arch === 'arm64' ? 'ARM64' : best.arch} build only`
         : target
-          ? size === 'sm'
-            ? osLabel[target.os]
-            : size === 'lg'
-              ? archLabel(target)
-              : release.version
+          ? size === 'lg'
+            ? archLabel(target)
+            : release.version
           : release.version
   const why = empty
     ? `${release.version} has no files to download.`
@@ -86,12 +80,7 @@ export function DownloadButton({
           <ProhibitIcon className={size === 'lg' ? 'size-5' : 'size-4'} />
           {label}
           {hint && (
-            <span
-              className={cn(
-                'text-xs font-normal opacity-80',
-                size !== 'sm' && 'max-sm:hidden',
-              )}
-            >
+            <span className="text-xs font-normal opacity-80 max-sm:hidden">
               {hint}
             </span>
           )}
@@ -111,12 +100,7 @@ export function DownloadButton({
         >
           <DownloadSimpleIcon className={size === 'lg' ? 'size-5' : 'size-4'} />
           {label}
-          <span
-            className={cn(
-              'font-mono text-xs font-normal opacity-70',
-              size !== 'sm' && 'max-sm:hidden',
-            )}
-          >
+          <span className="font-mono text-xs font-normal opacity-70 max-sm:hidden">
             {hint}
           </span>
         </a>
@@ -160,6 +144,7 @@ export function DownloadButton({
                     {list.map((a) => (
                       <Menu.Item
                         key={a.file}
+                        onClick={() => onDownload?.(a.file)}
                         className="flex cursor-default items-center justify-between gap-3 rounded-lg px-2 py-1.5 outline-none data-[highlighted]:bg-muted"
                       >
                         <span className="min-w-0">

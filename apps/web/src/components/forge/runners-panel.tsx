@@ -15,11 +15,7 @@ const tones = {
   disabled: 'muted',
 } as const
 
-const list = (s: string) =>
-  s
-    .split(/[\s,]+/)
-    .map((x) => x.trim())
-    .filter(Boolean)
+const list = (s: string) => s.split(/[\s,]+/).filter(Boolean)
 
 export function RunnersPanel() {
   const accounts = useOp('accounts.list', {}).data.filter(

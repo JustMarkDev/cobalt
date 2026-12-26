@@ -23,7 +23,6 @@ type Recorded = {
   status: number
   responseHeaders: Record<string, string>
   json: unknown
-  text: string
   raw?: boolean
 }
 
@@ -43,7 +42,6 @@ function seededRandom() {
 
 async function authorizeAnApp(api: {
   fetch: (r: Request) => Promise<Response>
-  oauth?: unknown
 }) {
   const f = (path: string, init: RequestInit = {}) =>
     api.fetch(
@@ -185,7 +183,6 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       status: res.status,
       responseHeaders: Object.fromEntries(res.headers),
       json: text && !binary ? (JSON.parse(text) as unknown) : null,
-      text,
       raw: init.bytes !== undefined,
     }
     if (opId && !out.has(opId)) out.set(opId, rec)
@@ -1431,8 +1428,17 @@ export async function captureExamples(): Promise<Map<string, Recorded>> {
       })
     ).json as Json
     const shipAt = `${R}/pipelines/${ship.number as number}`
+    const hollisWrite = (
+      await api.port.svc.auth.create({
+        name: 'Hollis deploy approvals',
+        kind: 'personal',
+        handle: 'hollis',
+        scopes: ['repo:write'] as never,
+        ttlMs: 86_400_000,
+      })
+    ).secret
     await call('pipelines.approve', 'POST', `${shipAt}/jobs/1/approval`, {
-      token: t.hollis,
+      token: hollisWrite,
       body: { state: 'approved', comment: 'Blue is ready.' },
     })
     const deployer = (
@@ -2077,9 +2083,7 @@ function mdxSafe(text: string) {
       ),
       `\`${tok}\``,
     )
-  return out
-    .replace('`cbp_ or cbo_`', '`cbp_` or `cbo_`')
-    .replace('cbp_ or cbo_', '`cbp_` or `cbo_`')
+  return out.replace('cbp_ or cbo_', '`cbp_` or `cbo_`')
 }
 
 function errorsPage() {

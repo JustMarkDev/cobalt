@@ -11,7 +11,6 @@ export interface RedisLike {
 }
 
 export type RedisTierOptions = {
-  prefix?: string
   ttlSeconds?: number
   timeoutMs?: number
   coolOffMs?: number
@@ -22,7 +21,7 @@ export function redisTier(
   client: RedisLike,
   o: RedisTierOptions = {},
 ): SharedTier {
-  const prefix = o.prefix ?? 'cb:git:v1:'
+  const prefix = 'cb:git:v1:'
   const ttl = o.ttlSeconds ?? 30 * 86_400
   const timeoutMs = o.timeoutMs ?? 150
   const coolOffMs = o.coolOffMs ?? 10_000

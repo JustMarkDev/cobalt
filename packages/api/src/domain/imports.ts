@@ -1,5 +1,5 @@
 import { apiError } from '../problem'
-import { presentMirror } from '../mirror'
+import { mirrorId, presentMirror } from '../mirror'
 import {
   devicePoll,
   deviceStart,
@@ -29,7 +29,6 @@ export type LinkRec = {
 
 export abstract class DomainImports extends DomainIntegrations {
   readonly links = new Map<string, Array<LinkRec>>()
-  linkRev = 0
 
   private self(handle: string, p: Viewer) {
     if (
@@ -101,7 +100,6 @@ export abstract class DomainImports extends DomainIntegrations {
       linked: this.now(),
     }
     this.links.set(handle, [...list, l])
-    this.linkRev++
     return this.presentLink(handle, l)
   }
 
@@ -116,7 +114,6 @@ export abstract class DomainImports extends DomainIntegrations {
             l.login.toLowerCase() !== login.toLowerCase()),
       ),
     )
-    this.linkRev++
   }
 
   private readonly forgeOps = forgeOps(
@@ -163,6 +160,19 @@ export abstract class DomainImports extends DomainIntegrations {
     dry: boolean,
   ) {
     const sync = this.providersFor(body.host)
+    if (dry && body.host === 'github' && !body.github_access) {
+      const name = body.name ?? body.slug.split('/').pop()!
+      return this.createRepo(
+        p,
+        {
+          owner: body.owner,
+          name,
+          visibility: body.visibility,
+          description: '',
+        },
+        dry,
+      )
+    }
     const pr = await sync.prepare(
       p,
       body.host as ProviderId,
@@ -251,9 +261,7 @@ export abstract class DomainImports extends DomainIntegrations {
     rec.defaultBranch = pr.remote.defaultBranch
     const x = this.memExtras.for(full)
     x.mirrors.push({
-      id: `mir_${this.now().toString(36)}${x.mirrors.length}`
-        .padEnd(22, '0')
-        .slice(0, 22),
+      id: mirrorId(this.now(), x.mirrors.length),
       host: pr.provider,
       slug: pr.remote.slug,
       direction: 'two-way',
@@ -393,7 +401,9 @@ export abstract class DomainImports extends DomainIntegrations {
     const full = await this.repoAccess(owner, name, p, 'write')
     const x = await this.svc.extras.open(full)
     const same = x.mirrors.find(
-      (m) => m.host === body.host && m.slug === body.slug,
+      (m) =>
+        m.host === body.host &&
+        m.slug.toLowerCase() === body.slug.toLowerCase(),
     )
     if (same)
       return {
@@ -401,9 +411,7 @@ export abstract class DomainImports extends DomainIntegrations {
         created: false,
       }
     const rec: MirrorRec = {
-      id: `mir_${this.now().toString(36)}${x.mirrors.length}`
-        .padEnd(22, '0')
-        .slice(0, 22),
+      id: mirrorId(this.now(), x.mirrors.length),
       host: body.host,
       slug: body.slug,
       direction: body.direction,

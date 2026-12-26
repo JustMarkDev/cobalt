@@ -14,7 +14,9 @@ import { issueMarkdown } from '../markdown'
 import {
   afterOf,
   fp,
+  list,
   listOf,
+  many,
   mayInteract,
   pageShape,
   repoParams,
@@ -25,7 +27,7 @@ const issueParams = repoParams.extend({
   number: z.coerce.number().int().min(1).describe('The issue number'),
 })
 
-export const listIssues = defineOp({
+const listIssues = defineOp({
   id: 'issues.list',
   summary: 'Issues in a repository',
   description: 'Open by default, newest number first.',
@@ -106,7 +108,7 @@ export const listIssues = defineOp({
     }),
 })
 
-export const getIssue = defineOp({
+const getIssue = defineOp({
   id: 'issues.get',
   summary: 'One issue',
   tags: ['issues'],
@@ -144,7 +146,7 @@ export const getIssue = defineOp({
     }),
 })
 
-export const createIssue = defineOp({
+const createIssue = defineOp({
   id: 'issues.create',
   summary: 'Open an issue',
   description:
@@ -188,7 +190,7 @@ export const createIssue = defineOp({
     }),
 })
 
-export const updateIssue = defineOp({
+const updateIssue = defineOp({
   id: 'issues.update',
   summary: 'Edit an issue, or close or reopen it',
   description:
@@ -238,7 +240,7 @@ const commentParams = repoParams.extend({
 })
 const labelColor = z.enum(S.labelColors)
 
-export const listLabels = defineOp({
+const listLabels = defineOp({
   id: 'labels.list',
   summary: 'Labels in a repository',
   description:
@@ -252,12 +254,7 @@ export const listLabels = defineOp({
   safety: 'read',
   idempotent: true,
   params: repoParams,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Label),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Label),
   errors: ['not_found', 'moved'],
   waitOn: (p, _q, d) => repoTopic(p, d),
   probe: (ctx, d) =>
@@ -268,16 +265,11 @@ export const listLabels = defineOp({
       const data = yield* run((d) =>
         d.listLabels(ctx.params.owner, ctx.params.repo, ctx.principal),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createLabel = defineOp({
+const createLabel = defineOp({
   id: 'labels.create',
   summary: 'Add a label',
   description:
@@ -319,7 +311,7 @@ export const createLabel = defineOp({
     }),
 })
 
-export const updateLabel = defineOp({
+const updateLabel = defineOp({
   id: 'labels.update',
   summary: 'Rename or recolour a label',
   description: 'A new name follows the label onto every issue that has it.',
@@ -356,7 +348,7 @@ export const updateLabel = defineOp({
     }),
 })
 
-export const deleteLabel = defineOp({
+const deleteLabel = defineOp({
   id: 'labels.delete',
   summary: 'Delete a label',
   description: 'It comes off every issue that has it.',
@@ -389,7 +381,7 @@ export const deleteLabel = defineOp({
     }),
 })
 
-export const listComments = defineOp({
+const listComments = defineOp({
   id: 'comments.list',
   summary: 'Comments on an issue',
   description: 'Oldest first.',
@@ -435,7 +427,7 @@ export const listComments = defineOp({
     }),
 })
 
-export const createComment = defineOp({
+const createComment = defineOp({
   id: 'comments.create',
   summary: 'Comment on an issue',
   description:
@@ -470,11 +462,11 @@ export const createComment = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(c, { status: ctx.dryRun ? 200 : 201 })
+      return reply(c, { status: 201 })
     }),
 })
 
-export const updateComment = defineOp({
+const updateComment = defineOp({
   id: 'comments.update',
   summary: 'Edit a comment',
   description: 'Its author only. Send If-Match with the ETag you read.',
@@ -509,7 +501,7 @@ export const updateComment = defineOp({
     }),
 })
 
-export const deleteComment = defineOp({
+const deleteComment = defineOp({
   id: 'comments.delete',
   summary: 'Delete a comment',
   description: 'Its author, or anyone who can change the repository.',
@@ -561,7 +553,7 @@ const milestoneWrite = {
   dryRun: true,
 }
 
-export const listMilestones = defineOp({
+const listMilestones = defineOp({
   ...milestoneBase,
   id: 'milestones.list',
   summary: 'Milestones in a repository',
@@ -573,12 +565,7 @@ export const listMilestones = defineOp({
   query: z.strictObject({
     state: z.enum(['open', 'closed', 'all']).default('open'),
   }),
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.Milestone),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.Milestone),
   errors: ['not_found', 'moved'],
   waitOn: (p, _q, d) => repoTopic(p, d),
   probe: (ctx, d) =>
@@ -591,16 +578,11 @@ export const listMilestones = defineOp({
           state: ctx.query.state,
         }),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const getMilestone = defineOp({
+const getMilestone = defineOp({
   ...milestoneBase,
   id: 'milestones.get',
   summary: 'One milestone, with its progress',
@@ -623,7 +605,7 @@ export const getMilestone = defineOp({
     }),
 })
 
-export const createMilestone = defineOp({
+const createMilestone = defineOp({
   ...milestoneWrite,
   id: 'milestones.create',
   summary: 'Create a milestone',
@@ -649,11 +631,11 @@ export const createMilestone = defineOp({
           ctx.dryRun,
         ),
       )
-      return reply(m, { status: ctx.dryRun ? 200 : 201 })
+      return reply(m, { status: 201 })
     }),
 })
 
-export const updateMilestone = defineOp({
+const updateMilestone = defineOp({
   ...milestoneWrite,
   id: 'milestones.update',
   summary: 'Rename, describe, date, close or reopen a milestone',
@@ -683,7 +665,7 @@ export const updateMilestone = defineOp({
     }),
 })
 
-export const deleteMilestone = defineOp({
+const deleteMilestone = defineOp({
   ...milestoneWrite,
   id: 'milestones.delete',
   summary: 'Delete an empty milestone',
@@ -713,7 +695,7 @@ export const deleteMilestone = defineOp({
     }),
 })
 
-export const listIssueTemplates = defineOp({
+const listIssueTemplates = defineOp({
   ...milestoneBase,
   id: 'issues.templates',
   summary: 'Issue templates on the default branch',
@@ -721,12 +703,7 @@ export const listIssueTemplates = defineOp({
   method: 'GET',
   path: '/repos/{owner}/{repo}/issue-templates',
   params: repoParams,
-  response: z.strictObject({
-    object: z.literal('list'),
-    data: z.array(S.IssueTemplate),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  }),
+  response: list(S.IssueTemplate),
   errors: ['not_found', 'moved'],
   handler: (ctx) =>
     Effect.gen(function* () {
@@ -753,12 +730,7 @@ export const listIssueTemplates = defineOp({
         }
         return out.sort((a, b) => a.name.localeCompare(b.name))
       })
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 

@@ -5,7 +5,7 @@ import type { Account as ApiAccount } from '@cobaltforge/sdk'
 import { useOpMaybe } from '~/lib/forge'
 
 export type Role = 'owner' | 'admin' | 'member'
-export type AccountKind = 'person' | 'organization'
+type AccountKind = 'person' | 'organization'
 
 export type Account = {
   id: string

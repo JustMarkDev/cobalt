@@ -1,5 +1,6 @@
 import { hasMarkers, merge3 } from './merge3'
 import { apiError } from './problem'
+import type { Requirement } from './change-view'
 import type { DomainPort } from './domain/port'
 
 const BOTH_MAX = 300
@@ -21,7 +22,7 @@ export type Conflicts = {
   changed: Array<{ path: string; deleted: boolean }>
 }
 
-const isBinary = (b: Uint8Array) => b.subarray(0, 8192).includes(0)
+export const isBinary = (b: Uint8Array) => b.subarray(0, 8192).includes(0)
 
 async function tipOf(d: DomainPort, full: string, branch: string) {
   const git = d.svc.git
@@ -121,15 +122,6 @@ export async function changeConflicts(
   return result
 }
 
-type Requirement = {
-  id: string
-  rule: string
-  state: 'pass' | 'fail' | 'pending' | 'na'
-  detail: string
-  needs: Record<string, unknown> | null
-  blocking: Array<string>
-}
-
 export async function mergeableRequirement(
   d: DomainPort,
   full: string,
@@ -172,11 +164,25 @@ export async function mergeableRequirement(
       needs: { resolve_conflicts: paths },
       blocking: [],
     }
-  } catch {
+  } catch (e) {
+    const missing =
+      typeof e === 'object' &&
+      e !== null &&
+      (e as { _tag?: string })._tag === 'ApiError' &&
+      (e as { code?: string }).code === 'not_found'
+    if (missing && !d.svc.git.authoritative)
+      return {
+        id: 'mergeable',
+        rule,
+        state: 'na',
+        detail: 'This git store does not keep the change branches.',
+        needs: null,
+        blocking: [],
+      }
     return {
       id: 'mergeable',
       rule,
-      state: 'na',
+      state: 'pending',
       detail: 'Whether it merges cleanly could not be read from git.',
       needs: null,
       blocking: [],

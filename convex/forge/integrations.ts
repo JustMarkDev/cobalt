@@ -15,6 +15,7 @@ import {
   roleIn,
 } from '../lib/access'
 import { fail, finish, out } from '../lib/errors'
+import { reach } from './insights'
 import { iso, presentRepo } from '../lib/present'
 import type { Actor } from '../lib/actor'
 import type { Doc } from '../_generated/dataModel'
@@ -301,15 +302,16 @@ export const handlesOfLogins = query({
   returns: v.string(),
   handler: async (ctx, a) => {
     await system(ctx)
+    const want = new Set(
+      [...new Set(a.logins)].slice(0, 200).map((l) => l.toLowerCase()),
+    )
     const found: Record<string, string> = {}
-    for (const login of [...new Set(a.logins)].slice(0, 200)) {
-      const l = await ctx.db
-        .query('links')
-        .withIndex('by_host_and_login', (q) =>
-          q.eq('host', a.host).eq('login', login),
-        )
-        .first()
-      if (l?.verified) found[login.toLowerCase()] = l.handle
+    for (const l of await ctx.db
+      .query('links')
+      .withIndex('by_host_and_login', (q) => q.eq('host', a.host))
+      .take(5000)) {
+      const key = l.login.toLowerCase()
+      if (l.verified && want.has(key)) found[key] = l.handle
     }
     return out(found)
   },
@@ -505,16 +507,7 @@ export const listImports = query({
   returns: v.string(),
   handler: async (ctx) => {
     const p = await signedIn(ctx, 'Sign in to see your imports.')
-    const owners = new Set([p.handle])
-    const me = await accountByHandle(ctx, p.handle)
-    if (me)
-      for (const m of await ctx.db
-        .query('memberships')
-        .withIndex('by_personId', (q) => q.eq('personId', me._id))
-        .take(500)) {
-        const org = await ctx.db.get('accounts', m.organizationId)
-        if (org) owners.add(org.handle)
-      }
+    const owners = new Set(await reach(ctx, p.handle))
     const found = []
     for (const owner of owners)
       for (const r of await ctx.db

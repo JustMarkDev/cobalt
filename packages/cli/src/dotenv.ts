@@ -1,4 +1,4 @@
-export type Environment = 'development' | 'preview' | 'production'
+import type { Environment } from '@cobaltforge/api/extras'
 
 export function isValuesFile(path: string): boolean {
   const name = path.split('/').at(-1) ?? ''
@@ -37,9 +37,12 @@ export function parseDotenv(text: string): Array<[string, string]> {
         .replace(/"\s*(#.*)?$/, '')
         .replace(/\\n/g, '\n')
         .replace(/\\"/g, '"')
-    } else if (value.startsWith("'"))
-      value = value.slice(1).replace(/'\s*(#.*)?$/, '')
-    else value = value.replace(/\s+#.*$/, '').trim()
+    } else if (value.startsWith("'")) {
+      let body = value.slice(1)
+      while (!/'\s*(#.*)?$/.test(body) && i + 1 < lines.length)
+        body += `\n${lines[++i]}`
+      value = body.replace(/'\s*(#.*)?$/, '')
+    } else value = value.replace(/\s+#.*$/, '').trim()
     if (value !== '') out.push([m[1], value])
   }
   return out

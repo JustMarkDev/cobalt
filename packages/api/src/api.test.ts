@@ -129,35 +129,59 @@ const SHAPE_PATHS: Record<string, string> = {
   'providers.list': '/providers',
   'providers.audit': '/providers/audit',
 }
-const SHAPE_DYNAMIC = [
-  'pipelines.env',
-  'pipelines.artifacts.get',
-  'changes.conflicts.get',
-  'milestones.get',
-  'git.compare',
-  'imports.jobs.get',
-  'repos.provider.get',
-  'repos.provider.pulls.list',
-  'repos.provider.pulls.get',
-  'repos.provider.pulls.patch',
-  'repos.provider.pulls.comments',
-  'repos.provider.issues.list',
-  'repos.provider.issues.get',
-  'repos.provider.issues.comments',
-  'repos.provider.releases.list',
-  'webhooks.get',
-  'webhooks.deliveries.list',
-  'webhooks.deliveries.get',
-  'tokens.get',
-  'uploads.get',
-  'git.commit',
-  'git.diff',
-  'teams.get',
-  'runners.get',
-  'runners.jobs',
-]
-const SHAPE_CHECKED = new Set([...Object.keys(SHAPE_PATHS), ...SHAPE_DYNAMIC])
+const SHAPE_REQUESTED = new Set<string>()
 const T = (h: ReturnType<typeof harness>) => h.tokens
+
+async function uploadPng(
+  h: ReturnType<typeof harness>,
+  repo: string,
+  change: number | string,
+  png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]),
+  filename = 'a.png',
+) {
+  const up = (
+    await h.call('POST', '/uploads', {
+      body: { filename, content_type: 'image/png', size: png.length },
+    })
+  ).json
+  await h.api.fetch(
+    new Request(
+      up.upload_url.replace(
+        'https://api.cobaltforge.dev/v1',
+        'https://api.test/v1',
+      ),
+      {
+        method: 'PUT',
+        headers: { 'content-type': 'image/png' },
+        body: png as unknown as BodyInit,
+      },
+    ),
+  )
+  await h.call('POST', `/repos/${repo}/changes/${change}/evidence`, {
+    body: { upload: up.id, kind: 'image' },
+  })
+  return { up, png }
+}
+
+async function privateRepoTeam(
+  h: ReturnType<typeof harness>,
+  name: string,
+  team: string,
+  permission: string,
+) {
+  await h.call('POST', '/repos', {
+    body: { owner: 'northwind', name, visibility: 'private' },
+  })
+  await h.call('POST', '/accounts/northwind/teams', {
+    body: { slug: team },
+  })
+  await h.call(
+    'PUT',
+    `/accounts/northwind/teams/${team}/repos/northwind/${name}`,
+    { body: { permission } },
+  )
+  await h.call('PUT', `/accounts/northwind/teams/${team}/members/stranger`)
+}
 
 describe('shape', () => {
   test('every response carries a request id, a version and timing', async () => {
@@ -184,32 +208,7 @@ describe('shape', () => {
         body: { name: 'shape', scopes: ['repo:read'] },
       })
     ).json
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
-    const up = (
-      await h.call('POST', '/uploads', {
-        body: {
-          filename: 'a.png',
-          content_type: 'image/png',
-          size: png.length,
-        },
-      })
-    ).json
-    await h.api.fetch(
-      new Request(
-        up.upload_url.replace(
-          'https://api.cobaltforge.dev/v1',
-          'https://api.test/v1',
-        ),
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'image/png' },
-          body: png as unknown as BodyInit,
-        },
-      ),
-    )
-    await h.call('POST', `${REPO}/changes/216/evidence`, {
-      body: { upload: up.id, kind: 'image' },
-    })
+    const { up } = await uploadPng(h, 'dana/gitfs', 216)
     const dynamic: Record<string, string> = {
       'webhooks.get': `${REPO}/webhooks/${hook.id}`,
       'webhooks.deliveries.list': `${REPO}/webhooks/${hook.id}/deliveries`,
@@ -308,6 +307,7 @@ describe('shape', () => {
     for (const op of h.api.ops.filter(
       (o) => o.method === 'GET' && o.id in paths,
     )) {
+      SHAPE_REQUESTED.add(op.id)
       const r = await h.call('GET', paths[op.id])
       expect(r.status, `${op.id}: ${r.text.slice(0, 200)}`).toBe(200)
       const parsed = op.response.safeParse(r.json)
@@ -323,13 +323,17 @@ describe('shape', () => {
     const unchecked = h.api.ops
       .filter((o) => o.method === 'GET')
       .map((o) => o.id)
-      .filter((id) => !SHAPE_CHECKED.has(id))
+      .filter((id) => !SHAPE_REQUESTED.has(id))
     expect(unchecked.sort()).toEqual([
       'api.openapi',
+      'changes.conflicts.get',
       'changes.guide.get',
       'events.stream',
       'git.raw',
+      'milestones.get',
       'operations.get',
+      'pipelines.artifacts.get',
+      'pipelines.env',
       'uploads.content',
     ])
   })
@@ -704,32 +708,7 @@ describe('who can see what', () => {
 
   test('upload content needs a read scope too', async () => {
     const h = harness()
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
-    const up = (
-      await h.call('POST', '/uploads', {
-        body: {
-          filename: 'a.png',
-          content_type: 'image/png',
-          size: png.length,
-        },
-      })
-    ).json
-    await h.api.fetch(
-      new Request(
-        up.upload_url.replace(
-          'https://api.cobaltforge.dev/v1',
-          'https://api.test/v1',
-        ),
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'image/png' },
-          body: png as unknown as BodyInit,
-        },
-      ),
-    )
-    await h.call('POST', `${REPO}/changes/216/evidence`, {
-      body: { upload: up.id, kind: 'image' },
-    })
+    const { up } = await uploadPng(h, 'dana/gitfs', 216)
     const token = (
       await h.call('POST', '/tokens', {
         body: { name: 'hooks', scopes: ['webhooks:write'] },
@@ -939,34 +918,7 @@ describe('generations and reuse', () => {
       body: { branch: 'show' },
     })
     expect(change.status, change.text).toBe(201)
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
-    const up = (
-      await h.call('POST', '/uploads', {
-        body: {
-          filename: 'a.png',
-          content_type: 'image/png',
-          size: png.length,
-        },
-      })
-    ).json
-    await h.api.fetch(
-      new Request(
-        up.upload_url.replace(
-          'https://api.cobaltforge.dev/v1',
-          'https://api.test/v1',
-        ),
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'image/png' },
-          body: png as unknown as BodyInit,
-        },
-      ),
-    )
-    await h.call(
-      'POST',
-      `/repos/dana/media/changes/${change.json.number}/evidence`,
-      { body: { upload: up.id, kind: 'image' } },
-    )
+    const { up } = await uploadPng(h, 'dana/media', change.json.number)
     const url = `https://api.test/v1/uploads/${up.id}/content`
     await h.call('DELETE', '/repos/dana/media?confirm=dana/media')
     await h.call('POST', '/repos', {
@@ -983,33 +935,12 @@ describe('generations and reuse', () => {
     const change = await h.call('POST', '/repos/dana/mem/changes', {
       body: { branch: 'b' },
     })
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9])
-    const up = (
-      await h.call('POST', '/uploads', {
-        body: {
-          filename: 'm.png',
-          content_type: 'image/png',
-          size: png.length,
-        },
-      })
-    ).json
-    await h.api.fetch(
-      new Request(
-        up.upload_url.replace(
-          'https://api.cobaltforge.dev/v1',
-          'https://api.test/v1',
-        ),
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'image/png' },
-          body: png as unknown as BodyInit,
-        },
-      ),
-    )
-    await h.call(
-      'POST',
-      `/repos/dana/mem/changes/${change.json.number}/evidence`,
-      { body: { upload: up.id, kind: 'image' } },
+    const { png } = await uploadPng(
+      h,
+      'dana/mem',
+      change.json.number,
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9]),
+      'm.png',
     )
     const before = h.api.port.svc.uploads.blobs.bytes
     await h.call('DELETE', '/repos/dana/mem?confirm=dana/mem')
@@ -1083,33 +1014,12 @@ describe('generations and reuse', () => {
     const change = await h.call('POST', '/repos/dana/secretrepo/changes', {
       body: { branch: 'x' },
     })
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 4, 5, 6])
-    const up = (
-      await h.call('POST', '/uploads', {
-        body: {
-          filename: 's.png',
-          content_type: 'image/png',
-          size: png.length,
-        },
-      })
-    ).json
-    await h.api.fetch(
-      new Request(
-        up.upload_url.replace(
-          'https://api.cobaltforge.dev/v1',
-          'https://api.test/v1',
-        ),
-        {
-          method: 'PUT',
-          headers: { 'content-type': 'image/png' },
-          body: png as unknown as BodyInit,
-        },
-      ),
-    )
-    await h.call(
-      'POST',
-      `/repos/dana/secretrepo/changes/${change.json.number}/evidence`,
-      { body: { upload: up.id, kind: 'image' } },
+    const { up } = await uploadPng(
+      h,
+      'dana/secretrepo',
+      change.json.number,
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 4, 5, 6]),
+      's.png',
     )
     expect(
       (await h.call('GET', `/uploads/${up.id}`, { token: h.tokens.limited }))
@@ -1219,21 +1129,10 @@ describe('generations and reuse', () => {
 
   test('losing team access invalidates cached events and sync bodies', async () => {
     const h = harness()
-    await h.call('POST', '/repos', {
-      body: { owner: 'northwind', name: 'vault', visibility: 'private' },
-    })
+    await privateRepoTeam(h, 'vault', 'readers', 'read')
     await h.call('POST', '/repos/northwind/vault/issues', {
       body: { title: 'Private vault event' },
     })
-    await h.call('POST', '/accounts/northwind/teams', {
-      body: { slug: 'readers' },
-    })
-    await h.call('PUT', '/accounts/northwind/teams/readers/members/stranger')
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/readers/repos/northwind/vault',
-      { body: { permission: 'read' } },
-    )
     const before = await h.call('GET', '/events', { token: h.tokens.stranger })
     expect(
       before.json.data.some(
@@ -2032,21 +1931,7 @@ describe('writes', () => {
 
   test('a replay cannot outlive access or a reused repository name', async () => {
     const h = harness()
-    await h.call('POST', '/repos', {
-      body: { owner: 'northwind', name: 'vault', visibility: 'private' },
-    })
-    await h.call('POST', '/accounts/northwind/teams', {
-      body: { slug: 'vault-access' },
-    })
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/vault-access/repos/northwind/vault',
-      { body: { permission: 'write' } },
-    )
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/vault-access/members/stranger',
-    )
+    await privateRepoTeam(h, 'vault', 'vault-access', 'write')
     const headers = { 'idempotency-key': 'acl-replay' }
     const first = await h.call('POST', '/repos/northwind/vault/issues', {
       token: h.tokens.stranger,
@@ -2157,21 +2042,7 @@ describe('writes', () => {
 
   test('an extra slash cannot bypass the replay access stamp', async () => {
     const h = harness()
-    await h.call('POST', '/repos', {
-      body: { owner: 'northwind', name: 'vault3', visibility: 'private' },
-    })
-    await h.call('POST', '/accounts/northwind/teams', {
-      body: { slug: 'vault3-access' },
-    })
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/vault3-access/repos/northwind/vault3',
-      { body: { permission: 'write' } },
-    )
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/vault3-access/members/stranger',
-    )
+    await privateRepoTeam(h, 'vault3', 'vault3-access', 'write')
     const hook = (
       await h.call('POST', '/repos/northwind/vault3/webhooks', {
         body: { endpoint: 'https://hooks.example.com/slash', events: ['*'] },
@@ -2369,21 +2240,7 @@ describe('writes', () => {
     expect(again.status).toBe(204)
     expect(again.headers.get('cb-replayed')).toBe('true')
 
-    await h.call('POST', '/repos', {
-      body: { owner: 'northwind', name: 'vault2', visibility: 'private' },
-    })
-    await h.call('POST', '/accounts/northwind/teams', {
-      body: { slug: 'vault2-access' },
-    })
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/vault2-access/repos/northwind/vault2',
-      { body: { permission: 'write' } },
-    )
-    await h.call(
-      'PUT',
-      '/accounts/northwind/teams/vault2-access/members/stranger',
-    )
+    await privateRepoTeam(h, 'vault2', 'vault2-access', 'write')
     const hook = (
       await h.call('POST', '/repos/northwind/vault2/webhooks', {
         body: { endpoint: 'https://hooks.example.com/delete', events: ['*'] },
@@ -3149,10 +3006,7 @@ describe('OpenAPI', () => {
       ],
     ).toBe('destructive')
     expect(
-      doc.paths['/repos/{owner}/{repo}/stacks/{stack}/land'].post['x-async'] ??
-        doc.paths['/repos/{owner}/{repo}/stacks/{stack}/land'].post[
-          'x-cb-async'
-        ],
+      doc.paths['/repos/{owner}/{repo}/stacks/{stack}/land'].post['x-cb-async'],
     ).toBe(true)
     for (const item of Object.values<any>(doc.paths))
       if (item.get) expect(item.get['x-cb-safety']).toBe('read')

@@ -51,7 +51,7 @@ async function teamRepos(ctx: QueryCtx, t: Doc<'teams'>) {
   return found
 }
 
-export async function presentTeam(ctx: QueryCtx, t: Doc<'teams'>) {
+async function presentTeam(ctx: QueryCtx, t: Doc<'teams'>) {
   const members = (await teamMembers(ctx, t)).map((m) => m.handle).sort()
   const repos = (await teamRepos(ctx, t))
     .map(({ full_name, permission }) => ({ full_name, permission }))

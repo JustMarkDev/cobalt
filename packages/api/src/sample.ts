@@ -1,4 +1,5 @@
 import { seededId } from './ids'
+import { sampleCommitFacts } from './sample-facts'
 import { change216 } from './sample-change'
 import { sampleReleases } from './sample-releases'
 import { samplePipelines } from './sample-pipelines'
@@ -145,16 +146,6 @@ const ps = (
   kind,
 })
 
-function sampleFacts() {
-  return (sha: string) => {
-    const n = parseInt(sha.slice(0, 6), 16) || 0
-    return {
-      change: n % 9 < 5 ? 100 + ((n >>> 4) % 120) : null,
-      checks: n % 17 === 0 ? ('fail' as const) : ('pass' as const),
-    }
-  }
-}
-
 export function seedSample(d: MemoryDomain) {
   for (const h of [
     'dana',
@@ -202,7 +193,7 @@ export function seedSample(d: MemoryDomain) {
     stars: 2140,
     starsTodayBase: 84,
     install: 'curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh',
-    sampleCommitFacts: sampleFacts(),
+    sampleCommitFacts: sampleCommitFacts,
     forks: 118,
     category: 'Developer tools',
     languages: [
@@ -229,7 +220,7 @@ export function seedSample(d: MemoryDomain) {
     stars: 640,
     starsTodayBase: 9,
     upstream: { host: 'github', slug: 'dana/tinyqueue' },
-    sampleCommitFacts: sampleFacts(),
+    sampleCommitFacts: sampleCommitFacts,
     forks: 31,
     category: 'Infrastructure',
     languages: [
@@ -250,7 +241,7 @@ export function seedSample(d: MemoryDomain) {
       'A small message relay with at-least-once delivery and a replayable log.',
     stars: 310,
     starsTodayBase: 6,
-    sampleCommitFacts: sampleFacts(),
+    sampleCommitFacts: sampleCommitFacts,
     forks: 18,
     category: 'Infrastructure',
     languages: [
@@ -280,7 +271,7 @@ export function seedSample(d: MemoryDomain) {
     docsUrl: 'https://lumen.app/docs',
     upstream: { host: 'codeberg', slug: 'hollis/lumen' },
     install: 'brew install lumen',
-    sampleCommitFacts: sampleFacts(),
+    sampleCommitFacts: sampleCommitFacts,
     created: days(55),
   })
   d.seedRepo('ines', 'tern', {
@@ -300,7 +291,7 @@ export function seedSample(d: MemoryDomain) {
     docsUrl: 'https://tern.dev/docs',
     upstream: { host: 'gitlab', slug: 'ines/tern' },
     install: 'go install tern.dev/cmd/tern@latest',
-    sampleCommitFacts: sampleFacts(),
+    sampleCommitFacts: sampleCommitFacts,
     created: days(50),
   })
   d.seedRepo('ines', 'inkwell', {
@@ -315,7 +306,7 @@ export function seedSample(d: MemoryDomain) {
     license: 'BSD-3-Clause',
     upstream: { host: 'gitlab', slug: 'sol/inkwell' },
     install: 'pip install inkwell',
-    sampleCommitFacts: sampleFacts(),
+    sampleCommitFacts: sampleCommitFacts,
     created: days(48),
   })
   d.seedAlias('dana/git-fs', 'dana/gitfs')
@@ -1191,7 +1182,7 @@ export function seedBulk(
       labels: i % 2 ? ['bug'] : [],
       created: at,
       updated: at,
-      closed: null,
+      closed: i % 5 === 0 ? at : null,
       version: 1,
     })
   }

@@ -1,12 +1,8 @@
 import { parse } from 'yaml'
 import { globMatcher } from './glob'
-
-export const DEPLOY_ENVIRONMENTS = [
-  'development',
-  'preview',
-  'production',
-] as const
-export type DeployEnvironment = (typeof DEPLOY_ENVIRONMENTS)[number]
+import { ENVIRONMENTS as DEPLOY_ENVIRONMENTS } from './extras'
+import type { Environment as DeployEnvironment } from './extras'
+export { DEPLOY_ENVIRONMENTS, type DeployEnvironment }
 
 export type EnvProtection = {
   reviewers: Array<string>
@@ -14,8 +10,8 @@ export type EnvProtection = {
 }
 export type EnvSettings = Partial<Record<DeployEnvironment, EnvProtection>>
 
-export const MAX_REVIEWERS = 20
-export const MAX_BRANCH_PATTERNS = 20
+const MAX_REVIEWERS = 20
+const MAX_BRANCH_PATTERNS = 20
 
 export type JobApproval = {
   state: 'pending' | 'approved' | 'rejected'
@@ -46,7 +42,7 @@ export function environmentOf(
         : null
   if (!name) return null
   const key = name.trim().toLowerCase()
-  return key in ALIASES ? { env: ALIASES[key] } : { unknown: name }
+  return Object.hasOwn(ALIASES, key) ? { env: ALIASES[key] } : { unknown: name }
 }
 
 export function readEnvSettings(json: string | null | undefined): EnvSettings {
@@ -73,7 +69,7 @@ export function readEnvSettings(json: string | null | undefined): EnvSettings {
 const protectionOf = (s: EnvSettings, e: DeployEnvironment): EnvProtection =>
   s[e] ?? { reviewers: [], branches: [] }
 
-export const branchAllowed = (p: EnvProtection, branch: string) =>
+const branchAllowed = (p: EnvProtection, branch: string) =>
   p.branches.length === 0 || p.branches.some((g) => globMatcher(g).test(branch))
 
 type GateJob = {
@@ -128,7 +124,7 @@ export function gateJobs(
 export const approvedToRun = (j: { approval?: JobApproval | null }) =>
   !j.approval || j.approval.state === 'approved'
 
-export function settleAfterGate(r: {
+function settleAfterGate(r: {
   status: string
   jobs: Array<{ status: string }>
 }) {
@@ -196,7 +192,7 @@ export function presentJobEnvironment(j: {
   }
 }
 
-export type DispatchInput = {
+type DispatchInput = {
   name: string
   description: string
   type: 'string' | 'boolean' | 'number' | 'choice' | 'environment'
@@ -263,7 +259,7 @@ export function checkInputs(
   | { values: Record<string, string> }
   | { errors: Array<{ pointer: string; code: string; message: string }> } {
   const errors: Array<{ pointer: string; code: string; message: string }> = []
-  const values: Record<string, string> = {}
+  const values: Record<string, string> = Object.create(null)
   for (const k of Object.keys(given))
     if (!defs.some((d) => d.name === k))
       errors.push({
@@ -272,7 +268,7 @@ export function checkInputs(
         message: `The workflow has no input ${k}.`,
       })
   for (const d of defs) {
-    const raw = given[d.name] as string | number | boolean | undefined
+    const raw = Object.hasOwn(given, d.name) ? given[d.name] : undefined
     const v = raw === undefined ? d.default : String(raw)
     const at = `/body/inputs/${d.name}`
     if (v === null || v === '') {
@@ -308,7 +304,7 @@ export function checkInputs(
       })
     else values[d.name] = v
   }
-  return errors.length ? { errors } : { values }
+  return errors.length ? { errors } : { values: { ...values } }
 }
 
 export const ARTIFACT_RETENTION_DAYS = 7

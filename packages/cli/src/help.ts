@@ -242,14 +242,19 @@ export const groupHelp: Record<string, string> = {
 `,
 }
 
-export const completions: Record<string, string> = {
-  bash: `_cb() { COMPREPLY=($(compgen -W "repo import change issue env policy mirror pipeline runner handoff context config account auth skill mcp upgrade commands completion" -- "\${COMP_WORDS[COMP_CWORD]}")); }
+export const completionsFor = (
+  names: ReadonlyArray<string>,
+): Record<string, string> => {
+  const list = [...names, 'completion'].join(' ')
+  return {
+    bash: `_cb() { COMPREPLY=($(compgen -W "${list}" -- "\${COMP_WORDS[COMP_CWORD]}")); }
 complete -F _cb cb cobalt
 `,
-  zsh: `#compdef cb cobalt
-_arguments '1: :(repo import change issue env policy mirror pipeline runner handoff context config account auth skill mcp upgrade commands completion)'
+    zsh: `#compdef cb cobalt
+_arguments '1: :(${list})'
 `,
-  fish: `complete -c cb -f -a "repo import change issue env policy mirror pipeline runner handoff context config account auth skill mcp upgrade commands completion"
-complete -c cobalt -f -a "repo import change issue env policy mirror pipeline runner handoff context config account auth skill mcp upgrade commands completion"
+    fish: `complete -c cb -f -a "${list}"
+complete -c cobalt -f -a "${list}"
 `,
+  }
 }

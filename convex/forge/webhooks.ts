@@ -11,7 +11,7 @@ import { emit } from '../lib/events'
 import type { Doc, Id } from '../_generated/dataModel'
 import type { MutationCtx, QueryCtx } from '../_generated/server'
 
-export const RETRY_DELAYS_MS = [
+const RETRY_DELAYS_MS = [
   5_000, 300_000, 1_800_000, 7_200_000, 18_000_000, 36_000_000, 36_000_000,
 ]
 const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1

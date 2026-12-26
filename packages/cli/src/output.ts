@@ -62,7 +62,7 @@ export function fail(ctx: Ctx, e: unknown): number {
       : new CbError(
           'internal',
           e instanceof Error ? e.message : String(e),
-          'This is a bug in cb. Re-run with CB_DEBUG=1 for a stack trace.',
+          'This is a bug in cb.',
         )
   if (ctx.json)
     ctx.err(

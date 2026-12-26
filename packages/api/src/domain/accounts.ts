@@ -42,7 +42,7 @@ export abstract class DomainAccounts extends DomainEvents {
         throw apiError('forbidden', 'Only the person can change their account.')
       return a
     }
-    const role = a.members.get(p.handle)
+    const role = this.roleIn(a, p.handle)
     if (!role) throw apiError('not_found', `No account ${handle}.`)
     if (role === 'member')
       throw apiError(

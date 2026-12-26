@@ -1,33 +1,15 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test'
-import { fileURLToPath } from 'node:url'
-import { convexTest } from 'convex-test'
 import { api as forge, internal } from '../../../../convex/_generated/api'
-import schema from '../../../../convex/schema'
-import { load } from '../../../../convex/seed'
 import { claimsOf } from '../domain/convex'
 import { Health, reportFrom } from '../health'
-import { createSampleApi } from '../index'
-import { exportWorld } from '../seed-export'
-
-process.env.API_JWT_ISSUER = 'https://convex.test'
-
-const dir = fileURLToPath(new URL('../../../../convex/', import.meta.url))
-const modules: Record<string, () => Promise<never>> = {}
-for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
-  if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f.replaceAll('\\', '/')}`] = () =>
-      import(`${dir}${f}`) as Promise<never>
+import { startConvexSample } from '../convex-testing'
 
 const START = new Date('2026-11-08T12:00:00Z').getTime()
 beforeEach(() => setSystemTime(new Date(START)))
 afterEach(() => setSystemTime())
 
 async function setup() {
-  const sample = createSampleApi({})
-  const t = convexTest(schema, modules)
-  await t.run((ctx) =>
-    load(ctx, exportWorld(sample.domain, sample.domain.svc.auth as never)),
-  )
+  const t = await startConvexSample()
   return { t, asApi: t.withIdentity(claimsOf('system')) }
 }
 
@@ -99,6 +81,9 @@ test('the tally fill counts every table once, then writes keep it', async () => 
   await t.finishAllScheduledFunctions(() => {})
   expect(await facts()).toEqual(before)
 
+  const beforeTally = await t.query(internal.forge.health.tallies, {
+    period: '2026-11',
+  })
   const dana = t.withIdentity({
     subject: 'dana',
     cb_tok: 'tok',
@@ -110,13 +95,13 @@ test('the tally fill counts every table once, then writes keep it', async () => 
     name: 'tallied',
     visibility: 'private',
   })
-  await dana
-    .mutation(forge.forge.repos.create, {
+  await expect(
+    dana.mutation(forge.forge.repos.create, {
       name: 'tallied-dry',
       visibility: 'private',
       dry: true,
-    })
-    .catch(() => {})
+    }),
+  ).rejects.toMatchObject({ data: { code: 'dry_run' } })
   await dana.mutation(forge.forge.repos.remove, {
     owner: 'dana',
     name: 'tallied',
@@ -131,7 +116,7 @@ test('the tally fill counts every table once, then writes keep it', async () => 
   const month = await t.query(internal.forge.health.tallies, {
     period: '2026-11',
   })
-  expect(month['repo.created']).toBeGreaterThanOrEqual(2)
+  expect(month['repo.created']).toBe(beforeTally['repo.created'] + 2)
   expect(month['repo.deleted']).toBe(1)
   await t.mutation(internal.forge.health.startSeed, {})
   await t.finishAllScheduledFunctions(() => {})

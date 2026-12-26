@@ -172,7 +172,7 @@ function RowsSkeleton() {
 
 const list = 'surface divide-y overflow-hidden rounded-2xl border bg-card'
 
-const stateTones: Record<string, BadgeTone> = {
+export const stateTones: Record<string, BadgeTone> = {
   open: 'success',
   draft: 'muted',
   landed: 'merged',
@@ -231,6 +231,17 @@ function grouped(items: Array<WorkItem>) {
   return out
 }
 
+const markNotifications = async (
+  write: ReturnType<typeof useWrite>,
+  ids: Array<string>,
+) => {
+  const done = await Promise.all(
+    ids.map((id) => write('notifications.read', { notification: id })),
+  )
+  const failed = done.find((r) => r.error)
+  return failed?.error ? failed.error.message : null
+}
+
 function NoteRow({
   x,
   ids,
@@ -247,11 +258,7 @@ function NoteRow({
   const kind = x.kind as Notification['kind']
   const [error, setError] = React.useState<string | null>(null)
   const markRead = async () => {
-    const done = await Promise.all(
-      ids.map((id) => write('notifications.read', { notification: id })),
-    )
-    const failed = done.find((r) => r.error)
-    setError(failed?.error ? failed.error.message : null)
+    setError(await markNotifications(write, ids))
   }
   return (
     <li
@@ -376,13 +383,11 @@ export function NotificationsSection({
   const write = useWrite()
   const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set())
   const [error, setError] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    setSelected(new Set())
+  }, [filters.repo, unreadOnly])
   const markSelected = async () => {
-    const ids = [...selected]
-    const done = await Promise.all(
-      ids.map((id) => write('notifications.read', { notification: id })),
-    )
-    const failed = done.find((r) => r.error)
-    setError(failed?.error ? failed.error.message : null)
+    setError(await markNotifications(write, [...selected]))
     setSelected(new Set())
   }
   const markAll = async () => {

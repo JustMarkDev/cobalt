@@ -3,6 +3,8 @@ namespace cb
 const PROTOCOLS: [str; 5] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"]
 const INVALID_PARAMS: i64 = -32602
 const NO_METHOD: i64 = -32601
+const INVALID_REQUEST: i64 = -32600
+const PARSE_ERROR: i64 = -32700
 
 struct Session {
     tool: str = "cb"
@@ -43,15 +45,39 @@ pub fn mcp_command(mut ctx: Ctx) -> u8 needs { Sys } {
     EXIT_OK
 }
 
+priv fn parsed_json(line: str) -> Option<std.json.Value> {
+    let r = try std.json.Value.parse(line)
+    match move r {
+        .Ok(v) => .Some(v),
+        .Err(_) => .None,
+    }
+}
+
+priv fn error_reply(id: std.json.Value, code: i64, message: str) -> std.json.Value {
+    obj([
+        ("jsonrpc", jstr("2.0")),
+        ("id", id.clone()),
+        ("error", obj([("code", std.json.Value.from_i64(code)), ("message", jstr(message))])),
+    ])
+}
+
 priv fn Session.answer(mut s: Session, tools: std.json.Value, line: str) -> Option<std.json.Value> needs { Sys } {
-    let m = parse_or_null(line)
+    let .Some(m) = parsed_json(line) else {
+        return .Some(error_reply(.Null, PARSE_ERROR, "Parse error"))
+    }
+    if !(m is .Object { .. }) {
+        return .Some(error_reply(.Null, INVALID_REQUEST, "Invalid Request"))
+    }
     let id = key(m, "id")
     let method = text(m, "method")
     if text(m, "jsonrpc") != "2.0" || method.is_empty() {
+        return .Some(error_reply(.Null, INVALID_REQUEST, "Invalid Request"))
+    }
+    if !has_key(m, "id") {
         return .None
     }
     if !(id is .Str(_) || id is .Number(_)) {
-        return .None
+        return .Some(error_reply(.Null, INVALID_REQUEST, "Invalid Request"))
     }
     let r = try s.handle(tools, method, key(m, "params"))
     match move r {
@@ -108,9 +134,8 @@ priv fn read_resource(uri: str) -> std.json.Value fails { Refused } {
 
 pub fn clean_name(raw: str) -> Option<str> {
     let t = clip(raw.trim(), 80)
-    for i in 0..t.len() {
-        let b = t.byte(i)
-        let fine = std.text.is_ascii_alnum(b) || b == ' ' || b == '.' || b == '_' || b == ':' || b == '+' || b == '/' || b == '(' || b == ')' || b == '@' || b == '-'
+    for c in t.chars() {
+        let fine = std.text.is_alphanumeric(c) || c == ' ' || c == '.' || c == '_' || c == ':' || c == '+' || c == '/' || c == '(' || c == ')' || c == '@' || c == '-'
         if !fine {
             return .None
         }
@@ -312,7 +337,14 @@ priv fn kind_name(v: std.json.Value) -> str {
 
 priv fn is_whole(v: std.json.Value) -> bool {
     let n = as_text(v)
-    all_digits(drop_prefix(n, "-"))
+    if all_digits(drop_prefix(n, "-")) {
+        return true
+    }
+    let parsed: Option<f64> = try std.num.parse_f64(n)
+    match parsed {
+        .Some(x) => std.f64.is_finite(x) && std.f64.trunc(x) == x,
+        .None => false,
+    }
 }
 
 pub fn check_input(schema: std.json.Value, v: std.json.Value, path: str) -> Vec<str> { check_at(schema, .Some(v.clone()), path) }

@@ -3,7 +3,7 @@ import { has, parse } from './args'
 import { CbError, exit, fail, wantsJson } from './output'
 import {
   colorEnabled,
-  completions,
+  completionsFor,
   groupHelp,
   topHelp,
   version,
@@ -54,6 +54,8 @@ const commands: Record<string, Command> = {
   mcp,
   commands: commandsList,
 }
+
+export const commandNames = Object.keys(commands)
 
 function closest(word: string, names: Array<string>): string | undefined {
   const dist = (a: string, b: string) => {
@@ -108,7 +110,7 @@ export async function run(
     }
     if (name === 'completion') {
       const shell = rest.at(0) ?? ''
-      const script = completions[shell] as string | undefined
+      const script = completionsFor(commandNames)[shell] as string | undefined
       if (script === undefined)
         throw new CbError(
           'bad_shell',

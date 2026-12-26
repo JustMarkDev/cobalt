@@ -3,14 +3,26 @@ import { useMutation, usePaginatedQuery, useQuery } from 'convex/react'
 import { Link } from '@tanstack/react-router'
 import { api } from '../../../../../convex/_generated/api'
 import { Billing } from '~/components/forge/account-data'
-import { CheckoutButton, useEurope } from '~/components/forge/checkout-button'
+import {
+  CheckoutButton,
+  billingMessage,
+  useEurope,
+} from '~/components/forge/checkout-button'
 import { Button } from '~/components/ui/button'
 import { Callout } from '~/components/ui/callout'
 import { Field, Input } from '~/components/ui/input'
 import { Select, SelectItem } from '~/components/ui/select'
 import { Segmented } from '~/components/ui/tabs'
 import type { Role } from '~/lib/auth/accounts'
-import { money, organizationPlans, planName, pool, size } from '~/lib/pricing'
+import type { PlanChoice } from './organization'
+import {
+  money,
+  organizationPlans,
+  planName,
+  pool,
+  size,
+  used,
+} from '~/lib/pricing'
 
 const card = 'space-y-4 surface rounded-2xl border bg-card p-5'
 
@@ -29,24 +41,7 @@ type OrgPlanData = {
 
 function useOrgPlan(handle: string): OrgPlanData | undefined {
   const raw = useQuery(api.plans.ofOrganization, { handle })
-  return React.useMemo(
-    () => (raw ? (JSON.parse(raw) as OrgPlanData) : undefined),
-    [raw],
-  )
-}
-
-const used = (bytes: number) => size(bytes / 1_000_000_000)
-
-function message(e: unknown): string {
-  const d = (e as { data?: { detail?: unknown } }).data
-  return typeof d?.detail === 'string'
-    ? d.detail
-    : 'That did not work. Try again in a moment.'
-}
-
-export type Choice = {
-  plan: 'team' | 'business'
-  seats: number
+  return raw ? (JSON.parse(raw) as OrgPlanData) : undefined
 }
 
 export function OrgPlan({
@@ -54,7 +49,7 @@ export function OrgPlan({
   choice,
 }: {
   handle: string
-  choice: Partial<Choice>
+  choice: Partial<PlanChoice>
 }) {
   const data = useOrgPlan(handle)
   if (!data) return <p className="text-sm text-muted-foreground">Loading…</p>
@@ -121,9 +116,11 @@ function Choose({
 }: {
   handle: string
   members: number
-  choice: Partial<Choice>
+  choice: Partial<PlanChoice>
 }) {
-  const [plan, setPlan] = React.useState<Choice['plan']>(choice.plan ?? 'team')
+  const [plan, setPlan] = React.useState<PlanChoice['plan']>(
+    choice.plan ?? 'team',
+  )
   const [seats, setSeats] = React.useState(
     Math.max(members, choice.seats ?? members),
   )
@@ -138,7 +135,7 @@ function Choose({
           value={plan}
           onChange={setPlan}
           options={organizationPlans.map((x) => [
-            x.id as Choice['plan'],
+            x.id as PlanChoice['plan'],
             x.name,
           ])}
         />
@@ -259,7 +256,7 @@ export function OrgPolicies({ handle }: { handle: string }) {
                     size="sm"
                     onClick={() =>
                       void remove({ org: handle, id: r.id }).catch((e) =>
-                        setError(message(e)),
+                        setError(billingMessage(e)),
                       )
                     }
                   >
@@ -315,7 +312,7 @@ function NewRule({ handle }: { handle: string }) {
       })
       setF({ ...f, id: '', name: '' })
     } catch (err) {
-      setError(message(err))
+      setError(billingMessage(err))
     }
     setBusy(false)
   }

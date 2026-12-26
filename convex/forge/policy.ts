@@ -6,7 +6,8 @@ import { bodyOf } from '../lib/input'
 import { actorOf, signedIn } from '../lib/actor'
 import { accessStamp, accountByHandle, resolve } from '../lib/access'
 import { fail, finish, out } from '../lib/errors'
-import { actorFor, counters, emit } from '../lib/events'
+import { actorFor, counters } from '../lib/events'
+import { policyBumped } from '../lib/policyFile'
 import {
   branchOwner,
   hydrate,
@@ -18,6 +19,8 @@ import {
   BIG_CHANGE,
   describeCustomRule,
   policyRules,
+  ruleFields,
+  ruleNeeds,
 } from '@cobaltforge/api/policy-builtins'
 import type { Actor } from '../lib/actor'
 import type { Loaded, RepoPolicy } from '../lib/changes'
@@ -49,17 +52,23 @@ const mode = v.union(
   v.literal('off'),
 )
 
+export function policySummary(pol: RepoPolicy) {
+  const rules = rulesOf(pol)
+  const modes = rules.map((r) => modeOf(pol, r.id))
+  return {
+    rules: rules.length,
+    mode: modes.includes('enforce')
+      ? 'enforce'
+      : modes.includes('dry-run')
+        ? 'dry-run'
+        : 'off',
+  }
+}
+
 function rulesOf(pol: RepoPolicy) {
   return [
     ...policyRules.map((r) => ({ ...r, custom: null as CustomRuleRec | null })),
-    ...pol.orgRules.map((r) => ({
-      id: r.id,
-      name: r.name,
-      mode: 'enforce' as RuleMode,
-      ...describeCustomRule(r),
-      custom: r as CustomRuleRec | null,
-    })),
-    ...pol.customRules.map((r) => ({
+    ...[...pol.orgRules, ...pol.customRules].map((r) => ({
       id: r.id,
       name: r.name,
       mode: 'enforce' as RuleMode,
@@ -399,22 +408,9 @@ async function policyChanged(
     `${repo.owner}/${repo.name}`,
     { what },
   )
-  for (const c of await ctx.db
-    .query('changes')
-    .withIndex('by_repoId_and_number', (q) => q.eq('repoId', repo._id))
-    .take(5000))
-    await ctx.db.patch('changes', c._id, { version: c.version + 1 })
-  const c = await counters(ctx, repo)
-  await ctx.db.patch('repoCounters', c._id, { changeRev: c.changeRev + 1 })
-  await emit(
-    ctx,
-    repo,
-    'repo.policy_changed',
-    await actorFor(ctx, p.handle),
-    { object: 'repo', id: repo.publicId, number: null },
-    [what],
-    null,
-  )
+  await policyBumped(ctx, repo, await actorFor(ctx, p.handle), [what], {
+    take: 5000,
+  })
 }
 
 function ruleOf(pol: RepoPolicy, id: string) {
@@ -478,16 +474,7 @@ export const createRule = mutation({
       bad('/body/id', `${a.id} is a built-in rule; pick another id.`)
     if (isOrgRule(a.id))
       bad('/body/id', `Ids starting ${ORG_RULE} belong to the organization.`)
-    const need: Record<
-      typeof a.kind,
-      Array<'check' | 'paths' | 'max_lines'>
-    > = {
-      required_check: ['check'],
-      path_approval: ['paths'],
-      max_lines: ['max_lines'],
-      allowed_paths: ['paths'],
-    }
-    for (const k of need[a.kind])
+    for (const k of ruleNeeds(a.kind))
       if (a[k] === undefined) bad(`/body/${k}`, `A ${a.kind} rule needs ${k}.`)
     for (const h of a.from ?? [])
       if ((await accountByHandle(ctx, h))?.kind !== 'person')
@@ -499,12 +486,7 @@ export const createRule = mutation({
       id: a.id,
       name: a.ruleName,
       kind: a.kind,
-      ...(a.kind === 'required_check' ? { check: a.check } : {}),
-      ...(a.kind === 'path_approval'
-        ? { paths: a.paths, approvals: a.approvals ?? 1, from: a.from ?? [] }
-        : {}),
-      ...(a.kind === 'max_lines' ? { maxLines: a.max_lines } : {}),
-      ...(a.kind === 'allowed_paths' ? { paths: a.paths } : {}),
+      ...ruleFields(a),
       createdBy: have?.createdBy ?? p.handle,
       created: have?.created ?? Date.now(),
     }

@@ -1,23 +1,10 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test'
-import { fileURLToPath } from 'node:url'
-import { convexTest } from 'convex-test'
 import { api as forge } from '../../../../convex/_generated/api'
-import schema from '../../../../convex/schema'
-import { load } from '../../../../convex/seed'
 import { claimsOf } from '../domain/convex'
 import { heldKey } from '../idempotency'
 import { createSampleApi } from '../index'
-import { exportWorld } from '../seed-export'
+import { startConvexSample } from '../convex-testing'
 import { sampleTokens } from '../sample'
-
-process.env.API_JWT_ISSUER = 'https://convex.test'
-
-const dir = fileURLToPath(new URL('../../../../convex/', import.meta.url))
-const modules: Record<string, () => Promise<never>> = {}
-for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
-  if (!f.endsWith('.d.ts') && !f.includes('.test.'))
-    modules[`./${f.replaceAll('\\', '/')}`] = () =>
-      import(`${dir}${f}`) as Promise<never>
 
 const SECRET = 'test-secret-0123456789'
 const START = new Date('2026-11-08T12:00:00Z').getTime()
@@ -28,11 +15,7 @@ afterEach(() => setSystemTime())
 
 async function setup() {
   process.env.API_STORE_SECRET = SECRET
-  const sample = createSampleApi({})
-  const t = convexTest(schema, modules)
-  await t.run((ctx) =>
-    load(ctx, exportWorld(sample.domain, sample.domain.svc.auth as never)),
-  )
+  const t = await startConvexSample()
   const leases = new Map<string, string>()
   const begin = async (key: string) => {
     const r = await t.mutation(forge.apiStores.beginIdempotency, {

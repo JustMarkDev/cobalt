@@ -13,11 +13,7 @@ export async function toRefs(ctx: QueryCtx, names: Array<string>) {
   return refs
 }
 
-export async function toNames(
-  ctx: QueryCtx,
-  refs: Array<string>,
-  since: number,
-) {
+async function toNames(ctx: QueryCtx, refs: Array<string>, since: number) {
   const names: Array<string> = []
   for (const ref of refs) {
     if (ref.startsWith('n:')) {
@@ -121,5 +117,3 @@ export async function revokeToken(ctx: MutationCtx, id: string) {
   await ctx.db.patch('tokens', t._id, { revokedAt: Date.now() })
   return true
 }
-
-export type { Doc }

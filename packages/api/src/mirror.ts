@@ -3,6 +3,9 @@ import type { z } from 'zod'
 import type { MirrorRec } from './extras'
 import type * as S from './schemas'
 
+export const mirrorId = (now: number, n: number) =>
+  `mir_${now.toString(36)}${n}`.padEnd(22, '0').slice(0, 22)
+
 export const presentMirror = (
   apiBase: string,
   full: string,

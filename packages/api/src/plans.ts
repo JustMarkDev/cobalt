@@ -161,7 +161,7 @@ export type Effective = {
   unlimited: boolean
 }
 
-export const grantIsLive = (g: Grant, now: number): boolean =>
+const grantIsLive = (g: Grant, now: number): boolean =>
   !g.revoked && (g.expires == null || g.expires > now)
 
 export function effectivePlan(

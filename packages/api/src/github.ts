@@ -50,9 +50,9 @@ export type DevicePoll =
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>
 
-export const ACCESS_TTL_MS = 10 * 60_000
+const ACCESS_TTL_MS = 10 * 60_000
 
-export function githubConfigFromEnv(
+function githubConfigFromEnv(
   env: Record<string, string | undefined>,
   sealKey: string | undefined,
 ): GithubConfig | null {
@@ -433,7 +433,7 @@ export function githubFromEnv(
   return cfg ? createGithub(cfg) : null
 }
 
-export function tokensOf(d: Record<string, unknown>, at: number): OAuthTokens {
+function tokensOf(d: Record<string, unknown>, at: number): OAuthTokens {
   const expires = Number(d.expires_in)
   return {
     access: String(d.access_token),

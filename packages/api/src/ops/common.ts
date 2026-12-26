@@ -4,6 +4,7 @@ import type { DomainPort } from '../domain/port'
 import type { Principal } from '../auth'
 import { decodeCursor, encodeCursor, fingerprint } from '../cursor'
 import { PAGE } from '../pipeline'
+import { reply } from '../registry'
 import type { CursorPosition } from '../cursor'
 
 export const repoParams = z.object({
@@ -53,6 +54,37 @@ export function listOf<T>(
     has_more: next !== null,
     next_cursor: next ? encodeCursor(next, fingerprintOf) : null,
   }
+}
+
+export function createdRepo<T extends { url: string }>(r: {
+  repo: T
+  created: boolean
+}) {
+  return reply(r.repo, {
+    status: r.created ? 201 : 200,
+    headers: {
+      'cb-outcome': r.created ? 'created' : 'unchanged',
+      ...(r.created ? { location: r.repo.url } : {}),
+    },
+  })
+}
+
+export function many<T>(data: Array<T>) {
+  return {
+    object: 'list' as const,
+    data,
+    has_more: false as const,
+    next_cursor: null,
+  }
+}
+
+export function list<T extends z.ZodType>(item: T) {
+  return z.strictObject({
+    object: z.literal('list'),
+    data: z.array(item),
+    has_more: z.literal(false),
+    next_cursor: z.null(),
+  })
 }
 
 export const expandSchema = (allowed: ReadonlyArray<string>) =>

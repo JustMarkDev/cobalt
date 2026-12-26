@@ -14,7 +14,7 @@ import {
 } from '@phosphor-icons/react'
 import { encode } from 'uqr'
 import type { SecurityEvent } from '@cobaltforge/sdk'
-import { Chip, EmptyState, Panel, SectionLabel } from './bits'
+import { Chip, EmptyState, LoadMore, Panel, SectionLabel } from './bits'
 import { CopyField } from './repo-shell'
 import { PasswordInput } from './auth'
 import { Button } from '~/components/ui/button'
@@ -245,6 +245,7 @@ function TwoFactorSection() {
       const r = await authClient.security.disableTwoFactor(password)
       setBusy(false)
       if (r.error) return setError(r.error.message)
+      setFresh(null)
       refresh()
     } else if (asking === 'codes') {
       const r = await authClient.security.newRecoveryCodes(password)
@@ -297,7 +298,7 @@ function TwoFactorSection() {
           </div>
         </div>
 
-        {fresh && <RecoveryCodes codes={fresh} />}
+        {fresh && on && <RecoveryCodes codes={fresh} />}
 
         {setup ? (
           <form onSubmit={confirm} className="space-y-4" noValidate>
@@ -524,7 +525,7 @@ function SshKeysSection() {
   )
 }
 
-export function deviceOf(ua: string | null): string {
+function deviceOf(ua: string | null): string {
   if (!ua) return 'Unknown device'
   const browser = /Edg\//.test(ua)
     ? 'Edge'
@@ -704,15 +705,7 @@ function SecurityLog() {
           ))}
         </Panel>
       )}
-      {pages.hasNextPage && (
-        <Button
-          size="sm"
-          disabled={pages.isFetchingNextPage}
-          onClick={() => void pages.fetchNextPage()}
-        >
-          {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
-        </Button>
-      )}
+      <LoadMore pages={pages} />
     </section>
   )
 }

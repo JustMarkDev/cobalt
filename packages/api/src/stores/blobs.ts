@@ -9,7 +9,7 @@ import {
 import { join } from 'node:path'
 import type { BlobStore } from '../uploads'
 
-export class DiskBlobStore implements BlobStore {
+class DiskBlobStore implements BlobStore {
   private total = 0
   constructor(private readonly dir: string) {
     mkdirSync(dir, { recursive: true })
@@ -46,7 +46,37 @@ export class DiskBlobStore implements BlobStore {
   }
 }
 
-export class BucketBlobStore implements BlobStore {
+export type S3Options = {
+  bucket: string
+  endpoint?: string
+  accessKeyId: string
+  secretAccessKey: string
+  region?: string
+}
+
+export function s3Env(
+  env: Record<string, string | undefined>,
+): S3Options | null {
+  if (env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY)
+    return {
+      bucket: env.S3_BUCKET,
+      endpoint: env.S3_ENDPOINT,
+      region: env.S3_REGION,
+      accessKeyId: env.S3_ACCESS_KEY_ID,
+      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
+    }
+  return null
+}
+
+export function s3Client<T>(o: S3Options): T {
+  const Client = (
+    globalThis as unknown as { Bun?: { S3Client: new (o: unknown) => T } }
+  ).Bun?.S3Client
+  if (!Client) throw new Error('The bucket store needs the Bun runtime.')
+  return new Client(o)
+}
+
+class BucketBlobStore implements BlobStore {
   readonly bytes = 0
   private readonly client: {
     file: (key: string) => {
@@ -57,20 +87,8 @@ export class BucketBlobStore implements BlobStore {
     }
   }
 
-  constructor(o: {
-    bucket: string
-    endpoint?: string
-    accessKeyId: string
-    secretAccessKey: string
-    region?: string
-  }) {
-    const S3 = (
-      globalThis as {
-        Bun?: { S3Client: new (o: unknown) => BucketBlobStore['client'] }
-      }
-    ).Bun?.S3Client
-    if (!S3) throw new Error('The bucket store needs the Bun runtime.')
-    this.client = new S3(o)
+  constructor(o: S3Options) {
+    this.client = s3Client<BucketBlobStore['client']>(o)
   }
 
   async put(id: string, bytes: Uint8Array) {
@@ -92,13 +110,6 @@ export function blobStoreFromEnv(
   env: Record<string, string | undefined>,
   folder: string,
 ): BlobStore {
-  if (env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY)
-    return new BucketBlobStore({
-      bucket: env.S3_BUCKET,
-      endpoint: env.S3_ENDPOINT,
-      region: env.S3_REGION,
-      accessKeyId: env.S3_ACCESS_KEY_ID,
-      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-    })
-  return new DiskBlobStore(folder)
+  const options = s3Env(env)
+  return options ? new BucketBlobStore(options) : new DiskBlobStore(folder)
 }

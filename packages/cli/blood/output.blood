@@ -23,11 +23,7 @@ pub fn fault(code: str, message: str, hint: str, status: u8) -> Fault {
 }
 
 pub fn bug(message: str) -> Fault {
-    fault("internal", message, "This is a bug in cb. Re-run with CB_DEBUG=1 for a stack trace.", EXIT_ERROR)
-}
-
-pub fn io_fault(e: std.sys.IoError) -> Fault {
-    bug("${e.path}: ${e.kind.message()}")
+    fault("internal", message, "This is a bug in cb.", EXIT_ERROR)
 }
 
 pub fn Fault.to_json(f: Fault) -> std.json.Value {

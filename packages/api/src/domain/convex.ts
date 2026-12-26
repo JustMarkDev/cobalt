@@ -29,11 +29,11 @@ import type { ProviderId } from '../forge/types'
 import { ConvexError } from 'convex/values'
 import { ApiError, apiError } from '../problem'
 import { Pre } from '../registry'
-import { pageSorted } from '../cursor'
+import { assertVersionMatches, pageSorted } from '../cursor'
 import { heldKey } from '../idempotency'
 import { healthAreas, reportFrom } from '../health'
 import type { HealthReader } from '../health'
-import { hiddenEvent, parseEvent } from '../events'
+import { eventScope, hiddenEvent, parseEvent } from '../events'
 import type { StoredEvent } from '../events'
 import { repoSearchDoc } from '../search'
 import type { SearchDoc } from '../search'
@@ -154,6 +154,9 @@ type Port = DomainPort
 
 const STATUS_HOLD_MS = 60_000
 const MIRRORS_BATCH = 10
+
+const mirrorId = (at: number) =>
+  `mir_${at.toString(36)}0`.padEnd(22, '0').slice(0, 22)
 
 export class ConvexDomain implements DomainPort {
   accessRevision = 0
@@ -286,29 +289,8 @@ export class ConvexDomain implements DomainPort {
   canonicalRepoName: Port['canonicalRepoName'] = (full) =>
     this.q('repos:canonicalName', { full }, 'system')
 
-  assertVersion: Port['assertVersion'] = (ifMatch, version, current) => {
-    if (ifMatch === null) return
-    const tags = ifMatch
-      .split(',')
-      .map((t) => t.trim().replace(/^W\//, '').replace(/"/g, ''))
-    if (
-      tags.includes('*') ||
-      tags.some(
-        (t) =>
-          t === version ||
-          t.startsWith(`${version}-`) ||
-          t.startsWith(`${version}.`),
-      )
-    )
-      return
-    throw apiError(
-      'version_mismatch',
-      'The object changed since you read it.',
-      {
-        extra: { current: current() },
-      },
-    )
-  }
+  assertVersion: Port['assertVersion'] = (ifMatch, version, current) =>
+    assertVersionMatches(ifMatch, version, current)
 
   listRepos: Port['listRepos'] = (p, q) => {
     const at = this.now()
@@ -368,13 +350,7 @@ export class ConvexDomain implements DomainPort {
             r.repo.default_branch,
           )
         } catch (e) {
-          await this.deleteRepo(
-            r.repo.owner,
-            r.repo.name,
-            p,
-            r.repo.full_name,
-            false,
-          ).catch(() => undefined)
+          await this.dropMade(r.repo, p).catch(() => undefined)
           throw e
         }
     } else if (!link || r.created)
@@ -382,13 +358,7 @@ export class ConvexDomain implements DomainPort {
         await this.svc.git.provision?.(r.repo.id, link)
       } catch (e) {
         if (link && r.created)
-          await this.deleteRepo(
-            r.repo.owner,
-            r.repo.name,
-            p,
-            r.repo.full_name,
-            false,
-          ).catch(() => undefined)
+          await this.dropMade(r.repo, p).catch(() => undefined)
         throw upstreamProblem(e, link?.upstream)
       }
     if (r.created) {
@@ -631,6 +601,13 @@ export class ConvexDomain implements DomainPort {
     return r
   }
 
+  private dropMade(
+    repo: { owner: string; name: string; full_name: string },
+    p: Principal,
+  ) {
+    return this.deleteRepo(repo.owner, repo.name, p, repo.full_name, false)
+  }
+
   numberRef: Port['numberRef'] = (owner, name, n, p) =>
     this.q('repos:numberRef', { owner, name, number: n }, p)
   commitFacts: Port['commitFacts'] = (full, commits) =>
@@ -650,13 +627,14 @@ export class ConvexDomain implements DomainPort {
       envAllowed: boolean
       full: string
       id: string
+      policy: { rules: number; mode: string }
     }>('repos:context', { owner, name, at: this.now() }, p)
     return {
       object: 'context',
       repo: r.repo,
       changes: r.changes,
       issues: r.issues,
-      policy: { rules: 4, mode: 'enforce' },
+      policy: r.policy,
       env: r.envAllowed
         ? (await this.svc.extras.open(r.full)).env.map((x) => ({
             name: x.name,
@@ -769,7 +747,17 @@ export class ConvexDomain implements DomainPort {
     if (dry || !synced) return local(body, ifMatch)
     if (ifMatch !== null) {
       const now = await this.getIssue(owner, name, n, p)
-      if (String(now.version) !== String(ifMatch).replace(/"/g, ''))
+      const tags = ifMatch
+        .split(',')
+        .map((t) => t.trim().replace(/^W\//, '').replace(/"/g, ''))
+      const want = `${now.id}.${now.version}`
+      if (
+        !tags.includes('*') &&
+        !tags.some(
+          (t) =>
+            t === want || t.startsWith(`${want}.`) || t.startsWith(`${want}-`),
+        )
+      )
         return local(body, ifMatch)
     }
     const { assignees, milestone, closed_as, parent, ...rest } = body
@@ -1014,7 +1002,7 @@ export class ConvexDomain implements DomainPort {
   timeline: Port['timeline'] = (owner, name, subject, p) =>
     this.q(
       'timelines:get',
-      { owner, name, kind: subject.kind, ref: subject.ref, at: this.now() },
+      { owner, name, kind: subject.kind, ref: subject.ref },
       p,
     )
   provenance: Port['provenance'] = (owner, name, p, q) =>
@@ -1029,6 +1017,27 @@ export class ConvexDomain implements DomainPort {
           'repos:get',
           { owner, name, at: this.now() },
           p,
+        )
+        const listed = await this.q<{
+          items: Array<{ number: number; head?: { sha?: string } }>
+        }>(
+          'changes:list',
+          {
+            owner,
+            name,
+            state: 'all',
+            branch: body.branch,
+            sort: 'number',
+            desc: true,
+            after: null,
+            limit: 10,
+            expand: [],
+            at: this.now(),
+          },
+          p,
+        ).catch(() => null)
+        const prior = (listed?.items ?? []).flatMap((x) =>
+          x.head?.sha ? [{ number: x.number, sha: x.head.sha }] : [],
         )
         const n = await this.svc.providers.items
           .createPull(
@@ -1060,7 +1069,13 @@ export class ConvexDomain implements DomainPort {
               },
             )
           })
-          return { change, outcome: 'created' }
+          const before = prior.find((x) => x.number === change.number)
+          const outcome = !before
+            ? 'created'
+            : before.sha === change.head.sha
+              ? 'unchanged'
+              : 'patch_set_added'
+          return { change, outcome }
         }
       }
     }
@@ -1516,20 +1531,13 @@ export class ConvexDomain implements DomainPort {
 
   listEvents: Port['listEvents'] = async (p, q) => {
     const can = this.canSeeId(p)
-    const canPull = !p || p.scopes.has('pulls:read')
-    const canIssue = !p || p.scopes.has('issues:read')
     const types = q.type ? q.type.split(',') : null
     const typeOk = (t: string) =>
       !types ||
       types.some((x) =>
         x.endsWith('.*') ? t.startsWith(x.slice(0, -1)) : x === t,
       )
-    const scopeOk = (t: string) =>
-      t.startsWith('issue.')
-        ? canIssue
-        : /^(change|finding|check|ci|operation)\./.test(t)
-          ? canPull
-          : true
+    const scopeOk = eventScope(p)
     const repoId = q.repo ? await this.repoIdForHistory(q.repo) : null
     const source = q.repo
       ? repoId
@@ -1567,14 +1575,7 @@ export class ConvexDomain implements DomainPort {
   sync: Port['sync'] = async (p, q) => {
     const [owner = '', name = ''] = q.repo.split('/')
     const full = owner.startsWith('rep_') ? owner : `${owner}/${name}`
-    const canPull = !p || p.scopes.has('pulls:read')
-    const canIssue = !p || p.scopes.has('issues:read')
-    const scopeOk = (t: string) =>
-      t.startsWith('issue.')
-        ? canIssue
-        : /^(change|finding|check|ci|operation)\./.test(t)
-          ? canPull
-          : true
+    const scopeOk = eventScope(p)
     const snap = await this.q<{
       id: string
       objects: Array<Record<string, unknown>>
@@ -1995,7 +1996,12 @@ export class ConvexDomain implements DomainPort {
       p,
     )
   deleteRelease: Port['deleteRelease'] = async (owner, name, tag, p, dry) => {
-    await this.m('releases:remove', { owner, name, tag, dry }, p)
+    const uploads = await this.m<Array<string>>(
+      'releases:remove',
+      { owner, name, tag, dry },
+      p,
+    )
+    if (!dry) for (const id of uploads) await this.svc.uploads.remove(id)
   }
   downloadAsset: Port['downloadAsset'] = (owner, name, tag, asset, p) =>
     this.m('releases:download', { owner, name, tag, asset }, p)
@@ -2040,7 +2046,7 @@ export class ConvexDomain implements DomainPort {
         .catch(() => null)
       if (bytes) files[path] = new TextDecoder().decode(bytes)
     }
-    for (const text of Object.values({ ...files })) {
+    for (const text of Object.values(files)) {
       for (const m of text.matchAll(
         /^\s{2,}uses:\s*['"]?([\w.-]+\/[\w.-]+\/\.github\/workflows\/[\w.-]+\.ya?ml@[\w./-]+)/gm,
       )) {
@@ -2617,6 +2623,19 @@ export class ConvexDomain implements DomainPort {
 
   importRepo: Port['importRepo'] = async (p, body, dry) => {
     const sync = this.providersFor(body.host)
+    if (dry && body.host === 'github' && !body.github_access) {
+      const name = body.name ?? body.slug.split('/').pop()!
+      return this.createRepoWith(
+        p,
+        {
+          owner: body.owner,
+          name,
+          visibility: body.visibility,
+          description: '',
+        },
+        true,
+      )
+    }
     const pr = await sync.prepare(
       p,
       body.host as ProviderId,
@@ -2685,13 +2704,7 @@ export class ConvexDomain implements DomainPort {
     try {
       await sync.linked(p, made.repo.full_name, pr)
     } catch (e) {
-      await this.deleteRepo(
-        made.repo.owner,
-        made.repo.name,
-        p,
-        made.repo.full_name,
-        false,
-      ).catch(() => undefined)
+      await this.dropMade(made.repo, p).catch(() => undefined)
       throw e
     }
     await this.m<Awaited<ReturnType<Port['getRepo']>>>(
@@ -2708,7 +2721,7 @@ export class ConvexDomain implements DomainPort {
     )
     const x = await this.svc.extras.open(made.repo.full_name)
     x.mirrors.push({
-      id: `mir_${this.now().toString(36)}0`.padEnd(22, '0').slice(0, 22),
+      id: mirrorId(this.now()),
       host: pr.provider,
       slug: pr.remote.slug,
       direction: 'two-way',
@@ -2744,9 +2757,7 @@ export class ConvexDomain implements DomainPort {
             const link = await this.svc.providers?.store.remoteOfRepo(full)
             if (!link) return
             m = {
-              id: `mir_${this.now().toString(36)}0`
-                .padEnd(22, '0')
-                .slice(0, 22),
+              id: mirrorId(this.now()),
               host: link.provider,
               slug: link.fullName,
               direction: 'two-way',
@@ -2944,7 +2955,7 @@ export class ConvexDomain implements DomainPort {
       }
     const x = await this.svc.extras.open(full)
     const m = {
-      id: `mir_${this.now().toString(36)}0`.padEnd(22, '0').slice(0, 22),
+      id: mirrorId(this.now()),
       host: 'github',
       slug: body.slug,
       direction: 'two-way' as const,
@@ -3182,12 +3193,7 @@ export class ConvexDomain implements DomainPort {
     const who = await this.authorIdentity(handle)
     const pushes: Array<{ repo: string; at: number; title: string }> = []
     for (const full of repos) {
-      let commits: Awaited<ReturnType<Attached['git']['commits']>> = []
-      try {
-        commits = await this.svc.git.commits(full, 1000)
-      } catch {
-        commits = []
-      }
+      const commits = await this.history(full, 1000)
       for (const c of commits) {
         const at = Date.parse(c.date)
         if (at >= since && isAuthoredBy(c.author.email, who))

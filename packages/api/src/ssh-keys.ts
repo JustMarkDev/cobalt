@@ -1,7 +1,7 @@
 import { sha256 } from '@noble/hashes/sha2.js'
 import { isPgpPublicKey, parsePgpKey } from './pgp'
 
-export const sshKeyTypes = [
+const sshKeyTypes = [
   'ssh-ed25519',
   'sk-ssh-ed25519@openssh.com',
   'ecdsa-sha2-nistp256',
@@ -10,8 +10,6 @@ export const sshKeyTypes = [
   'sk-ecdsa-sha2-nistp256@openssh.com',
   'ssh-rsa',
 ] as const
-export type SshKeyType = (typeof sshKeyTypes)[number]
-
 export const keyTypes = [...sshKeyTypes, 'pgp'] as const
 export type KeyType = (typeof keyTypes)[number]
 

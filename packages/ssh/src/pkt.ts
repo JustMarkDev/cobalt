@@ -1,3 +1,6 @@
+import { concat, pkt as pktOf } from '@cobaltforge/git/transfer'
+export { concat, pktOf }
+
 export type Pkt =
   | { kind: 'flush'; raw: Uint8Array }
   | { kind: 'delim'; raw: Uint8Array }
@@ -5,30 +8,6 @@ export type Pkt =
   | { kind: 'data'; raw: Uint8Array; text: string }
 
 const dec = new TextDecoder()
-const enc = new TextEncoder()
-
-export const FLUSH = enc.encode('0000')
-export const DELIM = enc.encode('0001')
-
-export function pktOf(text: string): Uint8Array {
-  const body = enc.encode(text)
-  const out = new Uint8Array(4 + body.length)
-  out.set(enc.encode((4 + body.length).toString(16).padStart(4, '0')), 0)
-  out.set(body, 4)
-  return out
-}
-
-export function concat(parts: Array<Uint8Array>): Uint8Array {
-  let n = 0
-  for (const p of parts) n += p.length
-  const out = new Uint8Array(n)
-  let at = 0
-  for (const p of parts) {
-    out.set(p, at)
-    at += p.length
-  }
-  return out
-}
 
 export class PktReader {
   private buf: Uint8Array = new Uint8Array(0)

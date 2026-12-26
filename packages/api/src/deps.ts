@@ -1,6 +1,6 @@
 import { parse as parseYaml } from 'yaml'
 
-export type Ecosystem = 'npm' | 'crates.io' | 'PyPI' | 'Go' | 'RubyGems'
+type Ecosystem = 'npm' | 'crates.io' | 'PyPI' | 'Go' | 'RubyGems'
 
 export type Dependency = {
   ecosystem: Ecosystem
@@ -25,7 +25,7 @@ export const lookupable = (d: Dependency) => !d.privateSource
 
 const VENDORED = /(^|\/)(node_modules|vendor|third_party|dist|build|target)\//
 
-export const LOCKFILES = [
+const LOCKFILES = [
   'package-lock.json',
   'npm-shrinkwrap.json',
   'bun.lock',

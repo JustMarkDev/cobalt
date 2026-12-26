@@ -1,6 +1,6 @@
 import { clean, commitFile, sh, until } from '../lib'
 import { pairForgejo } from './common'
-import { commit, forgejo, head, pat } from './env'
+import { USER, commit, forgejo, head, pat } from './env'
 import type { Scenario } from '../lib'
 
 export const forgejoPush: Scenario = {
@@ -111,7 +111,7 @@ export const forgejoPush: Scenario = {
     ctx.log.line(
       `branch via store: created on Forgejo ${sideThere}, deleted on Forgejo ${sideGone}`,
     )
-    await f.api('POST', `/repos/probe/${p.name}/branches`, {
+    await f.api('POST', `/repos/${USER}/${p.name}/branches`, {
       new_branch_name: 'fj-side',
       old_ref_name: 'main',
     })
@@ -124,7 +124,7 @@ export const forgejoPush: Scenario = {
         )
       ).value,
     )
-    await f.api('DELETE', `/repos/probe/${p.name}/branches/fj-side`)
+    await f.api('DELETE', `/repos/${USER}/${p.name}/branches/fj-side`)
     await ctx.storePullSettled(p.name)
     const goneStore = Boolean(
       (

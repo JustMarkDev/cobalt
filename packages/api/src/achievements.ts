@@ -1,4 +1,4 @@
-export const BADGES = [
+const BADGES = [
   {
     id: 'first_land',
     title: 'First land',
@@ -42,11 +42,9 @@ export const BADGES = [
 ] as const
 export type BadgeId = (typeof BADGES)[number]['id']
 export const BADGE_IDS = BADGES.map((b) => b.id) as [BadgeId, ...Array<BadgeId>]
-const SHOWN = BADGES.filter((b) => !('waits' in b && b.waits))
-
-export const REVIEWS_FOR_REVIEWER = 10
-export const LANDS_FOR_MAINTAINER = 10
-export const STACK_FOR_BUILDER = 3
+const REVIEWS_FOR_REVIEWER = 10
+const LANDS_FOR_MAINTAINER = 10
+const STACK_FOR_BUILDER = 3
 
 export type Fact =
   | {
@@ -191,7 +189,7 @@ export function presentAchievements(
     data:
       o.hidden && !o.self
         ? []
-        : SHOWN.filter((b) => got.has(b.id)).map((b) => ({
+        : BADGES.filter((b) => got.has(b.id)).map((b) => ({
             object: 'achievement' as const,
             id: b.id,
             title: b.title,

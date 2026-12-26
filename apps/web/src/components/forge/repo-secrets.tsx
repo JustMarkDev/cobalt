@@ -367,7 +367,7 @@ export function SecretsPage({ repo }: { repo: Repo }) {
     },
     required: v.required,
     rotated: v.rotated_at ? timeAgo(v.rotated_at) : 'never',
-    by: v.rotated_by ?? '',
+    by: v.rotated_by ?? '—',
   }))
   const [rotating, setRotating] = React.useState<EnvVar | null>(null)
   const events: Array<AuditEvent> | null =

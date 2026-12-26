@@ -10,7 +10,8 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import type { SearchResult } from '@cobaltforge/sdk'
-import { Avatar, EmptyState } from '~/components/forge/bits'
+import { Avatar, EmptyState, LoadMore } from '~/components/forge/bits'
+import { stateTones } from '~/components/forge/work'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Input } from '~/components/ui/input'
@@ -122,14 +123,6 @@ function SearchPage() {
   )
 }
 
-const states: Record<string, 'success' | 'merged' | 'muted' | 'danger'> = {
-  open: 'success',
-  draft: 'muted',
-  landed: 'merged',
-  abandoned: 'danger',
-  closed: 'muted',
-}
-
 function linkOf(r: SearchResult) {
   const [owner = '', name = ''] = r.repo.split('/')
   if (r.type === 'repo')
@@ -222,25 +215,14 @@ function EntityResults({ q, tab }: { q: string; tab: EntityTab }) {
               </span>
             </span>
             {r.type !== 'repo' && (
-              <Badge tone={states[r.state] ?? 'muted'} className="shrink-0">
+              <Badge tone={stateTones[r.state] ?? 'muted'} className="shrink-0">
                 {r.state}
               </Badge>
             )}
           </li>
         ))}
       </ul>
-      {pages.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pages.isFetchingNextPage}
-            onClick={() => void pages.fetchNextPage()}
-          >
-            {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
-        </div>
-      )}
+      <LoadMore pages={pages} centered />
     </div>
   )
 }
@@ -291,18 +273,7 @@ function PeopleResults({ q }: { q: string }) {
           </li>
         ))}
       </ul>
-      {pages.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pages.isFetchingNextPage}
-            onClick={() => void pages.fetchNextPage()}
-          >
-            {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
-        </div>
-      )}
+      <LoadMore pages={pages} centered />
     </div>
   )
 }

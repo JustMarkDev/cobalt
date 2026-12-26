@@ -44,10 +44,10 @@ export async function add(
   else await ctx.db.insert('tallies', { metric, period, shard, value: by })
 }
 
-export async function tally(ctx: MutationCtx, metric: Metric, at = Date.now()) {
+export async function tally(ctx: MutationCtx, metric: Metric) {
   if (!(await ready(ctx, metric))) return
   await add(ctx, metric, ALL, 1)
-  await add(ctx, metric, monthOf(at), 1)
+  await add(ctx, metric, monthOf(Date.now()), 1)
 }
 
 export async function forgetTallies(ctx: MutationCtx) {

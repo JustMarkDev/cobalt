@@ -22,7 +22,7 @@ import type { OperationState, StepState } from '../lifecycles'
 import { createHash } from 'node:crypto'
 import { newId } from '../ids'
 import { pageSorted } from '../cursor'
-import { apiError, errorCatalog } from '../problem'
+import { apiError, problemFrom } from '../problem'
 import type { Pre } from '../registry'
 import type { CursorPosition, Page } from '../cursor'
 import type { UploadRec } from '../uploads'
@@ -39,6 +39,7 @@ import type {
   FileStat,
   FindingRec,
   GuideRec,
+  IssueRec,
   OperationRec,
   PatchSetRec,
   RepoRec,
@@ -50,7 +51,7 @@ import type {
 } from './records'
 import { DomainIssues } from './issues'
 import { changeBlame } from '../provenance'
-import { specBranch } from '../speculation'
+import { specBranch } from '../speculation-names'
 import type { SpecEntry, SpecInputs } from '../speculation'
 import { lineCounts } from '../lines'
 import { changeEntries, timelineEntry } from '../timeline'
@@ -77,11 +78,11 @@ import type { ProvenanceFacts } from './port'
 type Entry = z.infer<typeof S.TimelineEntry>
 
 const lockFail = (
-  code: 'invalid_state',
+  code: string,
   detail: string,
   more?: Record<string, unknown>,
 ): never => {
-  throw apiError(code, detail, more)
+  throw apiError(code as never, detail, more)
 }
 
 export abstract class DomainChanges extends DomainIssues {
@@ -105,7 +106,7 @@ export abstract class DomainChanges extends DomainIssues {
     full: string,
     base: string,
   ): Promise<SpecInputs | null> {
-    const repo = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    const repo = this.repoByFull(full)
     if (!repo) return null
     const landing = repo.landing ?? DEFAULT_LANDING
     return {
@@ -157,7 +158,7 @@ export abstract class DomainChanges extends DomainIssues {
       version: version + 1,
       entries: structuredClone(entries),
     })
-    const repo = this.repos.get(full) ?? this.byLower(full.toLowerCase())
+    const repo = this.repoByFull(full)
     if (repo)
       for (const e of fresh) {
         const c = repo.changes.get(e.number)
@@ -182,9 +183,7 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   async autoLandCandidate(owner: string, name: string, ref: string) {
-    const repo =
-      this.repos.get(`${owner}/${name}`) ??
-      this.byLower(`${owner}/${name}`.toLowerCase())
+    const repo = this.repoByFull(`${owner}/${name}`)
     if (!repo) return null
     let c: ChangeRec
     try {
@@ -297,9 +296,7 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   async queueHead(owner: string, name: string, ref: string) {
-    const repo =
-      this.repos.get(`${owner}/${name}`) ??
-      this.byLower(`${owner}/${name}`.toLowerCase())
+    const repo = this.repoByFull(`${owner}/${name}`)
     if (!repo) return null
     let c: ChangeRec
     try {
@@ -343,9 +340,7 @@ export abstract class DomainChanges extends DomainIssues {
     number: number,
     reason: string,
   ) {
-    const repo =
-      this.repos.get(`${owner}/${name}`) ??
-      this.byLower(`${owner}/${name}`.toLowerCase())
+    const repo = this.repoByFull(`${owner}/${name}`)
     const c = repo?.changes.get(number)
     if (!repo || !c || c.autoMerge?.mode !== 'queue') return
     this.touchChange(repo, c, () => {
@@ -519,9 +514,7 @@ export abstract class DomainChanges extends DomainIssues {
     let ps: PatchSetRec | undefined
     if (q.change !== undefined) {
       c = this.getChangeRec(repo, String(q.change), p)
-      const at = changeBlame(c, q.path, q.line, (code, detail, more) => {
-        throw apiError(code as never, detail, more)
-      })
+      const at = changeBlame(c, q.path, q.line, lockFail)
       if (at === 'base')
         return { change: null, patch_set: null, via: null, on_base: c.base }
       ps = c.patchSets[at - 1]
@@ -583,9 +576,6 @@ export abstract class DomainChanges extends DomainIssues {
     )
     const sha = real?.sha ?? body.sha ?? this.fakeSha(repo, body.branch)
     const existing = repo.openChangeByBranch.get(body.branch)
-    const fail = (code: string, detail: string, more?: object) => {
-      throw apiError(code as never, detail, more)
-    }
     if (body.addresses?.length)
       addressThreads(
         existing?.comments ?? [],
@@ -593,7 +583,7 @@ export abstract class DomainChanges extends DomainIssues {
         existing ? this.head(existing).n + 1 : 1,
         by,
         this.now(),
-        fail,
+        lockFail,
         '/body/addresses',
         false,
       )
@@ -773,7 +763,11 @@ export abstract class DomainChanges extends DomainIssues {
       ? has
         ? rows
         : [...rows, { reaction, handle: p.handle }]
-      : rows.filter((r) => !(r.reaction === reaction && r.handle === p.handle))
+      : has
+        ? rows.filter(
+            (r) => !(r.reaction === reaction && r.handle === p.handle),
+          )
+        : rows
     if (!dry && next !== rows) {
       repo.reactions ??= new Map()
       repo.reactions.set(subject, next)
@@ -1126,9 +1120,7 @@ export abstract class DomainChanges extends DomainIssues {
           this.head(c).n,
           by,
           this.now(),
-          (code, detail) => {
-            throw apiError(code as never, detail)
-          },
+          lockFail,
           '/body/addresses',
           true,
         )
@@ -1249,9 +1241,7 @@ export abstract class DomainChanges extends DomainIssues {
         this.head(c).n + 1,
         this.asActor(p!),
         this.now(),
-        (code, detail, more) => {
-          throw apiError(code as never, detail, more)
-        },
+        lockFail,
         '/body/addresses',
         false,
       )
@@ -1512,11 +1502,7 @@ export abstract class DomainChanges extends DomainIssues {
         'policy.state',
       ])
     }
-    return this.presentReview(review)
-  }
-
-  protected presentReview(r: ReviewRec) {
-    return presentReview(r)
+    return presentReview(review)
   }
 
   async listFindings(
@@ -1955,31 +1941,7 @@ export abstract class DomainChanges extends DomainIssues {
   }
 
   protected problemOf(e: unknown): Record<string, unknown> {
-    const failure = e as {
-      code?: keyof typeof errorCatalog
-      detail?: string
-      hint?: string
-      retryable?: boolean
-      errors?: unknown
-      extra?: Record<string, unknown>
-    }
-    const code: keyof typeof errorCatalog =
-      failure.code !== undefined && failure.code in errorCatalog
-        ? failure.code
-        : 'internal'
-    const entry = errorCatalog[code]
-    return {
-      type: `https://cobaltforge.dev/docs/api/errors#${code}`,
-      title: entry.title,
-      status: entry.status,
-      code,
-      detail: failure.detail ?? 'Unexpected failure.',
-      hint: failure.hint ?? entry.hint,
-      retryable: failure.retryable ?? entry.retryable,
-      exit_code: entry.exit,
-      ...(failure.errors ? { errors: failure.errors } : {}),
-      ...failure.extra,
-    }
+    return problemFrom(e)
   }
 
   protected checkLandable(
@@ -2162,10 +2124,6 @@ export abstract class DomainChanges extends DomainIssues {
     return `${id}.${op.state}.${op.done}`
   }
 
-  protected presentReviewComment(c: ChangeRec, x: ReviewCommentRec) {
-    return presentReviewComment(c, x)
-  }
-
   async listReviewComments(
     owner: string,
     name: string,
@@ -2185,7 +2143,7 @@ export abstract class DomainChanges extends DomainIssues {
           (q.file === undefined || x.file === q.file) &&
           (!q.unresolved || open.has(x.replyTo ?? x.id)),
       )
-      .map((x) => this.presentReviewComment(c, x))
+      .map((x) => presentReviewComment(c, x))
   }
 
   async reviewCommentsVersion(
@@ -2317,7 +2275,7 @@ export abstract class DomainChanges extends DomainIssues {
       via: this.viaOf(p!),
       ...(anchor ? { anchor } : {}),
     }
-    const shown = this.presentReviewComment(c, x)
+    const shown = presentReviewComment(c, x)
     if (dry) return shown
     c.comments = [...(c.comments ?? []), x]
     c.commentRev = (c.commentRev ?? 0) + 1
@@ -2384,13 +2342,11 @@ export abstract class DomainChanges extends DomainIssues {
       patchSet,
       by,
       this.now(),
-      (code, detail, more) => {
-        throw apiError(code as never, detail, more)
-      },
+      lockFail,
       '/body/patch_set',
       true,
     )
-    const shown = this.presentReviewComment(c, copy)
+    const shown = presentReviewComment(c, copy)
     if (dry) return shown
     c.commentRev = (c.commentRev ?? 0) + 1
     repo.changeRev++
@@ -2469,12 +2425,12 @@ export abstract class DomainChanges extends DomainIssues {
       resolved: body.resolved ?? x.resolved,
     }
     if (next.body === x.body && next.resolved === x.resolved)
-      return this.presentReviewComment(c, x)
-    if (dry) return this.presentReviewComment(c, next)
+      return presentReviewComment(c, x)
+    if (dry) return presentReviewComment(c, next)
     Object.assign(x, next, { updated: this.now(), version: x.version + 1 })
     c.commentRev = (c.commentRev ?? 0) + 1
     repo.changeRev++
-    return this.presentReviewComment(c, x)
+    return presentReviewComment(c, x)
   }
 
   async deleteReviewComment(
@@ -2522,9 +2478,7 @@ export abstract class DomainChanges extends DomainIssues {
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     const c = this.getChangeRec(repo, ref, p)
-    const n = checkGuide(c.patchSets, body, (code, detail, more) => {
-      throw apiError(code as never, detail, more)
-    })
+    const n = checkGuide(c.patchSets, body, lockFail)
     const by = this.asActor(p!)
     const g: GuideRec = {
       patchSet: n,
@@ -2565,7 +2519,7 @@ export abstract class DomainChanges extends DomainIssues {
     const c = this.getChangeRec(repo, ref, p)
     const head = this.head(c)
     for (const [k, path] of body.paths.entries())
-      if (!(path in head.files))
+      if (!Object.hasOwn(head.files, path))
         throw apiError(
           'invalid_request',
           `${path} is not in patch set ${head.n} of #${c.number}.`,
@@ -2714,6 +2668,28 @@ export abstract class DomainChanges extends DomainIssues {
       }
       return from ?? first
     }
+    const openedIfMissing = (
+      kind: 'change' | 'issue',
+      x: ChangeRec | IssueRec,
+    ) => {
+      if (
+        states(kind, x.state) === x.state &&
+        !out.some((e) => e.kind === 'state_change')
+      )
+        entry(
+          'state_change',
+          `${x.id}:opened`,
+          x.created,
+          x.author,
+          null,
+          `opened as ${x.state}`,
+          {
+            object: 'state_change',
+            from: null,
+            to: x.state,
+          },
+        )
+    }
     if (subject.kind === 'change') {
       const c = this.getChangeRec(repo, subject.ref, p)
       out.push(
@@ -2724,23 +2700,7 @@ export abstract class DomainChanges extends DomainIssues {
           upload: (e) => this.memUploads.get(e.uploadId) ?? null,
         }),
       )
-      if (
-        states('change', c.state) === c.state &&
-        !out.some((e) => e.kind === 'state_change')
-      )
-        entry(
-          'state_change',
-          `${c.id}:opened`,
-          c.created,
-          c.author,
-          null,
-          `opened as ${c.state}`,
-          {
-            object: 'state_change',
-            from: null,
-            to: c.state,
-          },
-        )
+      openedIfMissing('change', c)
     } else {
       const i = repo.issues.get(n)
       if (!i)
@@ -2790,23 +2750,7 @@ export abstract class DomainChanges extends DomainIssues {
                 url: `${this.repoUrl(repo)}/changes/${c.number}`,
               },
             )
-      if (
-        states('issue', i.state) === i.state &&
-        !out.some((e) => e.kind === 'state_change')
-      )
-        entry(
-          'state_change',
-          `${i.id}:opened`,
-          i.created,
-          i.author,
-          null,
-          `opened as ${i.state}`,
-          {
-            object: 'state_change',
-            from: null,
-            to: i.state,
-          },
-        )
+      openedIfMissing('issue', i)
     }
     return out.sort(
       (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),

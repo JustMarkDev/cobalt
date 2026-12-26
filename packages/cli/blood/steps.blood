@@ -45,6 +45,11 @@ priv fn Bench.log_output(mut b: Bench, out: str) {
             break
         }
         if t.starts_with("::add-mask::") {
+            let value = drop_prefix(t, "::add-mask::")
+            if units(value) >= 4 {
+                b.hidden.push(value.clone())
+                b.hidden.sort_by_key { s => 1_000_000_000 - units(s) }
+            }
             continue
         }
         let told = false
@@ -105,8 +110,15 @@ priv fn Bench.spawn(mut b: Bench, argv: Vec<str>, cwd: str, env: Vec<(str, str)>
 
 priv fn on_path(name: str, path: str) -> Option<str> needs { Sys } {
     for dir in path.split(":") {
-        if !dir.is_empty() && exists("$dir/$name") {
-            return .Some("$dir/$name")
+        if dir.is_empty() {
+            continue
+        }
+        let full = "$dir/$name"
+        let stat = try std.sys.Fs.stat(full)
+        if stat is .Ok(st) {
+            if st.kind is .File && (st.mode & 0o111) != 0 {
+                return .Some(full)
+            }
         }
     }
     .None
@@ -468,8 +480,13 @@ priv fn Bench.keep(mut b: Bench, withs: Vec<(str, str)>) -> bool needs { Sys } {
         .Err(e) => {
             let policy = env_get(withs, "if-no-files-found") ?? ""
             let empty = e.message.lower().contains("no files")
-            b.log(e.message, if policy == "ignore" && empty { "info" } else { "error" })
-            (policy == "ignore" && empty) || policy == "warn"
+            if (policy == "ignore" || policy == "warn") && empty {
+                b.log(e.message, if policy == "warn" { "warn" } else { "info" })
+                true
+            } else {
+                b.log(e.message, "error")
+                false
+            }
         }
     }
 }

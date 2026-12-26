@@ -27,9 +27,9 @@ function read<T extends string>(
   }
 }
 
-export const themeChoice = () =>
+const themeChoice = () =>
   read<ThemeChoice>(THEME_KEY, 'system', ['system', 'light', 'dark'])
-export const motionChoice = () =>
+const motionChoice = () =>
   read<MotionChoice>(MOTION_KEY, 'system', ['system', 'reduce'])
 
 const isDarkNow = () => {

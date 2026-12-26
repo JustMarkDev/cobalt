@@ -51,6 +51,7 @@ describe('problems', () => {
   test('broken JSON says where', () => {
     const p = problemsOf('package.json', '{\n  "a": 1,\n  "b": \n}\n')
     expect(p).toHaveLength(1)
+    expect(p[0].line).toBe(4)
     expect(p[0].level).toBe('error')
     expect(p[0].message).toContain('JSON')
   })

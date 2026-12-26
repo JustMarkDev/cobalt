@@ -17,7 +17,7 @@ import { Select, SelectItem } from '~/components/ui/select'
 import { manages, useAccounts } from '~/lib/auth/accounts'
 import { useWrite } from '~/lib/forge'
 
-export type ProviderId = 'github' | 'gitlab' | 'codeberg'
+type ProviderId = 'github' | 'gitlab' | 'codeberg'
 
 export const liveProviders: ReadonlySet<string> = new Set<ProviderId>([
   'github',
@@ -53,7 +53,7 @@ type Progress = {
   }>
 }
 
-export const size = (n: number) =>
+const size = (n: number) =>
   n < 1e6
     ? `${Math.max(1, Math.round(n / 1e3))} KB`
     : n < 1e9
@@ -67,28 +67,23 @@ type Plan = {
   usage: { storageBytes: number }
 }
 
+const parseJson = <T,>(raw: unknown): T | null => {
+  if (typeof raw !== 'string') return null
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
 function usePlan(): Plan | null {
-  const raw = useQuery(api.plans.mine)
-  return React.useMemo(() => {
-    if (typeof raw !== 'string') return null
-    try {
-      return JSON.parse(raw) as Plan
-    } catch {
-      return null
-    }
-  }, [raw])
+  return parseJson<Plan>(useQuery(api.plans.mine))
 }
 
 function useJob(id: string | null): Progress | null {
-  const raw = useQuery(api.forge.providers.jobProgress, id ? { id } : 'skip')
-  return React.useMemo(() => {
-    if (typeof raw !== 'string') return null
-    try {
-      return JSON.parse(raw) as Progress | null
-    } catch {
-      return null
-    }
-  }, [raw])
+  return parseJson<Progress>(
+    useQuery(api.forge.providers.jobProgress, id ? { id } : 'skip'),
+  )
 }
 
 export function ProviderPicker({

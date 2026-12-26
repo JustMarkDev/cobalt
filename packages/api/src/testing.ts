@@ -73,6 +73,15 @@ export function harness(overrides: Parameters<typeof createSampleApi>[0] = {}) {
   return { api, call, now, tokens: sampleTokens }
 }
 
+export async function headOf(
+  h: ReturnType<typeof harness>,
+  repo: string,
+  ref = 'main',
+) {
+  return (await h.call('GET', `/repos/${repo}/git/commits?ref=${ref}&limit=1`))
+    .json.data[0].sha as string
+}
+
 export function gitWith(files: Record<string, string>): GitData {
   const base = new StoreGit(fakeGitStore())
   return {

@@ -1,5 +1,5 @@
 import { groupAuthors, isAuthoredBy } from '../contributors'
-import { GB, planLimits } from '../plans'
+import { GB, limitsFor } from '../plans'
 import { apiError } from '../problem'
 import {
   INBOX_MAX,
@@ -18,7 +18,6 @@ import { DomainImports } from './imports'
 import { statusReport } from './status-report'
 
 const DAY = 86_400_000
-const STORAGE_LIMIT = planLimits.free.storageGb * GB
 const WEEKS = 26
 
 function buckets(n: number, now: number, times: Iterable<number>) {
@@ -34,6 +33,16 @@ function buckets(n: number, now: number, times: Iterable<number>) {
 const sum = (xs: Array<number>) => xs.reduce((a, b) => a + b, 0)
 
 export abstract class DomainInsights extends DomainImports {
+  private mainRun(r: RepoRec) {
+    return (r.pipelines ?? []).find(
+      (x) =>
+        x.branch === 'main' &&
+        x.status !== 'queued' &&
+        x.status !== 'running' &&
+        x.status !== 'waiting',
+    )
+  }
+
   readonly downloadTimes = new Map<string, Array<number>>()
 
   override async downloadAsset(
@@ -183,13 +192,7 @@ export abstract class DomainInsights extends DomainImports {
             detail: m.detail ?? null,
             lastSync: m.lastSync,
           })
-      const main = (r.pipelines ?? []).find(
-        (x) =>
-          x.branch === 'main' &&
-          x.status !== 'queued' &&
-          x.status !== 'running' &&
-          x.status !== 'waiting',
-      )
+      const main = this.mainRun(r)
       if (main?.status === 'failure')
         f.mainFailures.push({
           repo: full(r),
@@ -306,6 +309,7 @@ export abstract class DomainInsights extends DomainImports {
     const now = this.now()
     const me = p.handle
     const account = as ?? p.actingAs
+    const plan = this.accounts.get(account)?.plan ?? 'free'
     if (account !== me && !this.isMember(account, me))
       throw apiError('not_found', `No account ${account}.`)
     const owned = [...this.repos.values()].filter((r) => r.owner === account)
@@ -412,13 +416,7 @@ export abstract class DomainInsights extends DomainImports {
       repos: owned
         .sort((a, b) => b.updated - a.updated)
         .map((r) => {
-          const main = (r.pipelines ?? []).find(
-            (x) =>
-              x.branch === 'main' &&
-              x.status !== 'queued' &&
-              x.status !== 'running' &&
-              x.status !== 'waiting',
-          )
+          const main = this.mainRun(r)
           const shown = this.presentRepo(r)
           return {
             repo: full(r),
@@ -442,7 +440,7 @@ export abstract class DomainInsights extends DomainImports {
             ),
           0,
         ),
-        limit_bytes: STORAGE_LIMIT,
+        limit_bytes: limitsFor(plan, 1).storageGb * GB,
         unlimited: false,
       },
       imported: owned.filter((r) => r.upstream).length,

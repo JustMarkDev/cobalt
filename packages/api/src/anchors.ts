@@ -1,6 +1,6 @@
 import { findQuote, mapLines, splitLines } from './lines'
 
-export const CONTEXT_LINES = 3
+const CONTEXT_LINES = 3
 
 export type Anchor = {
   quote: Array<string>

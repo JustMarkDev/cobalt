@@ -1,4 +1,5 @@
 import { Health, areaOf } from './health'
+import { PAGE } from './page'
 import { TelemetryLive } from './telemetry'
 import { createHash } from 'node:crypto'
 import { extrasScope } from './stores/convex-extras'
@@ -34,7 +35,7 @@ import type { IdempotencyStore } from './idempotency'
 
 export const API_VERSION = '2026-11-07'
 export const SUPPORTED_VERSIONS = [API_VERSION]
-export const PAGE = { default: 50, max: 200 }
+export { PAGE }
 export const BODY_LIMIT = 1_048_576
 export const BATCH_LIMIT = 25
 export const WAIT_MAX = 30
@@ -55,8 +56,6 @@ export type ApiOptions = {
   idempotency?: IdempotencyStore
   now?: () => number
   concurrencyPerToken?: number
-  trustedProxyHops?: number
-  bodyCache?: number
   pools?: Record<string, Policy>
   planRates?: boolean
 }
@@ -74,7 +73,7 @@ const CORS = {
 const hash = (text: string) =>
   createHash('sha1').update(text).digest('base64url').slice(0, 16)
 
-async function readLimited(
+export async function readLimited(
   req: Request,
   max: number,
 ): Promise<Uint8Array | null> {
@@ -206,7 +205,7 @@ export function createApi(options: ApiOptions) {
   const limiter = new Limiter(limitStore, { now })
   const concurrency = new Concurrency(options.concurrencyPerToken ?? 20)
   const idem = options.idempotency ?? new MemoryIdempotencyStore(undefined, now)
-  const cache = new BodyCache(options.bodyCache ?? 5_000)
+  const cache = new BodyCache(5_000)
   const sweeper = setInterval(() => {
     limiter.sweep()
     if (limitStore instanceof MemoryLimitStore) limitStore.sweep(now())
@@ -238,13 +237,13 @@ export function createApi(options: ApiOptions) {
     return n
   }
   const variants = new Map<string, string>()
-  const hops = options.trustedProxyHops ?? 1
+  const hops = 1
   const clientAddress = (req: Request) => {
     const chain = (req.headers.get('x-forwarded-for') ?? '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
-    if (chain.length === 0 || chain.length < hops) return 'unknown'
+    if (chain.length < hops) return 'unknown'
     return chain[chain.length - hops] ?? 'unknown'
   }
 
@@ -468,14 +467,14 @@ export function createApi(options: ApiOptions) {
       return fail(apiError('unauthenticated', 'This needs a token.'), {
         'www-authenticate': authChallenge(),
       })
-    if (principal || op.auth === 'required')
+    if (principal)
       for (const scope of op.scopes ?? [])
-        if (!principal?.scopes.has(scope))
+        if (!principal.scopes.has(scope))
           return fail(
             apiError('insufficient_scope', `This needs the ${scope} scope.`, {
               extra: {
                 required_scopes: op.scopes,
-                token_scopes: principal ? [...principal.scopes] : [],
+                token_scopes: [...principal.scopes],
               },
             }),
             {
@@ -485,13 +484,8 @@ export function createApi(options: ApiOptions) {
             },
           )
 
-    const poolName = principal
-      ? op.pool === 'none'
-        ? 'none'
-        : op.pool
-      : op.pool === 'none'
-        ? 'none'
-        : 'anonymous'
+    const poolName =
+      op.pool === 'none' ? 'none' : principal ? op.pool : 'anonymous'
     const budgetKey = principal
       ? principal.budgetKey
       : `ip:${clientAddress(req)}`
@@ -758,17 +752,10 @@ export function createApi(options: ApiOptions) {
     let bytes: Uint8Array | null = null
     if (op.rawBody) {
       const declared = Number(req.headers.get('content-length') ?? '0')
-      if (declared > op.rawBody.maxBytes)
-        return fail(
-          apiError(
-            'payload_too_large',
-            `The body is over ${op.rawBody.maxBytes} bytes.`,
-            {
-              hint: 'The file is larger than this upload accepts. Start an upload with the size you need.',
-            },
-          ),
-        )
-      const buf = await readLimited(req, op.rawBody.maxBytes)
+      const buf =
+        declared > op.rawBody.maxBytes
+          ? null
+          : await readLimited(req, op.rawBody.maxBytes)
       if (buf === null)
         return fail(
           apiError(
@@ -1038,7 +1025,7 @@ export function createApi(options: ApiOptions) {
             ((timing.handler as number | undefined) ?? 0) +
             (performance.now() - t0)
         }
-        if (versionKey !== null && op.conditional !== false) {
+        if (versionKey !== null) {
           const etag = etagOf(versionKey)
           if (ifNoneMatch && matches(ifNoneMatch, etag))
             return { kind: 'not_modified', etag }

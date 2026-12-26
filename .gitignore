@@ -1,6 +1,5 @@
 node_modules
 
-!.env
 .env
 .env.local
 .DS_Store
@@ -17,7 +16,6 @@ dist/
 dist-ssr/
 .source
 
-# Sentry Config File
 .env.sentry-build-plugin
 /test-results/
 /playwright-report/
@@ -26,10 +24,8 @@ dist-ssr/
 
 app.config.timestamp_*.js
 
-# Private planning, pricing and tax notes: never commit
 /internal/
 
-# Uploaded files in development (`packages/api/src/stores/blobs.ts`)
 .data/
 
 .tear-failures/

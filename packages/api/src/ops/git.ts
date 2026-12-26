@@ -83,7 +83,7 @@ const presentAll = async (
 
 const LAST_COMMIT_DEPTH = 200
 
-export const gitTree = defineOp({
+const gitTree = defineOp({
   ...base,
   id: 'git.tree',
   summary: 'List a directory',
@@ -158,9 +158,13 @@ export const gitTree = defineOp({
               date: string
             } | null,
           }))
-        if (ctx.query.last_commit === 'true' && !ctx.query.ref) {
+        if (ctx.query.last_commit === 'true') {
           const open = new Set(entries.map((e) => e.path))
-          const commits = await d.svc.git.commits(full, LAST_COMMIT_DEPTH)
+          const commits = await d.svc.git.commits(
+            full,
+            LAST_COMMIT_DEPTH,
+            ctx.query.ref ? { ref: ctx.query.ref } : undefined,
+          )
           for (const c of commits) {
             if (open.size === 0) break
             const diff = await d.svc.git.diff(full, c.sha)
@@ -196,7 +200,7 @@ export const gitTree = defineOp({
     }),
 })
 
-export const gitBlob = defineOp({
+const gitBlob = defineOp({
   ...base,
   id: 'git.blob',
   summary: 'Read a file',
@@ -254,7 +258,7 @@ export const gitBlob = defineOp({
     }),
 })
 
-export const gitRaw = defineOp({
+const gitRaw = defineOp({
   ...base,
   id: 'git.raw',
   summary: 'Download a file as it is',
@@ -305,7 +309,7 @@ export const gitRaw = defineOp({
     }),
 })
 
-export const gitCommits = defineOp({
+const gitCommits = defineOp({
   ...base,
   id: 'git.commits',
   summary: 'The history of a branch, newest first',
@@ -376,7 +380,7 @@ export const gitCommits = defineOp({
     }),
 })
 
-export const gitCommit = defineOp({
+const gitCommit = defineOp({
   ...base,
   id: 'git.commit',
   summary: 'One commit',
@@ -417,7 +421,7 @@ export const gitCommit = defineOp({
     }),
 })
 
-export const gitDiff = defineOp({
+const gitDiff = defineOp({
   ...base,
   id: 'git.diff',
   summary: 'What a commit changed',
@@ -497,7 +501,7 @@ const cut = (
   }
 }
 
-export const gitCompare = defineOp({
+const gitCompare = defineOp({
   ...base,
   id: 'git.compare',
   summary: 'What a branch or commit changed since it split from another',
@@ -554,7 +558,7 @@ export const gitCompare = defineOp({
     }),
 })
 
-export const gitRefs = defineOp({
+const gitRefs = defineOp({
   ...base,
   id: 'git.refs',
   summary: 'Branches and tags',
@@ -632,7 +636,7 @@ export const gitRefs = defineOp({
 
 const BLAME_MAX = 5000
 
-export const gitBlame = defineOp({
+const gitBlame = defineOp({
   ...base,
   id: 'git.blame',
   summary: 'Who last wrote each line of a file',
@@ -743,7 +747,7 @@ async function blame(
   return { at: b.ref, commit: await git.commit(full, hit.sha) }
 }
 
-export const provenance = defineOp({
+const provenance = defineOp({
   ...base,
   tags: ['git', 'runs'],
   id: 'repos.provenance',

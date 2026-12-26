@@ -1,10 +1,4 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve as resolvePath } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { jobName, matrixOf } from '@cobaltforge/api/actions'
@@ -14,11 +8,6 @@ const isObj = (x: unknown): x is Obj =>
   Boolean(x) && typeof x === 'object' && !Array.isArray(x)
 
 export type Line = { text: string; level: string | null }
-export type StepResult = {
-  status: 'success' | 'failure' | 'skipped'
-  lines: Array<Line>
-  durationMs: number
-}
 
 export type Context = {
   github: Obj
@@ -150,9 +139,9 @@ export function evaluate(src: string, ctx: Context): unknown {
           return null
         }
       case 'hashfiles':
-        return ''
+        throw new Error('hashFiles is not supported.')
       default:
-        return ''
+        throw new Error(`Unknown expression function: ${name}`)
     }
   }
   const primary = (): unknown => {
@@ -318,6 +307,7 @@ export type Runtime = {
   env: Env
   path: Array<string>
   log: (line: Line) => void
+  mask?: (value: string) => void
   upload?: (a: {
     name: string
     paths: Array<string>
@@ -328,8 +318,9 @@ export type Runtime = {
 async function spawn(
   cmd: Array<string>,
   o: { cwd: string; env: Env; timeoutMs?: number },
-  log: (line: Line) => void,
+  rt: Runtime,
 ): Promise<number> {
+  const log = rt.log
   const p = Bun.spawn(cmd, {
     cwd: o.cwd,
     env: o.env,
@@ -354,7 +345,10 @@ async function spawn(
       while ((nl = buf.indexOf('\n')) >= 0) {
         const t = buf.slice(0, nl)
         buf = buf.slice(nl + 1)
-        if (t.startsWith('::add-mask::')) continue
+        if (t.startsWith('::add-mask::')) {
+          rt.mask?.(t.slice('::add-mask::'.length))
+          continue
+        }
         const cmdLine = /^::(error|warning|notice|debug)[^:]*::(.*)$/.exec(t)
         if (cmdLine)
           log({
@@ -427,7 +421,7 @@ async function docker(
     text: `docker run ${o.image} ${o.args.join(' ')}`.trim(),
     level: 'cmd',
   })
-  return spawn(argv, { cwd: rt.workspace, env: pass, timeoutMs }, rt.log)
+  return spawn(argv, { cwd: rt.workspace, env: pass, timeoutMs }, rt)
 }
 
 export async function runStep(
@@ -508,7 +502,7 @@ export async function runStep(
             : shell === 'pwsh'
               ? ['pwsh', '-command', `. '${file}'`]
               : shell.replace('{0}', file).split(' ')
-    code = await spawn(argv, { cwd, env: baseEnv(), timeoutMs }, rt.log)
+    code = await spawn(argv, { cwd, env: baseEnv(), timeoutMs }, rt)
   } else if (uses?.startsWith('actions/checkout@')) {
     rt.log({
       text: `Checked out ${String(ctx.github.sha).slice(0, 7)} in ${rt.workspace}`,
@@ -538,11 +532,13 @@ export async function runStep(
       rt.log({ text: said, level: 'ok' })
     } catch (e) {
       const text = e instanceof Error ? e.message : String(e)
-      if (withs['if-no-files-found'] === 'ignore' && /no files/i.test(text))
-        rt.log({ text, level: 'info' })
-      else {
+      const missing = /no files/i.test(text)
+      const mode = withs['if-no-files-found']
+      if ((mode === 'ignore' || mode === 'warn') && missing) {
+        rt.log({ text, level: mode === 'warn' ? 'warn' : 'info' })
+      } else {
         rt.log({ text, level: 'error' })
-        return withs['if-no-files-found'] === 'warn' ? 'success' : 'failure'
+        return 'failure'
       }
     }
   } else if (uses?.startsWith('docker://')) {
@@ -602,18 +598,17 @@ export async function runStep(
       code = await spawn(
         [node, join(dir, String(runs.main))],
         { cwd: rt.workspace, env, timeoutMs },
-        rt.log,
+        rt,
       )
     } else if (using === 'composite') {
       const inner: Context = { ...ctx, inputs, steps: {} }
       const steps = Array.isArray(runs.steps) ? runs.steps.filter(isObj) : []
       for (const [i, s] of steps.entries()) {
-        const sub = { ...s, env: { ...(isObj(s.env) ? s.env : {}) } }
         if (!condition(s.if, inner)) continue
         const r = await runStep(
-          sub,
+          s,
           { ...inner, env: { ...ctx.env, ...rt.env } },
-          { ...rt, workspace: rt.workspace },
+          rt,
           `${id}-${i}`,
         )
         if (r === 'failure' && s['continue-on-error'] !== true) {
@@ -639,7 +634,7 @@ export async function runStep(
           code = await spawn(
             ['docker', 'build', '-q', '-t', tag, '-f', join(dir, image), dir],
             { cwd: dir, env: process.env as Env },
-            rt.log,
+            rt,
           )
         }
       }
@@ -735,7 +730,11 @@ export async function findJob(
         if (isObj(v) && v.default !== undefined) defaults[k] = v.default
       return {
         ...inner,
-        inputs: { ...defaults, ...(isObj(raw.with) ? raw.with : {}) },
+        inputs: {
+          ...defaults,
+          ...(isObj(raw.with) ? raw.with : {}),
+          ...inner.inputs,
+        },
       }
     }
     for (const m of matrixOf(raw))
@@ -792,8 +791,4 @@ export function newContext(a: {
     secrets: {},
     job: { status: 'success' },
   }
-}
-
-export function appendLog(file: string, line: string) {
-  appendFileSync(file, `${line}\n`)
 }

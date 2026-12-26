@@ -3,7 +3,7 @@ import { matchesType } from './events'
 import { globMatcher } from './glob'
 
 export const TRIGGERS_DIR = '.source/triggers'
-export const MAX_TRIGGERS = 20
+const MAX_TRIGGERS = 20
 export const MAX_RUNS_PER_EVENT = 3
 
 export type Trigger = {
@@ -36,7 +36,6 @@ const ID = /^[a-z0-9][a-z0-9-]{0,39}$/
 const EVENT = /^[a-z_]+\.([a-z_]+|\*)$/
 const KEYS = new Set(['id', 'on', 'filter', 'run'])
 const FILTER_KEYS = new Set(['paths', 'labels', 'actor', 'model'])
-const ACTIONS = new Set(['run'])
 
 function badGlob(g: string) {
   if (!g.trim()) return 'A glob is not empty.'
@@ -124,8 +123,7 @@ export function parseTriggers(
       else if (!EVENT.test(e))
         err(`${at}.on`, n, `${e} is not an event type such as change.landed.`)
     }
-    const actions = Object.keys(t).filter((k) => ACTIONS.has(k))
-    if (actions.length !== 1)
+    if (!('run' in t))
       return err(at, n, 'A trigger has exactly one action: run.')
     if (typeof t.run !== 'string' || !/^[\w.-]{1,100}$/.test(t.run))
       return err(`${at}.run`, n, 'run names a workflow.')

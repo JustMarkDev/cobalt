@@ -1058,6 +1058,14 @@ export const importLabels = mutation({
         )
         .unique()
       if (have) {
+        if (have.name !== name) {
+          for await (const i of issuesWith(ctx, repo, have.name))
+            await ctx.db.patch('issues', i._id, {
+              labels: i.labels.map((x) => (x === have.name ? name : x)),
+              version: i.version + 1,
+              updated: at,
+            })
+        }
         if (
           have.name !== name ||
           have.color !== tone ||
@@ -1220,9 +1228,11 @@ export const importIssue = mutation({
           author,
           version: had.version + 1,
         })
-        await moveMilestone(ctx, repo, had, { ...had, ...fields })
-        await moveParent(ctx, repo, had, { ...had, ...fields })
-        await recountLabels(ctx, repo._id, had, fields)
+        const after = (await ctx.db.get('issues', had._id))!
+        await moveMilestone(ctx, repo, had, after)
+        await moveParent(ctx, repo, had, after)
+        await syncAssignees(ctx, after)
+        await recountLabels(ctx, repo._id, had, after)
         await bumpIssues(
           ctx,
           repo,
@@ -1243,8 +1253,10 @@ export const importIssue = mutation({
         version: 1,
       })
       await reserveNumber(ctx, repo, a.number)
-      await moveMilestone(ctx, repo, null, { ...fields })
-      await recountLabels(ctx, repo._id, null, fields)
+      const inserted = (await ctx.db.get('issues', issueId))!
+      await moveMilestone(ctx, repo, null, inserted)
+      await syncAssignees(ctx, inserted)
+      await recountLabels(ctx, repo._id, null, inserted)
       await bumpIssues(ctx, repo, fields.state === 'open' ? 1 : 0)
       outcome = 'created'
     }

@@ -39,9 +39,3 @@ export async function showPresence(
       : 'nobody is looking',
   )
 }
-
-export async function heartbeat(ctx: Ctx, path: string) {
-  try {
-    await ctx.api().put(path, { body: { session, path: null, leave: false } })
-  } catch {}
-}

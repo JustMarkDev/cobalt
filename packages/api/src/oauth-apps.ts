@@ -61,7 +61,7 @@ export const presentApp = (a: AppRec, authorizeUrl: string) => ({
 export const appClients =
   (port: { appClient: (id: string) => Promise<AppRec | null> }) =>
   async (clientId: string): Promise<Client | undefined> => {
-    const a = await port.appClient(clientId).catch(() => null)
+    const a = await port.appClient(clientId)
     return a
       ? {
           id: a.id,

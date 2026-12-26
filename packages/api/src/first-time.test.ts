@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { asPerson, gitWith, harness } from './testing'
+import { asPerson, gitWith, harness, headOf } from './testing'
 import { parseTriggerFiles } from './trigger-file'
 import type { MemoryDomain } from './domain'
 
@@ -10,15 +10,6 @@ const TRIGGERS = `triggers:
     on: [change.opened]
     run: build
 `
-
-async function headOf(
-  h: ReturnType<typeof harness>,
-  repo: string,
-  ref = 'main',
-) {
-  return (await h.call('GET', `/repos/${repo}/git/commits?ref=${ref}&limit=1`))
-    .json.data[0].sha as string
-}
 
 async function commit(
   h: ReturnType<typeof harness>,
@@ -102,7 +93,7 @@ describe('first-time contributors', () => {
       'POST',
       `${R}/changes/${n}/runs/approve`,
     )
-    expect([403, 404]).toContain(theirs.status)
+    expect(theirs.status).toBe(403)
 
     const ok = await h.call('POST', `${R}/changes/${n}/runs/approve`)
     expect(ok.status).toBe(200)

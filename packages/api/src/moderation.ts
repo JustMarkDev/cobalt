@@ -19,7 +19,7 @@ export type LimitRec = { level: LimitLevel; expires: number; by: string }
 export const REPORT_REASONS = ['spam', 'abuse', 'off-topic', 'other'] as const
 export type ReportReason = (typeof REPORT_REASONS)[number]
 
-export const NEW_ACCOUNT_MS = 86_400_000
+const NEW_ACCOUNT_MS = 86_400_000
 
 export function interactionRefusal(f: {
   repo: string

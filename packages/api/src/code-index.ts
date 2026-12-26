@@ -57,7 +57,7 @@ export async function indexRepo(d: DomainPort, full: string) {
     docs = []
   }
   for (const path of read) {
-    const bytes = await git.blob(full, path, head).catch(() => null)
+    const bytes = await git.blob(full, path, head)
     const doc = bytes ? codeDocOf(path, bytes) : null
     if (doc) docs.push(doc)
     else removed.push(path)

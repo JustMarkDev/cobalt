@@ -3,6 +3,8 @@ import { createReadStream, createWriteStream, existsSync } from 'node:fs'
 import { mkdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
+import { s3Client, s3Env } from './blobs'
+import type { S3Options } from './blobs'
 
 export type LfsPut = 'ok' | 'size' | 'hash'
 
@@ -97,7 +99,7 @@ export class MemoryLfsStore implements LfsStore {
   }
 }
 
-export class DiskLfsStore implements LfsStore {
+class DiskLfsStore implements LfsStore {
   constructor(private readonly dir: string) {}
 
   private path(key: string) {
@@ -187,21 +189,11 @@ type S3 = {
   }>
 }
 
-export class BucketLfsStore implements LfsStore {
+class BucketLfsStore implements LfsStore {
   private readonly client: S3
 
-  constructor(o: {
-    bucket: string
-    endpoint?: string
-    accessKeyId: string
-    secretAccessKey: string
-    region?: string
-  }) {
-    const Client = (
-      globalThis as { Bun?: { S3Client: new (o: unknown) => S3 } }
-    ).Bun?.S3Client
-    if (!Client) throw new Error('The bucket store needs the Bun runtime.')
-    this.client = new Client(o)
+  constructor(o: S3Options) {
+    this.client = s3Client<S3>(o)
   }
 
   private name(key: string) {
@@ -265,13 +257,7 @@ export function lfsStoreFromEnv(
   env: Record<string, string | undefined>,
   folder: string,
 ): LfsStore {
-  if (env.S3_BUCKET && env.S3_ACCESS_KEY_ID && env.S3_SECRET_ACCESS_KEY)
-    return new BucketLfsStore({
-      bucket: env.S3_BUCKET,
-      endpoint: env.S3_ENDPOINT,
-      region: env.S3_REGION,
-      accessKeyId: env.S3_ACCESS_KEY_ID,
-      secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-    })
+  const options = s3Env(env)
+  if (options) return new BucketLfsStore(options)
   return new DiskLfsStore(join(folder, 'lfs'))
 }

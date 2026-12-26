@@ -81,8 +81,11 @@ export class ConvexProviderStore implements ProviderStore {
   stale = (before: number, max: number) =>
     this.q<Array<RemoteRec>>('stale', { before, max })
 
-  seen = (provider: ProviderId, deliveryId: string, now: number) =>
-    this.m<boolean>('seen', { provider, deliveryId, now })
+  isSeen = (provider: ProviderId, deliveryId: string) =>
+    this.q<boolean>('isSeen', { provider, deliveryId })
+  markSeen: ProviderStore['markSeen'] = async (provider, deliveryId, now) => {
+    await this.m('seen', { provider, deliveryId, now })
+  }
 
   createJob: ProviderStore['createJob'] = (job, items) =>
     this.m('createJob', { job, items })

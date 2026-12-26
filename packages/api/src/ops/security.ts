@@ -4,7 +4,7 @@ import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { apiError } from '../problem'
 import { MAX_SSH_KEYS } from '../ssh-keys'
-import { afterOf, fp, listOf, pageShape } from './common'
+import { afterOf, fp, listOf, many, pageShape } from './common'
 
 const own = {
   auth: 'required' as const,
@@ -12,7 +12,7 @@ const own = {
   tags: ['accounts'],
 }
 
-export const listSshKeys = defineOp({
+const listSshKeys = defineOp({
   ...own,
   id: 'ssh_keys.list',
   summary: 'Your SSH and OpenPGP public keys',
@@ -28,16 +28,11 @@ export const listSshKeys = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const data = yield* run((d) => d.listSshKeys(ctx.principal))
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const addSshKey = defineOp({
+const addSshKey = defineOp({
   ...own,
   id: 'ssh_keys.create',
   summary: 'Add an SSH or OpenPGP public key',
@@ -72,7 +67,7 @@ export const addSshKey = defineOp({
     }),
 })
 
-export const removeSshKey = defineOp({
+const removeSshKey = defineOp({
   ...own,
   id: 'ssh_keys.delete',
   summary: 'Remove a public key',
@@ -96,7 +91,7 @@ export const removeSshKey = defineOp({
     }),
 })
 
-export const publicSshKeys = defineOp({
+const publicSshKeys = defineOp({
   id: 'ssh_keys.public',
   summary: 'A person’s SSH public keys',
   description:
@@ -119,16 +114,11 @@ export const publicSshKeys = defineOp({
         return yield* Effect.fail(
           apiError('not_found', `No person ${ctx.params.handle}.`),
         )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const listSecurityLog = defineOp({
+const listSecurityLog = defineOp({
   ...own,
   id: 'security_log.list',
   summary: 'Your security log',

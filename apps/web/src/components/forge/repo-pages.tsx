@@ -10,7 +10,15 @@ import {
   WarningCircleIcon,
 } from '@phosphor-icons/react'
 import { cn } from 'cn'
-import { Chip, EmptyState, Panel, SectionLabel, Seg, Tile } from './bits'
+import {
+  Chip,
+  EmptyState,
+  LoadMore,
+  Panel,
+  SectionLabel,
+  Seg,
+  Tile,
+} from './bits'
 import { slugOf } from './repo-shell'
 import { HandOff } from './hand-off'
 import { WatchButton } from './watch-button'
@@ -421,18 +429,7 @@ function IssueRows({
           </div>
         ))}
       </Panel>
-      {pages.hasNextPage && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={pages.isFetchingNextPage}
-            onClick={() => void pages.fetchNextPage()}
-          >
-            {pages.isFetchingNextPage ? 'Loading…' : 'Load more'}
-          </Button>
-        </div>
-      )}
+      <LoadMore pages={pages} centered />
     </div>
   )
 }
@@ -1022,5 +1019,3 @@ export function InsightsPage({ repo }: { repo: Repo }) {
     </>
   )
 }
-
-export { SwitchRow as Toggle } from '~/components/ui/switch'

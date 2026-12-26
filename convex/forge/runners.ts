@@ -411,7 +411,7 @@ export const update = mutation({
         .unique()
       if (t)
         await ctx.db.patch('tokens', t._id, {
-          repos: names === null ? null : await toRefs(ctx, names),
+          repos,
         })
     }
     return finish(
@@ -438,8 +438,7 @@ export const remove = mutation({
   },
 })
 
-async function runnerOf(ctx: QueryCtx, signed?: Actor) {
-  const p = signed ?? (await signedIn(ctx))
+async function runnerOf(ctx: QueryCtx, p: Actor) {
   const r = p.runnerId
     ? await ctx.db
         .query('runners')
@@ -554,6 +553,28 @@ export const claim = mutation({
   },
 })
 
+async function claimedRun(
+  ctx: MutationCtx,
+  a: { repo: string; run: number; job: number },
+  p: Actor,
+) {
+  const { r } = await runnerOf(ctx, p)
+  const [o, n] = a.repo.split('/')
+  const repo = await resolve(ctx, o, n, p)
+  if (!mayServe(await like(ctx, r), repo.owner, repo.name))
+    fail('not_found', `No repository ${a.repo}.`)
+  await expireDue(ctx, repo)
+  const doc = await runOf(ctx, repo, a.run)
+  const job = (await load(ctx, doc)).jobs.at(a.job - 1)
+  if (!job || a.job < 1) fail('not_found', `Run ${a.run} has no job ${a.job}.`)
+  if (job.runnerId !== r.publicId)
+    fail('forbidden', `Job ${a.job} of run ${a.run} is not this runner's.`, {
+      hint: 'A runner reports or pauses only the jobs it claimed. Its lease may have run out.',
+    })
+  await seen(ctx, r, Date.now())
+  return { p, r, repo, doc }
+}
+
 export const report = mutation({
   args: {
     repo: v.string(),
@@ -578,21 +599,7 @@ export const report = mutation({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const { p, r } = await runnerOf(ctx)
-    const [o, n] = a.repo.split('/')
-    const repo = await resolve(ctx, o, n, p)
-    if (!mayServe(await like(ctx, r), repo.owner, repo.name))
-      fail('not_found', `No repository ${a.repo}.`)
-    await expireDue(ctx, repo)
-    const doc = await runOf(ctx, repo, a.run)
-    const run = await load(ctx, doc)
-    const j = run.jobs.at(a.job - 1)
-    if (!j || a.job < 1) fail('not_found', `Run ${a.run} has no job ${a.job}.`)
-    if (j.runnerId !== r.publicId)
-      fail('forbidden', `Job ${a.job} of run ${a.run} is not this runner's.`, {
-        hint: 'A runner reports only the jobs it claimed. Its lease may have run out.',
-      })
-    await seen(ctx, r, Date.now())
+    const { repo, doc } = await claimedRun(ctx, a, await signedIn(ctx))
     const after = await applyReport(ctx, repo, doc, { ...a, n: a.run })
     return out(await shown(ctx, repo, doc, after))
   },
@@ -606,7 +613,7 @@ export const jobs = query({
     if (!p) fail('not_found', `No runner ${a.id}.`)
     let r: Doc<'runners'>
     if (p.runnerId) {
-      r = (await runnerOf(ctx)).r
+      r = (await runnerOf(ctx, p)).r
       if (r.publicId !== a.id) fail('not_found', `No runner ${a.id}.`)
     } else r = await runnerFor(ctx, p, a.id, false)
     return out(
@@ -641,21 +648,7 @@ export const wait = mutation({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const { p, r } = await runnerOf(ctx, await signedIn(ctx))
-    const [o, n] = a.repo.split('/')
-    const repo = await resolve(ctx, o, n, p)
-    if (!mayServe(await like(ctx, r), repo.owner, repo.name))
-      fail('not_found', `No repository ${a.repo}.`)
-    await expireDue(ctx, repo)
-    const doc = await runOf(ctx, repo, a.run)
-    const held = (await load(ctx, doc)).jobs.at(a.job - 1)
-    if (!held || a.job < 1)
-      fail('not_found', `Run ${a.run} has no job ${a.job}.`)
-    if (held.runnerId !== r.publicId)
-      fail('forbidden', `Job ${a.job} of run ${a.run} is not this runner's.`, {
-        hint: 'A runner pauses only the jobs it claimed. Its lease may have run out.',
-      })
-    await seen(ctx, r, Date.now())
+    const { p, repo, doc } = await claimedRun(ctx, a, await signedIn(ctx))
     const run = await applyWait(ctx, repo, doc, a, p.handle)
     return out(await shown(ctx, repo, doc, run))
   },

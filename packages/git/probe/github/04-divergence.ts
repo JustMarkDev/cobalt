@@ -1,10 +1,10 @@
-import { clean, commitFile } from '../lib'
+import { GITHUB_OWNER, clean, commitFile } from '../lib'
 import type { Ctx, Scenario } from '../lib'
 
 function contains(ctx: Ctx, repo: string, head: string, ancestor: string) {
   if (head === ancestor) return true
   const c = ctx.gh<{ status: string }>([
-    `repos/JustMarkDev/${repo}/compare/${ancestor}...${head}`,
+    `repos/${GITHUB_OWNER}/${repo}/compare/${ancestor}...${head}`,
   ])
   return c.status === 'ahead' || c.status === 'identical'
 }

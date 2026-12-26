@@ -27,7 +27,7 @@ const yes = z
   .transform((v) => v === 'true')
   .optional()
 
-export const listNotifications = defineOp({
+const listNotifications = defineOp({
   ...read,
   id: 'notifications.list',
   summary: 'Your inbox',
@@ -64,7 +64,7 @@ export const listNotifications = defineOp({
     }),
 })
 
-export const countNotifications = defineOp({
+const countNotifications = defineOp({
   ...read,
   id: 'notifications.count',
   summary: 'How many are unread',
@@ -80,7 +80,7 @@ export const countNotifications = defineOp({
     }),
 })
 
-export const readNotification = defineOp({
+const readNotification = defineOp({
   ...write,
   id: 'notifications.read',
   summary: 'Mark one as read',
@@ -100,7 +100,7 @@ export const readNotification = defineOp({
     }),
 })
 
-export const readAllNotifications = defineOp({
+const readAllNotifications = defineOp({
   ...write,
   id: 'notifications.read_all',
   summary: 'Mark every one as read',
@@ -116,7 +116,7 @@ export const readAllNotifications = defineOp({
     }),
 })
 
-export const getNotificationPrefs = defineOp({
+const getNotificationPrefs = defineOp({
   ...read,
   id: 'notifications.preferences',
   summary: 'What reaches your inbox',
@@ -130,7 +130,7 @@ export const getNotificationPrefs = defineOp({
     }),
 })
 
-export const updateNotificationPrefs = defineOp({
+const updateNotificationPrefs = defineOp({
   ...write,
   id: 'notifications.update_preferences',
   summary: 'Choose what reaches your inbox',

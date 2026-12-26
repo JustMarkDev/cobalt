@@ -9,7 +9,7 @@ import { readableOn } from '~/components/brand'
 import { Tip } from '~/components/ui/tooltip'
 import { shownHandle } from '~/lib/shown-handle'
 
-export type ActorKind = 'human' | 'agent' | 'bot' | 'reviewer'
+type ActorKind = 'human' | 'agent' | 'bot' | 'reviewer'
 
 const kindOf = (name: string, kind: ActorKind): ActorKind =>
   kind === 'human' && /(\[bot\]|-bot)(@[\w.-]+)?$/.test(name) ? 'bot' : kind
@@ -22,7 +22,7 @@ const tools: Array<[RegExp, BrandIcon]> = [
   [/cursor/i, siCursor],
 ]
 
-export const toolIcon = (tool: string | null | undefined) =>
+const toolIcon = (tool: string | null | undefined) =>
   tool ? (tools.find(([re]) => re.test(tool))?.[1] ?? null) : null
 
 function Mark({ icon }: { icon: BrandIcon }) {
@@ -43,11 +43,7 @@ function Mark({ icon }: { icon: BrandIcon }) {
   )
 }
 
-export function actorLabel(
-  name: string,
-  kind: ActorKind,
-  via?: Via | null,
-): string {
+function actorLabel(name: string, kind: ActorKind, via?: Via | null): string {
   const receipt = receiptText(via)
   const k = kindOf(name, kind)
   return [shownHandle(name), k === 'human' ? '' : k, receipt]

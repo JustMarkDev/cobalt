@@ -153,10 +153,7 @@ function General({ repo }: { repo: Repo }) {
                   description,
                   visibility,
                   install: install.trim() === '' ? null : install.trim(),
-                  topics: topics
-                    .split(/[,\s]+/)
-                    .map((t) => t.trim())
-                    .filter(Boolean),
+                  topics: topics.split(/[,\s]+/).filter(Boolean),
                 },
               }).then((r) => {
                 setError(r.error?.message ?? '')
@@ -435,7 +432,7 @@ function AddMirror({
 }: {
   open: boolean
   onClose: () => void
-  onAdd: (m: Mirror) => void
+  onAdd: (m: Pick<Mirror, 'host' | 'slug' | 'direction'>) => void
 }) {
   const [host, setHost] = React.useState<Host>('github')
   const [slug, setSlug] = React.useState('')
@@ -488,17 +485,9 @@ function AddMirror({
             disabled={!slug.includes('/')}
             onClick={() => {
               onAdd({
-                id: `m${Date.now()}`,
                 host,
                 slug,
                 direction,
-                state: 'syncing',
-                last: 'just now',
-                carries: {
-                  issues: direction === 'two-way',
-                  changes: direction === 'two-way',
-                  releases: true,
-                },
               })
               onClose()
               setSlug('')
@@ -611,7 +600,11 @@ function Mirrors({ repo }: { repo: Repo }) {
     state: m.state,
     last: timeAgo(m.last_sync_at),
     detail: m.detail ?? undefined,
-    carries: { issues: false, changes: false, releases: false },
+    carries: {
+      issues: m.direction === 'two-way',
+      changes: m.direction === 'two-way',
+      releases: true,
+    },
   }))
   const [adding, setAdding] = React.useState(false)
   return (

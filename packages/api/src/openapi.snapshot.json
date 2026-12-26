@@ -24653,7 +24653,7 @@
         "security": [
           {
             "bearer": [
-              "repo:read"
+              "repo:write"
             ]
           }
         ],
@@ -24663,7 +24663,7 @@
         "x-cb-pool": "write",
         "x-cb-cost": 1,
         "x-cb-scopes": [
-          "repo:read"
+          "repo:write"
         ],
         "x-cb-errors": [
           "backend_unavailable",

@@ -7,7 +7,7 @@ import type { Command } from './types'
 
 const RELEASES = 'https://github.com/JustMarkDev/cobalt/releases'
 
-export const assetFor = (platform: string, arch: string) =>
+const assetFor = (platform: string, arch: string) =>
   `cb-${platform === 'win32' ? 'windows' : platform}-${arch}${platform === 'win32' ? '.exe' : ''}`
 
 const get = async (url: string) => {

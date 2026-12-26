@@ -395,12 +395,13 @@ pub fn Flow.goes(f: Flow, when: std.json.Value) -> bool {
 }
 
 priv fn asks_status(source: str) -> bool {
+    let lower = source.lower()
     for name in ["success", "failure", "always", "cancelled"] {
-        for i in 0..source.len() {
-            if !source.matches_at(i, name) || (i > 0 && is_word(source.byte(i - 1))) {
+        for i in 0..lower.len() {
+            if !lower.matches_at(i, name) || (i > 0 && is_word(lower.byte(i - 1))) {
                 continue
             }
-            let rest: str = source[i + name.len()..].clone()
+            let rest: str = lower[i + name.len()..].clone()
             if rest.trim().starts_with("(") {
                 return true
             }
@@ -622,7 +623,9 @@ pub fn find_job(source: str, name: str, dir: str, prefix: str, depth: u64) -> Op
                     inputs.push((input.clone(), key(v, "default")))
                 }
             }
-            return .Some(FoundJob { inputs: with(obj(move inputs), pairs_of(key(raw, "with"))), ..inner })
+            let inputs = with(obj(move inputs), pairs_of(key(raw, "with")))
+            inputs = with(inputs, pairs_of(inner.inputs.clone()))
+            return .Some(FoundJob { inputs: inputs, ..inner })
         }
         for m in matrix_of(raw) {
             if job_name(base, m) == name {

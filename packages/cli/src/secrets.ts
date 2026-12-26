@@ -83,7 +83,7 @@ export async function runWithEnv(opts: {
     }
     const vars = (
       await api.get(`${opts.repo.path}/env`, {
-        query: { environment: opts.env as 'development' },
+        query: { environment: opts.env },
       })
     ).json.data as Array<{ name: string; secret: boolean; set: boolean }>
     const shown = vars.filter(
@@ -142,10 +142,7 @@ export async function runWithEnv(opts: {
   }
 }
 
-export function withVarlock(
-  command: Array<string>,
-  skip = false,
-): Array<string> {
+function withVarlock(command: Array<string>, skip = false): Array<string> {
   if (skip) return command
   const root = Bun.spawnSync(['git', 'rev-parse', '--show-toplevel'], {
     stderr: 'ignore',

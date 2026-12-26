@@ -130,15 +130,7 @@ function UserMenu() {
   )
 }
 
-const accountOnly = new Set([
-  'work',
-  'dashboard',
-  'inbox',
-  'settings',
-  'integrations',
-  'accounts',
-  'new',
-])
+const accountOnly = new Set(['work', 'settings', 'new'])
 
 type Command = {
   id: string
@@ -620,9 +612,11 @@ function ProductMenu({
             onClick={() => {
               void navigator.clipboard
                 .writeText(SETUP_PROMPT)
+                .then(() => {
+                  setCopied(true)
+                  setTimeout(() => setCopied(false), 1500)
+                })
                 .catch(() => undefined)
-              setCopied(true)
-              setTimeout(() => setCopied(false), 1500)
             }}
           >
             {copied ? 'Copied' : 'Copy prompt'}
@@ -943,7 +937,8 @@ const footerColumns: Array<[string, Array<FooterLink>]> = [
 ]
 
 export function SiteFooter() {
-  const state = useOpMaybe('status.get', {})?.state
+  const status = useOpMaybe('status.get', {})
+  const state = status?.state
   const { data: session } = authClient.useSession()
   return (
     <footer className="relative mt-24 overflow-hidden border-t">
@@ -1029,14 +1024,20 @@ export function SiteFooter() {
                 ? 'bg-danger'
                 : state === 'degraded'
                   ? 'bg-warning'
-                  : 'bg-success',
+                  : state === 'up'
+                    ? 'bg-success'
+                    : 'bg-muted-foreground',
             )}
           />
           {state === 'down'
             ? 'Something is down'
             : state === 'degraded'
               ? 'Some services are degraded'
-              : 'All systems operational'}
+              : state === 'up'
+                ? 'All systems operational'
+                : status === null
+                  ? 'Status unavailable'
+                  : 'Checking status…'}
         </Link>
       </div>
       <div

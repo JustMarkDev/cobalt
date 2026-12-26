@@ -57,7 +57,7 @@ const LANGUAGES: Record<string, string> = {
 export function languageOf(path: string): string | null {
   const ext = /\.([A-Za-z0-9]+)$/.exec(path)?.[1]?.toLowerCase()
   return (
-    (ext && LANGUAGES[ext]) ||
+    (ext && Object.hasOwn(LANGUAGES, ext) ? LANGUAGES[ext] : undefined) ||
     (/(^|\/)Dockerfile$/.test(path) ? 'Dockerfile' : null)
   )
 }
@@ -71,8 +71,7 @@ export function languagesOf(
   const by = new Map<string, number>()
   for (const f of files) {
     if (VENDORED.test(f.path)) continue
-    const ext = /\.([A-Za-z0-9]+)$/.exec(f.path)?.[1]?.toLowerCase()
-    const lang = ext ? LANGUAGES[ext] : undefined
+    const lang = languageOf(f.path)
     if (!lang) continue
     by.set(lang, (by.get(lang) ?? 0) + Math.max(1, f.bytes ?? 1))
   }

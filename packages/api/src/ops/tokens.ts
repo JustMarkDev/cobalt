@@ -6,6 +6,7 @@ import { MAX_TOKEN_PATHS } from '../paths'
 import { ApiError, apiError } from '../problem'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
+import { many } from './common'
 import { iso } from '../domain'
 import type { DomainPort } from '../domain'
 import type { Authorization, Principal, TokenRecord } from '../auth'
@@ -52,7 +53,7 @@ const base = {
   tags: ['tokens'],
 }
 
-export const listTokens = defineOp({
+const listTokens = defineOp({
   ...base,
   id: 'tokens.list',
   summary: 'Your tokens',
@@ -72,16 +73,11 @@ export const listTokens = defineOp({
           present(d, t, null),
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const createToken = defineOp({
+const createToken = defineOp({
   ...base,
   id: 'tokens.create',
   secretResponse: true,
@@ -248,7 +244,7 @@ export const createToken = defineOp({
   dryRun: true,
 })
 
-export const getToken = defineOp({
+const getToken = defineOp({
   ...base,
   id: 'tokens.get',
   summary: 'One of your tokens',
@@ -269,7 +265,7 @@ export const getToken = defineOp({
     }),
 })
 
-export const revokeToken = defineOp({
+const revokeToken = defineOp({
   ...base,
   id: 'tokens.revoke',
   summary: 'Revoke a token',
@@ -313,7 +309,7 @@ function presentAuthz(
   }
 }
 
-export const listAuthorizations = defineOp({
+const listAuthorizations = defineOp({
   id: 'authorizations.list',
   summary: 'Applications you have authorized',
   description:
@@ -335,16 +331,11 @@ export const listAuthorizations = defineOp({
           presentAuthz(d, a),
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const revokeAuthorization = defineOp({
+const revokeAuthorization = defineOp({
   id: 'authorizations.revoke',
   summary: 'Revoke an application',
   description:

@@ -1,6 +1,8 @@
 import { api } from '../../../convex/_generated/api'
 import type { FunctionReference } from 'convex/server'
 import type { OperationId, Operations } from '@cobaltforge/sdk'
+import { fingerprint } from './cursor'
+import { PAGE } from './page'
 
 type In<Id extends OperationId> = Operations[Id]['input']
 type Position = { key: string | number; id: string } | null
@@ -22,15 +24,6 @@ export type Write<Id extends OperationId> = {
   args: (input: In<Id>) => Record<string, unknown>
   pick?: string
   empty?: true
-}
-
-export const PAGE = { default: 50, max: 200 }
-
-function fingerprint(parts: ReadonlyArray<string | undefined>): string {
-  let h = 5381
-  const text = parts.map((p) => p ?? '').join('\u0000')
-  for (let i = 0; i < text.length; i++) h = (h * 33) ^ text.charCodeAt(i)
-  return (h >>> 0).toString(36)
 }
 
 const base64url = (text: string) =>
@@ -486,7 +479,8 @@ export function screenRead<Id extends OperationId>(
   const spec = reads[id]
   if (!spec) return null
   const paging = input as Paging
-  const fp = spec.page && fingerprint(spec.page(input, reader))
+  const fp =
+    spec.page && fingerprint(spec.page(input, reader).map((p) => p ?? ''))
   const args = spec.args(input, {
     at: hourOf(now),
     after: fp ? positionOf(paging.cursor, fp) : null,

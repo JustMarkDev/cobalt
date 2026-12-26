@@ -3,22 +3,15 @@ import { z } from 'zod'
 import { bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
-import { repoParams } from './common'
+import { list, many, repoParams } from './common'
 
 const account = z.strictObject({
   handle: z.string().describe('A person or an organization'),
 })
 const one = z.string().describe('The integration, such as coderabbit')
-const list = <T extends z.ZodType>(item: T) =>
-  z.strictObject({
-    object: z.literal('list'),
-    data: z.array(item),
-    has_more: z.literal(false),
-    next_cursor: z.null(),
-  })
 const tags = ['integrations']
 
-export const listConnections = defineOp({
+const listConnections = defineOp({
   id: 'integrations.list',
   summary: 'Services connected to an account',
   description: 'Yours, or an organization you own or administer.',
@@ -39,16 +32,11 @@ export const listConnections = defineOp({
       const data = yield* run((d) =>
         d.listConnections(ctx.params.handle, ctx.principal),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const connect = defineOp({
+const connect = defineOp({
   id: 'integrations.connect',
   summary: 'Connect a service to an account',
   description:
@@ -83,7 +71,7 @@ export const connect = defineOp({
     }),
 })
 
-export const disconnect = defineOp({
+const disconnect = defineOp({
   id: 'integrations.disconnect',
   summary: 'Disconnect a service',
   description: 'It is turned off in every repository of the account too.',
@@ -115,7 +103,7 @@ export const disconnect = defineOp({
     }),
 })
 
-export const listRepoIntegrations = defineOp({
+const listRepoIntegrations = defineOp({
   id: 'integrations.repo',
   summary: 'Which connected services a repository uses',
   description:
@@ -143,16 +131,11 @@ export const listRepoIntegrations = defineOp({
           ctx.principal,
         ),
       )
-      return {
-        object: 'list' as const,
-        data,
-        has_more: false as const,
-        next_cursor: null,
-      }
+      return many(data)
     }),
 })
 
-export const setRepoIntegration = defineOp({
+const setRepoIntegration = defineOp({
   id: 'integrations.set',
   summary: 'Turn a connected service on or off for a repository',
   tags,

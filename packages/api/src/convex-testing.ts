@@ -2,6 +2,7 @@ import { setSystemTime } from 'bun:test'
 import { fileURLToPath } from 'node:url'
 import { convexTest } from 'convex-test'
 import { makeFunctionReference } from 'convex/server'
+import { ConvexError } from 'convex/values'
 import schema from '../../../convex/schema'
 import { load } from '../../../convex/seed'
 import { ConvexProviderStore } from './forge/convex-store'
@@ -15,16 +16,28 @@ import { ConvexUploads } from './stores/convex-uploads'
 import { ConvexHooks } from './stores/convex-hooks'
 import { MemoryBlobStore, UploadSigner } from './uploads'
 import type { ConvexCall } from './domain/convex'
+import { createSampleApi } from './index'
 import type { DomainFactory } from './index'
 
+process.env.API_JWT_ISSUER = 'https://convex.test'
+
 const dir = fileURLToPath(new URL('../../../convex/', import.meta.url))
-const modules: Record<string, () => Promise<never>> = {}
+export const modules: Record<string, () => Promise<never>> = {}
 for (const f of new Bun.Glob('**/*.{ts,js}').scanSync(dir))
   if (!f.endsWith('.d.ts') && !f.includes('.test.'))
     modules[`./${f.replaceAll('\\', '/')}`] = () =>
       import(`${dir}${f}`) as Promise<never>
 
-function component(entry: string) {
+export async function startConvexSample() {
+  const sample = createSampleApi({})
+  const t = convexTest(schema, modules)
+  await t.run((ctx) =>
+    load(ctx, exportWorld(sample.domain, sample.domain.svc.auth as never)),
+  )
+  return t
+}
+
+export function component(entry: string) {
   const found = entry.replaceAll('\\', '/')
   const root = `${found.slice(0, found.lastIndexOf('/dist/'))}/dist/component/`
   const mods: Record<string, () => Promise<never>> = {}
@@ -48,6 +61,16 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
   const next = lock.then(fn)
   lock = next.catch(() => {})
   return next
+}
+
+export async function codeOf(p: Promise<unknown>): Promise<string> {
+  try {
+    await p
+  } catch (e) {
+    if (e instanceof ConvexError) return (e.data as { code: string }).code
+    throw e
+  }
+  return 'ok'
 }
 
 const starting = new Set<Promise<unknown>>()

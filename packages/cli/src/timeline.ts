@@ -13,7 +13,7 @@ type Entry = {
   summary: string
 }
 
-export function receipt(
+function receipt(
   via: {
     machine: string | null
     tool: string | null

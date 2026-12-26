@@ -2,7 +2,7 @@ import { Effect } from 'effect'
 import { z } from 'zod'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
-import { repoParams } from './common'
+import { many, repoParams } from './common'
 
 const provider = z
   .enum(['github', 'gitlab', 'codeberg'])
@@ -19,15 +19,9 @@ const access = z
   .describe(
     'For GitHub: the `access` from signing in with GitHub (`github.device.poll`)',
   )
-const many = <T>(data: Array<T>) => ({
-  object: 'list' as const,
-  data,
-  has_more: false as const,
-  next_cursor: null,
-})
 const number = z.coerce.number().int().min(1).max(1e9)
 
-export const listConnections = defineOp({
+const listConnections = defineOp({
   id: 'providers.list',
   summary: 'Your accounts on git providers',
   description:
@@ -48,7 +42,7 @@ export const listConnections = defineOp({
     }),
 })
 
-export const listProviderRepos = defineOp({
+const listProviderRepos = defineOp({
   id: 'providers.repos.list',
   summary: 'The repositories you can import from a provider',
   description:
@@ -106,7 +100,7 @@ const callback = z
     "Where the provider sends the person back: this site's /gitlab/callback or /codeberg/callback",
   )
 
-export const providerOauthStart = defineOp({
+const providerOauthStart = defineOp({
   id: 'providers.oauth.start',
   summary: 'Start connecting GitLab or Codeberg',
   description:
@@ -146,7 +140,7 @@ export const providerOauthStart = defineOp({
     }),
 })
 
-export const providerOauthFinish = defineOp({
+const providerOauthFinish = defineOp({
   id: 'providers.oauth.finish',
   summary: 'Finish connecting GitLab or Codeberg',
   description:
@@ -176,7 +170,7 @@ export const providerOauthFinish = defineOp({
     }),
 })
 
-export const providerDisconnect = defineOp({
+const providerDisconnect = defineOp({
   id: 'providers.disconnect',
   summary: 'Disconnect a provider account',
   description:
@@ -204,7 +198,7 @@ export const providerDisconnect = defineOp({
     }),
 })
 
-export const providerAudit = defineOp({
+const providerAudit = defineOp({
   id: 'providers.audit',
   summary: 'What you connected, imported and unlinked',
   description:
@@ -225,7 +219,7 @@ export const providerAudit = defineOp({
     }),
 })
 
-export const importBatch = defineOp({
+const importBatch = defineOp({
   id: 'imports.batch',
   summary: 'Import many repositories at once',
   description:
@@ -272,7 +266,7 @@ export const importBatch = defineOp({
     }),
 })
 
-export const importJob = defineOp({
+const importJob = defineOp({
   id: 'imports.jobs.get',
   summary: 'How a bulk import is going',
   tags,
@@ -292,7 +286,7 @@ export const importJob = defineOp({
     }),
 })
 
-export const getProviderLink = defineOp({
+const getProviderLink = defineOp({
   id: 'repos.provider.get',
   summary: 'The provider a repository is linked to',
   description:
@@ -317,7 +311,7 @@ export const getProviderLink = defineOp({
     }),
 })
 
-export const adoptProviderLink = defineOp({
+const adoptProviderLink = defineOp({
   id: 'repos.provider.adopt',
   summary: 'Take over the link with your own connection',
   description:
@@ -348,7 +342,7 @@ export const adoptProviderLink = defineOp({
     }),
 })
 
-export const refreshProviderLink = defineOp({
+const refreshProviderLink = defineOp({
   id: 'repos.provider.refresh',
   summary: 'Read pull requests, issues and releases again',
   description:
@@ -415,21 +409,21 @@ const listRemote = (
       }),
   })
 
-export const listRemotePulls = listRemote(
+const listRemotePulls = listRemote(
   'repos.provider.pulls.list',
   'pulls',
   'pull',
   'Pull requests from the provider',
   S.RemotePull,
 )
-export const listRemoteIssues = listRemote(
+const listRemoteIssues = listRemote(
   'repos.provider.issues.list',
   'issues',
   'issue',
   'Issues from the provider',
   S.RemoteIssue,
 )
-export const listRemoteReleases = listRemote(
+const listRemoteReleases = listRemote(
   'repos.provider.releases.list',
   'releases',
   'release',
@@ -437,7 +431,7 @@ export const listRemoteReleases = listRemote(
   S.RemoteRelease,
 )
 
-export const getRemotePull = defineOp({
+const getRemotePull = defineOp({
   id: 'repos.provider.pulls.get',
   summary: 'A pull request from the provider',
   description: `${readOnly} States in the words of changes here: merged is landed, closed is abandoned. When its head commit is not in this repository (a fork, or a branch deleted before it synced), its patch is kept: \`repos.provider.pulls.patch\`.`,
@@ -466,7 +460,7 @@ export const getRemotePull = defineOp({
     }),
 })
 
-export const getRemoteIssue = defineOp({
+const getRemoteIssue = defineOp({
   id: 'repos.provider.issues.get',
   summary: 'An issue from the provider',
   description: readOnly,
@@ -531,20 +525,20 @@ const comments = (
       }),
   })
 
-export const listRemotePullComments = comments(
+const listRemotePullComments = comments(
   'repos.provider.pulls.comments',
   'pulls',
   'pull',
   'Comments on a pull request from the provider',
 )
-export const listRemoteIssueComments = comments(
+const listRemoteIssueComments = comments(
   'repos.provider.issues.comments',
   'issues',
   'issue',
   'Comments on an issue from the provider',
 )
 
-export const getRemotePatch = defineOp({
+const getRemotePatch = defineOp({
   id: 'repos.provider.pulls.patch',
   summary: 'The kept patch of a pull request',
   description:

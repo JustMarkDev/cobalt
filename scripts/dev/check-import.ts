@@ -30,6 +30,18 @@ async function cb(path: string): Promise<Json> {
   return body
 }
 
+async function cbPost(path: string): Promise<Json> {
+  const res = await fetch(`${API}${path}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}` },
+  })
+  const text = await res.text()
+  const body = text ? JSON.parse(text) : null
+  if (!res.ok)
+    throw new Error(`cobalt ${path}: ${res.status} ${body?.detail ?? ''}`)
+  return body
+}
+
 async function cbAll(path: string): Promise<Array<Json>> {
   const out: Array<Json> = []
   let next: string | null = null
@@ -58,15 +70,8 @@ if (process.argv.includes('--sync')) {
   const mirrors = (await cb(`/repos/${full}/mirrors`)).data as Array<{
     id: string
   }>
-  for (const m of mirrors)
-    await fetch(`${API}/repos/${full}/mirrors/${m.id}/sync`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${token}` },
-    })
-  await fetch(`${API}/repos/${full}/provider/refresh`, {
-    method: 'POST',
-    headers: { authorization: `Bearer ${token}` },
-  })
+  for (const m of mirrors) await cbPost(`/repos/${full}/mirrors/${m.id}/sync`)
+  await cbPost(`/repos/${full}/provider/refresh`)
   await Bun.sleep(45_000)
 }
 const repo = await cb(`/repos/${full}`)

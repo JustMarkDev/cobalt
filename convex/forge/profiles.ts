@@ -97,9 +97,9 @@ export const put = mutation({
     const bio = r.profile.bio ?? ''
     const at = Date.now()
     const entry = { version: version + 1, source: a.source, by: p.handle, at }
+    if (last?.source === a.source) return out(await present(ctx, acct, last, p))
     if (a.dry)
       return finish(true, await present(ctx, { ...acct, name, bio }, entry, p))
-    if (last?.source === a.source) return out(await present(ctx, acct, last, p))
     await ctx.db.insert('profileVersions', { accountId: acct._id, ...entry })
     await ctx.db.patch('accounts', acct._id, {
       name,

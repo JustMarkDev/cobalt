@@ -6,10 +6,6 @@ export class ConvexEventFeed {
   private pulling: Promise<void> | null = null
   private again = false
 
-  private goAgain() {
-    return this.again
-  }
-
   constructor(
     private readonly call: ConvexCall,
     readonly log: EventLog,
@@ -29,7 +25,7 @@ export class ConvexEventFeed {
     this.pulling = (async () => {
       try {
         do {
-          this.again = false
+          this.again = false as boolean
           if (this.onAccess && !known) {
             const h = await run<{ access: number }>(
               this.call,
@@ -52,7 +48,7 @@ export class ConvexEventFeed {
               this.log.ingest(JSON.parse(json) as EventRecord)
             if (batch.length < 500) break
           }
-        } while (this.goAgain())
+        } while (this.again)
       } finally {
         this.pulling = null
       }

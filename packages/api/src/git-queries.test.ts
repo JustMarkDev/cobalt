@@ -84,6 +84,7 @@ describe('git.compare', () => {
       'GET',
       `${R}/git/compare?base=${root}&head=${tip}&path=src`,
     )
+    expect(narrow.json.files.length).toBeGreaterThan(0)
     expect(
       narrow.json.files.every((f: { path: string }) =>
         f.path.startsWith('src/'),
@@ -307,6 +308,12 @@ describe('git.refs', () => {
       message: 'Notes',
       author,
     })
+    const baseRefs = git.refs!
+    git.refs = async (repo) => {
+      const refs = await baseRefs(repo)
+      const feature = refs.branches.find((b) => b.name === 'feature/cache')!
+      return { ...refs, tags: [{ name: 'v1.0.0', sha: feature.sha }] }
+    }
     const r = await h.call('GET', `${R}/git/refs`)
     expect(r.status).toBe(200)
     const refs = r.json.data as Array<z.infer<typeof S.GitRef>>
@@ -328,9 +335,15 @@ describe('git.refs', () => {
       'feature/cache',
     ])
     const tags = await h.call('GET', `${R}/git/refs?kind=tag`)
+    expect(tags.json.data.length).toBe(1)
     expect(
       tags.json.data.every((x: { kind: string }) => x.kind === 'tag'),
     ).toBe(true)
+    expect(tags.json.data[0]).toMatchObject({
+      kind: 'tag',
+      name: 'v1.0.0',
+      sha: feature!.sha,
+    })
   })
 
   test('a branch an access rule hides is not listed', async () => {

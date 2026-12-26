@@ -766,8 +766,11 @@ describe('runners', () => {
   })
 
   test('pipeline resume says what it needs', async () => {
-    const r = await cb('pipeline', 'resume', 'x')
+    const r = await cb('pipeline', 'resume', '1839', '-R', 'dana/gitfs')
     expect(r.code).toBe(2)
+    const e = JSON.parse(r.err).error
+    expect(e.code).toBe('missing_argument')
+    expect(e.hint).toContain('--job')
   })
 })
 

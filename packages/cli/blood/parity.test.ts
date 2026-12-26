@@ -128,6 +128,15 @@ function side(argv: Array<string>, stand?: Stand) {
       .replace(/\bcb-[0-9a-f]{8}-[0-9a-f]{4}\b/g, '<session>')
   const cleaned = () =>
     sent.map((s) => ({ ...s, path: plain(s.path), body: plain(s.body) }))
+  const envFor = (extra: Record<string, string>) => ({
+    ...ownGit,
+    PATH: process.env.PATH ?? '',
+    HOME: home,
+    CB_API: base,
+    CB_TOKEN: sampleTokens.dana,
+    CB_CONFIG_DIR: join(home, 'config'),
+    ...extra,
+  })
   return {
     home,
     base,
@@ -136,15 +145,7 @@ function side(argv: Array<string>, stand?: Stand) {
       sent = []
       const p = Bun.spawn([...argv, 'mcp'], {
         cwd: join(home, 'repo'),
-        env: {
-          ...ownGit,
-          PATH: process.env.PATH ?? '',
-          HOME: home,
-          CB_API: base,
-          CB_TOKEN: sampleTokens.dana,
-          CB_CONFIG_DIR: join(home, 'config'),
-          ...given,
-        },
+        env: envFor(given),
         stdin: 'pipe',
         stdout: 'pipe',
         stderr: 'pipe',
@@ -171,15 +172,7 @@ function side(argv: Array<string>, stand?: Stand) {
     },
     async run(args: Array<string>, o: Options): Promise<Result> {
       sent = []
-      const env: Record<string, string> = {
-        ...ownGit,
-        PATH: process.env.PATH ?? '',
-        HOME: home,
-        CB_API: base,
-        CB_TOKEN: sampleTokens.dana,
-        CB_CONFIG_DIR: join(home, 'config'),
-        ...o.env,
-      }
+      const env = envFor(o.env ?? {})
       const cwd = join(home, 'repo')
       let shown = ''
       if (o.terminal) {

@@ -1,3 +1,5 @@
+import { ENVIRONMENTS } from '@cobaltforge/api/extras'
+import type { Environment } from '@cobaltforge/api/extras'
 import type { Suggestion } from '~/lib/suggestions'
 
 export type Author = {
@@ -69,8 +71,8 @@ export type Rule = {
   note?: string
 }
 
-export type EnvName = 'development' | 'preview' | 'production'
-export const envNames: Array<EnvName> = ['development', 'preview', 'production']
+export type EnvName = Environment
+export const envNames: Array<EnvName> = [...ENVIRONMENTS]
 
 export type EnvVar = {
   name: string
@@ -90,41 +92,3 @@ export type AuditEvent = {
   target: string
   kind: 'rotate' | 'grant' | 'revoke' | 'read' | 'reject'
 }
-
-export const allScopes = [
-  'repo:read',
-  'repo:write',
-  'issues:read',
-  'issues:comment',
-  'issues:write',
-  'pulls:read',
-  'pulls:comment',
-  'pulls:write',
-  'pulls:merge',
-  'secrets:schema',
-  'secrets:decrypt',
-] as const
-export type Scope = (typeof allScopes)[number]
-
-export type Bot = {
-  slug: string
-  name: string
-  description: string
-  scopes: Array<Scope>
-  installs: Array<string>
-  tokens: number
-  state: 'ready' | 'provisioning'
-}
-
-export type Trigger =
-  | 'issue.created'
-  | 'change.opened'
-  | 'change.updated'
-  | 'finding.raised'
-  | 'ci.failed'
-  | 'bot.mentioned'
-  | 'repository.pushed'
-  | 'schedule'
-
-export type Runtime = 'Claude Code' | 'Codex' | 'OpenCode' | 'Grok Build'
-export type Target = 'E2B' | 'T3 Code' | 'boat.dev'

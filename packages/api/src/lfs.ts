@@ -8,7 +8,6 @@ import type { LfsStore } from './stores/lfs-store'
 export type LfsOptions = {
   domain: Pick<DomainPort, 'lfsBatch' | 'lfsObject' | 'lfsStored'>
   store: LfsStore
-  origin?: string
 }
 
 const TYPE = 'application/vnd.git-lfs+json'
@@ -74,7 +73,7 @@ export function createLfs(o: LfsOptions) {
       )
       .map((x) => ({
         oid: typeof x.oid === 'string' ? x.oid : '',
-        size: Number(x.size),
+        size: typeof x.size === 'number' ? x.size : Number.NaN,
       }))
     const scope = operation === 'upload' ? 'repo:write' : 'repo:read'
     if (!p.scopes.has(scope)) return problem(403, `This token has no ${scope}.`)
@@ -84,7 +83,7 @@ export function createLfs(o: LfsOptions) {
     } catch (e) {
       return failure(e)
     }
-    const base = `${o.origin ?? originOf(req)}/${r.owner}/${r.name}.git/info/lfs/objects`
+    const base = `${originOf(req)}/${r.owner}/${r.name}.git/info/lfs/objects`
     return json(200, {
       transfer: 'basic',
       hash_algo: 'sha256',

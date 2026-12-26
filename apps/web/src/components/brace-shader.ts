@@ -21,7 +21,6 @@ vec3 ramp(vec3 c[5], float s[5], float t) {
   return r;
 }
 
-// The SVG's radial gradients, one per temperature (cold, hot, white).
 vec3 palette(float t, float temp) {
   vec3 cold[5] = vec3[5](vec3(.827, .867, 1.), vec3(.561, .659, 1.), vec3(.180, .357, 1.), vec3(0., .278, .671), vec3(0., .122, .361));
   float coldS[5] = float[5](0., .22, .5, .84, 1.);
@@ -33,8 +32,6 @@ vec3 palette(float t, float temp) {
   vec3 h = ramp(hot, hotS, t);
   vec3 w = ramp(white, whiteS, t);
   if (temp >= 1.0) return mix(h, w, temp - 1.0);
-  // Cooling: the glowing core shrinks and fades into the cold metal, rather
-  // than the two colours mixing into grey.
   float k = mix(0.3, 1.0, temp);
   float g = (1.0 - smoothstep(0.5, 0.95, t / k)) * smoothstep(0.0, 0.6, temp);
   g = mix(g, 1.0, smoothstep(0.8, 1.0, temp));
@@ -65,7 +62,6 @@ float smin(float a, float b, float k) {
   return mix(b, a, h) - k * h * (1.0 - h);
 }
 
-// The ball, flattened about its bottom as it melts.
 vec2 local(vec2 p) {
   vec2 s = vec2(1.0 + 0.7 * uMelt, 1.0 - 0.72 * uMelt);
   return vec2(p.x / s.x, (p.y - R) / s.y + R);
@@ -88,14 +84,12 @@ float scene(vec2 p) {
   return d;
 }
 
-// Height of the surface over the plane: a sphere's, squashed as it melts.
 float height(vec2 p) {
   float d = min(scene(p), 0.0);
   return sqrt(max(-d * (2.0 * R + d), 0.0)) * (1.0 - 0.75 * uMelt);
 }
 
 void main() {
-  // Fit the view box inside the canvas, like the SVG's xMidYMid meet.
   float px = max(uView.z / uRes.x, uView.w / uRes.y);
   vec2 mid = uView.xy + uView.zw * 0.5;
   vec2 f = gl_FragCoord.xy - uRes * 0.5;
@@ -103,7 +97,6 @@ void main() {
   float d = scene(p);
   float heat = clamp(uTemp - 1.0, 0.0, 1.0);
 
-  // A soft glow around her, stronger the hotter she is.
   float glow = exp(-max(d, 0.0) / 16.0) * (0.06 + 0.22 * heat) * smoothstep(0.0, 1.0, uTemp);
   vec4 outside = vec4(vec3(1.0, 0.353, 0.122) * glow, glow);
 
@@ -118,7 +111,6 @@ void main() {
   t = min(t, mix(1.0, 0.62, uMelt));
   vec3 col = palette(t, uTemp);
 
-  // The molten surface flows slowly while she is hot.
   float flow = fbm(q * 0.05 + vec2(uTime * 0.05, -uTime * 0.12));
   col += vec3(1.0, 0.55, 0.2) * (flow - 0.45) * (0.10 + 0.22 * heat) * smoothstep(0.4, 1.0, uTemp) * (1.0 - t);
 
@@ -134,11 +126,10 @@ void main() {
   col = mix(col, vec3(1.0), clamp(spec, 0.0, 1.0));
 
   color = vec4(col, 1.0) * a + outside * (1.0 - a);
-  // Dither, so the glow fades out without steps.
   color.rgb += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * color.a;
 }`
 
-export type BraceUniforms = {
+type BraceUniforms = {
   time: number
   temp: number
   melt: number
