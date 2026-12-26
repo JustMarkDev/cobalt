@@ -371,8 +371,38 @@ export const deliver = internalMutation({
   },
 })
 
-async function present(ctx: QueryCtx, x: Doc<'notifications'>) {
-  const r = x.repoId ? await repoByPublicId(ctx, x.repoId) : null
+function readerFor(ctx: QueryCtx, p: Actor) {
+  const repos = new Map<string, Promise<Doc<'repos'> | null>>()
+  const access = new Map<string, Promise<boolean>>()
+  const repo = (id: string) => {
+    const found = repos.get(id) ?? repoByPublicId(ctx, id)
+    repos.set(id, found)
+    return found
+  }
+  const byId = async (id: string) => {
+    const r = await repo(id)
+    return !!r && (await canRead(ctx, r, p))
+  }
+  const byName = async (name: string) => {
+    const r = await repoByKey(ctx, name)
+    if (!r) return !name.includes('/')
+    return await canRead(ctx, r, p)
+  }
+  const visible = async (x: Doc<'notifications'>) => {
+    if (!x.repo || x.repo.startsWith('~')) return true
+    const key = x.repoId ? `id:${x.repoId}` : `key:${x.repo}`
+    const allowed =
+      access.get(key) ?? (x.repoId ? byId(x.repoId) : byName(x.repo))
+    access.set(key, allowed)
+    return await allowed
+  }
+  return { repo, visible }
+}
+
+type Reader = ReturnType<typeof readerFor>
+
+async function present(reader: Reader, x: Doc<'notifications'>) {
+  const r = x.repoId ? await reader.repo(x.repoId) : null
   const full = r ? `${r.owner}/${r.name}` : x.repo
   return {
     object: 'notification' as const,
@@ -386,25 +416,14 @@ async function present(ctx: QueryCtx, x: Doc<'notifications'>) {
   }
 }
 
-async function visible(ctx: QueryCtx, p: Actor, x: Doc<'notifications'>) {
-  if (!x.repo || x.repo.startsWith('~')) return true
-  if (x.repoId) {
-    const r = await repoByPublicId(ctx, x.repoId)
-    return !!r && (await canRead(ctx, r, p))
-  }
-  const r = await repoByKey(ctx, x.repo)
-  if (!r) return !x.repo.includes('/')
-  return await canRead(ctx, r, p)
-}
-
-async function all(ctx: QueryCtx, p: Actor) {
+async function all(ctx: QueryCtx, p: Actor, reader: Reader) {
   const rows = await ctx.db
     .query('notifications')
     .withIndex('by_handle_and_created', (q) => q.eq('handle', p.handle))
     .order('desc')
     .take(MAX + 50)
   const shown: Array<Doc<'notifications'>> = []
-  for (const x of rows) if (await visible(ctx, p, x)) shown.push(x)
+  for (const x of rows) if (await reader.visible(x)) shown.push(x)
   return shown
 }
 
@@ -424,7 +443,8 @@ export const list = query({
   returns: v.string(),
   handler: async (ctx, q) => {
     const p = await who(ctx)
-    const items = (await all(ctx, p)).filter(
+    const reader = readerFor(ctx, p)
+    const items = (await all(ctx, p, reader)).filter(
       (x) => (!q.unread || x.unread) && (!q.kind || x.kind === q.kind),
     )
     let start = 0
@@ -435,7 +455,7 @@ export const list = query({
     const page = items.slice(start, start + q.limit)
     const last = page.at(-1)
     return out({
-      items: await Promise.all(page.map((x) => present(ctx, x))),
+      items: await Promise.all(page.map((x) => present(reader, x))),
       next:
         start + q.limit < items.length && last
           ? { key: start + q.limit, id: last.publicId }
@@ -466,8 +486,9 @@ export const unreadCount = query({
         q.eq('handle', p.handle).eq('unread', true),
       )
       .take(MAX + 50)
+    const reader = readerFor(ctx, p)
     let unread = 0
-    for (const x of rows) if (await visible(ctx, p, x)) unread++
+    for (const x of rows) if (await reader.visible(x)) unread++
     return out({ object: 'notification_count', unread })
   },
 })
