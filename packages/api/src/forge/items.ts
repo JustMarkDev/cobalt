@@ -26,6 +26,8 @@ import type {
   RemoteMilestone,
   RemotePull,
   RemoteRelease,
+  RemoteReview,
+  RemoteReviewComment,
   WebhookEvent,
 } from './types'
 
@@ -55,6 +57,63 @@ function releaseDigests(x: RemoteRelease) {
 }
 
 type ReleaseDigests = Map<string, ReturnType<typeof releaseDigests>>
+
+type ImportProgress = {
+  fmt: string
+  at: number
+  pulls: true | Array<string>
+  issues: true | Array<string>
+  releases: boolean
+}
+
+const isKeys = (v: unknown): v is true | Array<string> =>
+  v === true || (Array.isArray(v) && v.every((x) => typeof x === 'string'))
+
+async function fallbackUnlessRateLimited<T>(
+  pending: Promise<T>,
+  fallback: T,
+): Promise<T> {
+  try {
+    return await pending
+  } catch (e) {
+    if (e instanceof ProviderError && (e.status === 403 || e.status === 429))
+      throw e
+    return fallback
+  }
+}
+
+export function parseProgress(raw: string | undefined): ImportProgress | null {
+  if (!raw) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return null
+  const p = parsed as Record<string, unknown>
+  const at = p.at
+  const pulls = p.pulls
+  const issues = p.issues
+  const releases = p.releases
+  if (
+    p.fmt !== FORMAT ||
+    typeof at !== 'number' ||
+    !Number.isFinite(at) ||
+    !isKeys(pulls) ||
+    !isKeys(issues) ||
+    typeof releases !== 'boolean'
+  )
+    return null
+  return {
+    fmt: FORMAT,
+    at,
+    pulls: pulls === true ? true : [...pulls],
+    issues: issues === true ? true : [...issues],
+    releases,
+  }
+}
 
 export const hooked = (r: RemoteRec) =>
   r.webhookId !== null || (r.provider === 'github' && r.installation !== null)
@@ -392,9 +451,23 @@ export class RemoteItems {
       await this.store.setItemsDue(r.repo, null)
       return 0
     }
-    const full = o.full ?? (r.importedAt === null || r.etags._format !== FORMAT)
+    const saved = parseProgress(r.etags._resume)
+    const full =
+      o.full ??
+      (r.importedAt === null || r.etags._format !== FORMAT || saved !== null)
+    const resumed = full && saved !== null
+    const progress: ImportProgress | null = full
+      ? (saved ?? {
+          fmt: FORMAT,
+          at: this.sync.now(),
+          pulls: [],
+          issues: [],
+          releases: false,
+        })
+      : null
     const since = full ? 0 : (r.importedAt ?? 0) - 5 * 60_000
     const etags = { ...r.etags }
+    delete etags._resume
     const actors = new Map<string, string>()
     let changed = 0
     try {
@@ -415,6 +488,7 @@ export class RemoteItems {
         auth,
         { full, since, etags },
         actors,
+        progress,
       )
       changed += await this.issues(
         r,
@@ -422,8 +496,16 @@ export class RemoteItems {
         auth,
         { full, since, etags },
         actors,
+        progress,
       )
-      changed += await this.releases(r, forge, auth, { full, etags }, actors)
+      changed += await this.releases(
+        r,
+        forge,
+        auth,
+        { full, etags },
+        actors,
+        progress,
+      )
       await this.checks(r, forge, auth)
       if (full && forge.secretNames && this.materialize) {
         const names = await forge
@@ -437,12 +519,15 @@ export class RemoteItems {
           })
       }
     } catch (e) {
+      if (progress) {
+        etags._resume = JSON.stringify(progress)
+        await this.store.patchRemote(r.id, { etags })
+      }
       if (
         e instanceof ProviderError &&
         (e.status === 403 || e.status === 429)
       ) {
         await this.store.setItemsDue(r.repo, this.sync.now() + BACKOFF_MS)
-        await this.store.patchRemote(r.id, { etags })
         return changed
       }
       throw e
@@ -452,7 +537,7 @@ export class RemoteItems {
       (await this.hasCommit(r.repo, r.meta.defaultBranch).catch(() => false))
     await this.store.patchRemote(r.id, {
       etags: { ...etags, _format: FORMAT },
-      importedAt: this.sync.now(),
+      importedAt: progress ? progress.at : this.sync.now(),
       ...(settled
         ? {
             state:
@@ -462,15 +547,18 @@ export class RemoteItems {
           }
         : {}),
     })
+    const now = this.sync.now()
     const waiting = r.state === 'syncing' && !settled
     await this.store.setItemsDue(
       r.repo,
-      this.sync.now() +
-        (waiting
-          ? SETTLE_RETRY_MS
-          : hooked(r)
-            ? ITEMS_EVERY_MS
-            : ITEMS_EVERY_UNHOOKED_MS),
+      resumed
+        ? now
+        : now +
+            (waiting
+              ? SETTLE_RETRY_MS
+              : hooked(r)
+                ? ITEMS_EVERY_MS
+                : ITEMS_EVERY_UNHOOKED_MS),
     )
     if (settled || r.state === 'linked')
       await this.sync.host?.mirror(r.repo, 'in-sync', null)
@@ -492,6 +580,7 @@ export class RemoteItems {
       since: number
       etags: Record<string, string>
       key: string
+      keepEtag?: boolean
     },
   ) {
     const all: Array<T> = []
@@ -503,7 +592,7 @@ export class RemoteItems {
         cursor,
         page === 0 && !o.full ? (o.etags[o.key] ?? null) : null,
       )
-      if (page === 0 && res.etag) o.etags[o.key] = res.etag
+      if (page === 0 && res.etag && !o.keepEtag) o.etags[o.key] = res.etag
       if (res.notModified)
         return { items: all, complete: false, unchanged: true, paged: false }
       all.push(...res.items)
@@ -533,16 +622,33 @@ export class RemoteItems {
     auth: ProviderAuth,
     o: { full: boolean; since: number; etags: Record<string, string> },
     actors: Map<string, string>,
+    progress: ImportProgress | null,
   ) {
+    const done = new Set(
+      progress && Array.isArray(progress.pulls) ? progress.pulls : [],
+    )
     const got = await this.pages(
       (cursor, etag) => forge.listPulls(auth, r.fullName, { cursor, etag }),
-      { ...o, key: 'pulls' },
+      {
+        ...o,
+        key: 'pulls',
+        keepEtag: Boolean(progress && (progress.pulls === true || done.size)),
+      },
     )
     let changed = 0
     for (const p of got.items) {
       if (!o.full && p.updated < o.since) continue
-      if (await this.pullIn(r, forge, auth, p, o.full, actors)) changed++
+      const key = String(p.number)
+      if (progress && (progress.pulls === true || done.has(key))) continue
+      if (await this.pullIn(r, forge, auth, p, o.full, actors)) {
+        changed++
+        if (progress) {
+          done.add(key)
+          if (Array.isArray(progress.pulls)) progress.pulls.push(key)
+        }
+      }
     }
+    if (progress && got.complete) progress.pulls = true
     if (o.full && got.complete)
       await this.removeMissing(
         r,
@@ -558,16 +664,33 @@ export class RemoteItems {
     auth: ProviderAuth,
     o: { full: boolean; since: number; etags: Record<string, string> },
     actors: Map<string, string>,
+    progress: ImportProgress | null,
   ) {
+    const done = new Set(
+      progress && Array.isArray(progress.issues) ? progress.issues : [],
+    )
     const got = await this.pages(
       (cursor, etag) => forge.listIssues(auth, r.fullName, { cursor, etag }),
-      { ...o, key: 'issues' },
+      {
+        ...o,
+        key: 'issues',
+        keepEtag: Boolean(progress && (progress.issues === true || done.size)),
+      },
     )
     let changed = 0
     for (const i of got.items) {
       if (!o.full && i.updated < o.since) continue
-      if (await this.issueIn(r, forge, auth, i, o.full, actors)) changed++
+      const key = String(i.number)
+      if (progress && (progress.issues === true || done.has(key))) continue
+      if (await this.issueIn(r, forge, auth, i, o.full, actors)) {
+        changed++
+        if (progress) {
+          done.add(key)
+          if (Array.isArray(progress.issues)) progress.issues.push(key)
+        }
+      }
     }
+    if (progress && got.complete) progress.issues = true
     if (o.full && got.complete)
       await this.removeMissing(
         r,
@@ -624,9 +747,10 @@ export class RemoteItems {
       (full ? ((await this.store.item(r.repo, 'pull', key))?.id ?? null) : null)
     if (!id) return false
     if (commitsHere === false) {
-      const text = await forge
-        .pullPatch(auth, r.fullName, p.number)
-        .catch(() => null)
+      const text = await fallbackUnlessRateLimited<string | null>(
+        forge.pullPatch(auth, r.fullName, p.number),
+        null,
+      )
       if (text) await this.store.putPatch(id, text)
     }
     const comments = await forge.listComments(
@@ -651,7 +775,10 @@ export class RemoteItems {
       updated: p.updated,
       landed: p.merged,
       files: forge.pullFiles
-        ? await forge.pullFiles(auth, r.fullName, p.number).catch(() => null)
+        ? await fallbackUnlessRateLimited<Record<
+            string,
+            { add: number; del: number }
+          > | null>(forge.pullFiles(auth, r.fullName, p.number), null)
         : null,
       comments: comments.map((c) => ({
         id: c.id,
@@ -662,14 +789,18 @@ export class RemoteItems {
       labels: p.labels ?? [],
       reviews: forge.listReviews
         ? (
-            await forge.listReviews(auth, r.fullName, p.number).catch(() => [])
+            await fallbackUnlessRateLimited<Array<RemoteReview>>(
+              forge.listReviews(auth, r.fullName, p.number),
+              [],
+            )
           ).map((x) => ({ ...x, author: who(x.author) }))
         : [],
       lineComments: forge.listReviewComments
         ? (
-            await forge
-              .listReviewComments(auth, r.fullName, p.number)
-              .catch(() => [])
+            await fallbackUnlessRateLimited<Array<RemoteReviewComment>>(
+              forge.listReviewComments(auth, r.fullName, p.number),
+              [],
+            )
           ).map((x) => ({ ...x, author: who(x.author) }))
         : [],
     })
@@ -876,13 +1007,18 @@ export class RemoteItems {
     auth: ProviderAuth,
     o: { full: boolean; etags: Record<string, string> },
     actors: Map<string, string>,
+    progress: ImportProgress | null,
   ) {
+    if (progress?.releases) return 0
     const etags = { ...o.etags }
     const got = await this.pages(
       (cursor, etag) => forge.listReleases(auth, r.fullName, { cursor, etag }),
       { full: o.full, since: 0, etags, key: 'releases' },
     )
-    if (got.unchanged) return 0
+    if (got.unchanged) {
+      if (progress) progress.releases = true
+      return 0
+    }
     const read: ReleaseDigests = new Map(
       got.items.map((x) => [x.id, releaseDigests(x)]),
     )
@@ -932,6 +1068,7 @@ export class RemoteItems {
         : {}),
     })
     if (got.paged) delete o.etags.releases
+    if (progress) progress.releases = true
     return changed
   }
 
@@ -1026,6 +1163,18 @@ export class RemoteItems {
     }
   }
 
+  private async resetImport(r: RemoteRec) {
+    const patch: Parameters<ProviderStore['patchRemote']>[1] = {
+      importedAt: null,
+    }
+    if (Object.hasOwn(r.etags, '_resume')) {
+      const etags = { ...r.etags }
+      delete etags._resume
+      patch.etags = etags
+    }
+    await this.store.patchRemote(r.id, patch)
+  }
+
   async onEvent(
     r: RemoteRec,
     ev: Extract<
@@ -1060,13 +1209,13 @@ export class RemoteItems {
         (await this.refreshDeletedComment(r, ev.number))
       )
         return
-      await this.store.patchRemote(r.id, { importedAt: null })
+      await this.resetImport(r)
     } else if (
       ev.action === 'deleted' &&
       ev.kind !== 'comment' &&
       ev.kind !== 'checks'
     ) {
-      await this.store.patchRemote(r.id, { importedAt: null })
+      await this.resetImport(r)
     }
     const now = this.sync.now()
     if (ev.kind === 'checks') {
