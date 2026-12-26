@@ -99,21 +99,18 @@ export function statusReport(o: {
           detail: `${d.errors} of ${d.requests} requests failed on our side that day.`,
         })
   }
-  const failing: Array<string> = []
+  let failing = 0
   let mirrors = 0
   for (const m of o.mirrors) {
     mirrors++
-    if (m.state === 'failing' && !m.paused)
-      failing.push(`${m.repo} to ${m.host}`)
+    if (m.state === 'failing' && !m.paused) failing++
   }
   services.push({
     id: 'mirrors',
     name: 'Mirror sync',
     note: 'Copies on other hosts',
-    state: failing.length ? 'degraded' : 'up',
-    detail: failing.length
-      ? `${failing.length} of ${mirrors} mirrors are failing: ${failing.slice(0, 3).join(', ')}${failing.length > 3 ? '…' : ''}.`
-      : null,
+    state: failing ? 'degraded' : 'up',
+    detail: failing ? `${failing} of ${mirrors} mirrors are failing.` : null,
     uptime: null,
     requests: 0,
     errors: 0,
@@ -121,11 +118,11 @@ export function statusReport(o: {
     p95_ms: null,
     days: [],
   })
-  if (failing.length)
+  if (failing)
     incidents.push({
       service: 'Mirror sync',
       date: new Date(now).toISOString().slice(0, 10),
-      title: `${failing.length} mirror${failing.length === 1 ? ' is' : 's are'} failing`,
+      title: `${failing} mirror${failing === 1 ? ' is' : 's are'} failing`,
       state: 'open',
       detail:
         'Nothing is lost: everything is kept here first, and a mirror catches up when it syncs again.',

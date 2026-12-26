@@ -91,7 +91,8 @@ describe('the status report', () => {
     const h = harness()
     for (let i = 0; i < 5; i++) await h.call('GET', `${R}/issues`)
     await h.call('GET', `${R}/git/tree`)
-    const s = (await h.call('GET', '/status', { token: null })).json
+    const status = await h.call('GET', '/status', { token: null })
+    const s = status.json
     expect(s.object).toBe('status')
     const api = s.services.find((x: { id: string }) => x.id === 'api')
     expect(api.requests).toBeGreaterThanOrEqual(5)
@@ -103,6 +104,9 @@ describe('the status report', () => {
     expect(git.requests).toBe(1)
     const mirrors = s.services.find((x: { id: string }) => x.id === 'mirrors')
     expect(mirrors.state).toBe('degraded')
+    expect(mirrors.detail).toBe('1 of 2 mirrors are failing.')
+    expect(status.text).not.toContain('dana/gitfs')
+    expect(status.text).not.toContain('gitlab')
     expect(s.state).not.toBe('up')
     expect(s.incidents[0]).toMatchObject({
       service: 'Mirror sync',
