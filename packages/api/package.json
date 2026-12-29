@@ -20,7 +20,7 @@
     "diff": "9.0.0",
     "effect": "^4.2.1",
     "jose": "^6.2.19",
-    "libsodium-wrappers": "0.8.4",
+    "libsodium-wrappers": "0.9.0",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
@@ -28,6 +28,6 @@
     "@cobaltforge/sdk": "workspace:*",
     "@types/libsodium-wrappers": "0.8.2",
     "convex-test": "^0.0.76",
-    "oxfmt": "0.83.0"
+    "oxfmt": "0.84.0"
   }
 }
