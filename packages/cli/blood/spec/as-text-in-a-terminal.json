@@ -1,0 +1,556 @@
+{
+ "runs": [
+  {
+   "args": [
+    ""
+   ],
+   "code": 2,
+   "out": "error:  is not a command.\r\nhint: cb commands lists everything as JSON.\r\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "--no-color"
+   ],
+   "code": 0,
+   "out": "c•balt\r\n\r\ncb 0.2.1: the cobalt command line\r\n\r\nIt never asks a question. Anything it cannot work out, it tells you to pass.\r\nOutput is JSON when piped or with --json.\r\n\r\nCommands\r\n  repo      list, view, create, clone\r\n  import    link a GitHub repository, in sync both ways\r\n  change    list, view, create, ready, land, checkout\r\n  issue     list, view, create, attach, close\r\n  env       list, set, run, pull, confirmations\r\n  policy    check, explain\r\n  mirror    list, add, sync, remove\r\n  pipeline  wait, resume (a step waiting on a person or an agent)\r\n  runner    register, list, revoke, start (a machine that runs jobs)\r\n  handoff   hand an issue or change to an orchestrator (T3 Code, boat)\r\n  context   everything an agent needs, no secret values\r\n  config    list, get, set, path\r\n  account   list, current, switch (one login, any account)\r\n  profile   view, edit, history (your profile.md)\r\n  commands  every command as JSON (for agents)\r\n  skill     print or install the agent skill that teaches cb\r\n  mcp       serve the MCP server over stdio\r\n  auth      status, login\r\n  upgrade   replace this cb with the latest release\r\n  completion  bash, zsh, fish\r\n\r\nUsing an agent? Run: cb skill install   (then it knows cb), or: cb commands\r\n\r\nFlags on every command\r\n  -R, --repo owner/name   which repository (default: the git remote)\r\n  -A, --account handle    act as this account (default: the repo's owner,\r\n                          else the one you switched to, else you)\r\n  -j, --json              JSON output (default when piped)\r\n  -n, --dry-run           say what would happen, change nothing\r\n      --no-color          or set NO_COLOR\r\n\r\nExit codes\r\n  0 ok  1 error  2 usage  3 not found  4 not signed in  5 policy blocked  6 needs a human\r\n\r\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "repo",
+    "view",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "dana/gitfs  public  2140 stars\r\nGit over object storage. Mount any bucket as a repository and clone it from anywhere.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "repo",
+    "list"
+   ],
+   "code": 0,
+   "out": "REPO            VISIBILITY  STARS\r\ndana/notes      private     0\r\ndana/tinyqueue  public      640\r\ndana/gitfs      public      2140\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos?owner=dana&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "CHANGE  STATE  STACK  TITLE\r\n#218    draft  3/3    Show cache stats in `gitfs doctor`\r\n#217    draft  2/3    Bound the negative cache and evict LRU\r\n#216    open   1/3    Cache negative ref lookups\r\n#212    open   -      Normalize Windows path separators\r\n#215    open   -      Bump object-store client to 2.4\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes?limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "view",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "#216  open  Cache negative ref lookups\r\npatch sets 3, checks pending, policy blocked\r\n  blocked: ci/test is running on tree 9c4d7e1.\r\n  blocked: 1 open: F-2 from greptile.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/policy",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "timeline",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "WHEN              KIND          WHO         VIA  WHAT\r\n2026-11-04 09:00  patch_set     dana        -    Patch set 1: Initial version\r\n2026-11-04 09:00  state_change  dana        -    opened as open\r\n2026-11-05 09:00  patch_set     dana        -    Patch set 2: Address review: rename hit() to contains()\r\n2026-11-05 17:00  review        hollis      -    approved on patch set 2\r\n2026-11-06 09:00  patch_set     dana        -    Patch set 3: Rebased onto main and renamed remember() to put()\r\n2026-11-06 13:00  review        greptile    -    asked for changes on patch set 3\r\n2026-11-06 13:00  finding       greptile    -    F-2 (high): NegCache is unbounded\r\n2026-11-06 13:00  finding       coderabbit  -    F-3 (medium): Lookup takes the cache lock on every call\r\n2026-11-06 13:00  finding       macroscope  -    F-4 (low): Test does not cover eviction\r\n2026-11-06 13:00  check         -           -    ci/test: pending\r\n2026-11-06 14:00  review        coderabbit  -    commented on patch set 3\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/timeline?limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "conflicts",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "error: The change's commits could not be compared with its base in git.\r\nhint: Read the object and check its actions map.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "land",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "error: #216 cannot land: ci/test is running on tree 9c4d7e1; 1 open: F-2 from greptile.\r\nhint: cb change view shows each requirement. cb policy explain says which rule asked for it.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/land",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expected_tree\":\"9c4d7e1\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "ISSUE  STATE  TITLE\r\n#209   open   Document the cache flags\r\n#4     open   Panic on trailing-dot ref names\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues?state=open&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "timeline",
+    "4",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "WHEN              KIND          WHO   VIA  WHAT\r\n2026-10-28 09:00  state_change  mira  -    opened as open\r\n2026-10-28 21:00  comment       dana  -    Thanks for the report. I can reproduce this on main.\r\n2026-10-29 04:12  comment       ines  -    Same here on macOS. The trailing dot is passed straight to the path join.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4/timeline?limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "mirror",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "ID                      HOST    REPO             DIRECTION  STATE\r\nmir_<id>  github  dana/gitfs       two-way    in-sync\r\nmir_<id>  gitlab  dana-labs/gitfs  push       failing\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/mirrors",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "policy",
+    "check",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "#216 is blocked:\r\n  - ci/test is running on tree 9c4d7e1.\r\n  - 1 open: F-2 from greptile.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/policy",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account"
+   ],
+   "code": 0,
+   "out": "dana  person, owner  (from default)\r\nsigned in as dana\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "list"
+   ],
+   "code": 0,
+   "out": "   ACCOUNT       KIND          ROLE    NAME\r\n*  dana          person        owner   Dana Okafor\r\n   northwind     organization  owner   Northwind Labs\r\n   lumen-studio  organization  member  Lumen Studio\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "config"
+   ],
+   "code": 0,
+   "out": "KEY               VALUE                      FROM\r\nhost              https://cobaltforge.dev    default\r\napi               http://<server>/v1  env\r\naccount                                      default\r\noutput            auto                       default\r\nhandoff.to        t3                         default\r\nhandoff.provider                             default\r\nhandoff.model                                default\r\nhandoff.effort                               default\r\nreview.with       auto                       default\r\nchange.base       main                       default\r\nchange.draft      false                      default\r\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "profile",
+    "history"
+   ],
+   "code": 0,
+   "out": "VERSION  WRITTEN  BY  SIZE\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/dana/profile.md/versions",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "status"
+   ],
+   "code": 0,
+   "out": "signed in to http://<server>/v1 with CB_TOKEN\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "frobnicate"
+   ],
+   "code": 2,
+   "out": "error: frobnicate is not a command.\r\nhint: cb commands lists everything as JSON.\r\n",
+   "err": "",
+   "sent": []
+  }
+ ],
+ "files": {}
+}

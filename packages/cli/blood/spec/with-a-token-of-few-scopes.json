@@ -1,0 +1,95 @@
+{
+ "runs": [
+  {
+   "args": [
+    "change",
+    "view",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#insufficient_scope\",\"title\":\"The token lacks a scope this needs\",\"status\":403,\"code\":\"insufficient_scope\",\"detail\":\"This needs the pulls:read scope.\",\"hint\":\"Create a token with the scopes in required_scopes, or sign in again with them (cb auth login --scope).\",\"retryable\":false,\"exit_code\":5,\"request_id\":\"<id>\",\"required_scopes\":[\"pulls:read\"],\"token_scopes\":[\"repo:read\",\"issues:read\",\"issues:comment\",\"issues:write\"],\"message\":\"This needs the pulls:read scope.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_issues_only_04",
+      "cb-tool": "some-tool",
+      "cb-model": "some-model",
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 209,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/209\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/209\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Document the cache flags\",\n    \"body\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"tomas\"\n    },\n    \"labels\": [\n      \"docs\"\n    ],\n    \"assignees\": [],\n    \"comments\": 0,\n    \"closed_at\": null,\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 4,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/4\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/4\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Panic on trailing-dot ref names\",\n    \"body\": \"Cloning a repository with a ref named `release.` panics in `Refs::lookup`.\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"mira\"\n    },\n    \"labels\": [\n      \"bug\"\n    ],\n    \"assignees\": [\n      {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      }\n    ],\n    \"comments\": 2,\n    \"closed_at\": null,\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues?state=open&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_issues_only_04",
+      "cb-tool": "some-tool",
+      "cb-model": "some-model",
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "status"
+   ],
+   "code": 0,
+   "out": "{\n  \"host\": \"http://<server>/v1\",\n  \"authenticated\": true,\n  \"via\": \"CB_TOKEN\",\n  \"account\": \"dana\",\n  \"login\": \"dana\",\n  \"scopes\": [\n    \"issues:comment\",\n    \"issues:read\",\n    \"issues:write\",\n    \"repo:read\"\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_issues_only_04",
+      "cb-tool": "some-tool",
+      "cb-model": "some-model",
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_issues_only_04",
+      "cb-tool": "some-tool",
+      "cb-model": "some-model",
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

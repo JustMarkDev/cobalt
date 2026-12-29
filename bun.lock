@@ -36,7 +36,7 @@
       "dependencies": {
         "@base-ui/react": "^1.9.0",
         "@cobaltforge/api": "workspace:*",
-        "@cobaltforge/cli": "workspace:*",
+        "@cobaltforge/mcp": "workspace:*",
         "@cobaltforge/sdk": "workspace:*",
         "@convex-dev/better-auth": "^0.13.1",
         "@convex-dev/react-query": "^0.1.0",
@@ -111,20 +111,9 @@
     "packages/cli": {
       "name": "@cobaltforge/cli",
       "version": "0.2.1",
-      "bin": {
-        "cb": "./src/main.ts",
-        "cobalt": "./src/main.ts",
-      },
-      "dependencies": {
-        "@modelcontextprotocol/server": "^2.5.0",
-        "varlock": "1.26.0",
-        "yaml": "^2.9.1",
-        "zod": "^4.6.7",
-      },
       "devDependencies": {
-        "@anthropic-ai/sdk": "^1.22.0",
         "@cobaltforge/api": "workspace:*",
-        "@modelcontextprotocol/client": "^2.5.0",
+        "varlock": "1.26.0",
       },
     },
     "packages/git": {
@@ -136,6 +125,19 @@
       },
       "devDependencies": {
         "@pierre/diffs": "^1.7.3",
+      },
+    },
+    "packages/mcp": {
+      "name": "@cobaltforge/mcp",
+      "dependencies": {
+        "@cobaltforge/api": "workspace:*",
+        "@cobaltforge/cli": "workspace:*",
+        "@modelcontextprotocol/server": "^2.5.0",
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@anthropic-ai/sdk": "^1.22.0",
+        "@modelcontextprotocol/client": "^2.5.0",
       },
     },
     "packages/sdk": {
@@ -256,6 +258,8 @@
     "@cobaltforge/cli": ["@cobaltforge/cli@workspace:packages/cli"],
 
     "@cobaltforge/git": ["@cobaltforge/git@workspace:packages/git"],
+
+    "@cobaltforge/mcp": ["@cobaltforge/mcp@workspace:packages/mcp"],
 
     "@cobaltforge/sdk": ["@cobaltforge/sdk@workspace:packages/sdk"],
 

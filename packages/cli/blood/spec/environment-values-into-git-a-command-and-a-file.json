@@ -1,0 +1,420 @@
+{
+ "runs": [
+  {
+   "args": [
+    "env",
+    "commit",
+    "-n",
+    ".env",
+    ".env.production.local",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"files\": [\n    \".env\",\n    \".env.production.local\"\n  ],\n  \"sealed\": [\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"QUOTED\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"PIN\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"environment\": \"production\"\n    },\n    {\n      \"name\": \"PIN\",\n      \"environment\": \"production\"\n    }\n  ],\n  \"failed\": [],\n  \"schema_added\": [\n    \"STRIPE_KEY\",\n    \"QUOTED\"\n  ],\n  \"in_schema\": 3,\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "commit",
+    "--staged",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"files\": [\n    \".env\"\n  ],\n  \"sealed\": [\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"QUOTED\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"PIN\",\n      \"environment\": \"development\"\n    }\n  ],\n  \"failed\": [],\n  \"schema_added\": [\n    \"STRIPE_KEY\",\n    \"QUOTED\"\n  ],\n  \"in_schema\": 3,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/PIN/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"42\",\"declare\":true}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/QUOTED/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"two\\nlines\",\"declare\":true}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/STRIPE_KEY/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"sk_test_abcdef123\",\"declare\":true}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "commit",
+    "--staged",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"files\": [],\n  \"sealed\": []\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "commit",
+    ".env",
+    ".env.production.local",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 1,
+   "out": "{\n  \"files\": [\n    \".env\",\n    \".env.production.local\"\n  ],\n  \"sealed\": [\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"QUOTED\",\n      \"environment\": \"development\"\n    },\n    {\n      \"name\": \"PIN\",\n      \"environment\": \"development\"\n    }\n  ],\n  \"failed\": [\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"environment\": \"production\",\n      \"why\": \"Production values need you to confirm this login (Laptop) first. Open https://cobaltforge.dev/dana/gitfs/settings?section=secrets&confirm=cnf_<id> where you are signed in, confirm, then retry.\"\n    },\n    {\n      \"name\": \"PIN\",\n      \"environment\": \"production\",\n      \"why\": \"Production values need you to confirm this login (Laptop) first. Open https://cobaltforge.dev/dana/gitfs/settings?section=secrets&confirm=cnf_<id> where you are signed in, confirm, then retry.\"\n    }\n  ],\n  \"schema_added\": [],\n  \"in_schema\": 3,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/PIN/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"42\",\"declare\":true}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/PIN/production",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"43\",\"declare\":true}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/QUOTED/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"two\\nlines\",\"declare\":true}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/STRIPE_KEY/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"sk_test_abcdef123\",\"declare\":true}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/STRIPE_KEY/production",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"sk_live_abcdef123\",\"declare\":true}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "commit",
+    "nothing.txt",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"files\": [],\n  \"sealed\": []\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "hook",
+    "install",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"hook\": \"<home>/repo/.git/hooks/pre-commit\",\n  \"installed\": true\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "hook",
+    "install",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"hook\": \"<home>/repo/.git/hooks/pre-commit\",\n  \"installed\": true\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "set",
+    "TOKEN",
+    "-",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_request\",\"title\":\"The request is not valid\",\"status\":400,\"code\":\"invalid_request\",\"detail\":\"TOKEN is not in the env schema.\",\"hint\":\"Add it to the schema first so reviewers can see it exists.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"errors\":[{\"pointer\":\"/params/name\",\"code\":\"not_in_schema\",\"message\":\"Add it to .env.schema.\"}],\"message\":\"TOKEN is not in the env schema.\"}}\n",
+   "sent": [
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/env/TOKEN/development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"value\":\"a/b \\\"c\\\" Ã©\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "NAME          KIND    DEVELOPMENT\r\nDATABASE_URL  secret  set\r\nSTRIPE_KEY    secret  set\r\nAPI_PORT      public  set\r\nQUOTED        secret  set\r\nPIN           secret  set\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env?environment=development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "pull",
+    "--plaintext",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"env\": \"development\",\n  \"written\": \".env.local\",\n  \"dryRun\": false,\n  \"missing\": []\n}\n",
+   "err": "warning: .env.local is not in .gitignore. Add it before you commit.\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env?environment=development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "run",
+    "--no-validate",
+    "-R",
+    "dana/gitfs",
+    "--",
+    "sh",
+    "-c",
+    "echo \"$STRIPE_KEY $PIN 142 $QUOTED\"; printf %s \"$TOKEN\" | base64 >&2; exit 3"
+   ],
+   "code": 1,
+   "out": "{\n  \"env\": \"development\",\n  \"injected\": [\n    \"DATABASE_URL\",\n    \"STRIPE_KEY\",\n    \"API_PORT\",\n    \"QUOTED\",\n    \"PIN\"\n  ],\n  \"redacted\": [\n    \"DATABASE_URL\",\n    \"STRIPE_KEY\",\n    \"QUOTED\",\n    \"PIN\"\n  ],\n  \"exitCode\": 3,\n  \"stdout\": \"«STRIPE_KEY» «PIN» 142 «QUOTED»\\n\",\n  \"stderr\": \"\\n\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "run",
+    "--no-validate",
+    "--only",
+    "PIN",
+    "-R",
+    "dana/gitfs",
+    "--",
+    "sh",
+    "-c",
+    "echo \"[$PIN] $STRIPE_KEY [$NOT_SET]\""
+   ],
+   "code": 0,
+   "out": "[«PIN»]  []\r\n(1 variables injected, scrubbed 1 from output)\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values?names=PIN",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "run",
+    "--no-validate",
+    "-R",
+    "dana/gitfs",
+    "--",
+    "no-such-program"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"internal\",\"message\":\"Executable not found in $PATH: \\\"no-such-program\\\"\",\"hint\":\"This is a bug in cb.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "hook",
+    "uninstall",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"hook\": \"<home>/repo/.git/hooks/pre-commit\",\n  \"installed\": false\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "hook",
+    "install",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"hook_exists\",\"message\":\"<home>/repo/.git/hooks/pre-commit is already there and is not cobalt's.\",\"hint\":\"Add this line to it instead: cb env commit --staged\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {
+  "repo": "A  .env.schema\n?? .env.example\n?? .env.local\n# ---\nPIN=\n\n# @sensitive\nSTRIPE_KEY=\n\n# @sensitive\nQUOTED=\n# kept on cobalt (cb env commit)\n/.env\n# kept on cobalt (cb env commit)\n/.env.production.local\n-rw-------\n-rwxr-xr-x\n#!/bin/sh\n# cobalt: cb env hook\n# A staged .env file goes to cobalt, sealed, and leaves the commit.\nexec cb env commit --staged\n"
+ }
+}

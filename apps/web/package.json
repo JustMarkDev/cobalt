@@ -13,7 +13,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@cobaltforge/api": "workspace:*",
-    "@cobaltforge/cli": "workspace:*",
+    "@cobaltforge/mcp": "workspace:*",
     "@cobaltforge/sdk": "workspace:*",
     "@convex-dev/better-auth": "^0.13.1",
     "@convex-dev/react-query": "^0.1.0",

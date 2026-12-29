@@ -11,7 +11,7 @@ const who = flag('as', 'mark')
 const readOnly = flag('read', `${who}/music-companion`)
 const API = process.env.CB_API ?? 'http://localhost:3000/api/v1'
 const host = API.replace(/\/api\/v1$/, '')
-const main = join(import.meta.dir, '../../packages/cli/src/main.ts')
+const main = join(import.meta.dir, '../../packages/cli/blood/dist/cb')
 const token = (
   await $`bun ${import.meta.dir}/token.ts ${who} --ttl 3600`.text()
 ).trim()
@@ -42,7 +42,7 @@ async function cb(
   o: { cwd?: string; stdin?: string } = {},
 ) {
   const t0 = performance.now()
-  const p = Bun.spawn(['bun', main, ...args, '--json'], {
+  const p = Bun.spawn([main, ...args, '--json'], {
     cwd: o.cwd ?? work,
     env,
     stdin: o.stdin === undefined ? 'ignore' : new TextEncoder().encode(o.stdin),
@@ -225,7 +225,7 @@ if (runner?.id) await cb(['runner', 'revoke', runner.id])
 await cb(['mirror', 'list'], [0], { cwd: clone })
 await cb(['import', 'list'])
 
-const mcp = Bun.spawn(['bun', main, 'mcp'], {
+const mcp = Bun.spawn([main, 'mcp'], {
   env,
   stdin: 'pipe',
   stdout: 'pipe',

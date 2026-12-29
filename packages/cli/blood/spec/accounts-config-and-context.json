@@ -1,0 +1,602 @@
+{
+ "runs": [
+  {
+   "args": [
+    "account"
+   ],
+   "code": 0,
+   "out": "{\n  \"handle\": \"dana\",\n  \"name\": \"Dana Okafor\",\n  \"kind\": \"person\",\n  \"role\": \"owner\",\n  \"from\": \"default\",\n  \"login\": \"dana\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "list"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"handle\": \"dana\",\n    \"name\": \"Dana Okafor\",\n    \"kind\": \"person\",\n    \"role\": \"owner\",\n    \"active\": true\n  },\n  {\n    \"handle\": \"northwind\",\n    \"name\": \"Northwind Labs\",\n    \"kind\": \"organization\",\n    \"role\": \"owner\",\n    \"active\": false\n  },\n  {\n    \"handle\": \"lumen-studio\",\n    \"name\": \"Lumen Studio\",\n    \"kind\": \"organization\",\n    \"role\": \"member\",\n    \"active\": false\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "switch"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"account switch needs a handle.\",\"hint\":\"Example: cb account switch northwind. cb account list shows yours.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "account",
+    "switch",
+    "nobody"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"account_not_found\",\"message\":\"You cannot act as nobody.\",\"hint\":\"cb account list shows the accounts you can act as. Ask an owner to invite you to an organization.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "switch",
+    "northwind",
+    "-n"
+   ],
+   "code": 0,
+   "out": "{\n  \"handle\": \"northwind\",\n  \"name\": \"Northwind Labs\",\n  \"kind\": \"organization\",\n  \"role\": \"owner\",\n  \"switched\": true,\n  \"previous\": \"dana\",\n  \"overriddenBy\": null,\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "switch",
+    "northwind"
+   ],
+   "code": 0,
+   "out": "{\n  \"handle\": \"northwind\",\n  \"name\": \"Northwind Labs\",\n  \"kind\": \"organization\",\n  \"role\": \"owner\",\n  \"switched\": true,\n  \"previous\": \"dana\",\n  \"overriddenBy\": null,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account"
+   ],
+   "code": 0,
+   "out": "{\n  \"handle\": \"northwind\",\n  \"name\": \"Northwind Labs\",\n  \"kind\": \"organization\",\n  \"role\": \"owner\",\n  \"from\": \"config\",\n  \"login\": \"dana\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "switch",
+    "dana"
+   ],
+   "code": 0,
+   "out": "{\n  \"handle\": \"dana\",\n  \"name\": \"Dana Okafor\",\n  \"kind\": \"person\",\n  \"role\": \"owner\",\n  \"switched\": true,\n  \"previous\": \"northwind\",\n  \"overriddenBy\": null,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "account",
+    "frob"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"account frob is not a command.\",\"hint\":\"cb account --help lists them.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "config"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"key\": \"host\",\n    \"value\": \"https://cobaltforge.dev\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"api\",\n    \"value\": \"http://<server>/v1\",\n    \"from\": \"env\"\n  },\n  {\n    \"key\": \"account\",\n    \"value\": \"dana\",\n    \"from\": \"file\"\n  },\n  {\n    \"key\": \"output\",\n    \"value\": \"auto\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"handoff.to\",\n    \"value\": \"t3\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"handoff.provider\",\n    \"value\": \"\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"handoff.model\",\n    \"value\": \"\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"handoff.effort\",\n    \"value\": \"\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"review.with\",\n    \"value\": \"auto\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"change.base\",\n    \"value\": \"main\",\n    \"from\": \"default\"\n  },\n  {\n    \"key\": \"change.draft\",\n    \"value\": \"false\",\n    \"from\": \"default\"\n  }\n]\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "path"
+   ],
+   "code": 0,
+   "out": "{\n  \"path\": \"<home>/config/config.json\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "get",
+    "handoff.to"
+   ],
+   "code": 0,
+   "out": "{\n  \"key\": \"handoff.to\",\n  \"value\": \"t3\",\n  \"from\": \"default\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "get",
+    "nope"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_key\",\"message\":\"nope is not a setting.\",\"hint\":\"Settings: host, api, account, output, handoff.to, handoff.provider, handoff.model, handoff.effort, review.with, change.base, change.draft.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "set",
+    "handoff.to",
+    "boat"
+   ],
+   "code": 0,
+   "out": "{\n  \"key\": \"handoff.to\",\n  \"value\": \"boat\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "get",
+    "handoff.to"
+   ],
+   "code": 0,
+   "out": "{\n  \"key\": \"handoff.to\",\n  \"value\": \"boat\",\n  \"from\": \"file\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "set",
+    "handoff.to"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"config set needs a key and a value.\",\"hint\":\"Example: cb config set handoff.to boat\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "config",
+    "frob",
+    "host"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"config frob is not a command.\",\"hint\":\"cb config --help lists them.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "context",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"account\": {\n    \"handle\": \"dana\",\n    \"kind\": \"person\",\n    \"role\": \"owner\"\n  },\n  \"repo\": \"dana/gitfs\",\n  \"defaultBranch\": \"main\",\n  \"branch\": null,\n  \"openChanges\": [\n    {\n      \"number\": 218,\n      \"title\": \"Show cache stats in `gitfs doctor`\",\n      \"blockers\": [\n        \"ci-evidence:pending\"\n      ]\n    },\n    {\n      \"number\": 217,\n      \"title\": \"Bound the negative cache and evict LRU\",\n      \"blockers\": []\n    },\n    {\n      \"number\": 216,\n      \"title\": \"Cache negative ref lookups\",\n      \"blockers\": [\n        \"ci-evidence:pending\",\n        \"findings:fail\"\n      ]\n    },\n    {\n      \"number\": 212,\n      \"title\": \"Normalize Windows path separators\",\n      \"blockers\": [\n        \"ci-evidence:fail\"\n      ]\n    },\n    {\n      \"number\": 215,\n      \"title\": \"Bump object-store client to 2.4\",\n      \"blockers\": []\n    }\n  ],\n  \"openIssues\": [\n    {\n      \"number\": 209,\n      \"title\": \"Document the cache flags\"\n    },\n    {\n      \"number\": 4,\n      \"title\": \"Panic on trailing-dot ref names\"\n    }\n  ],\n  \"rules\": {\n    \"declinedModels\": [],\n    \"autoLand\": false,\n    \"vouched\": [\n      \"hollis\",\n      \"ines\"\n    ],\n    \"declare\": \"Set CB_MODEL to the model you are; every write keeps it on its receipt.\"\n  },\n  \"envSchema\": [\n    {\n      \"name\": \"DATABASE_URL\",\n      \"kind\": \"url\"\n    },\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"kind\": \"string\"\n    },\n    {\n      \"name\": \"API_PORT\",\n      \"kind\": \"port\"\n    }\n  ],\n  \"envAccess\": {\n    \"values\": \"never returned here\",\n    \"run\": \"cb env run --env development -- <command>\",\n    \"who\": \"the repository's team, through the login of the machine you run on\",\n    \"production\": \"waits until the person confirms this login on a signed-in page; cb says where\"\n  },\n  \"cursor\": \"e_rep_01m3kkw4m0zvf3zfc9_0\",\n  \"note\": \"Secret values are never included. Run commands through cb env run so values reach the process but never you.\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/context",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "status"
+   ],
+   "code": 0,
+   "out": "{\n  \"host\": \"http://<server>/v1\",\n  \"authenticated\": true,\n  \"via\": \"CB_TOKEN\",\n  \"account\": \"dana\",\n  \"login\": \"dana\",\n  \"scopes\": [\n    \"account:write\",\n    \"issues:comment\",\n    \"issues:read\",\n    \"issues:write\",\n    \"pulls:comment\",\n    \"pulls:merge\",\n    \"pulls:read\",\n    \"pulls:write\",\n    \"repo:read\",\n    \"repo:write\",\n    \"runners:manage\",\n    \"secrets:decrypt\",\n    \"secrets:schema\",\n    \"secrets:write\",\n    \"tokens:manage\",\n    \"webhooks:read\",\n    \"webhooks:write\"\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "logout"
+   ],
+   "code": 0,
+   "out": "{\n  \"signedOut\": false\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "auth",
+    "frob"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"auth frob is not a command.\",\"hint\":\"cb auth --help lists them.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "profile",
+    "view"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"profile_document\",\n  \"handle\": \"dana\",\n  \"version\": 0,\n  \"source\": \"---\\nname: Dana Okafor\\nshow_achievements: true\\n---\\n\",\n  \"name\": \"Dana Okafor\",\n  \"bio\": \"\",\n  \"status\": null,\n  \"links\": [],\n  \"pinned\": [],\n  \"show_achievements\": true,\n  \"markdown\": \"\",\n  \"updated_at\": null,\n  \"updated_by\": null\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/dana/profile.md",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "profile",
+    "view",
+    "nobody"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"No account nobody.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"No account nobody.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/nobody/profile.md",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "profile",
+    "history"
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/dana/profile.md/versions",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "profile",
+    "edit"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"profile edit needs an editor or a file.\",\"hint\":\"Set EDITOR, or pass --file profile.md (--file - reads stdin). cb profile view prints the current file.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/dana/profile.md",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "profile",
+    "frob"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"cb profile has no frob.\",\"hint\":\"Use view, edit or history.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

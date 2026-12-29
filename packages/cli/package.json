@@ -1,40 +1,19 @@
 {
   "name": "@cobaltforge/cli",
   "version": "0.2.1",
-  "description": "cobalt (alias cb): the cobalt command line. It never asks questions and every command speaks JSON.",
-  "type": "module",
-  "bin": {
-    "cb": "./src/main.ts",
-    "cobalt": "./src/main.ts"
-  },
-  "files": [
-    "src",
-    "!src/**/*.test.ts"
-  ],
-  "engines": {
-    "bun": ">=1.3"
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "private": true,
+  "description": "cobalt (alias cb): the cobalt command line, written in Blood. It never asks questions and every command speaks JSON.",
   "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./*": "./texts/*.ts"
+  },
   "scripts": {
     "build:blood": "cd blood && blood build cb.main -o dist/cb",
-    "test:blood": "cd blood && blood check && blood test",
-    "texts:blood": "bun blood/texts.ts"
-  },
-  "dependencies": {
-    "@modelcontextprotocol/server": "^2.5.0",
-    "varlock": "1.26.0",
-    "yaml": "^2.9.1",
-    "zod": "^4.6.7"
+    "test:blood": "cd blood && blood check && blood test"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.22.0",
-    "@modelcontextprotocol/client": "^2.5.0",
-    "@cobaltforge/api": "workspace:*"
-  },
-  "exports": {
-    "./*": "./src/*.ts"
+    "@cobaltforge/api": "workspace:*",
+    "varlock": "1.26.0"
   }
 }

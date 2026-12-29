@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { createMcpHandler } from '@modelcontextprotocol/server'
-import { createSxMcpServer } from '@cobaltforge/cli/mcp'
-import { clientFor } from '@cobaltforge/cli/client'
+import { createSxMcpServer } from '@cobaltforge/mcp/mcp'
+import { clientFor } from '@cobaltforge/mcp/client'
 import { API_MOUNT, getApi } from '~/lib/api/instance'
 
 const unauthorized = (metadata: string, message: string) =>

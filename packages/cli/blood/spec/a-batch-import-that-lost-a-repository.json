@@ -1,0 +1,67 @@
+{
+ "runs": [
+  {
+   "args": [
+    "import",
+    "batch",
+    "github",
+    "dana/a",
+    "dana/b",
+    "--as",
+    "dana",
+    "--github-access",
+    "gho_x"
+   ],
+   "code": 1,
+   "out": "{\n  \"id\": \"imp_1\",\n  \"state\": \"done\",\n  \"total\": 2,\n  \"done\": 1,\n  \"failed\": 1,\n  \"items\": [\n    {\n      \"slug\": \"dana/a\",\n      \"state\": \"done\",\n      \"repo\": \"dana/a\"\n    },\n    {\n      \"slug\": \"dana/b\",\n      \"state\": \"failed\",\n      \"error\": \"It is empty.\"\n    }\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/imports/batch",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"provider\":\"github\",\"slugs\":[\"dana/a\",\"dana/b\"],\"owner\":\"dana\",\"github_access\":\"gho_x\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "import",
+    "batch",
+    "github",
+    "dana/a",
+    "dana/b",
+    "--as",
+    "dana",
+    "--github-access",
+    "gho_x"
+   ],
+   "code": 1,
+   "out": "2 of 2 done, 1 failed\r\nFROM    STATE   REPO\r\ndana/a  done    dana/a\r\ndana/b  failed  It is empty.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/imports/batch",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"provider\":\"github\",\"slugs\":[\"dana/a\",\"dana/b\"],\"owner\":\"dana\",\"github_access\":\"gho_x\"}"
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

@@ -1,0 +1,437 @@
+{
+ "runs": [
+  {
+   "args": [
+    "mirror",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"mirror\",\n    \"id\": \"mir_<id>\",\n    \"host\": \"github\",\n    \"slug\": \"dana/gitfs\",\n    \"direction\": \"two-way\",\n    \"state\": \"in-sync\",\n    \"detail\": null,\n    \"last_sync_at\": \"<time>\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/mirrors/mir_<id>\",\n    \"created_at\": \"<time>\",\n    \"paused\": false\n  },\n  {\n    \"object\": \"mirror\",\n    \"id\": \"mir_<id>\",\n    \"host\": \"gitlab\",\n    \"slug\": \"dana-labs/gitfs\",\n    \"direction\": \"push\",\n    \"state\": \"failing\",\n    \"detail\": \"Authentication failed. Reconnect GitLab.\",\n    \"last_sync_at\": \"<time>\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/mirrors/mir_<id>\",\n    \"created_at\": \"<time>\",\n    \"paused\": false\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/mirrors",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "mirror",
+    "add",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"mirror add needs a host and owner/name.\",\"hint\":\"Example: cb mirror add github you/name\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "mirror",
+    "add",
+    "codeberg",
+    "dana/copy",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"mirror\",\n  \"id\": \"mir_<id>\",\n  \"host\": \"codeberg\",\n  \"slug\": \"dana/copy\",\n  \"direction\": \"push\",\n  \"state\": \"in-sync\",\n  \"detail\": null,\n  \"last_sync_at\": \"<time>\",\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/mirrors/mir_<id>\",\n  \"created_at\": \"<time>\",\n  \"paused\": false,\n  \"created\": true,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/mirrors",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"host\":\"codeberg\",\"slug\":\"dana/copy\",\"direction\":\"push\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "mirror",
+    "add",
+    "codeberg",
+    "dana/copy",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"mirror\",\n  \"id\": \"mir_<id>\",\n  \"host\": \"codeberg\",\n  \"slug\": \"dana/copy\",\n  \"direction\": \"push\",\n  \"state\": \"in-sync\",\n  \"detail\": null,\n  \"last_sync_at\": \"<time>\",\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/mirrors/mir_<id>\",\n  \"created_at\": \"<time>\",\n  \"paused\": false,\n  \"created\": false,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/mirrors",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"host\":\"codeberg\",\"slug\":\"dana/copy\",\"direction\":\"push\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "mirror",
+    "sync",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"mirror_not_found\",\"message\":\"mirror sync needs an id.\",\"hint\":\"cb mirror list shows ids.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "mirror",
+    "sync",
+    "nope",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"No mirror nope.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"No mirror nope.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/mirrors/nope/sync",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "mirror",
+    "remove",
+    "nope",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"No mirror nope.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"No mirror nope.\"}}\n",
+   "sent": [
+    {
+     "method": "DELETE",
+     "path": "/v1/repos/dana/gitfs/mirrors/nope",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "import"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"import needs the repository to bring in.\",\"hint\":\"Example: cb import github dana/notes, or cb import https://gitlab.com/dana/notes\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "import",
+    "list"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"import\",\n    \"repo\": \"dana/tinyqueue\",\n    \"host\": \"github\",\n    \"slug\": \"dana/tinyqueue\",\n    \"state\": \"in-sync\",\n    \"created_at\": \"<time>\",\n    \"warnings\": []\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/imports",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "import",
+    "connections"
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/providers",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "import",
+    "gitea",
+    "dana/notes"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"Importing from a self-hosted Gitea is not supported yet.\",\"hint\":\"Example: cb import github dana/notes, or cb import codeberg dana/notes\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "import",
+    "gitlab",
+    "dana/notes"
+   ],
+   "code": 6,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"not_connected\",\"message\":\"Connect GitLab first. It is done once, in the browser.\",\"hint\":\"Open https://cobaltforge.dev/settings/connections and choose Connect next to GitLab, then run this again.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/providers",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "import",
+    "https://example.com/a/b"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"https://example.com/a/b is not a repository cb can import. It takes GitHub, GitLab and Codeberg repositories.\",\"hint\":\"Example: cb import github dana/notes, or cb import https://gitlab.com/dana/notes\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "import",
+    "github",
+    "dana/fresh",
+    "--github-access",
+    "gho_x",
+    "-n"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"repo\",\n  \"id\": \"rep_<id>\",\n  \"owner\": \"dana\",\n  \"name\": \"fresh\",\n  \"full_name\": \"dana/fresh\",\n  \"description\": \"\",\n  \"visibility\": \"public\",\n  \"default_branch\": \"main\",\n  \"stars\": 0,\n  \"stars_today\": 0,\n  \"forks\": 0,\n  \"fork\": false,\n  \"parent\": null,\n  \"upstream\": null,\n  \"install\": null,\n  \"category\": null,\n  \"topics\": [],\n  \"interaction_limit\": null,\n  \"language\": null,\n  \"languages\": [],\n  \"license\": null,\n  \"website\": null,\n  \"docs_url\": null,\n  \"maintainers\": [\n    \"dana\"\n  ],\n  \"declined_models\": [],\n  \"auto_land\": false,\n  \"github_bot_writes\": true,\n  \"dependency_lookups\": true,\n  \"delete_branch_on_land\": false,\n  \"immutable_releases\": false,\n  \"queue_speculation\": false,\n  \"vouched\": [],\n  \"denounced\": [],\n  \"open_changes\": 0,\n  \"open_issues\": 0,\n  \"url\": \"http://<server>/v1/repos/dana/fresh\",\n  \"html_url\": \"https://cobaltforge.dev/dana/fresh\",\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"slug\": \"dana/fresh\",\n  \"created\": true,\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/imports?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"host\":\"github\",\"slug\":\"dana/fresh\",\"owner\":\"dana\",\"visibility\":\"public\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "import",
+    "batch",
+    "gitlab"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"import batch needs a provider and the repositories to bring in.\",\"hint\":\"Example: cb import batch gitlab dana/notes dana/zine\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "pipeline",
+    "resume",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"pipeline needs wait or resume, a run number, --job and --step.\",\"hint\":\"Example: cb pipeline resume 1839 --job 1 --step 3 --status success --note \\\"docs updated\\\"\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "pipeline",
+    "resume",
+    "1839",
+    "--step",
+    "3",
+    "--status",
+    "maybe",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"bad_status\",\"message\":\"maybe is not how a step ends.\",\"hint\":\"Use --status success or --status failure.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "pipeline",
+    "resume",
+    "1839",
+    "--step",
+    "3",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_state\",\"title\":\"The thing is not in a state that allows this\",\"status\":409,\"code\":\"invalid_state\",\"detail\":\"Step 3 of job 1 is success; only a waiting step resumes.\",\"hint\":\"Read the object and check its actions map.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"message\":\"Step 3 of job 1 is success; only a waiting step resumes.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/pipelines/1839/jobs/1/steps/3/resume",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"status\":\"success\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "pipeline",
+    "wait",
+    "1839",
+    "--step",
+    "3",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"pipeline wait needs --reason.\",\"hint\":\"Example: cb pipeline wait 1839 --job 1 --step 3 --reason \\\"Sign off the migration\\\"\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "pipeline",
+    "wait",
+    "1839",
+    "--step",
+    "3",
+    "--reason",
+    "why",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_state\",\"title\":\"The thing is not in a state that allows this\",\"status\":409,\"code\":\"invalid_state\",\"detail\":\"Run 1839 has already finished.\",\"hint\":\"Read the object and check its actions map.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"message\":\"Run 1839 has already finished.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/pipelines/1839/jobs/1/steps/3/wait",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"kind\":\"person\",\"reason\":\"why\"}"
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

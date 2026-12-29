@@ -1,4 +1,7 @@
 const CLI_RELEASES = 'https://github.com/JustMarkDev/cobalt/releases'
+const CLI_LIST =
+  'https://api.github.com/repos/JustMarkDev/cobalt/releases?per_page=100'
+const CLI_TAG = 'cli-blood-v'
 
 export const installCommand = (origin: string) =>
   `curl -fsSL ${origin}/install.sh | sh`
@@ -29,31 +32,38 @@ if [ "$os" = darwin ] && [ "$arch" = x64 ] && [ "$(sysctl -n sysctl.proc_transla
   arch=arm64
 fi
 
-asset="cb-$os-$arch"
-if [ -n "\${CB_VERSION:-}" ]; then
-  base="${CLI_RELEASES}/download/cli-v\${CB_VERSION#v}"
-else
-  base="${CLI_RELEASES}/latest/download"
+[ "$os-$arch" != darwin-x64 ] || fail "Macs with an Intel processor are not supported. Use the MCP server: ${origin}/docs/mcp"
+
+command -v curl >/dev/null 2>&1 || fail "curl is needed to download cb."
+asset="cb-blood-$os-$arch.tar.gz"
+version="\${CB_VERSION:-}"
+if [ -z "$version" ]; then
+  version="$(curl -fsSL "${CLI_LIST}" | grep -o '"tag_name": *"${CLI_TAG}[^"]*"' | head -n 1 | cut -d'"' -f4)"
+  [ -n "$version" ] || fail "could not find the latest release."
 fi
+version="\${version#${CLI_TAG}}"
+base="${CLI_RELEASES}/download/${CLI_TAG}\${version#v}"
 dir="\${CB_INSTALL:-$HOME/.cobalt/bin}"
 mkdir -p "$dir"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-command -v curl >/dev/null 2>&1 || fail "curl is needed to download cb."
-printf 'Downloading %s...\\n' "$asset"
-curl -fSL --progress-bar "$base/$asset" -o "$tmp/cb" || fail "could not download $base/$asset"
+printf 'Downloading cb %s...\\n' "\${version#v}"
+curl -fSL --progress-bar "$base/$asset" -o "$tmp/$asset" || fail "could not download $base/$asset"
 curl -fsSL "$base/SHA256SUMS" -o "$tmp/SHA256SUMS" || fail "could not download the checksums."
 
 want="$(grep " $asset\\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)"
 if command -v sha256sum >/dev/null 2>&1; then
-  have="$(sha256sum "$tmp/cb" | cut -d' ' -f1)"
+  have="$(sha256sum "$tmp/$asset" | cut -d' ' -f1)"
 else
-  have="$(shasum -a 256 "$tmp/cb" | cut -d' ' -f1)"
+  have="$(shasum -a 256 "$tmp/$asset" | cut -d' ' -f1)"
 fi
 [ -n "$want" ] && [ "$want" = "$have" ] || fail "the download does not match its checksum; nothing was installed."
 
-chmod +x "$tmp/cb"
+tar -xzf "$tmp/$asset" -C "$tmp" || fail "could not unpack $asset."
+"$tmp/cb" --version >/dev/null 2>&1 || fail "cb does not run on this machine. It needs macOS 15, or Linux with glibc 2.35."
+rm -rf "$dir/cb-tools"
+mv "$tmp/cb-tools" "$dir/cb-tools"
 mv "$tmp/cb" "$dir/cb"
 ln -sf cb "$dir/cobalt"
 printf 'Installed %s to %s/cb\\n' "$("$dir/cb" --version)" "$dir"
@@ -79,30 +89,13 @@ printf 'Next: cb auth login\\n'
 }
 
 export function installPs1(origin: string): string {
-  return `# Installs cb, the cobalt command line: ${installCommandWindows(origin)}
+  return `# Installs cb, the cobalt command line, inside WSL: ${installCommandWindows(origin)}
 $ErrorActionPreference = 'Stop'
-$asset = 'cb-windows-x64.exe'
-$base = if ($env:CB_VERSION) { "${CLI_RELEASES}/download/cli-v$($env:CB_VERSION.TrimStart('v'))" } else { '${CLI_RELEASES}/latest/download' }
-$dir = if ($env:CB_INSTALL) { $env:CB_INSTALL } else { Join-Path $HOME '.cobalt\\bin' }
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
-New-Item -ItemType Directory -Path $tmp | Out-Null
-try {
-  Write-Host "Downloading $asset..."
-  Invoke-WebRequest "$base/$asset" -OutFile (Join-Path $tmp 'cb.exe') -UseBasicParsing
-  $sums = (Invoke-WebRequest "$base/SHA256SUMS" -UseBasicParsing).Content
-  $want = ($sums -split "\`n" | Where-Object { $_ -match " $asset$" } | ForEach-Object { ($_ -split ' ')[0] })
-  $have = (Get-FileHash (Join-Path $tmp 'cb.exe') -Algorithm SHA256).Hash.ToLower()
-  if (-not $want -or $want -ne $have) { throw 'The download does not match its checksum; nothing was installed.' }
-  Move-Item -Force (Join-Path $tmp 'cb.exe') (Join-Path $dir 'cb.exe')
-  Copy-Item -Force (Join-Path $dir 'cb.exe') (Join-Path $dir 'cobalt.exe')
-} finally { Remove-Item -Recurse -Force $tmp }
-$path = [Environment]::GetEnvironmentVariable('Path', 'User')
-if (($path -split ';') -notcontains $dir) {
-  [Environment]::SetEnvironmentVariable('Path', "$dir;$path", 'User')
-  Write-Host "Added $dir to your PATH. Open a new terminal."
+if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+  throw 'cb runs on Windows inside WSL. Run: wsl --install, restart, then run this again.'
 }
-Write-Host "Installed $(& (Join-Path $dir 'cb.exe') --version) to $dir\\cb.exe"
-Write-Host 'Next: cb auth login'
+wsl.exe sh -c '${installCommand(origin)}'
+if ($LASTEXITCODE -ne 0) { throw 'The install inside WSL failed.' }
+Write-Host 'Next: wsl cb auth login'
 `
 }

@@ -1,0 +1,210 @@
+{
+ "runs": [
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Moved",
+    "-R",
+    "dana/git-fs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/219\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Moved\",\n  \"body\": \"\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"labels\": [],\n  \"assignees\": [],\n  \"comments\": 0,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"created\": true,\n  \"attached\": [],\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/git-fs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Moved",
+    "-R",
+    "dana/away"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"redirect_refused\",\"message\":\"The server pointed to another host (https://other.example.com); cb does not send your login there.\",\"hint\":\"Check CB_API.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/away/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Moved",
+    "-R",
+    "dana/loop"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"too_many_redirects\",\"message\":\"The address kept moving.\",\"hint\":\"Check the repository name.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/loop/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/loop/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/loop/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Moved",
+    "-R",
+    "dana/html"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "{\"error\":{\"detail\":\"<h1>Bad gateway</h1>\",\"code\":\"api_error\",\"message\":\"<h1>Bad gateway</h1>\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/html/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Moved",
+    "-R",
+    "dana/bare"
+   ],
+   "code": 6,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"odd\",\"detail\":\"Odd.\",\"exit_code\":6,\"extra\":[1],\"message\":\"Odd.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/bare/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Moved\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 4,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#token_invalid\",\"title\":\"The token is not valid\",\"status\":401,\"code\":\"token_invalid\",\"detail\":\"No such token.\",\"hint\":\"Check the token was copied whole. Tokens start with cbp_ or cbo_.\",\"retryable\":false,\"exit_code\":4,\"request_id\":\"<id>\",\"message\":\"No such token.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues?state=open&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_totally_wrong_token",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

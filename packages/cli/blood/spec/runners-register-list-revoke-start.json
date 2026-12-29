@@ -1,0 +1,230 @@
+{
+ "runs": [
+  {
+   "args": [
+    "runner",
+    "list"
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/runners",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "register"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"runner register needs a name.\",\"hint\":\"Example: cb runner register mac-mini --labels macos,arm64,xcode-16\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "runner",
+    "register",
+    "mini",
+    "--labels",
+    "macos, arm64",
+    "--repos",
+    "dana/gitfs",
+    "--concurrency",
+    "2",
+    "-n"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"runner\",\n  \"id\": \"rnr_<id>\",\n  \"name\": \"mini\",\n  \"account\": \"dana\",\n  \"kind\": \"self-hosted\",\n  \"provider\": null,\n  \"labels\": [\n    \"macos\",\n    \"arm64\"\n  ],\n  \"repos\": [\n    \"dana/gitfs\"\n  ],\n  \"concurrency\": 2,\n  \"status\": \"offline\",\n  \"current_jobs\": 0,\n  \"last_seen_at\": null,\n  \"created_at\": \"<time>\",\n  \"created_by\": \"dana\",\n  \"secret\": null,\n  \"url\": \"http://<server>/v1/runners/rnr_<id>\",\n  \"html_url\": \"https://cobaltforge.dev/settings/runners?runner=rnr_<id>\",\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/runners?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"name\":\"mini\",\"labels\":[\"macos\",\"arm64\"],\"repos\":[\"dana/gitfs\"],\"concurrency\":2}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "register",
+    "mini",
+    "--labels",
+    "macos,arm64"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"runner\",\n  \"id\": \"rnr_<id>\",\n  \"name\": \"mini\",\n  \"account\": \"dana\",\n  \"kind\": \"self-hosted\",\n  \"provider\": null,\n  \"labels\": [\n    \"macos\",\n    \"arm64\"\n  ],\n  \"repos\": null,\n  \"concurrency\": 1,\n  \"status\": \"offline\",\n  \"current_jobs\": 0,\n  \"last_seen_at\": null,\n  \"created_at\": \"<time>\",\n  \"created_by\": \"dana\",\n  \"secret\": \"cbr_<token>\",\n  \"url\": \"http://<server>/v1/runners/rnr_<id>\",\n  \"html_url\": \"https://cobaltforge.dev/settings/runners?runner=rnr_<id>\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/runners",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"name\":\"mini\",\"labels\":[\"macos\",\"arm64\"]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "register",
+    "far",
+    "--provider",
+    "nowhere"
+   ],
+   "code": 0,
+   "out": "registered far (rnr_<id>). Its token, shown this once:\r\n\r\n  CB_RUNNER_TOKEN=cbr_<token>\r\n\r\nRun \"cb runner start\" with it on the machine.\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/runners",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"name\":\"far\",\"kind\":\"hosted\",\"provider\":\"nowhere\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "list"
+   ],
+   "code": 0,
+   "out": "ID                      NAME  STATUS   LABELS       JOBS  REPOS\r\nrnr_<id>  far   offline               0     *\r\nrnr_<id>  mini  offline  macos,arm64  0     *\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/runners",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "revoke"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"runner revoke needs an id.\",\"hint\":\"cb runner list shows ids.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "runner",
+    "revoke",
+    "rnr_nope"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"No runner rnr_nope.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"No runner rnr_nope.\"}}\n",
+   "sent": [
+    {
+     "method": "DELETE",
+     "path": "/v1/runners/rnr_nope",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "frob"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_subcommand\",\"message\":\"runner frob is not a command.\",\"hint\":\"Use register, list, revoke or start.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once"
+   ],
+   "code": 4,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unauthenticated\",\"message\":\"cb runner start needs CB_RUNNER_TOKEN.\",\"hint\":\"cb runner register prints it, once.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once"
+   ],
+   "code": 4,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#token_invalid\",\"title\":\"The token is not valid\",\"status\":401,\"code\":\"token_invalid\",\"detail\":\"No such token.\",\"hint\":\"Check the token was copied whole. Tokens start with cbp_ or cbo_.\",\"retryable\":false,\"exit_code\":4,\"request_id\":\"<id>\",\"message\":\"No such token.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

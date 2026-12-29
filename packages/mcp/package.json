@@ -1,0 +1,22 @@
+{
+  "name": "@cobaltforge/mcp",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "texts": "bun src/texts.ts"
+  },
+  "dependencies": {
+    "@cobaltforge/api": "workspace:*",
+    "@cobaltforge/cli": "workspace:*",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
+    "@modelcontextprotocol/client": "^2.5.0"
+  }
+}

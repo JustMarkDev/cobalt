@@ -57,6 +57,7 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | fumadocs-ui                      | yes             | MIT          |
 | jose                             | yes             | MIT          |
 | libsodium-wrappers               | yes             | ISC          |
+| matter-js                        | yes             | MIT          |
 | motion                           | yes             | MIT          |
 | react                            | yes             | MIT          |
 | react-dom                        | yes             | MIT          |
@@ -65,10 +66,11 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | rehype-sanitize                  | yes             | MIT          |
 | remark-gfm                       | yes             | MIT          |
 | uqr                              | yes             | MIT          |
-| varlock                          | yes             | MIT          |
 | yaml                             | yes             | ISC          |
 | zod                              | yes             | MIT          |
+| @anomaly/tear                    | build only      | MIT          |
 | @anthropic-ai/sdk                | build only      | Apache-2.0   |
+| @cloudflare/oxlint-config        | build only      | Apache-2.0   |
 | @convex-dev/eslint-plugin        | build only      | Apache-2.0   |
 | @modelcontextprotocol/client     | build only      | Apache-2.0   |
 | @tailwindcss/vite                | build only      | MIT          |
@@ -76,17 +78,20 @@ Names and logos of other companies and products (for example CodeRabbit, Greptil
 | @types/d3-scale                  | build only      | MIT          |
 | @types/d3-shape                  | build only      | MIT          |
 | @types/libsodium-wrappers        | build only      | MIT          |
+| @types/matter-js                 | build only      | MIT          |
 | @types/mdx                       | build only      | MIT          |
 | @types/react                     | build only      | MIT          |
 | @types/react-dom                 | build only      | MIT          |
 | @typescript/native               | build only      | Apache-2.0   |
 | @vitejs/plugin-react             | build only      | MIT          |
 | convex-test                      | build only      | Apache-2.0   |
+| oxc-transform-react              | build only      | MIT          |
 | oxfmt                            | build only      | MIT          |
 | railway                          | build only      | MIT          |
 | simple-icons                     | build only      | CC0-1.0      |
 | tailwindcss                      | build only      | MIT          |
+| tla                              | build only      | MIT          |
 | typescript                       | build only      | Apache-2.0   |
+| varlock                          | build only      | MIT          |
 | vite                             | build only      | MIT          |
 | vite-plus                        | build only      | MIT          |
-| vite-tsconfig-paths              | build only      | MIT          |

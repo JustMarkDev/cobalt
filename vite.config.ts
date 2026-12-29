@@ -6,6 +6,7 @@ export default defineConfig({
     extends: [cloudflare],
     env: cloudflare.env,
     ignorePatterns: [
+      'packages/cli/blood/spec/**',
       '**/node_modules/**',
       '**/build/**',
       '**/coverage/**',
@@ -271,6 +272,8 @@ export default defineConfig({
       'convex/README.md',
       '**/routeTree.gen.ts',
       'packages/api/src/openapi.snapshot.json',
+      'packages/cli/blood/spec/**',
+      'packages/cli/blood/texts.blood',
       'packages/sdk/index.ts',
       '.agents/skills/',
       '.claude/skills/',

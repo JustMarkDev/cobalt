@@ -1,0 +1,591 @@
+{
+ "runs": [
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Build (mac, 22.1)\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/ci.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      },\n      {\n        \"number\": 2,\n        \"name\": \"step 2\"\n      },\n      {\n        \"number\": 3,\n        \"name\": \"step 3\"\n      },\n      {\n        \"number\": 4,\n        \"name\": \"step 4\"\n      },\n      {\n        \"number\": 5,\n        \"name\": \"step 5\"\n      },\n      {\n        \"number\": 6,\n        \"name\": \"step 6\"\n      },\n      {\n        \"number\": 7,\n        \"name\": \"step 7\"\n      },\n      {\n        \"number\": 8,\n        \"name\": \"step 8\"\n      },\n      {\n        \"number\": 9,\n        \"name\": \"step 9\"\n      },\n      {\n        \"number\": 10,\n        \"name\": \"step 10\"\n      },\n      {\n        \"number\": 11,\n        \"name\": \"step 11\"\n      },\n      {\n        \"number\": 12,\n        \"name\": \"step 12\"\n      },\n      {\n        \"number\": 13,\n        \"name\": \"step 13\"\n      },\n      {\n        \"number\": 14,\n        \"name\": \"step 14\"\n      },\n      {\n        \"number\": 15,\n        \"name\": \"step 15\"\n      },\n      {\n        \"number\": 16,\n        \"name\": \"step 16\"\n      },\n      {\n        \"number\": 17,\n        \"name\": \"step 17\"\n      },\n      {\n        \"number\": 18,\n        \"name\": \"step 18\"\n      },\n      {\n        \"number\": 19,\n        \"name\": \"step 19\"\n      },\n      {\n        \"number\": 20,\n        \"name\": \"step 20\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\",\n    \"environment\": \"production\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Build (mac, 22.1): checking out 6b558dd\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/git/blob?ref=6b558dda159f10c423f95997bcc6429a8e2972d5&path=.github%2Fworkflows%2Fci.yml",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/pipelines/7/jobs/2/env",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"success\",\"lines\":[{\"text\":\"Checked out 6b558dd in <home>/work/dana-gitfs-7-2\",\"level\":\"info\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":10,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":10,\"status\":\"success\",\"lines\":[{\"text\":\"No files found at <home>/work/dana-gitfs-7-2/nothing.\",\"level\":\"info\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":11,\"status\":\"failure\",\"lines\":[{\"text\":\"No files found at <home>/work/dana-gitfs-7-2/nothing.\",\"level\":\"error\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":11,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":12,\"status\":\"skipped\",\"lines\":[{\"text\":\"Skipped: its if: is false.\",\"level\":\"info\"}]}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":13,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":13,\"status\":\"success\",\"lines\":[{\"text\":\"$ echo \\\"failed failure\\\"\",\"level\":\"cmd\"},{\"text\":\"failed failure\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":14,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":14,\"status\":\"success\",\"lines\":[{\"text\":\"docker run busybox:1 echo hi\",\"level\":\"cmd\"},{\"text\":\"docker --rm --workdir -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -v -v /github/workspace <home>/work/_temp/7-2:<home>/work/_temp/7-2 <home>/work/dana-gitfs-7-2:/github/workspace CB_RUNNER_TOKEN CI GITHUB_ACTIONS GITHUB_API_URL GITHUB_ENV GITHUB_EVENT_NAME GITHUB_OUTPUT GITHUB_PATH GITHUB_REF GITHUB_REF_NAME GITHUB_REPOSITORY GITHUB_SERVER_URL GITHUB_SHA GITHUB_STATE GITHUB_STEP_SUMMARY GITHUB_WORKSPACE HOME LEVEL NEXT PATH RUNNER_ARCH RUNNER_OS RUNNER_TEMP RUNNER_TOOL_CACHE WHO busybox:1 echo hi run \",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":15,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":15,\"status\":\"success\",\"lines\":[{\"text\":\"Run ./boxed\",\"level\":\"cmd\"},{\"text\":\"docker build Dockerfile\",\"level\":\"cmd\"},{\"text\":\"docker -f -q -t <home>/work/dana-gitfs-7-2/boxed <home>/work/dana-gitfs-7-2/boxed/Dockerfile build cobalt-action-<hash> \",\"level\":null},{\"text\":\"docker run cobalt-action-<hash> hello dana\",\"level\":\"cmd\"},{\"text\":\"docker --rm --workdir -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -e -v -v /github/workspace <home>/work/_temp/7-2:<home>/work/_temp/7-2 <home>/work/dana-gitfs-7-2:/github/workspace CB_RUNNER_TOKEN CI GITHUB_ACTIONS GITHUB_API_URL GITHUB_ENV GITHUB_EVENT_NAME GITHUB_OUTPUT GITHUB_PATH GITHUB_REF GITHUB_REF_NAME GITHUB_REPOSITORY GITHUB_SERVER_URL GITHUB_SHA GITHUB_STATE GITHUB_STEP_SUMMARY GITHUB_WORKSPACE HOME INPUT_WHO LEVEL NEXT PATH RUNNER_ARCH RUNNER_OS RUNNER_TEMP RUNNER_TOOL_CACHE TOLD WHO cobalt-action-<hash> dana hello run \",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":16,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":16,\"status\":\"success\",\"lines\":[{\"text\":\"Run ./node\",\"level\":\"cmd\"},{\"text\":\"x <home>/work/dana-gitfs-7-2/node\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":17,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":17,\"status\":\"skipped\",\"lines\":[{\"text\":\"Run ./odd\",\"level\":\"cmd\"},{\"text\":\"./odd uses wasm, which this runner does not run.\",\"level\":\"warn\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":18,\"status\":\"failure\",\"lines\":[{\"text\":\"Error: no action.yml in <home>/work/dana-gitfs-7-2/missing\",\"level\":\"error\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":18,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":19,\"status\":\"failure\",\"lines\":[{\"text\":\"$ no-such-program\",\"level\":\"cmd\"},{\"text\":\"<home>/work/_temp/7-2/step-step19.sh: line 1: no-such-program: command not found\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":19,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":2,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":2,\"status\":\"success\",\"lines\":[{\"text\":\"$ echo \\\"made=mac-$LEVEL-$WHO\\\" >> \\\"$GITHUB_OUTPUT\\\" â¦\",\"level\":\"cmd\"},{\"text\":\"careful\",\"level\":\"warn\"},{\"text\":\"the key is ***\",\"level\":null},{\"text\":\"CB_API=http://<server>/v1\",\"level\":null},{\"text\":\"CB_CONFIG_DIR=<home>/config\",\"level\":null},{\"text\":\"CB_RUNNER_TOKEN=\",\"level\":null},{\"text\":\"CB_TOKEN=cbp_dana_full_access_0001\",\"level\":null},{\"text\":\"CI=true\",\"level\":null},{\"text\":\"GITHUB_ACTIONS=true\",\"level\":null},{\"text\":\"GITHUB_API_URL=https://api.github.com\",\"level\":null},{\"text\":\"GITHUB_ENV=<home>/work/_temp/7-2/env-values\",\"level\":null},{\"text\":\"GITHUB_EVENT_NAME=push\",\"level\":null},{\"text\":\"GITHUB_OUTPUT=<home>/work/_temp/7-2/output-values\",\"level\":null},{\"text\":\"GITHUB_PATH=<home>/work/_temp/7-2/path-values\",\"level\":null},{\"text\":\"GITHUB_REF=refs/heads/main\",\"level\":null},{\"text\":\"GITHUB_REF_NAME=main\",\"level\":null},{\"text\":\"GITHUB_REPOSITORY=dana/gitfs\",\"level\":null},{\"text\":\"GITHUB_SERVER_URL=https://github.com\",\"level\":null},{\"text\":\"GITHUB_SHA=6b558dda159f10c423f95997bcc6429a8e2972d5\",\"level\":null},{\"text\":\"GITHUB_STATE=<home>/work/_temp/7-2/state-values\",\"level\":null},{\"text\":\"GITHUB_STEP_SUMMARY=<home>/work/_temp/7-2/summary-values\",\"level\":null},{\"text\":\"GITHUB_WORKSPACE=<home>/work/dana-gitfs-7-2\",\"level\":null},{\"text\":\"RUNNER_ARCH=ARM64\",\"level\":null},{\"text\":\"RUNNER_OS=macOS\",\"level\":null},{\"text\":\"RUNNER_TEMP=<home>/work/_temp/7-2\",\"level\":null},{\"text\":\"RUNNER_TOOL_CACHE=<home>/work/_tool\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":20,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":20,\"status\":\"skipped\",\"lines\":[],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":3,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":3,\"status\":\"success\",\"lines\":[{\"text\":\"$ echo \\\"$NEXT / mac-job 22.1-dana\\\" >&2; sleep 0.2; pwd\",\"level\":\"cmd\"},{\"text\":\"from the first / mac-job 22.1-dana\",\"level\":null},{\"text\":\"<home>/work/dana-gitfs-7-2/sub\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":4,\"status\":\"failure\",\"lines\":[{\"text\":\"$ exit 3\",\"level\":\"cmd\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":4,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":5,\"status\":\"skipped\",\"lines\":[{\"text\":\"Skipped: its if: is false.\",\"level\":\"info\"}]}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":6,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":6,\"status\":\"success\",\"lines\":[{\"text\":\"Run ./act\",\"level\":\"cmd\"},{\"text\":\"$ echo word=ciao >> \\\"$GITHUB_OUTPUT\\\"\",\"level\":\"cmd\"},{\"text\":\"$ echo \\\"from the first! $NEXT\\\"\",\"level\":\"cmd\"},{\"text\":\"from the first! from the first\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":7,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":7,\"status\":\"success\",\"lines\":[{\"text\":\"$ a-tool; echo \\\"{ â¦\",\"level\":\"cmd\"},{\"text\":\"the tool ran\",\"level\":null},{\"text\":\"{\",\"level\":null},{\"text\":\"  os: mac,\",\"level\":null},{\"text\":\"  node: 22.1\",\"level\":null},{\"text\":\"} said from the first! from inside ciao success\",\"level\":null}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":8,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":8,\"status\":\"success\",\"lines\":[{\"text\":\"Kept one (1,234,567 bytes) until 2026-02-03.\",\"level\":\"ok\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":9,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":9,\"status\":\"success\",\"lines\":[{\"text\":\"Kept two of them (1,234,567 bytes) until 2026-02-03.\",\"level\":\"ok\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/pipelines/7/jobs/2/artifacts/one?filename=kept.txt&retention_days=3",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/octet-stream",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "kept\n"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/pipelines/7/jobs/2/artifacts/two%20of%20them?filename=two+of+them.tar.gz",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/gzip",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "<archive>"
+    }
+   ]
+  }
+ ],
+ "files": {}
+}
