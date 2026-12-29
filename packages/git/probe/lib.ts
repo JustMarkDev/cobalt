@@ -66,7 +66,7 @@ export function sh(
   })
   return {
     ok: p.exitCode === 0,
-    code: p.exitCode,
+    code: p.exitCode ?? 1,
     out: `${p.stdout.toString()}${p.stderr.toString()}`.trim(),
     ms: Date.now() - t,
   }
