@@ -93,10 +93,7 @@ function ChangeFormFrom({
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const sourcePicker = sources.length > 1 && (
-    <Field
-      label="From repository"
-      hint="This one, or a fork of it you can push to."
-    >
+    <Field label="From repository">
       <Select
         aria-label="From repository"
         value={source}
@@ -115,19 +112,7 @@ function ChangeFormFrom({
       <Panel className="space-y-3 p-4">
         <h3 className="text-sm font-medium">New change</h3>
         {sourcePicker}
-        <p className="text-sm text-muted-foreground">
-          A change starts from a branch, and {source} has{' '}
-          {fromFork ? (
-            'none'
-          ) : (
-            <>
-              only{' '}
-              <code className="font-mono text-xs">{meta.default_branch}</code>
-            </>
-          )}
-          . Push a branch, or edit a file in the code tab and commit it to a new
-          branch, then come back.
-        </p>
+        <p className="text-sm text-muted-foreground">No other branch</p>
         <Button variant="outline" size="sm" onClick={onCancel}>
           Close
         </Button>
@@ -185,7 +170,7 @@ function ChangeFormFrom({
               ))}
             </Select>
           </Field>
-          <Field label={`Lands on, in ${here}`}>
+          <Field label="Lands on">
             <Select aria-label="Lands on" value={base} onValueChange={setBase}>
               {targets.map((b) => (
                 <SelectItem key={b.name} value={b.name}>
@@ -195,17 +180,15 @@ function ChangeFormFrom({
             </Select>
           </Field>
         </div>
-        <Field
-          label="Title"
-          hint="Leave it empty to use the last commit's subject."
-        >
+        <Field label="Title">
           <Input
             value={title}
+            placeholder="Last commit subject"
             maxLength={300}
             onChange={(e) => setTitle(e.target.value)}
           />
         </Field>
-        <Field label="Description" hint="Markdown.">
+        <Field label="Description">
           <Textarea
             value={description}
             rows={6}
@@ -219,7 +202,7 @@ function ChangeFormFrom({
             onChange={(e) => setDraft(e.target.checked)}
             className="size-4 accent-brand"
           />
-          Open as a draft
+          Draft
         </label>
         <ErrorLine error={error} />
         <div className="flex gap-2">
@@ -284,7 +267,7 @@ export function EditChange({
           autoFocus
         />
       </Field>
-      <Field label="Description" hint="Markdown.">
+      <Field label="Description">
         <Textarea
           value={description}
           rows={8}
@@ -430,8 +413,9 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
   const me = useMe()
   const write = useWrite()
   const own = me?.handle === api.author.handle
-  const [state, setState] =
-    React.useState<(typeof verdicts)[number][0]>('commented')
+  const [state, setState] = React.useState<(typeof verdicts)[number][0] | null>(
+    null,
+  )
   const [body, setBody] = React.useState('')
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -444,8 +428,9 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
+          if (!state) return
           if (state !== 'approved' && !body.trim())
-            return setError('Say what you think: a comment needs words.')
+            return setError('Write a comment.')
           setBusy(true)
           setError(null)
           void write('reviews.create', {
@@ -459,12 +444,13 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
             setBusy(false)
             if (r.error) return setError(r.error.message)
             setBody('')
+            setState(null)
             setSent(
               state === 'approved'
-                ? 'Approved.'
+                ? 'Approved'
                 : state === 'changes'
-                  ? 'Changes requested.'
-                  : 'Comment sent.',
+                  ? 'Changes requested'
+                  : 'Sent',
             )
           })
         }}
@@ -477,7 +463,7 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
             return (
               <label
                 key={id}
-                title={off ? 'You cannot approve your own change.' : undefined}
+                title={off ? 'Your own change' : undefined}
                 className={cn(
                   'flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm has-checked:border-foreground/40 has-checked:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring',
                   off && 'cursor-not-allowed opacity-50',
@@ -489,7 +475,10 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
                   value={id}
                   checked={state === id}
                   disabled={off}
-                  onChange={() => setState(id)}
+                  onChange={() => {
+                    setState(id)
+                    setSent(null)
+                  }}
                   className="sr-only"
                 />
                 {label}
@@ -497,29 +486,29 @@ export function ReviewForm({ at, api }: { at: At; api: Change }) {
             )
           })}
         </fieldset>
-        <Textarea
-          aria-label="Review comment"
-          placeholder={
-            state === 'approved'
-              ? 'Optional: anything to add'
-              : 'What should change, or what you noticed'
-          }
-          value={body}
-          rows={4}
-          onChange={(e) => {
-            setBody(e.target.value)
-            setSent(null)
-          }}
-        />
+        {state && (
+          <Textarea
+            autoFocus
+            aria-label="Review comment"
+            value={body}
+            rows={4}
+            onChange={(e) => {
+              setBody(e.target.value)
+              setSent(null)
+            }}
+          />
+        )}
         <ErrorLine error={error} />
         {sent && (
           <p role="status" className="text-sm text-success">
             {sent}
           </p>
         )}
-        <Button type="submit" size="sm" disabled={busy}>
-          {busy ? 'Sending…' : 'Submit review'}
-        </Button>
+        {state && (
+          <Button type="submit" size="sm" variant="brand" disabled={busy}>
+            {verdicts.find(([id]) => id === state)![1]}
+          </Button>
+        )}
       </form>
     </Panel>
   )

@@ -163,7 +163,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                       {children}
                     </PageTransition>
                   </main>
-                  <SiteFooter />
+                  <SiteFooter
+                    compact={/^\/(\$handle|work|inbox|dashboard|settings|new|search)/.test(
+                      routeId ?? '',
+                    )}
+                  />
                 </>
               )}
             </MotionProvider>

@@ -28,10 +28,14 @@ export function TrustCard({ api }: { api: Change }) {
   const open = (api.findings ?? []).filter((f) => f.state === 'open')
   const security = open.filter((f) => f.category === 'security')
   const model = api.head.via?.model
-  if (!checks.length && !security.length && !model) return null
+  const waiting = api.impact.checks.filter(
+    (x) => !checks.some((k) => k.kind === x.kind),
+  )
+  if (!checks.length && !waiting.length && !security.length && !model)
+    return null
   return (
     <Panel className="space-y-3 p-4 text-sm">
-      <span className="font-medium">Trust</span>
+      <p className="font-medium">Checks</p>
       <ul className="space-y-2">
         {checks.map((k) => (
           <li key={k.key} className="flex items-center gap-2">
@@ -39,10 +43,16 @@ export function TrustCard({ api }: { api: Change }) {
             <span className="font-medium">{KIND_LABEL[k.kind!]}</span>
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
               {k.name}
-              {k.coverage !== null && ` · ${k.coverage}%`}
+              {k.coverage !== null && ` ${k.coverage}%`}
               {k.proof &&
                 ` · ${k.proof.tool}${k.proof.properties !== null ? `, ${k.proof.proved ?? k.proof.properties}/${k.proof.properties} proved` : ''}`}
             </span>
+          </li>
+        ))}
+        {waiting.map((x) => (
+          <li key={x.kind} className="flex items-center gap-2">
+            <StateIcon state="pending" />
+            <span className="font-medium">{KIND_LABEL[x.kind]}</span>
           </li>
         ))}
         {security.length > 0 && (

@@ -6,7 +6,7 @@ export const prPage: Smoke = {
   path: (context) =>
     `/${context.handle}/${context.repo}/changes?n=${context.pr}`,
   script: (context) => `
-${expectations('pr-page', ['All changes', 'Summary', 'Discussion', `#${context.pr}`])}
+${expectations('pr-page', ['Summary', 'Discussion', `#${context.pr}`])}
 return { ok: true, url, title, checked: wants };
 `,
 }

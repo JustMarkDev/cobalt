@@ -1,3 +1,4 @@
+import type { ChangeImpact } from '@cobaltforge/sdk'
 import { ENVIRONMENTS } from '@cobaltforge/api/extras'
 import type { Environment } from '@cobaltforge/api/extras'
 import type { Suggestion } from '~/lib/suggestions'
@@ -32,6 +33,7 @@ export type Finding = {
 }
 
 export type ChangeItem = {
+  impact?: ChangeImpact
   id: string
   title: string
   fromRepo?: string

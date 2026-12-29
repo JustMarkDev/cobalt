@@ -254,3 +254,111 @@ describe('a private path', () => {
     ).toBe(200)
   })
 })
+
+describe('branches private until published', () => {
+  const unpublished = (published: Array<string> = []) => ({
+    kind: 'branch',
+    patterns: ['**'],
+    except: ['main', 'fork/**', ...published],
+    readers: ['role:write'],
+  })
+
+  test('the team reads every branch, everyone else the published ones', async () => {
+    const h = harness({ git: gitWith({}) })
+    await branchWith(h, 'idea', 'src/idea.rs')
+    await rule(h, 'unpublished', unpublished())
+    const refs = async (token?: string | null) =>
+      (await h.call('GET', `${R}/git/refs?kind=branch`, { token })).json.data
+        .map((r: any) => r.name)
+        .sort()
+    expect(await refs()).toContain('idea')
+    expect(await refs(null)).toEqual(['main'])
+    const put = await h.call('PUT', `${R}/access-rules/unpublished`, {
+      body: unpublished(['idea']),
+    })
+    expect(put.json.except).toEqual(['main', 'fork/**', 'idea'])
+    expect(await refs(null)).toEqual(['idea', 'main'])
+  })
+
+  test('a commit on a private branch cannot be read by its id', async () => {
+    const h = harness({ git: gitWith({}) })
+    await branchWith(h, 'idea', 'src/idea.rs')
+    const tip = (await h.call('GET', `${R}/git/commits?ref=idea&limit=1`)).json
+      .data[0].sha as string
+    const main = (await h.call('GET', `${R}/git/commits?ref=main&limit=1`)).json
+      .data[0].sha as string
+    await rule(h, 'unpublished', unpublished())
+    const paths = (sha: string) => [
+      `${R}/git/commits/${sha}`,
+      `${R}/git/commits/${sha.slice(0, 7)}/diff`,
+      `${R}/git/tree?ref=${sha}`,
+      `${R}/git/commits?ref=${sha}`,
+      `${R}/git/compare?base=main&head=${sha}`,
+      `${R}/workflows?ref=${sha}`,
+    ]
+    for (const path of [
+      ...paths(tip),
+      `${R}/git/blob?ref=${tip}&path=src/idea.rs`,
+      `${R}/git/tree?ref=refs/heads/idea`,
+      `${R}/git/tree?ref=cobalt/queue/216`,
+    ])
+      expect([
+        path,
+        (await h.call('GET', path, { token: null })).status,
+      ]).toEqual([path, 404])
+    for (const path of paths(tip))
+      expect((await h.call('GET', path)).status).toBe(200)
+    for (const path of paths(main))
+      expect([
+        path,
+        (await h.call('GET', path, { token: null })).status,
+      ]).toEqual([path, 200])
+  })
+
+  test('its pipeline runs and their logs stay with the team', async () => {
+    const h = harness({ git: gitWith({}) })
+    const runs = async (token?: string | null) =>
+      (await h.call('GET', `${R}/pipelines?limit=100`, { token })).json
+        .data as Array<{ number: number; branch: string }>
+    const all = await runs()
+    const other = all.find((r) => r.branch !== 'main')!
+    expect(other).toBeDefined()
+    await rule(h, 'unpublished', unpublished())
+    expect(await runs()).toHaveLength(all.length)
+    expect((await runs(null)).every((r) => r.branch === 'main')).toBe(true)
+    for (const path of ['', '/jobs/1/steps/1/log'])
+      expect(
+        (
+          await h.call('GET', `${R}/pipelines/${other.number}${path}`, {
+            token: null,
+          })
+        ).status,
+      ).toBe(404)
+  })
+
+  test('a fork carries only published branches, and none with private paths', async () => {
+    const h = harness()
+    await branchWith(h, 'idea', 'src/idea.rs')
+    await rule(h, 'unpublished', unpublished())
+    const fork = await asPerson(h, 'hollis', 'POST', `${R}/forks`, {
+      name: 'gitfs-copy',
+    })
+    expect(fork.status).toBe(201)
+    const refs = await asPerson(
+      h,
+      'hollis',
+      'GET',
+      '/repos/hollis/gitfs-copy/git/refs?kind=branch',
+    )
+    expect(refs.json.data.map((r: any) => r.name)).not.toContain('idea')
+    await rule(h, 'keys', {
+      kind: 'path',
+      patterns: ['*.key'],
+      readers: ['dana'],
+    })
+    const second = await asPerson(h, 'ines', 'POST', `${R}/forks`, {
+      name: 'gitfs-two',
+    })
+    expect(second.status).toBe(403)
+  })
+})

@@ -1,0 +1,883 @@
+{
+ "runs": [
+  {
+   "args": [
+    "change",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 218,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/218\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/218\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Show cache stats in `gitfs doctor`\",\n    \"description\": \"\",\n    \"state\": \"draft\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"doctor-stats\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": {\n      \"id\": \"stk_<id>\",\n      \"position\": 3,\n      \"size\": 3,\n      \"parent\": 217\n    },\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 58,\n      \"deletions\": 4\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"none\",\n      \"passed\": 0,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"pending\",\n      \"blocking\": 1\n    },\n    \"reviewers\": [],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 233,\n        \"origin\": \"here\"\n      }\n    ],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\",\n          \"policy:ci-evidence pending\",\n          \"parent:#217 not landed\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": true,\n        \"reasons\": []\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 217,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/217\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/217\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Bound the negative cache and evict LRU\",\n    \"description\": \"\",\n    \"state\": \"draft\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"claude-t3\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"neg-cache-bound\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": {\n      \"id\": \"stk_<id>\",\n      \"position\": 2,\n      \"size\": 3,\n      \"parent\": 216\n    },\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 41,\n      \"deletions\": 3\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"pass\",\n      \"passed\": 1,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"met\",\n      \"blocking\": 0\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"state\": \"commented\",\n        \"patch_set\": 1,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 232,\n        \"origin\": \"here\"\n      }\n    ],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\",\n          \"parent:#216 not landed\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": true,\n        \"reasons\": []\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 216,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/216\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Cache negative ref lookups\",\n    \"description\": \"Remembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"neg-cache\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 3,\n    \"head\": {\n      \"patch_set\": 3,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": {\n      \"id\": \"stk_<id>\",\n      \"position\": 1,\n      \"size\": 3,\n      \"parent\": null\n    },\n    \"stats\": {\n      \"files\": 2,\n      \"additions\": 23,\n      \"deletions\": 2\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"pending\",\n      \"passed\": 0,\n      \"failed\": 0,\n      \"pending\": 1\n    },\n    \"policy\": {\n      \"state\": \"blocked\",\n      \"blocking\": 2\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"hollis\"\n        },\n        \"state\": \"approved\",\n        \"patch_set\": 2,\n        \"carries_to_head\": true\n      },\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"greptile\"\n        },\n        \"state\": \"changes\",\n        \"patch_set\": 3,\n        \"carries_to_head\": true\n      },\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"coderabbit\"\n        },\n        \"state\": \"commented\",\n        \"patch_set\": 3,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 231,\n        \"origin\": \"here\"\n      }\n    ],\n    \"labels\": [\n      \"perf\"\n    ],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"policy:ci-evidence pending\",\n          \"policy:findings fail\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 212,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/212\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/212\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Normalize Windows path separators\",\n    \"description\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"ines\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"win-paths\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 2,\n    \"head\": {\n      \"patch_set\": 2,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": null,\n    \"stats\": {\n      \"files\": 2,\n      \"additions\": 77,\n      \"deletions\": 12\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"fail\",\n      \"passed\": 0,\n      \"failed\": 1,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"blocked\",\n      \"blocking\": 1\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"hollis\"\n        },\n        \"state\": \"changes\",\n        \"patch_set\": 2,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 226,\n        \"origin\": \"there\"\n      }\n    ],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"policy:ci-evidence fail\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 215,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/215\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/215\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Bump object-store client to 2.4\",\n    \"description\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dep-bot\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"deps/object-store\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": null,\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 9,\n      \"deletions\": 9\n    },\n    \"impact\": {\n      \"state\": \"unconfirmed\",\n      \"summary\": \"Changes dependencies\",\n      \"areas\": [\n        {\n          \"area\": \"dependencies\",\n          \"expected\": null,\n          \"files\": 1,\n          \"paths\": [\n            \"Cargo.toml\"\n          ]\n        }\n      ],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"pass\",\n      \"passed\": 1,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"met\",\n      \"blocking\": 0\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"coderabbit\"\n        },\n        \"state\": \"approved\",\n        \"patch_set\": 1,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes?limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "list",
+    "--all",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 218,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/218\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/218\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Show cache stats in `gitfs doctor`\",\n    \"description\": \"\",\n    \"state\": \"draft\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"doctor-stats\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": {\n      \"id\": \"stk_<id>\",\n      \"position\": 3,\n      \"size\": 3,\n      \"parent\": 217\n    },\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 58,\n      \"deletions\": 4\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"none\",\n      \"passed\": 0,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"pending\",\n      \"blocking\": 1\n    },\n    \"reviewers\": [],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 233,\n        \"origin\": \"here\"\n      }\n    ],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\",\n          \"policy:ci-evidence pending\",\n          \"parent:#217 not landed\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": true,\n        \"reasons\": []\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 217,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/217\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/217\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Bound the negative cache and evict LRU\",\n    \"description\": \"\",\n    \"state\": \"draft\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"claude-t3\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"neg-cache-bound\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": {\n      \"id\": \"stk_<id>\",\n      \"position\": 2,\n      \"size\": 3,\n      \"parent\": 216\n    },\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 41,\n      \"deletions\": 3\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"pass\",\n      \"passed\": 1,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"met\",\n      \"blocking\": 0\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"state\": \"commented\",\n        \"patch_set\": 1,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 232,\n        \"origin\": \"here\"\n      }\n    ],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\",\n          \"parent:#216 not landed\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:draft\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": true,\n        \"reasons\": []\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 216,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/216\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Cache negative ref lookups\",\n    \"description\": \"Remembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"neg-cache\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 3,\n    \"head\": {\n      \"patch_set\": 3,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": {\n      \"id\": \"stk_<id>\",\n      \"position\": 1,\n      \"size\": 3,\n      \"parent\": null\n    },\n    \"stats\": {\n      \"files\": 2,\n      \"additions\": 23,\n      \"deletions\": 2\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"pending\",\n      \"passed\": 0,\n      \"failed\": 0,\n      \"pending\": 1\n    },\n    \"policy\": {\n      \"state\": \"blocked\",\n      \"blocking\": 2\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"hollis\"\n        },\n        \"state\": \"approved\",\n        \"patch_set\": 2,\n        \"carries_to_head\": true\n      },\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"greptile\"\n        },\n        \"state\": \"changes\",\n        \"patch_set\": 3,\n        \"carries_to_head\": true\n      },\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"coderabbit\"\n        },\n        \"state\": \"commented\",\n        \"patch_set\": 3,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 231,\n        \"origin\": \"here\"\n      }\n    ],\n    \"labels\": [\n      \"perf\"\n    ],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"policy:ci-evidence pending\",\n          \"policy:findings fail\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 212,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/212\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/212\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Normalize Windows path separators\",\n    \"description\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"ines\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"win-paths\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 2,\n    \"head\": {\n      \"patch_set\": 2,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": null,\n    \"stats\": {\n      \"files\": 2,\n      \"additions\": 77,\n      \"deletions\": 12\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"fail\",\n      \"passed\": 0,\n      \"failed\": 1,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"blocked\",\n      \"blocking\": 1\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"hollis\"\n        },\n        \"state\": \"changes\",\n        \"patch_set\": 2,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [\n      {\n        \"host\": \"github\",\n        \"number\": 226,\n        \"origin\": \"there\"\n      }\n    ],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"policy:ci-evidence fail\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 215,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/215\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/215\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Bump object-store client to 2.4\",\n    \"description\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dep-bot\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"deps/object-store\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": null,\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 9,\n      \"deletions\": 9\n    },\n    \"impact\": {\n      \"state\": \"unconfirmed\",\n      \"summary\": \"Changes dependencies\",\n      \"areas\": [\n        {\n          \"area\": \"dependencies\",\n          \"expected\": null,\n          \"files\": 1,\n          \"paths\": [\n            \"Cargo.toml\"\n          ]\n        }\n      ],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"pass\",\n      \"passed\": 1,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"met\",\n      \"blocking\": 0\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"coderabbit\"\n        },\n        \"state\": \"approved\",\n        \"patch_set\": 1,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"abandon\": {\n        \"allowed\": true,\n        \"reasons\": []\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:open\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"change\",\n    \"id\": \"chg_<id>\",\n    \"number\": 210,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/210\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/210\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Document the mount flags\",\n    \"description\": \"\",\n    \"state\": \"landed\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"tomas\"\n    },\n    \"base\": \"main\",\n    \"branch\": \"docs/mount\",\n    \"head_repo\": null,\n    \"locked\": null,\n    \"patch_set_count\": 1,\n    \"head\": {\n      \"patch_set\": 1,\n      \"sha\": \"<sha>\",\n      \"tree\": \"<sha>\",\n      \"via\": null\n    },\n    \"stack\": null,\n    \"stats\": {\n      \"files\": 1,\n      \"additions\": 34,\n      \"deletions\": 2\n    },\n    \"impact\": {\n      \"state\": \"none\",\n      \"summary\": \"Changes code only\",\n      \"areas\": [],\n      \"unexpected\": [],\n      \"checks\": []\n    },\n    \"checks\": {\n      \"state\": \"none\",\n      \"passed\": 0,\n      \"failed\": 0,\n      \"pending\": 0\n    },\n    \"policy\": {\n      \"state\": \"pending\",\n      \"blocking\": 1\n    },\n    \"reviewers\": [\n      {\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"state\": \"approved\",\n        \"patch_set\": 1,\n        \"carries_to_head\": true\n      }\n    ],\n    \"mirrors\": [],\n    \"labels\": [],\n    \"evidence_count\": 0,\n    \"findings\": null,\n    \"check_runs\": null,\n    \"actions\": {\n      \"land\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:landed\",\n          \"policy:ci-evidence pending\"\n        ]\n      },\n      \"abandon\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:landed\"\n        ]\n      },\n      \"restore\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:landed\"\n        ]\n      },\n      \"mark_ready\": {\n        \"allowed\": false,\n        \"reasons\": [\n          \"state:landed\"\n        ]\n      }\n    },\n    \"auto_merge\": null,\n    \"left_queue\": null,\n    \"land_failed\": null,\n    \"landed_at\": \"<time>\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes?state=all&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "view",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"change\",\n  \"id\": \"216\",\n  \"number\": 216,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/216\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Cache negative ref lookups\",\n  \"description\": \"Remembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"base\": \"main\",\n  \"branch\": \"neg-cache\",\n  \"head_repo\": null,\n  \"locked\": null,\n  \"patch_set_count\": 3,\n  \"head\": {\n    \"patch_set\": 3,\n    \"sha\": \"<sha>\",\n    \"tree\": \"<sha>\",\n    \"via\": null\n  },\n  \"stack\": {\n    \"id\": \"stk_<id>\",\n    \"position\": 1,\n    \"size\": 3,\n    \"parent\": null\n  },\n  \"stats\": {\n    \"files\": 2,\n    \"additions\": 23,\n    \"deletions\": 2\n  },\n  \"impact\": {\n    \"state\": \"none\",\n    \"summary\": \"Changes code only\",\n    \"areas\": [],\n    \"unexpected\": [],\n    \"checks\": []\n  },\n  \"checks\": {\n    \"state\": \"pending\",\n    \"passed\": 0,\n    \"failed\": 0,\n    \"pending\": 1\n  },\n  \"policy\": {\n    \"state\": \"blocked\",\n    \"blocking\": 2\n  },\n  \"reviewers\": [\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"hollis\"\n      },\n      \"state\": \"approved\",\n      \"patch_set\": 2,\n      \"carries_to_head\": true\n    },\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"greptile\"\n      },\n      \"state\": \"changes\",\n      \"patch_set\": 3,\n      \"carries_to_head\": true\n    },\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"coderabbit\"\n      },\n      \"state\": \"commented\",\n      \"patch_set\": 3,\n      \"carries_to_head\": true\n    }\n  ],\n  \"mirrors\": [\n    {\n      \"host\": \"github\",\n      \"number\": 231,\n      \"origin\": \"here\"\n    }\n  ],\n  \"labels\": [\n    \"perf\"\n  ],\n  \"evidence_count\": 0,\n  \"findings\": null,\n  \"check_runs\": null,\n  \"actions\": {\n    \"land\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"policy:ci-evidence pending\",\n        \"policy:findings fail\"\n      ]\n    },\n    \"abandon\": {\n      \"allowed\": true,\n      \"reasons\": []\n    },\n    \"restore\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    },\n    \"mark_ready\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    }\n  },\n  \"auto_merge\": null,\n  \"left_queue\": null,\n  \"land_failed\": null,\n  \"landed_at\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"blockers\": [\n    \"ci/test is running on tree 9c4d7e1.\",\n    \"1 open: F-2 from greptile.\"\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/policy",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "view",
+    "#216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"change\",\n  \"id\": \"216\",\n  \"number\": 216,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/216\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Cache negative ref lookups\",\n  \"description\": \"Remembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"base\": \"main\",\n  \"branch\": \"neg-cache\",\n  \"head_repo\": null,\n  \"locked\": null,\n  \"patch_set_count\": 3,\n  \"head\": {\n    \"patch_set\": 3,\n    \"sha\": \"<sha>\",\n    \"tree\": \"<sha>\",\n    \"via\": null\n  },\n  \"stack\": {\n    \"id\": \"stk_<id>\",\n    \"position\": 1,\n    \"size\": 3,\n    \"parent\": null\n  },\n  \"stats\": {\n    \"files\": 2,\n    \"additions\": 23,\n    \"deletions\": 2\n  },\n  \"impact\": {\n    \"state\": \"none\",\n    \"summary\": \"Changes code only\",\n    \"areas\": [],\n    \"unexpected\": [],\n    \"checks\": []\n  },\n  \"checks\": {\n    \"state\": \"pending\",\n    \"passed\": 0,\n    \"failed\": 0,\n    \"pending\": 1\n  },\n  \"policy\": {\n    \"state\": \"blocked\",\n    \"blocking\": 2\n  },\n  \"reviewers\": [\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"hollis\"\n      },\n      \"state\": \"approved\",\n      \"patch_set\": 2,\n      \"carries_to_head\": true\n    },\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"greptile\"\n      },\n      \"state\": \"changes\",\n      \"patch_set\": 3,\n      \"carries_to_head\": true\n    },\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"coderabbit\"\n      },\n      \"state\": \"commented\",\n      \"patch_set\": 3,\n      \"carries_to_head\": true\n    }\n  ],\n  \"mirrors\": [\n    {\n      \"host\": \"github\",\n      \"number\": 231,\n      \"origin\": \"here\"\n    }\n  ],\n  \"labels\": [\n    \"perf\"\n  ],\n  \"evidence_count\": 0,\n  \"findings\": null,\n  \"check_runs\": null,\n  \"actions\": {\n    \"land\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"policy:ci-evidence pending\",\n        \"policy:findings fail\"\n      ]\n    },\n    \"abandon\": {\n      \"allowed\": true,\n      \"reasons\": []\n    },\n    \"restore\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    },\n    \"mark_ready\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    }\n  },\n  \"auto_merge\": null,\n  \"left_queue\": null,\n  \"land_failed\": null,\n  \"landed_at\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"blockers\": [\n    \"ci/test is running on tree 9c4d7e1.\",\n    \"1 open: F-2 from greptile.\"\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/policy",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "view",
+    "99999",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"No change 99999 in dana/gitfs.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"No change 99999 in dana/gitfs.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/99999",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "view",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"not_found\",\"message\":\"No change for the current branch.\",\"hint\":\"cb change list shows open changes. cb change create makes one.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "change",
+    "timeline",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"id\": \"216\",\n  \"entries\": [\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"patch_set:1\",\n      \"kind\": \"patch_set\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      },\n      \"via\": null,\n      \"summary\": \"Patch set 1: Initial version\",\n      \"item\": {\n        \"object\": \"patch_set\",\n        \"number\": 1,\n        \"change\": 216,\n        \"sha\": \"<sha>\",\n        \"tree\": \"<sha>\",\n        \"note\": \"Initial version\",\n        \"author\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"files\": 2,\n        \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216/patch-sets/1\",\n        \"via\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"state_change:chg_<id>:opened\",\n      \"kind\": \"state_change\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      },\n      \"via\": null,\n      \"summary\": \"opened as open\",\n      \"item\": {\n        \"object\": \"state_change\",\n        \"from\": null,\n        \"to\": \"open\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"patch_set:2\",\n      \"kind\": \"patch_set\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      },\n      \"via\": null,\n      \"summary\": \"Patch set 2: Address review: rename hit() to contains()\",\n      \"item\": {\n        \"object\": \"patch_set\",\n        \"number\": 2,\n        \"change\": 216,\n        \"sha\": \"<sha>\",\n        \"tree\": \"<sha>\",\n        \"note\": \"Address review: rename hit() to contains()\",\n        \"author\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"files\": 2,\n        \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216/patch-sets/2\",\n        \"via\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"review:rev_<id>\",\n      \"kind\": \"review\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"hollis\"\n      },\n      \"via\": null,\n      \"summary\": \"approved on patch set 2\",\n      \"item\": {\n        \"object\": \"review\",\n        \"id\": \"rev_<id>\",\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"hollis\"\n        },\n        \"state\": \"approved\",\n        \"patch_set\": 2,\n        \"carries_to_head\": true,\n        \"body\": \"\",\n        \"via\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"patch_set:3\",\n      \"kind\": \"patch_set\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      },\n      \"via\": null,\n      \"summary\": \"Patch set 3: Rebased onto main and renamed remember() to put()\",\n      \"item\": {\n        \"object\": \"patch_set\",\n        \"number\": 3,\n        \"change\": 216,\n        \"sha\": \"<sha>\",\n        \"tree\": \"<sha>\",\n        \"note\": \"Rebased onto main and renamed remember() to put()\",\n        \"author\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"files\": 2,\n        \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216/patch-sets/3\",\n        \"via\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"review:rev_<id>\",\n      \"kind\": \"review\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"greptile\"\n      },\n      \"via\": null,\n      \"summary\": \"asked for changes on patch set 3\",\n      \"item\": {\n        \"object\": \"review\",\n        \"id\": \"rev_<id>\",\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"greptile\"\n        },\n        \"state\": \"changes\",\n        \"patch_set\": 3,\n        \"carries_to_head\": true,\n        \"body\": \"\",\n        \"via\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"finding:fnd_<id>\",\n      \"kind\": \"finding\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"greptile\"\n      },\n      \"via\": null,\n      \"summary\": \"F-2 (high): NegCache is unbounded\",\n      \"item\": {\n        \"object\": \"finding\",\n        \"id\": \"fnd_<id>\",\n        \"label\": \"F-2\",\n        \"by\": \"greptile\",\n        \"severity\": \"high\",\n        \"state\": \"open\",\n        \"reason\": null,\n        \"file\": \"src/refs.rs\",\n        \"line\": 13,\n        \"title\": \"NegCache is unbounded\",\n        \"body\": \"The positive cache in src/cache.rs evicts at 10,000 entries, but put() here never evicts. A scan of random names grows memory without limit.\",\n        \"patch_set\": 3,\n        \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216/findings/fnd_<id>\",\n        \"suggestion\": {\n          \"summary\": \"Cap the cache at the same size as the positive one\",\n          \"file\": \"src/refs.rs\",\n          \"replace\": [\n            \"            .or_else(|| self.neg.put(name))\"\n          ],\n          \"after\": null,\n          \"lines\": [\n            \"            .or_else(|| self.neg.put_bounded(name, NEG_CACHE_MAX))\"\n          ]\n        },\n        \"prompt\": \"NegCache in src/refs.rs never evicts, while the positive cache in src/cache.rs stops at 10,000 entries. Bound it to the same size with LRU eviction: add put_bounded(name, max) and a NEG_CACHE_MAX constant, and use it in lookup(). Add a test that fills the cache past capacity and checks the oldest entry is read from disk again.\",\n        \"via\": null,\n        \"category\": null,\n        \"rule\": null,\n        \"tool\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"finding:fnd_<id>\",\n      \"kind\": \"finding\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"coderabbit\"\n      },\n      \"via\": null,\n      \"summary\": \"F-3 (medium): Lookup takes the cache lock on every call\",\n      \"item\": {\n        \"object\": \"finding\",\n        \"id\": \"fnd_<id>\",\n        \"label\": \"F-3\",\n        \"by\": \"coderabbit\",\n        \"severity\": \"medium\",\n        \"state\": \"open\",\n        \"reason\": null,\n        \"file\": \"src/refs.rs\",\n        \"line\": 8,\n        \"title\": \"Lookup takes the cache lock on every call\",\n        \"body\": \"contains() locks the whole map even for repeat hits. A read-mostly structure would keep lookups lock-free under load.\",\n        \"patch_set\": 3,\n        \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216/findings/fnd_<id>\",\n        \"suggestion\": {\n          \"summary\": \"Read a snapshot instead of taking the lock\",\n          \"file\": \"src/refs.rs\",\n          \"replace\": [\n            \"        if self.neg.contains(name) {\"\n          ],\n          \"after\": null,\n          \"lines\": [\n            \"        if self.neg.peek(name) {\"\n          ]\n        },\n        \"prompt\": \"In src/refs.rs, lookup() calls self.neg.contains(name), which takes the cache lock on every call even for repeat hits. Read from a lock-free snapshot instead (add peek() to NegCache if it does not exist) and keep the behaviour for misses unchanged. Run `cargo test refs` and confirm lookup_reads_disk_once still passes.\",\n        \"via\": null,\n        \"category\": null,\n        \"rule\": null,\n        \"tool\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"finding:fnd_<id>\",\n      \"kind\": \"finding\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"macroscope\"\n      },\n      \"via\": null,\n      \"summary\": \"F-4 (low): Test does not cover eviction\",\n      \"item\": {\n        \"object\": \"finding\",\n        \"id\": \"fnd_<id>\",\n        \"label\": \"F-4\",\n        \"by\": \"macroscope\",\n        \"severity\": \"low\",\n        \"state\": \"open\",\n        \"reason\": null,\n        \"file\": \"tests/refs_test.rs\",\n        \"line\": 6,\n        \"title\": \"Test does not cover eviction\",\n        \"body\": \"The test asserts a single disk read for two misses. Add a case that fills the cache past capacity and checks the oldest entry is read again.\",\n        \"patch_set\": 3,\n        \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/216/findings/fnd_<id>\",\n        \"suggestion\": {\n          \"summary\": \"Fill the cache past capacity, then look the first name up again\",\n          \"file\": \"tests/refs_test.rs\",\n          \"replace\": [],\n          \"after\": \"    assert_eq!(refs.disk_reads(), 1);\",\n          \"lines\": [\n            \"    for i in 0..=NEG_CACHE_MAX {\",\n            \"        refs.lookup(&format!(\\\"refs/heads/miss-{i}\\\"));\",\n            \"    }\",\n            \"    assert!(refs.lookup(\\\"refs/heads/missing\\\").is_none());\",\n            \"    assert_eq!(refs.disk_reads(), NEG_CACHE_MAX + 2);\"\n          ]\n        },\n        \"prompt\": \"tests/refs_test.rs asserts one disk read for two lookups of a missing ref, but nothing covers eviction. Add a case after lookup_reads_disk_once: fill the negative cache past NEG_CACHE_MAX, look the first missing name up again, and assert it is read from disk. Depends on the cache being bounded.\",\n        \"via\": null,\n        \"category\": null,\n        \"rule\": null,\n        \"tool\": null,\n        \"created_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"check:chk_<id>\",\n      \"kind\": \"check\",\n      \"created_at\": \"<time>\",\n      \"actor\": null,\n      \"via\": null,\n      \"summary\": \"ci/test: pending\",\n      \"item\": {\n        \"object\": \"check_run\",\n        \"id\": \"chk_<id>\",\n        \"key\": \"ci/test\",\n        \"name\": \"ci/test\",\n        \"state\": \"pending\",\n        \"tree\": \"<sha>\",\n        \"details_url\": null,\n        \"cases\": [\n          {\n            \"suite\": \"refs\",\n            \"name\": \"lookup_reads_disk_once\",\n            \"ms\": 12,\n            \"base\": \"fail\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"refs\",\n            \"name\": \"lookup_hits_cache\",\n            \"ms\": 8,\n            \"base\": \"pass\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"refs\",\n            \"name\": \"lookup_survives_empty_name\",\n            \"ms\": 5,\n            \"base\": \"pass\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"mount\",\n            \"name\": \"mounts_readonly\",\n            \"ms\": 140,\n            \"base\": \"pass\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"mount\",\n            \"name\": \"remounts_after_error\",\n            \"ms\": 210,\n            \"base\": \"pass\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"store\",\n            \"name\": \"retries_on_503\",\n            \"ms\": 480,\n            \"base\": \"pass\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"store\",\n            \"name\": \"backoff_is_capped\",\n            \"ms\": 35,\n            \"base\": \"pass\",\n            \"head\": \"pass\"\n          },\n          {\n            \"suite\": \"refs\",\n            \"name\": \"neg_cache_is_bounded\",\n            \"ms\": 0,\n            \"base\": \"missing\",\n            \"head\": \"skip\"\n          }\n        ],\n        \"kind\": \"test\",\n        \"coverage\": null,\n        \"proof\": null,\n        \"created_at\": \"<time>\",\n        \"updated_at\": \"<time>\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"review:rev_<id>\",\n      \"kind\": \"review\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"coderabbit\"\n      },\n      \"via\": null,\n      \"summary\": \"commented on patch set 3\",\n      \"item\": {\n        \"object\": \"review\",\n        \"id\": \"rev_<id>\",\n        \"actor\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"coderabbit\"\n        },\n        \"state\": \"commented\",\n        \"patch_set\": 3,\n        \"carries_to_head\": true,\n        \"body\": \"\",\n        \"via\": null,\n        \"created_at\": \"<time>\"\n      }\n    }\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/timeline?limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "guide",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"#216 has no guide yet.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"#216 has no guide yet.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/guide",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "guide",
+    "216",
+    "--set",
+    "nope",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"bad_json\",\"message\":\"--set is not JSON.\",\"hint\":\"Send {\\\"summary\\\": \\\"...\\\", \\\"order\\\": [{\\\"path\\\": \\\"...\\\", \\\"why\\\": \\\"...\\\", \\\"risk\\\": \\\"low\\\"}]}.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "presence",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"presence\",\n  \"kind\": \"change\",\n  \"number\": 216,\n  \"interval\": 60,\n  \"viewers\": [],\n  \"id\": \"216\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/presence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "conflicts",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_state\",\"title\":\"The thing is not in a state that allows this\",\"status\":409,\"code\":\"invalid_state\",\"detail\":\"The change's commits could not be compared with its base in git.\",\"hint\":\"Read the object and check its actions map.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"message\":\"The change's commits could not be compared with its base in git.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "checkout",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"id\": \"216\",\n  \"branch\": \"neg-cache\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "impact",
+    "215",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"state\": \"unconfirmed\",\n  \"summary\": \"Changes dependencies\",\n  \"areas\": [\n    {\n      \"area\": \"dependencies\",\n      \"expected\": null,\n      \"files\": 1,\n      \"paths\": [\n        \"Cargo.toml\"\n      ]\n    }\n  ],\n  \"unexpected\": [],\n  \"checks\": [],\n  \"id\": \"215\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "impact",
+    "215",
+    "--touches",
+    "dependencies",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"state\": \"expected\",\n  \"summary\": \"Changes dependencies\",\n  \"areas\": [\n    {\n      \"area\": \"dependencies\",\n      \"expected\": true,\n      \"files\": 1,\n      \"paths\": [\n        \"Cargo.toml\"\n      ]\n    }\n  ],\n  \"unexpected\": [],\n  \"checks\": [],\n  \"id\": \"215\",\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/repos/dana/gitfs/changes/215?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expects\":{\"areas\":[\"dependencies\"]}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "impact",
+    "215",
+    "--touches",
+    "dependencies",
+    "--checks",
+    "test",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"state\": \"expected\",\n  \"summary\": \"Changes dependencies\",\n  \"areas\": [\n    {\n      \"area\": \"dependencies\",\n      \"expected\": true,\n      \"files\": 1,\n      \"paths\": [\n        \"Cargo.toml\"\n      ]\n    }\n  ],\n  \"unexpected\": [],\n  \"checks\": [\n    {\n      \"kind\": \"test\",\n      \"state\": \"pass\"\n    }\n  ],\n  \"id\": \"215\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expects\":{\"areas\":[\"dependencies\"],\"checks\":[\"test\"]}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "impact",
+    "215",
+    "--checks",
+    "none",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"state\": \"expected\",\n  \"summary\": \"Changes dependencies\",\n  \"areas\": [\n    {\n      \"area\": \"dependencies\",\n      \"expected\": true,\n      \"files\": 1,\n      \"paths\": [\n        \"Cargo.toml\"\n      ]\n    }\n  ],\n  \"unexpected\": [],\n  \"checks\": [],\n  \"id\": \"215\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expects\":{\"checks\":[]}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "impact",
+    "215",
+    "--touches",
+    "network",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_request\",\"title\":\"The request is not valid\",\"status\":400,\"code\":\"invalid_request\",\"detail\":\"1 problem with the request.\",\"hint\":\"Fix the fields listed in errors[] and send it again.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"errors\":[{\"pointer\":\"/body/expects/areas/0\",\"code\":\"invalid_value\",\"message\":\"Invalid option: expected one of \\\"rules\\\"|\\\"ci\\\"|\\\"dependencies\\\"|\\\"environment\\\"|\\\"database\\\"|\\\"api\\\"|\\\"infrastructure\\\"\"}],\"message\":\"1 problem with the request.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "PATCH",
+     "path": "/v1/repos/dana/gitfs/changes/215",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expects\":{\"areas\":[\"network\"]}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "create",
+    "--branch",
+    "y",
+    "--title",
+    "t",
+    "--touches",
+    "none",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"change\",\n  \"id\": \"219\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/219\",\n  \"repo\": \"dana/gitfs\",\n  \"title\": \"t\",\n  \"description\": \"\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"base\": \"main\",\n  \"branch\": \"y\",\n  \"head_repo\": null,\n  \"locked\": null,\n  \"patch_set_count\": 1,\n  \"head\": {\n    \"patch_set\": 1,\n    \"sha\": \"<sha>\",\n    \"tree\": \"<sha>\",\n    \"via\": {\n      \"machine\": \"Laptop\",\n      \"tool\": \"cb\",\n      \"model\": null\n    }\n  },\n  \"stack\": null,\n  \"stats\": {\n    \"files\": 0,\n    \"additions\": 0,\n    \"deletions\": 0\n  },\n  \"impact\": {\n    \"state\": \"none\",\n    \"summary\": \"Changes code only\",\n    \"areas\": [],\n    \"unexpected\": [],\n    \"checks\": []\n  },\n  \"checks\": {\n    \"state\": \"none\",\n    \"passed\": 0,\n    \"failed\": 0,\n    \"pending\": 0\n  },\n  \"policy\": {\n    \"state\": \"pending\",\n    \"blocking\": 1\n  },\n  \"reviewers\": [],\n  \"mirrors\": [],\n  \"labels\": [],\n  \"evidence_count\": 0,\n  \"findings\": null,\n  \"check_runs\": null,\n  \"actions\": {\n    \"land\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"policy:ci-evidence pending\"\n      ]\n    },\n    \"abandon\": {\n      \"allowed\": true,\n      \"reasons\": []\n    },\n    \"restore\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    },\n    \"mark_ready\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    }\n  },\n  \"auto_merge\": null,\n  \"left_queue\": null,\n  \"land_failed\": null,\n  \"landed_at\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"action\": \"created\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"branch\":\"y\",\"title\":\"t\",\"base\":\"main\",\"draft\":false,\"expects\":{\"areas\":[]}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "land",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"policy_blocked\",\"message\":\"#216 cannot land: ci/test is running on tree 9c4d7e1; 1 open: F-2 from greptile.\",\"hint\":\"cb change view shows each requirement. cb policy explain says which rule asked for it.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/land",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expected_tree\":\"9c4d7e1\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "land",
+    "216",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"policy_blocked\",\"message\":\"#216 cannot land: ci/test is running on tree 9c4d7e1; 1 open: F-2 from greptile.\",\"hint\":\"cb change view shows each requirement. cb policy explain says which rule asked for it.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/land?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expected_tree\":\"9c4d7e1\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "ready",
+    "216",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_state\",\"title\":\"The thing is not in a state that allows this\",\"status\":409,\"code\":\"invalid_state\",\"detail\":\"Change #216 is open; it cannot be marked ready.\",\"hint\":\"Read the object and check its actions map.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"message\":\"Change #216 is open; it cannot be marked ready.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/ready?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "create",
+    "--branch",
+    "x",
+    "--title",
+    "t",
+    "--addresses",
+    "a,b",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_request\",\"title\":\"The request is not valid\",\"status\":400,\"code\":\"invalid_request\",\"detail\":\"No comment a on this change.\",\"hint\":\"Fix the fields listed in errors[] and send it again.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"errors\":[{\"pointer\":\"/body/addresses/0/comment\",\"code\":\"unknown\",\"message\":\"Name a comment on this change.\"}],\"message\":\"No comment a on this change.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"branch\":\"x\",\"title\":\"t\",\"base\":\"main\",\"draft\":false,\"addresses\":[{\"comment\":\"a\"},{\"comment\":\"b\"}]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "create",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_context\",\"message\":\"Could not work out a branch and title.\",\"hint\":\"Run inside a clone, or pass --branch and --title.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "change",
+    "frob",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"change frob is not a command.\",\"hint\":\"cb change --help lists them.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "policy",
+    "check",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "{\n  \"change\": 216,\n  \"allowed\": false,\n  \"requirements\": [\n    \"ci/test is running on tree 9c4d7e1.\",\n    \"1 open: F-2 from greptile.\"\n  ],\n  \"detail\": [\n    {\n      \"id\": \"ci-evidence\",\n      \"rule\": \"Tests pass on the tree that will land\",\n      \"state\": \"pending\",\n      \"detail\": \"ci/test is running on tree 9c4d7e1.\",\n      \"needs\": {\n        \"check\": \"ci/test\",\n        \"bound_to\": \"tree\",\n        \"tree\": \"<sha>\"\n      },\n      \"blocking\": []\n    },\n    {\n      \"id\": \"findings\",\n      \"rule\": \"No open high-severity findings\",\n      \"state\": \"fail\",\n      \"detail\": \"1 open: F-2 from greptile.\",\n      \"needs\": {\n        \"resolve\": [\n          \"F-2\"\n        ]\n      },\n      \"blocking\": [\n        \"fnd_<id>\"\n      ]\n    },\n    {\n      \"id\": \"reviewed\",\n      \"rule\": \"Reviewed by someone other than the author\",\n      \"state\": \"na\",\n      \"detail\": \"Dry run, would block: greptile asked for changes.\",\n      \"needs\": null,\n      \"blocking\": []\n    },\n    {\n      \"id\": \"impact\",\n      \"rule\": \"Nothing unexpected changes\",\n      \"blocking\": [],\n      \"state\": \"pass\",\n      \"detail\": \"Changes code only.\",\n      \"needs\": null\n    }\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/policy",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "policy",
+    "explain",
+    "--change",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 5,
+   "out": "{\n  \"change\": 216,\n  \"allowed\": false,\n  \"requirements\": [\n    \"ci/test is running on tree 9c4d7e1.\",\n    \"1 open: F-2 from greptile.\"\n  ],\n  \"detail\": [\n    {\n      \"id\": \"ci-evidence\",\n      \"rule\": \"Tests pass on the tree that will land\",\n      \"state\": \"pending\",\n      \"detail\": \"ci/test is running on tree 9c4d7e1.\",\n      \"needs\": {\n        \"check\": \"ci/test\",\n        \"bound_to\": \"tree\",\n        \"tree\": \"<sha>\"\n      },\n      \"blocking\": []\n    },\n    {\n      \"id\": \"findings\",\n      \"rule\": \"No open high-severity findings\",\n      \"state\": \"fail\",\n      \"detail\": \"1 open: F-2 from greptile.\",\n      \"needs\": {\n        \"resolve\": [\n          \"F-2\"\n        ]\n      },\n      \"blocking\": [\n        \"fnd_<id>\"\n      ]\n    },\n    {\n      \"id\": \"reviewed\",\n      \"rule\": \"Reviewed by someone other than the author\",\n      \"state\": \"na\",\n      \"detail\": \"Dry run, would block: greptile asked for changes.\",\n      \"needs\": null,\n      \"blocking\": []\n    },\n    {\n      \"id\": \"impact\",\n      \"rule\": \"Nothing unexpected changes\",\n      \"blocking\": [],\n      \"state\": \"pass\",\n      \"detail\": \"Changes code only.\",\n      \"needs\": null\n    }\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/policy",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "policy",
+    "check",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"change_not_found\",\"message\":\"policy check needs a change.\",\"hint\":\"Example: cb policy check 216\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "policy",
+    "frob",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"policy frob is not a command.\",\"hint\":\"cb policy --help lists them.\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {}
+}

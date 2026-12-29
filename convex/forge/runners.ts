@@ -564,7 +564,7 @@ async function claimedRun(
   if (!mayServe(await like(ctx, r), repo.owner, repo.name))
     fail('not_found', `No repository ${a.repo}.`)
   await expireDue(ctx, repo)
-  const doc = await runOf(ctx, repo, a.run)
+  const doc = await runOf(ctx, repo, a.run, p)
   const job = (await load(ctx, doc)).jobs.at(a.job - 1)
   if (!job || a.job < 1) fail('not_found', `Run ${a.run} has no job ${a.job}.`)
   if (job.runnerId !== r.publicId)

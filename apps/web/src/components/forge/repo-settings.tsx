@@ -11,7 +11,7 @@ import {
 import { cn } from 'cn'
 import { IntegrationsPanel } from './integrations-panel'
 import { PoliciesPage } from './repo-policies'
-import { AccessPage } from './repo-access'
+import { VisibilityPage } from './repo-visibility'
 import { AutomationsPage, RepoRunnersPage } from './repo-automations'
 import { SecretsPage } from './repo-secrets'
 import { ModerationPage } from './repo-moderation'
@@ -31,6 +31,7 @@ import { timeAgo } from '~/lib/repo'
 
 const sections = [
   ['general', 'General'],
+  ['visibility', 'Visibility'],
   ['rules', 'Rules'],
   ['moderation', 'Moderation'],
   ['workflow', 'Workflow'],
@@ -42,7 +43,7 @@ const sections = [
 type Section = (typeof sections)[number][0]
 
 const merged: Partial<Record<string, Section>> = {
-  access: 'rules',
+  access: 'visibility',
   policies: 'rules',
   automations: 'workflow',
   contributions: 'workflow',
@@ -1069,7 +1070,11 @@ export function RepoSettings({
             <Stack>
               <PoliciesPage repo={repo} />
               <CodeownersPanel repo={repo} />
-              <AccessPage repo={repo} />
+            </Stack>
+          )}
+          {current === 'visibility' && (
+            <Stack>
+              <VisibilityPage repo={repo} />
               <CollaboratorsPanel repo={repo} />
             </Stack>
           )}

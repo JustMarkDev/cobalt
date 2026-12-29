@@ -1,3 +1,17 @@
+import { apiError } from './problem'
+
+export function assertForkable(
+  full: string,
+  rules: ReadonlyArray<{ kind: 'branch' | 'path' }>,
+) {
+  if (rules.some((r) => r.kind === 'path'))
+    throw apiError(
+      'forbidden',
+      `${full} has private paths, and a fork would carry them.`,
+      { hint: 'An admin can remove the rule under Settings, Visibility.' },
+    )
+}
+
 const FORK_BRANCH_PREFIX = 'fork/rep_'
 
 export const isForkBranch = (name: string) =>

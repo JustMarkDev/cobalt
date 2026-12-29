@@ -7863,7 +7863,7 @@
       "put": {
         "operationId": "access_rules.put",
         "summary": "Make branches or paths private to some people",
-        "description": "Creates the rule, or replaces it. `kind: branch` hides branches matching `patterns` (`secret/*`) and the changes on them; `kind: path` hides files matching `patterns` (`finance/**`, `*.key`) and every change touching one. `readers` are handles and `team:<slug>`; the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to or edit what it hides. Only an owner or admin. At most 20 rules, 20 patterns and 50 readers each.",
+        "description": "Creates the rule, or replaces it. `kind: branch` hides branches matching `patterns` (`secret/*`) and the changes on them; `kind: path` hides files matching `patterns` (`finance/**`, `*.key`) and every change touching one. `except` leaves some of them visible: `patterns: [\"**\"]` with `except: [\"main\"]` keeps every branch private until you publish it. `readers` are handles, `team:<slug>` and `role:write` (everyone who can push); the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to, clone or edit what it hides. Only an owner or admin. At most 20 rules, 20 patterns and 50 readers each.",
         "tags": [
           "repos"
         ],
@@ -7923,6 +7923,15 @@
                   "patterns": {
                     "minItems": 1,
                     "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "except": {
+                    "maxItems": 200,
                     "type": "array",
                     "items": {
                       "type": "string",
@@ -14309,7 +14318,7 @@
       },
       "patch": {
         "operationId": "changes.update",
-        "summary": "Edit title, description or labels",
+        "summary": "Edit title, description, labels or what it is expected to touch",
         "description": "Send If-Match with the ETag you read to avoid overwriting someone else’s edit.",
         "tags": [
           "changes"
@@ -14375,6 +14384,54 @@
                       "type": "string",
                       "maxLength": 50
                     }
+                  },
+                  "expects": {
+                    "description": "What you expect the change to touch. A part you leave out stays as it was; null forgets it",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "areas": {
+                            "description": "Sensitive areas the change is meant to touch. Empty: none",
+                            "maxItems": 7,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "rules",
+                                "ci",
+                                "dependencies",
+                                "environment",
+                                "database",
+                                "api",
+                                "infrastructure"
+                              ]
+                            }
+                          },
+                          "checks": {
+                            "description": "Kinds of check that must pass before it lands",
+                            "maxItems": 7,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "test",
+                                "lint",
+                                "typecheck",
+                                "coverage",
+                                "proof",
+                                "build",
+                                "scan"
+                              ]
+                            }
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "additionalProperties": false
@@ -14741,6 +14798,47 @@
                   "description": {
                     "type": "string",
                     "maxLength": 65536
+                  },
+                  "expects": {
+                    "description": "What you expect the change to touch. Read when this creates the change; edit it later with changes.update",
+                    "type": "object",
+                    "properties": {
+                      "areas": {
+                        "description": "Sensitive areas the change is meant to touch. Empty: none",
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "rules",
+                            "ci",
+                            "dependencies",
+                            "environment",
+                            "database",
+                            "api",
+                            "infrastructure"
+                          ]
+                        }
+                      },
+                      "checks": {
+                        "description": "Kinds of check that must pass before it lands",
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "test",
+                            "lint",
+                            "typecheck",
+                            "coverage",
+                            "proof",
+                            "build",
+                            "scan"
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
                   },
                   "draft": {
                     "type": "boolean"
@@ -17743,7 +17841,7 @@
       "post": {
         "operationId": "repos.fork",
         "summary": "Fork a repository",
-        "description": "A copy of every branch and tag, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.",
+        "description": "A copy of every branch and tag you can read, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.",
         "tags": [
           "repositories"
         ],
@@ -43207,12 +43305,19 @@
             },
             "description": "Globs, as policy writes them"
           },
+          "except": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Globs the rule leaves visible, even when `patterns` match"
+          },
           "readers": {
             "type": "array",
             "items": {
               "type": "string"
             },
-            "description": "Handles, and `team:<slug>` for a team of the owning organization. Administrators always read everything"
+            "description": "Handles, `team:<slug>` for a team of the owning organization, and `role:write` for everyone who can push. Administrators always read everything"
           },
           "created_by": {
             "type": "string"
@@ -43230,6 +43335,7 @@
           "id",
           "kind",
           "patterns",
+          "except",
           "readers",
           "created_by",
           "created_at",
@@ -43441,6 +43547,9 @@
               "additions",
               "deletions"
             ]
+          },
+          "impact": {
+            "$ref": "#/components/schemas/ChangeImpact"
           },
           "checks": {
             "type": "object",
@@ -43825,6 +43934,7 @@
           "head",
           "stack",
           "stats",
+          "impact",
           "checks",
           "policy",
           "reviewers",
@@ -43866,6 +43976,125 @@
           "id",
           "full_name",
           "url"
+        ]
+      },
+      "ChangeImpact": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "expected",
+              "unconfirmed",
+              "unexpected"
+            ],
+            "description": "`none`: touches no sensitive area. `expected`: every area was expected. `unconfirmed`: nobody said what to expect. `unexpected`: it touches more than was said"
+          },
+          "summary": {
+            "type": "string",
+            "description": "In words, like `Changes dependencies and database`"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "area": {
+                  "type": "string",
+                  "enum": [
+                    "rules",
+                    "ci",
+                    "dependencies",
+                    "environment",
+                    "database",
+                    "api",
+                    "infrastructure"
+                  ]
+                },
+                "expected": {
+                  "description": "null when nobody said what to expect",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "paths": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The first five"
+                }
+              },
+              "required": [
+                "area",
+                "expected",
+                "files",
+                "paths"
+              ]
+            }
+          },
+          "unexpected": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "rules",
+                "ci",
+                "dependencies",
+                "environment",
+                "database",
+                "api",
+                "infrastructure"
+              ]
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "test",
+                    "lint",
+                    "typecheck",
+                    "coverage",
+                    "proof",
+                    "build",
+                    "scan"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "pass",
+                    "fail",
+                    "pending"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "state"
+              ]
+            },
+            "description": "Checks it waits for, on the head tree"
+          }
+        },
+        "required": [
+          "state",
+          "summary",
+          "areas",
+          "unexpected",
+          "checks"
         ]
       },
       "Finding": {

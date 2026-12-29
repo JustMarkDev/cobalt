@@ -18,6 +18,8 @@ import {
 import { many, repoParams } from './common'
 import type { DomainPort } from '../domain/port'
 import type { EnvSettings } from '../deployments'
+import { pathHidden } from '../access-rules'
+import { visibleRef } from '../visible'
 
 const runParams = repoParams.extend({
   run: z.coerce.number().int().min(1).describe('The run number'),
@@ -70,8 +72,19 @@ const listWorkflows = defineOp({
           ctx.principal,
           'read',
         )
-        const read = await workflowFiles(d, full, ctx.query.ref)
+        const { owner, repo } = ctx.params
+        const { hidden } = await d.accessView(owner, repo, ctx.principal)
+        const ref = await visibleRef(
+          d.svc.git,
+          full,
+          hidden,
+          ctx.query.ref,
+          async () =>
+            (await d.getRepo(owner, repo, ctx.principal)).default_branch,
+        )
+        const read = await workflowFiles(d, full, ref)
         const data = Object.entries(read?.files ?? {})
+          .filter(([file]) => !pathHidden(hidden, file))
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([file, text]) => {
             let doc: unknown = null

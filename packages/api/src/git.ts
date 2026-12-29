@@ -3,6 +3,7 @@ import type { GitStores, ProvisionOptions } from '@cobaltforge/git/stores'
 import type { GitRemotes } from '@cobaltforge/git/remote'
 import { copyHistory, pushRef } from '@cobaltforge/git/transfer'
 import { apiError } from './problem'
+import { isForkBranch } from './forks'
 import type { EventLog } from './events'
 import type {
   CommitFilesOptions,
@@ -91,7 +92,12 @@ export interface GitData {
     path?: string,
   ) => Promise<GitCompared>
   setRepo?: (repo: string, storeId: string) => void
-  fork?: (from: string, storeId: string, defaultBranch: string) => Promise<void>
+  fork?: (
+    from: string,
+    storeId: string,
+    defaultBranch: string,
+    keep?: (branch: string) => boolean,
+  ) => Promise<void>
   syncBranch?: (
     from: string,
     to: string,
@@ -149,7 +155,11 @@ export class StoreGit implements GitData {
   private readonly stores = new Map<string, string>()
   constructor(
     private readonly open: ((storeId: string) => GitRepo) & {
-      copy?: (from: string, to: string) => void
+      copy?: (
+        from: string,
+        to: string,
+        keep?: (branch: string) => boolean,
+      ) => void
       setBranch?: (
         from: string,
         to: string,
@@ -186,18 +196,23 @@ export class StoreGit implements GitData {
         )
       }
     if (provisioner && remotes)
-      this.fork = async (from, storeId, defaultBranch) => {
+      this.fork = async (from, storeId, defaultBranch, keep) => {
         const source = await this.storeIdOf(from)
         await provisioner.provision(storeId, { defaultBranch })
         const [src, dst] = await Promise.all([
           remotes.open(source, { write: false, subject: 'cobalt-fork' }),
           remotes.open(storeId, { write: true, subject: 'cobalt-fork' }),
         ])
-        await copyHistory(src, dst, { first: `refs/heads/${defaultBranch}` })
+        await copyHistory(src, dst, {
+          first: `refs/heads/${defaultBranch}`,
+          keep: (ref) =>
+            !ref.startsWith('refs/heads/') ||
+            (!isForkBranch(ref.slice(11)) && (keep?.(ref.slice(11)) ?? true)),
+        })
       }
     else if (copy)
-      this.fork = async (from, storeId) => {
-        copy(await this.storeIdOf(from), storeId)
+      this.fork = async (from, storeId, _defaultBranch, keep) => {
+        copy(await this.storeIdOf(from), storeId, keep)
       }
     if (provisioner) {
       this.provision = (storeId, opts) => provisioner.provision(storeId, opts)

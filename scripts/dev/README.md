@@ -32,6 +32,20 @@ To run pipelines, register a runner with
 Webhooks don't reach localhost: changes made on GitHub arrive with `--sync`,
 `cb mirror sync` or the scheduled pull.
 
+## Offline, with sample data
+
+No Convex account, no Code Storage, no GitHub App:
+
+1. `CONVEX_AGENT_MODE=anonymous bunx convex dev` runs the backend on this
+   machine.
+2. Put `CB_SAMPLE_GIT=1` in `.env.local`: git answers from a sample store in
+   memory. It works only in development and only with a Convex on localhost.
+   What you write to git is gone when the server restarts.
+3. `bun scripts/dev/sample.ts` fills an empty database with the sample.
+
+`cli-smoke.ts` and `seed-native.ts` use the built `cb`: run
+`bun run --cwd packages/cli build:blood` first.
+
 ## Test repositories
 
 - `mark/cobalt-e2e-playground`: linked to GitHub. **The only repository tests may

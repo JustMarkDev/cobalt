@@ -9,20 +9,29 @@ import { pageSorted } from '../cursor'
 import { afterOf, fp, listOf, pageShape, repoParams } from './common'
 import type { GitCommit, GitData } from '../git'
 import { branchHidden, pathHidden } from '../access-rules'
+import { visibleRef } from '../visible'
 import type { DomainPort } from '../domain'
 
-async function readable(
+async function readable<T extends string | undefined = undefined>(
   d: DomainPort,
   owner: string,
   name: string,
   p: Parameters<DomainPort['repoAccess']>[2],
-  ref?: string,
+  ref?: T,
 ) {
   const full = await d.repoAccess(owner, name, p, 'read')
   const { hidden } = await d.accessView(owner, name, p)
-  if (ref && branchHidden(hidden, ref))
-    throw apiError('not_found', `The ref ${ref} was not found.`)
-  return { full, hides: (path: string) => pathHidden(hidden, path) }
+  return {
+    full,
+    ref: await visibleRef(
+      d.svc.git,
+      full,
+      hidden,
+      ref as T,
+      async () => (await d.getRepo(owner, name, p)).default_branch,
+    ),
+    hides: (path: string) => pathHidden(hidden, path),
+  }
 }
 
 const base = {
@@ -119,14 +128,18 @@ const gitTree = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const out = yield* run(async (d) => {
-        const { full, hides } = await readable(
+        const {
+          full,
+          hides,
+          ref: at,
+        } = await readable(
           d,
           ctx.params.owner,
           ctx.params.repo,
           ctx.principal,
           ctx.query.ref,
         )
-        const { ref, paths: all } = await d.svc.git.files(full, ctx.query.ref)
+        const { ref, paths: all } = await d.svc.git.files(full, at)
         const paths = all.filter((p) => !hides(p))
         const dir = ctx.query.path.replace(/^\/+|\/+$/g, '')
         const prefix = dir ? `${dir}/` : ''
@@ -163,7 +176,7 @@ const gitTree = defineOp({
           const commits = await d.svc.git.commits(
             full,
             LAST_COMMIT_DEPTH,
-            ctx.query.ref ? { ref: ctx.query.ref } : undefined,
+            at ? { ref: at } : undefined,
           )
           for (const c of commits) {
             if (open.size === 0) break
@@ -215,7 +228,11 @@ const gitBlob = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const out = yield* run(async (d) => {
-        const { full, hides } = await readable(
+        const {
+          full,
+          hides,
+          ref: at,
+        } = await readable(
           d,
           ctx.params.owner,
           ctx.params.repo,
@@ -224,7 +241,7 @@ const gitBlob = defineOp({
         )
         const bytes = hides(ctx.query.path)
           ? null
-          : await d.svc.git.blob(full, ctx.query.path, ctx.query.ref)
+          : await d.svc.git.blob(full, ctx.query.path, at)
         if (!bytes) throw apiError('not_found', `No file ${ctx.query.path}.`)
         if (bytes.byteLength > BLOB_MAX)
           throw apiError(
@@ -276,7 +293,11 @@ const gitRaw = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const found = yield* run(async (d) => {
-        const { full, hides } = await readable(
+        const {
+          full,
+          hides,
+          ref: at,
+        } = await readable(
           d,
           ctx.params.owner,
           ctx.params.repo,
@@ -285,7 +306,7 @@ const gitRaw = defineOp({
         )
         const bytes = hides(ctx.query.path)
           ? null
-          : await d.svc.git.blob(full, ctx.query.path, ctx.query.ref)
+          : await d.svc.git.blob(full, ctx.query.path, at)
         if (!bytes) throw apiError('not_found', `No file ${ctx.query.path}.`)
         return bytes
       })
@@ -345,7 +366,11 @@ const gitCommits = defineOp({
       )
       const after = afterOf(ctx.query.cursor, f)
       const page = yield* run(async (d) => {
-        const { full, hides } = await readable(
+        const {
+          full,
+          hides,
+          ref: at,
+        } = await readable(
           d,
           ctx.params.owner,
           ctx.params.repo,
@@ -354,13 +379,13 @@ const gitCommits = defineOp({
         )
         if (path && hides(path)) throw apiError('not_found', `No file ${path}.`)
         const all = await d.svc.git.commits(full, 1000, {
-          ref: ctx.query.ref,
+          ref: at,
           path,
         })
         let start = 0
         if (after) {
-          const at = all.findIndex((c) => c.sha === after.id)
-          start = at === -1 ? all.length : at + 1
+          const found = all.findIndex((c) => c.sha === after.id)
+          start = found === -1 ? all.length : found + 1
         }
         const items = await presentAll(
           d,
@@ -398,13 +423,14 @@ const gitCommit = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const c = yield* run(async (d) => {
-        const full = await d.repoAccess(
+        const { full, ref: sha } = await readable(
+          d,
           ctx.params.owner,
           ctx.params.repo,
           ctx.principal,
-          'read',
+          ctx.params.sha,
         )
-        const commit = await d.svc.git.commit(full, ctx.params.sha)
+        const commit = await d.svc.git.commit(full, sha)
         const [one] = await presentAll(d, full, [commit])
         return {
           ...one,
@@ -442,23 +468,23 @@ const gitDiff = defineOp({
     Effect.gen(function* () {
       const { run } = yield* Domain
       const out = yield* run(async (d) => {
-        const full = await d.repoAccess(
+        const {
+          full,
+          ref: sha,
+          hides,
+        } = await readable(
+          d,
           ctx.params.owner,
           ctx.params.repo,
           ctx.principal,
-          'read',
+          ctx.params.sha,
         )
-        const { hidden } = await d.accessView(
-          ctx.params.owner,
-          ctx.params.repo,
-          ctx.principal,
-        )
-        const diff = await d.svc.git.diff(full, ctx.params.sha)
+        const diff = await d.svc.git.diff(full, sha)
         return {
           object: 'commit_diff' as const,
           sha: diff.sha,
           base_sha: diff.base,
-          ...cut(diff.files, (p) => pathHidden(hidden, p)),
+          ...cut(diff.files, hides),
         }
       })
       return reply(out, {
@@ -529,16 +555,20 @@ const gitCompare = defineOp({
       const q = ctx.query
       const out = yield* run(async (d) => {
         const { owner, repo } = ctx.params
-        await readable(d, owner, repo, ctx.principal, q.base)
-        const { full, hides } = await readable(
+        const { ref: from } = await readable(
           d,
           owner,
           repo,
           ctx.principal,
-          q.head,
+          q.base,
         )
+        const {
+          full,
+          hides,
+          ref: to,
+        } = await readable(d, owner, repo, ctx.principal, q.head)
         const path = q.path?.replace(/^\/+|\/+$/g, '')
-        const c = await d.svc.git.compare(full, q.base, q.head, path)
+        const c = await d.svc.git.compare(full, from, to, path)
         return {
           object: 'comparison' as const,
           base: c.base ?? q.base,
@@ -674,7 +704,11 @@ const gitBlame = defineOp({
       const q = ctx.query
       const out = yield* run(async (d) => {
         const path = q.path.replace(/^\/+/, '')
-        const { full, hides } = await readable(
+        const {
+          full,
+          hides,
+          ref: at,
+        } = await readable(
           d,
           ctx.params.owner,
           ctx.params.repo,
@@ -682,7 +716,7 @@ const gitBlame = defineOp({
           q.ref,
         )
         if (hides(path)) throw apiError('not_found', `No file ${path}.`)
-        const b = await d.svc.git.blame(full, path, q.ref)
+        const b = await d.svc.git.blame(full, path, at)
         const from = q.from ?? 1
         if (q.to !== undefined && q.to < from)
           throw apiError('invalid_request', '`to` is before `from`.', {
@@ -780,15 +814,13 @@ const provenance = defineOp({
         const { owner, repo } = ctx.params
         const q = ctx.query
         const path = q.path.replace(/^\/+/, '')
-        const { full, hides } = await readable(
-          d,
-          owner,
-          repo,
-          ctx.principal,
-          q.ref,
-        )
+        const {
+          full,
+          hides,
+          ref: at,
+        } = await readable(d, owner, repo, ctx.principal, q.ref)
         if (hides(path)) throw apiError('not_found', `No file ${path}.`)
-        let ref = q.ref
+        let ref: string | undefined = at
         if (q.change !== undefined) {
           const f = await d.provenance(owner, repo, ctx.principal, {
             path,

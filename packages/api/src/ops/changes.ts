@@ -6,7 +6,7 @@ import { noteSignedLanding } from '../signatures'
 import { advanceQueue, tryAutoLand } from '../auto-land'
 import { Effect } from 'effect'
 import { z } from 'zod'
-import { bodies } from '../bodies'
+import { Expects, bodies } from '../bodies'
 import { Domain, defineOp, reply } from '../registry'
 import type { Reply } from '../registry'
 import * as S from '../schemas'
@@ -252,6 +252,9 @@ const createChange = defineOp({
     base: z.string().optional(),
     title: z.string().max(300).optional(),
     description: z.string().max(65536).optional(),
+    expects: Expects.optional().describe(
+      'What you expect the change to touch. Read when this creates the change; edit it later with changes.update',
+    ),
     draft: z.boolean().optional(),
     sha: z
       .string()
@@ -374,7 +377,7 @@ const approveRuns = defineOp({
 const updateChange = defineOp({
   ...write,
   id: 'changes.update',
-  summary: 'Edit title, description or labels',
+  summary: 'Edit title, description, labels or what it is expected to touch',
   description:
     'Send If-Match with the ETag you read to avoid overwriting someone else’s edit.',
   tags: ['changes'],
@@ -388,6 +391,11 @@ const updateChange = defineOp({
     title: z.string().min(1).max(300).optional(),
     description: z.string().max(65536).optional(),
     labels: z.array(z.string().max(50)).max(50).optional(),
+    expects: Expects.nullable()
+      .optional()
+      .describe(
+        'What you expect the change to touch. A part you leave out stays as it was; null forgets it',
+      ),
   }),
   response: S.Change,
   errors: ['not_found', 'forbidden', 'version_mismatch', 'moved'],

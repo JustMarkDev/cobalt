@@ -3,6 +3,7 @@
   "pages": [
     "accounts",
     "changes",
+    "impact",
     "pull-requests",
     "policies",
     "triggers",

@@ -5,6 +5,7 @@ import {
   CheckIcon,
   GitBranchIcon,
   GitDiffIcon,
+  LockSimpleIcon,
   MagnifyingGlassIcon,
   TagIcon,
 } from '@phosphor-icons/react'
@@ -14,7 +15,8 @@ import { Button } from '~/components/ui/button'
 import { Modal } from '~/components/ui/dialog'
 import { Input } from '~/components/ui/input'
 import { Segmented } from '~/components/ui/tabs'
-import { useOp } from '~/lib/forge'
+import { useOp, useOpMaybe } from '~/lib/forge'
+import { audienceOf } from '~/lib/visibility'
 
 const short = (ref: string) =>
   /^[0-9a-f]{40}$/.test(ref) ? ref.slice(0, 7) : ref
@@ -48,7 +50,6 @@ export function RefsButton({
         open={open}
         onClose={() => setOpen(false)}
         title="Branches and tags"
-        description="Read the code at another branch or tag, or compare a branch with the default one."
         wide
       >
         <React.Suspense
@@ -85,6 +86,9 @@ function RefsList({
     repo: repo.name,
     limit: 200,
   }).data
+  const rules =
+    useOpMaybe('access_rules.list', { owner: repo.owner, repo: repo.name })
+      ?.data ?? []
   const def = refs.find((r) => r.is_default)?.name ?? repo.defaultBranch
   const current = gitRef ?? def
   const needle = q.trim().toLowerCase()
@@ -140,7 +144,14 @@ function RefsList({
         <ul className="max-h-80 divide-y overflow-y-auto rounded-xl border">
           {shown.map((r) => {
             const on = r.name === current
-            const Icon = r.kind === 'tag' ? TagIcon : GitBranchIcon
+            const closed =
+              r.kind === 'branch' && audienceOf(rules, r.name) !== 'public'
+            const Icon =
+              r.kind === 'tag'
+                ? TagIcon
+                : closed
+                  ? LockSimpleIcon
+                  : GitBranchIcon
             return (
               <li
                 key={`${r.kind}:${r.name}`}
@@ -160,7 +171,13 @@ function RefsList({
                     on && 'font-medium',
                   )}
                 >
-                  <Icon className="size-4 shrink-0 text-muted-foreground" />
+                  <Icon
+                    aria-label={closed ? 'Private' : undefined}
+                    className={cn(
+                      'size-4 shrink-0 text-muted-foreground',
+                      closed && 'text-warning',
+                    )}
+                  />
                   <span className="truncate">{r.name}</span>
                   {r.is_default && (
                     <span className="rounded-full border px-1.5 text-[11px] text-muted-foreground">

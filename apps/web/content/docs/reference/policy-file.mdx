@@ -51,7 +51,8 @@ landing:
 | `when`    | object                          | What the rule applies to                    |
 | `require` | list                            | What must hold before landing: one item     |
 
-A built-in rule (`ci-evidence`, `findings`, `reviewed`) takes its `mode` only.
+A built-in rule (`ci-evidence`, `findings`, `reviewed`, `codeowners`,
+[`impact`](/docs/concepts/impact)) takes its `mode` only.
 The retired built-ins `core-paths`, `agent-authored` and `big-change` are
 ignored if an older file still names them.
 

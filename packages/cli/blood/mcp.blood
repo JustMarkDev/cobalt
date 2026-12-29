@@ -280,6 +280,7 @@ pub fn tool_argv(name: str, a: std.json.Value) -> Vec<str> {
         "get_timeline" => [kind, "timeline", id],
         "get_presence" => [kind, "presence", id],
         "write_change_guide" => ["change", "guide", id, "--set", guide_of(a).encode()],
+        "change_impact" => ["change", "impact", id],
         "land_change" => ["change", "land", id],
         "check_policy" => ["policy", "explain", text(a, "change")],
         "list_issues" => ["issue", "list"],
@@ -311,6 +312,13 @@ pub fn tool_argv(name: str, a: std.json.Value) -> Vec<str> {
         if !given.is_empty() {
             out.push(option.clone())
             out.push(std.text.join(given, ","))
+        }
+    }
+    for (input, option) in [("touches", "--touches"), ("checks", "--checks")] {
+        if has_key(a, input) {
+            let given = strs(a, input)
+            out.push(option.clone())
+            out.push(if given.is_empty() { "none" } else { std.text.join(given, ",") })
         }
     }
     out

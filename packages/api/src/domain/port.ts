@@ -1,3 +1,4 @@
+import type { Expects } from '../impact'
 import type { SpecEntry, SpecInputs } from '../speculation'
 import type { RepoInviteRec, presentCollaborator } from '../repo-invites'
 import type { AppRec } from '../oauth-apps'
@@ -7,6 +8,7 @@ import type {
   EnvProtection,
   EnvSettings,
 } from '../deployments'
+import type { RuleView } from '../access-rules'
 import type { LfsObject, LfsVerdict } from '../lfs-rules'
 import type { z } from 'zod'
 import type { ViewRec, ViewScope } from '../saved-views'
@@ -250,6 +252,7 @@ export interface DomainPort {
     storeId: string
     defaultBranch: string
     pushLimits: { maxObjectBytes: number; maxPackBytes: number } | null
+    hidden: Array<RuleView>
   }>
   lfsBatch: (
     owner: string,
@@ -798,6 +801,7 @@ export interface DomainPort {
     body: {
       kind: 'branch' | 'path'
       patterns: Array<string>
+      except?: Array<string>
       readers: Array<string>
     },
     dry: Dry,
@@ -814,11 +818,8 @@ export interface DomainPort {
     name: string,
     p: Viewer,
   ) => Promise<{
-    hidden: Array<{
-      id: string
-      kind: 'branch' | 'path'
-      patterns: Array<string>
-    }>
+    hidden: Array<RuleView>
+    private: Array<RuleView>
   }>
   hiddenChanges: (repoId: string | null, p: Viewer) => Promise<Set<number>>
 
@@ -1405,6 +1406,7 @@ export interface DomainPort {
       base?: string
       title?: string
       description?: string
+      expects?: Expects
       draft?: boolean
       sha?: string
       message?: string
@@ -1614,7 +1616,12 @@ export interface DomainPort {
     name: string,
     ref: string,
     p: Viewer,
-    body: { title?: string; description?: string; labels?: Array<string> },
+    body: {
+      title?: string
+      description?: string
+      labels?: Array<string>
+      expects?: Expects | null
+    },
     ifMatch: IfMatch,
     dry: Dry,
   ) => Promise<Out<typeof S.Change>>

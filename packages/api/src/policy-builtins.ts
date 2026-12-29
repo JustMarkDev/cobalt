@@ -40,6 +40,15 @@ export const policyRules: ReadonlyArray<{
     requires: ['for each owned file, an approval from one of its owners'],
   },
   {
+    id: 'impact',
+    name: 'Nothing unexpected changes',
+    mode: 'dry-run',
+    when: 'any change',
+    requires: [
+      'someone confirmed every sensitive area it touches, and the checks it waits for passed on the landing tree',
+    ],
+  },
+  {
     id: 'fork-first-time',
     name: 'Runs for a first-time contributor wait for a maintainer',
     mode: 'enforce',
@@ -89,12 +98,16 @@ export function reviewedRequirement(
 
 export function rulesReadChangedFiles(
   rules: ReadonlyArray<{ kind: string }>,
+  impact: RuleMode | undefined,
 ): boolean {
-  return rules.some(
-    (r) =>
-      r.kind === 'path_approval' ||
-      r.kind === 'max_lines' ||
-      r.kind === 'allowed_paths',
+  return (
+    impact === 'enforce' ||
+    rules.some(
+      (r) =>
+        r.kind === 'path_approval' ||
+        r.kind === 'max_lines' ||
+        r.kind === 'allowed_paths',
+    )
   )
 }
 

@@ -1,4 +1,5 @@
-import { PROOF_TOOLS } from './quality'
+import { AREAS } from './impact'
+import { CHECK_KINDS, PROOF_TOOLS } from './quality'
 import { MAX_TOPICS, TOPIC } from './topics'
 import { z } from 'zod'
 import { repoCategories } from './schemas'
@@ -34,6 +35,19 @@ const exceptionDraft = z.strictObject({
   who: z.string(),
   reason: z.string().min(1).max(500),
   expires_at: z.iso.datetime(),
+})
+
+export const Expects = z.strictObject({
+  areas: z
+    .array(z.enum(AREAS))
+    .max(AREAS.length)
+    .optional()
+    .describe('Sensitive areas the change is meant to touch. Empty: none'),
+  checks: z
+    .array(z.enum(CHECK_KINDS))
+    .max(CHECK_KINDS.length)
+    .optional()
+    .describe('Kinds of check that must pass before it lands'),
 })
 
 export const bodies = {

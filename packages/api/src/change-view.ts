@@ -4,6 +4,8 @@ import { presentLock } from './reactions'
 import { firstTimeRequirement } from './first-time'
 import { codeownersRequirement, ownedFiles } from './codeowners'
 import { touchedFiles } from './paths'
+import { impactOf, impactRequirement } from './impact'
+import type { Expects } from './impact'
 import type { StoredCodeowners } from './codeowners'
 import type { z } from 'zod'
 import type * as S from './schemas'
@@ -42,6 +44,7 @@ type Change = {
   landFailed?: { reason: string; at: number } | null
   title: string
   description: string
+  expects?: Expects
   state: 'draft' | 'open' | 'landed' | 'abandoned'
   author: ActorRec
   base: string
@@ -221,6 +224,13 @@ export function evaluateRules(
     )
     if (owners) out.push(owners)
   }
+  out.push(
+    impactRequirement({
+      expects: c.expects,
+      checks: c.checks,
+      head,
+    }),
+  )
   out.push(...trustRequirements(cfg.landing?.trust, c.checks, head.tree))
   const lines = Object.values(head.files).reduce((n, f) => n + f.add + f.del, 0)
   for (const r of cfg.customRules ?? [])
@@ -455,6 +465,11 @@ export function presentChange(a: {
         }
       : null,
     stats: { files: Object.keys(head.files).length, additions, deletions },
+    impact: impactOf({
+      expects: c.expects,
+      checks: c.checks,
+      head,
+    }),
     checks: checksSummary(c),
     policy: { state: policyState(a.reqs), blocking: unmetCount(a.reqs) },
     reviewers: [

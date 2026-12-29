@@ -1,8 +1,11 @@
 import { v } from 'convex/values'
 import {
   MAX_ACCESS_RULES,
+  TEAM_READER,
   readsRule,
   ruleProblems,
+  ruleView,
+  sparing,
 } from '@cobaltforge/api/access-rules'
 import type { AccessRule } from '@cobaltforge/api/access-rules'
 import { query } from '../_generated/server'
@@ -33,6 +36,7 @@ function present(repo: Doc<'repos'>, r: AccessRule) {
     id: r.id,
     kind: r.kind,
     patterns: [...r.patterns],
+    except: [...(r.except ?? [])],
     readers: [...r.readers],
     created_by: r.createdBy,
     created_at: new Date(r.created).toISOString(),
@@ -69,6 +73,7 @@ export const put = mutation({
     id: v.string(),
     kind: v.union(v.literal('branch'), v.literal('path')),
     patterns: v.array(v.string()),
+    except: v.optional(v.array(v.string())),
     readers: v.array(v.string()),
     dry: v.optional(v.boolean()),
   },
@@ -79,7 +84,8 @@ export const put = mutation({
     await assertAdmin(ctx, repo, p)
     const problems = ruleProblems(a, repo.defaultBranch)
     for (const [i, r] of a.readers.entries())
-      if (r.startsWith('team:')) {
+      if (r === TEAM_READER) continue
+      else if (r.startsWith('team:')) {
         const t = await ctx.db
           .query('teams')
           .withIndex('by_org_and_slug', (q) =>
@@ -115,6 +121,7 @@ export const put = mutation({
       id: a.id,
       kind: a.kind,
       patterns: [...new Set(a.patterns)],
+      except: [...new Set(a.except ?? [])],
       readers: [...new Set(a.readers)],
       createdBy: had?.createdBy ?? p.handle,
       created: had?.created ?? Date.now(),
@@ -122,6 +129,7 @@ export const put = mutation({
     const fields = {
       kind: rule.kind,
       patterns: rule.patterns,
+      except: rule.except,
       readers: rule.readers,
       createdBy: rule.createdBy,
       created: rule.created,
@@ -170,11 +178,10 @@ export const view = query({
     const p = await actorOf(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
     return out({
-      hidden: (await hiddenFor(ctx, repo, p)).map((r) => ({
-        id: r.id,
-        kind: r.kind,
-        patterns: [...r.patterns],
-      })),
+      hidden: (await hiddenFor(ctx, repo, p)).map(ruleView),
+      private: sparing(await loadRules(ctx, repo), repo.defaultBranch).map(
+        ruleView,
+      ),
     })
   },
 })

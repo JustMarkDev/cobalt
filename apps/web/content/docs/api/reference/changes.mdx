@@ -150,6 +150,7 @@ Naturally idempotent: asking again for a branch that already has an open change 
 | `base`        | string                          |                                                                                                                                    |
 | `title`       | string (up to 300 characters)   |                                                                                                                                    |
 | `description` | string (up to 65536 characters) |                                                                                                                                    |
+| `expects`     | object                          | What you expect the change to touch. Read when this creates the change; edit it later with changes.update                          |
 | `draft`       | boolean                         |                                                                                                                                    |
 | `sha`         | string (pattern)                |                                                                                                                                    |
 | `message`     | string (up to 65536 characters) | The head commit's message. A `Run-Id:` trailer in it names the run that made the commit, when the token is not that run's own      |
@@ -216,6 +217,13 @@ ratelimit: "write";r=113;t=60
     "files": 0,
     "additions": 0,
     "deletions": 0
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "none",
@@ -355,6 +363,13 @@ ratelimit: "read";r=1192;t=60
     "additions": 23,
     "deletions": 2
   },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
+  },
   "checks": {
     "state": "pending",
     "passed": 0,
@@ -431,7 +446,7 @@ ratelimit: "read";r=1192;t=60
 
 `PATCH /repos/{owner}/{repo}/changes/{number}`
 
-**Edit title, description or labels**
+**Edit title, description, labels or what it is expected to touch**
 
 Send If-Match with the ETag you read to avoid overwriting someone else’s edit.
 
@@ -460,11 +475,12 @@ Send If-Match with the ETag you read to avoid overwriting someone else’s edit.
 
 **Request body**
 
-| Member        | Type                                      | Notes |
-| ------------- | ----------------------------------------- | ----- |
-| `title`       | string (up to 300 characters, at least 1) |       |
-| `description` | string (up to 65536 characters)           |       |
-| `labels`      | array of string (up to 50 characters)     |       |
+| Member        | Type                                      | Notes                                                                                      |
+| ------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `title`       | string (up to 300 characters, at least 1) |                                                                                            |
+| `description` | string (up to 65536 characters)           |                                                                                            |
+| `labels`      | array of string (up to 50 characters)     |                                                                                            |
+| `expects`     | object or null                            | What you expect the change to touch. A part you leave out stays as it was; null forgets it |
 
 **Errors**
 
@@ -525,6 +541,13 @@ ratelimit: "write";r=114;t=60
     "files": 2,
     "additions": 77,
     "deletions": 12
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "none",
@@ -675,6 +698,13 @@ ratelimit: "write";r=111;t=60
     "additions": 58,
     "deletions": 4
   },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
+  },
   "checks": {
     "state": "none",
     "passed": 0,
@@ -818,6 +848,13 @@ ratelimit: "write";r=80;t=60
     "files": 2,
     "additions": 23,
     "deletions": 2
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "pending",
@@ -976,6 +1013,13 @@ ratelimit: "write";r=81;t=60
     "files": 2,
     "additions": 77,
     "deletions": 12
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "fail",
@@ -2627,6 +2671,13 @@ ratelimit: "write";r=119;t=60
     "additions": 12,
     "deletions": 1
   },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
+  },
   "checks": {
     "state": "pass",
     "passed": 1,
@@ -2719,7 +2770,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/changes/216/landability" \
 
 ```http
 HTTP/1.1 200
-etag: W/"wozrCXtPMd_uO8XE"
+etag: W/"ccj0Vy2fX8hrmFv4"
 ratelimit: "read";r=1158;t=60
 ```
 
@@ -2765,7 +2816,7 @@ ratelimit: "read";r=1158;t=60
       "needs": null,
       "blocking": []
     },
-    "…and 3 more"
+    "…and 4 more"
   ],
   "landing": {
     "strategy": "squash",
@@ -2865,6 +2916,13 @@ ratelimit: "write";r=109;t=60
     "files": 2,
     "additions": 23,
     "deletions": 2
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "pending",
@@ -3039,6 +3097,13 @@ ratelimit: "write";r=110;t=60
     "files": 2,
     "additions": 23,
     "deletions": 2
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "pending",
@@ -3624,6 +3689,13 @@ ratelimit: "write";r=78;t=60
     "additions": 23,
     "deletions": 2
   },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
+  },
   "checks": {
     "state": "pending",
     "passed": 0,
@@ -3782,6 +3854,13 @@ ratelimit: "write";r=79;t=60
     "additions": 77,
     "deletions": 12
   },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
+  },
   "checks": {
     "state": "fail",
     "passed": 0,
@@ -3935,6 +4014,13 @@ ratelimit: "write";r=112;t=60
     "additions": 58,
     "deletions": 4
   },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
+  },
   "checks": {
     "state": "none",
     "passed": 0,
@@ -4072,6 +4158,13 @@ ratelimit: "write";r=110;t=60
     "files": 1,
     "additions": 58,
     "deletions": 4
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "none",
@@ -4213,6 +4306,13 @@ ratelimit: "write";r=82;t=60
     "files": 1,
     "additions": 1,
     "deletions": 1
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "none",
@@ -4425,6 +4525,13 @@ ratelimit: "write";r=98;t=60
     "files": 0,
     "additions": 0,
     "deletions": 0
+  },
+  "impact": {
+    "state": "none",
+    "summary": "Changes code only",
+    "areas": [],
+    "unexpected": [],
+    "checks": []
   },
   "checks": {
     "state": "none",

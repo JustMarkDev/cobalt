@@ -22,6 +22,9 @@ import type { RunnerLike } from '@cobaltforge/api/runners'
 import type { PipelineRunRec } from '@cobaltforge/api/domain/records'
 import type { Planned } from '@cobaltforge/api/actions'
 import { runOf as planRun } from '@cobaltforge/api/actions'
+import { runVisible } from '@cobaltforge/api/visible'
+import { hiddenFor } from '../lib/accessRules'
+import type { Actor } from '../lib/actor'
 import { v } from 'convex/values'
 import { applyRunsOn } from '@cobaltforge/api/runs-on'
 import { specNumber } from '@cobaltforge/api/speculation-names'
@@ -278,14 +281,22 @@ export function present(
   })
 }
 
-export async function runOf(ctx: QueryCtx, repo: Doc<'repos'>, n: number) {
+const branchOf = (doc: Doc<'pipelineRuns'>) =>
+  (JSON.parse(doc.json) as PipelineRun).branch
+
+export async function runOf(
+  ctx: QueryCtx,
+  repo: Doc<'repos'>,
+  n: number,
+  a: Actor | null,
+) {
   const doc = await ctx.db
     .query('pipelineRuns')
     .withIndex('by_repoId_and_number', (q) =>
       q.eq('repoId', repo._id).eq('number', n),
     )
     .unique()
-  if (!doc)
+  if (!doc || !runVisible(await hiddenFor(ctx, repo, a), branchOf(doc)))
     fail('not_found', `No pipeline run ${n} in ${repo.owner}/${repo.name}.`)
   return doc
 }
@@ -323,7 +334,9 @@ export const list = query({
   },
   returns: v.string(),
   handler: async (ctx, q) => {
-    const repo = await resolve(ctx, q.owner, q.name, await actorOf(ctx))
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, q.owner, q.name, p)
+    const hidden = await hiddenFor(ctx, repo, p)
     const page: Array<Doc<'pipelineRuns'>> = []
     let found = q.after === null
     let more = false
@@ -336,7 +349,8 @@ export const list = query({
       if (++scanned > 2000) break
       if (
         (q.status && r.status !== q.status) ||
-        (q.workflow && r.workflow !== q.workflow)
+        (q.workflow && r.workflow !== q.workflow) ||
+        (hidden.length && !runVisible(hidden, branchOf(r)))
       )
         continue
       if (page.length >= q.limit) {
@@ -398,8 +412,9 @@ export const get = query({
   args: { owner: v.string(), name: v.string(), n: v.number() },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
-    const doc = await runOf(ctx, repo, a.n)
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p)
+    const doc = await runOf(ctx, repo, a.n, p)
     return out(await shown(ctx, repo, doc, await load(ctx, doc)))
   },
 })
@@ -414,8 +429,9 @@ export const log = query({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
-    const doc = await runOf(ctx, repo, a.n)
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await load(ctx, doc, { job: a.job, step: a.step })
     const j = r.jobs[a.job - 1] as Job | undefined
     const s = j?.steps[a.step - 1]
@@ -457,7 +473,7 @@ export const rerun = mutation({
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
-    const from = await load(ctx, await runOf(ctx, repo, a.n))
+    const from = await load(ctx, await runOf(ctx, repo, a.n, p))
     const r = await queuedFrom(ctx, repo, from, p.handle)
     await insertRun(ctx, repo, r)
     return finish(
@@ -687,7 +703,7 @@ export const report = mutation({
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
     await expireDue(ctx, repo)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await applyReport(ctx, repo, doc, a)
     return out(await shown(ctx, repo, doc, r))
   },
@@ -705,7 +721,7 @@ export const cancel = mutation({
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
     await expireDue(ctx, repo)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await load(ctx, doc)
     if (!canMove(pipelineLifecycle, r.status, 'canceled'))
       fail('invalid_state', `Run ${a.n} has already finished.`)
@@ -760,7 +776,7 @@ export const wait = mutation({
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
     await expireDue(ctx, repo)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await applyWait(ctx, repo, doc, a, p.handle)
     return finish(a.dry, await shown(ctx, repo, doc, r))
   },
@@ -829,7 +845,7 @@ export const resume = mutation({
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p, 'write')
     await expireDue(ctx, repo)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await load(ctx, doc, { job: a.job, step: a.step })
     const now = Date.now()
     const refused = resumeStep(r, a.job, a.step, a.status, now)
@@ -1049,7 +1065,7 @@ export const setRunsOn = mutation({
   handler: async (ctx, a) => {
     const sys = await system(ctx)
     const repo = await resolve(ctx, a.owner, a.name, sys)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, sys)
     const r = await load(ctx, doc)
     if (!r.runsOnPending) return out(null)
     applyRunsOn(

@@ -83,7 +83,7 @@ export const decide = mutation({
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await load(ctx, doc)
     gateJobs(r, readEnvSettings(repo.deployEnvs))
     const refused = decideApproval(
@@ -111,7 +111,7 @@ export const jobEnvironment = query({
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const r = await load(ctx, await runOf(ctx, repo, a.n))
+    const r = await load(ctx, await runOf(ctx, repo, a.n, p))
     const x = jobEnvironmentRefusal(
       r,
       a.job,
@@ -134,7 +134,7 @@ export const addArtifact = mutation({
   handler: async (ctx, a) => {
     const p = await signedIn(ctx)
     const repo = await resolve(ctx, a.owner, a.name, p)
-    const doc = await runOf(ctx, repo, a.n)
+    const doc = await runOf(ctx, repo, a.n, p)
     const r = await load(ctx, doc)
     const rec = JSON.parse(a.artifact) as ArtifactRec
     const j = r.jobs.at(rec.job - 1)
@@ -167,8 +167,9 @@ export const artifact = query({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
-    const repo = await resolve(ctx, a.owner, a.name, await actorOf(ctx))
-    const r = await load(ctx, await runOf(ctx, repo, a.n))
+    const p = await actorOf(ctx)
+    const repo = await resolve(ctx, a.owner, a.name, p)
+    const r = await load(ctx, await runOf(ctx, repo, a.n, p))
     const x = (r.artifacts ?? []).find((y) => y.name === a.artifact)
     if (!x) fail('not_found', `Run ${r.number} kept no artifact ${a.artifact}.`)
     return out(x)

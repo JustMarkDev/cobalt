@@ -92,7 +92,7 @@ test('Summary asks for no patch set files', async () => {
   )
   expect(sets.data).toHaveLength(3)
   expect(html).toContain('Cache negative ref lookups')
-  expect(html).toContain('Description')
+  expect(html).toContain('Remembers lookups for refs')
   expect(asked).toEqual([])
 })
 

@@ -54,7 +54,8 @@ cb account switch <handle>
 ```bash
 cb change list [--all]
 cb change view [id]
-cb change create [--draft] [--branch b] [--title t] [--base main]
+cb change create [--draft] [--branch b] [--title t] [--base main] [--touches dependencies] [--checks test]
+cb change impact [id] [--touches dependencies|none] [--checks test|none]
 cb change land [id]
 cb change conflicts [id] [--write]
 cb change resolve [id]

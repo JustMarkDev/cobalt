@@ -15,7 +15,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { version } from '../src/help'
+import { version } from '../texts/help'
 
 const blood = join(import.meta.dir, 'dist', 'cb')
 const built = existsSync(blood)

@@ -936,83 +936,113 @@ const footerColumns: Array<[string, Array<FooterLink>]> = [
   ],
 ]
 
-export function SiteFooter() {
+export function SiteFooter({ compact = false }: { compact?: boolean }) {
   const status = useOpMaybe('status.get', {})
   const state = status?.state
   const { data: session } = authClient.useSession()
   return (
-    <footer className="relative mt-24 overflow-hidden border-t">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 px-6 pt-16 pb-12 text-[15px] sm:grid-cols-[1.4fr_repeat(3,1fr)]">
-        <div className="col-span-2 space-y-4 sm:col-span-1">
-          <div className="pb-1">
-            <Logo variant="disc" />
-          </div>
-          <p className="max-w-xs text-muted-foreground">
-            Git hosting. Agent native.
-          </p>
-          {liveSocials.length > 0 && (
-            <ul className="flex gap-2">
-              {liveSocials.map((s) => (
-                <li key={s.id}>
-                  <a
-                    href={s.href}
-                    aria-label={`${s.label} (opens in a new tab)`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="raised focus-ring flex size-9 items-center justify-center rounded-lg border bg-card text-muted-foreground hover:text-foreground"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="size-4"
-                      fill="currentColor"
+    <footer
+      className={cn(
+        'relative overflow-hidden border-t',
+        compact ? 'mt-16' : 'mt-24',
+      )}
+    >
+      {!compact && (
+        <div className="mx-auto grid max-w-6xl grid-cols-2 gap-10 px-6 pt-16 pb-12 text-[15px] sm:grid-cols-[1.4fr_repeat(3,1fr)]">
+          <div className="col-span-2 space-y-4 sm:col-span-1">
+            <div className="pb-1">
+              <Logo variant="disc" />
+            </div>
+            <p className="max-w-xs text-muted-foreground">
+              Git hosting. Agent native.
+            </p>
+            {liveSocials.length > 0 && (
+              <ul className="flex gap-2">
+                {liveSocials.map((s) => (
+                  <li key={s.id}>
+                    <a
+                      href={s.href}
+                      aria-label={`${s.label} (opens in a new tab)`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="raised focus-ring flex size-9 items-center justify-center rounded-lg border bg-card text-muted-foreground hover:text-foreground"
                     >
-                      <path d={socialIcons[s.id].path} />
-                    </svg>
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {footerColumns.map(([title, all]) => {
-          const links = session
-            ? all
-            : all.filter(({ label }) => label !== 'Work')
-          return (
-            <nav key={title} aria-label={title} className="space-y-2">
-              <h2 className="text-[13px] font-medium text-muted-foreground">
-                {title}
-              </h2>
-              <ul className="text-foreground/80">
-                {links.map(({ label, link, href }) => (
-                  <li key={label}>
-                    {link ? (
-                      <Link
-                        {...link}
-                        className="-mx-1 inline-block min-w-6 px-1 py-1 hover:text-foreground"
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="size-4"
+                        fill="currentColor"
                       >
-                        {label}
-                      </Link>
-                    ) : (
-                      <a
-                        href={href ?? '/llms.txt'}
-                        className="inline-block py-1 hover:text-foreground"
-                      >
-                        {label}
-                      </a>
-                    )}
+                        <path d={socialIcons[s.id].path} />
+                      </svg>
+                    </a>
                   </li>
                 ))}
               </ul>
-            </nav>
-          )
-        })}
-      </div>
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t px-6 py-6 text-[13px] text-muted-foreground">
-        <span>
-          © 2026 Marco Procopio. Names and logos belong to their owners; no
-          endorsement implied.
-        </span>
+            )}
+          </div>
+          {footerColumns.map(([title, all]) => {
+            const links = session
+              ? all
+              : all.filter(({ label }) => label !== 'Work')
+            return (
+              <nav key={title} aria-label={title} className="space-y-2">
+                <h2 className="text-[13px] font-medium text-muted-foreground">
+                  {title}
+                </h2>
+                <ul className="text-foreground/80">
+                  {links.map(({ label, link, href }) => (
+                    <li key={label}>
+                      {link ? (
+                        <Link
+                          {...link}
+                          className="-mx-1 inline-block min-w-6 px-1 py-1 hover:text-foreground"
+                        >
+                          {label}
+                        </Link>
+                      ) : (
+                        <a
+                          href={href ?? '/llms.txt'}
+                          className="inline-block py-1 hover:text-foreground"
+                        >
+                          {label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )
+          })}
+        </div>
+      )}
+      <div
+        className={cn(
+          'mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-6 py-6 text-[13px] text-muted-foreground',
+          !compact && 'border-t',
+        )}
+      >
+        {compact ? (
+          <nav aria-label="Footer" className="flex flex-wrap gap-x-5">
+            <Link
+              to="/docs/$"
+              params={{ _splat: '' }}
+              className="-my-1 py-1 hover:text-foreground"
+            >
+              Docs
+            </Link>
+            <Link to="/terms" className="-my-1 py-1 hover:text-foreground">
+              Terms
+            </Link>
+            <Link to="/privacy" className="-my-1 py-1 hover:text-foreground">
+              Privacy
+            </Link>
+          </nav>
+        ) : (
+          <span>
+            © 2026 Marco Procopio. Names and logos belong to their owners; no
+            endorsement implied.
+          </span>
+        )}
         <Link
           to="/status"
           className="-my-1 inline-flex items-center gap-1.5 py-1 hover:text-foreground"
@@ -1040,12 +1070,14 @@ export function SiteFooter() {
                   : 'Checking status…'}
         </Link>
       </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none flex justify-center pt-[0.25em] pb-[0.2em] text-[clamp(48px,15vw,220px)] leading-[0.8] text-foreground/[0.07] select-none"
-      >
-        <Wordmark variant="disc" />
-      </div>
+      {!compact && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none flex justify-center pt-[0.25em] pb-[0.2em] text-[clamp(48px,15vw,220px)] leading-[0.8] text-foreground/[0.07] select-none"
+        >
+          <Wordmark variant="disc" />
+        </div>
+      )}
     </footer>
   )
 }

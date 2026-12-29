@@ -34,6 +34,8 @@ import { MarkdownBody } from './markdown'
 import { EditingProvider, useEditorFactory } from './diff-editing'
 import { Timeline } from './change-timeline'
 import { ChangeDiscussion } from './change-comments'
+import { AreaTags, ImpactRow, areaLook } from './impact'
+import type { AreaName } from './impact'
 import { EvidenceSection, TestReport } from './evidence'
 import { slugOf } from './repo-shell'
 import { StateIcon, StatusCard } from './status-card'
@@ -54,6 +56,7 @@ import {
   useLandingOperation,
 } from './landing-card'
 import { FileViewers, Viewers, useFileInView, usePresence } from './presence'
+import { AREAS } from '@cobaltforge/api/impact'
 import type { Viewer } from './presence'
 import type { TimelineEvent } from './change-timeline'
 import type { StatusItem } from './status-card'
@@ -149,7 +152,7 @@ function Row({
         className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 focus-ring-inset [--row-bg:var(--card)] hover:bg-muted/50 hover:[--row-bg:color-mix(in_oklch,var(--muted)_50%,var(--card))]"
       >
         <StateIcon state={c.state === 'landed' ? 'pass' : c.ci} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] sm:basis-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{c.title}</span>
             {c.state === 'draft' && <Chip>Draft</Chip>}
@@ -187,6 +190,11 @@ function Row({
             <span>{c.when}</span>
           </div>
         </div>
+        {c.impact && c.impact.areas.length > 0 && (
+          <span className="flex flex-wrap gap-1.5">
+            <AreaTags impact={c.impact} />
+          </span>
+        )}
         <span className="font-mono text-xs">
           <span className="text-success">+{c.additions}</span>{' '}
           <span className="text-danger">-{c.deletions}</span>
@@ -264,6 +272,7 @@ function ChangeRows({
   filter: ChangeFilter
   newButton: React.ReactNode
 }) {
+  const [area, setArea] = React.useState<AreaName | null>(null)
   const shown = useOp('changes.list', {
     owner: repo.owner,
     repo: repo.name,
@@ -286,25 +295,65 @@ function ChangeRows({
   const rows = [
     ...shown.filter((c) => firstGroups.has(groupOf(c))),
     ...shown.filter((c) => !firstGroups.has(groupOf(c))),
-  ]
+  ].filter((c) => !area || areasOf(c).includes(area))
   return (
-    <Panel className="overflow-hidden">
-      <ul className="divide-y">
-        {rows.map((c, i) => (
-          <React.Fragment key={c.id}>
-            {c.stack && !rows.slice(0, i).some((r) => r.stack) && (
-              <li className="bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <StackIcon className="size-3.5" />
-                  {c.stack.of}
-                </span>
-              </li>
+    <div className="space-y-3">
+      <AreaFilter shown={shown} value={area} onChange={setArea} />
+      <Panel className="overflow-hidden">
+        <ul className="divide-y">
+          {rows.map((c, i) => (
+            <React.Fragment key={c.id}>
+              {c.stack && !rows.slice(0, i).some((r) => r.stack) && (
+                <li className="bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <StackIcon className="size-3.5" />
+                    {c.stack.of}
+                  </span>
+                </li>
+              )}
+              <Row c={c} repo={repo} vouched={vouched.has(c.author.name)} />
+            </React.Fragment>
+          ))}
+        </ul>
+      </Panel>
+    </div>
+  )
+}
+
+const areasOf = (c: ChangeItem) => c.impact?.areas.map((a) => a.area) ?? []
+
+function AreaFilter({
+  shown,
+  value,
+  onChange,
+}: {
+  shown: Array<ChangeItem>
+  value: AreaName | null
+  onChange: (area: AreaName | null) => void
+}) {
+  const used = new Set(shown.flatMap(areasOf))
+  if (!used.size) return null
+  return (
+    <div role="group" aria-label="Affects" className="flex flex-wrap gap-1">
+      {AREAS.filter((a) => used.has(a)).map((a) => {
+        const { label, Icon } = areaLook[a]
+        return (
+          <button
+            key={a}
+            type="button"
+            aria-pressed={value === a}
+            onClick={() => onChange(value === a ? null : a)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-muted-foreground focus-ring hover:bg-muted hover:text-foreground',
+              value === a && 'bg-muted text-foreground',
             )}
-            <Row c={c} repo={repo} vouched={vouched.has(c.author.name)} />
-          </React.Fragment>
-        ))}
-      </ul>
-    </Panel>
+          >
+            <Icon className="size-4" />
+            {label}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -732,22 +781,21 @@ function ChangeDetail({
       : [
           {
             id: 'loading',
-            label: 'Reading what this change needs',
-            detail:
-              'The rules of this repository, checked on the newest patch set.',
+            label: landability === null ? 'Rules unavailable' : 'Rules',
+            detail: '',
             state: 'pending' as const,
           },
         ]),
     {
       id: 'findings',
       label: highOpen.length
-        ? `${highOpen.length} high finding${highOpen.length === 1 ? '' : 's'} to handle`
+        ? `${highOpen.length} high finding${highOpen.length === 1 ? '' : 's'}`
         : 'No blocking findings',
       detail: highOpen.length
         ? `${highOpen[0].by}: ${highOpen[0].title}`
         : openFindings.length
-          ? `${openFindings.length} lower-severity finding${openFindings.length > 1 ? 's' : ''} left, none block landing.`
-          : 'Reviewers have nothing open.',
+          ? `${openFindings.length} minor`
+          : '',
       state: highOpen.length ? 'fail' : 'pass',
       goto: 'code',
     },
@@ -756,11 +804,9 @@ function ChangeDetail({
           {
             id: 'stack',
             label: parentWaiting
-              ? `Lands after #${api.stack?.parent ?? ''}`
-              : `Lands first in a stack of ${change.stack.of}`,
-            detail: parentWaiting
-              ? 'Changes in a stack land in order. This one waits for its parent.'
-              : 'The other changes in the stack are rebased onto it and keep their approvals.',
+              ? `After #${api.stack?.parent ?? ''}`
+              : `First of ${change.stack.of}`,
+            detail: '',
             state: parentWaiting ? ('pending' as const) : ('pass' as const),
           },
         ]
@@ -773,13 +819,6 @@ function ChangeDetail({
     ask,
     ...followed,
   })
-
-  const note =
-    change.state === 'draft'
-      ? 'This is a draft. Mark it ready first.'
-      : blockers.length
-        ? `${blockers.length} thing${blockers.length > 1 ? 's' : ''} in the way. Click a row to see it.`
-        : 'Policy is satisfied. Children are rebased and keep their approvals.'
 
   const log = (e: TimelineEvent) => setEvents((x) => [...x, e])
   const fail = (r: { error: { message: string } | null }) => {
@@ -932,6 +971,13 @@ function ChangeDetail({
         </div>
       </div>
 
+      <ImpactRow
+        at={at}
+        api={api}
+        canEdit={canEdit}
+        onFiles={() => setTab('code')}
+      />
+
       <FirstTimeBanner at={at} />
       <LockedBanner locked={api.locked} />
 
@@ -970,7 +1016,7 @@ function ChangeDetail({
               landing={landing.phase}
               canLand={landing.canLand}
               changeId={change.id}
-              note={note}
+              draft={change.state === 'draft'}
               onGoto={setTab}
               onLand={() => {
                 if (!landing.canLand) return
@@ -1018,18 +1064,13 @@ function ChangeDetail({
                 <ChangeStack repo={repo} change={change} />
               </React.Suspense>
             )}
-            <section className="space-y-2">
-              <h3 className="text-sm font-medium">Description</h3>
-              {api.description ? (
-                <MarkdownBody
-                  source={api.description}
-                  compact
-                  className="leading-relaxed text-muted-foreground"
-                />
-              ) : (
-                <p className="text-sm text-muted-foreground">No description.</p>
-              )}
-            </section>
+            {api.description && (
+              <MarkdownBody
+                source={api.description}
+                compact
+                className="leading-relaxed text-muted-foreground"
+              />
+            )}
             {media.length > 0 && <EvidenceSection items={media} />}
             {testRun && <TestReport run={testRun} />}
           </div>

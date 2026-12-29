@@ -17,6 +17,7 @@ import { indexAllPending, indexRepo } from './code-index'
 import { guardPush, scanPush } from './push-protection'
 import { osvClient } from './osv'
 import { repoScan } from './dependency-scan'
+import { fakeGitStore } from '@cobaltforge/git/fake'
 import { StoreGit, invalidateOnPush } from './git'
 import { HttpTransport } from './webhooks'
 import { UploadSigner } from './uploads'
@@ -101,6 +102,7 @@ export type ConvexApiOptions = {
   blobFolder: string
   gitAdmin?: GitAdmin
   gitRemotes?: GitRemotes
+  sampleGit?: boolean
   lfsStore?: LfsStore
   env?: Record<string, string | undefined>
   allowPrivateWebhooks?: boolean
@@ -131,11 +133,13 @@ export function createConvexApi(o: ConvexApiOptions) {
       transport: new HttpTransport(o.allowPrivateWebhooks ?? false),
       allowPrivate: o.allowPrivateWebhooks ?? false,
     }),
-    git: new StoreGit(
-      undefined,
-      codeStorageStores(),
-      o.gitRemotes ?? codeStorageRemotes(),
-    ),
+    git: o.sampleGit
+      ? new StoreGit(fakeGitStore())
+      : new StoreGit(
+          undefined,
+          codeStorageStores(),
+          o.gitRemotes ?? codeStorageRemotes(),
+        ),
     mail: mailerFromEnv(),
     github: githubFromEnv(env, o.storeSecret ?? env.CB_SECRETS_KEY),
     osv: env.CB_OSV === 'off' ? null : osvClient(),

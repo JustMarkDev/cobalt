@@ -36,11 +36,6 @@ export function CollaboratorsPanel({ repo }: { repo: Repo }) {
         <h2 className="text-lg font-semibold tracking-tight">
           Outside collaborators
         </h2>
-        <p className="max-w-[60ch] text-sm text-muted-foreground">
-          People who are not in {repo.owner} and can write to this repository,
-          once they accept an invitation. People in an organization get access
-          through its teams instead.
-        </p>
       </div>
       {list.length > 0 && (
         <Panel className="divide-y overflow-hidden">

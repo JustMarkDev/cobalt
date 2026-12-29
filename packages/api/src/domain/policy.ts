@@ -25,7 +25,12 @@ import {
   triggersFor,
 } from '../trigger-file'
 import { presentTriggers, runAt } from '../triggers'
-import { MAX_ACCESS_RULES, readsRule, ruleProblems } from '../access-rules'
+import {
+  MAX_ACCESS_RULES,
+  TEAM_READER,
+  readsRule,
+  ruleProblems,
+} from '../access-rules'
 import type { AccessRule } from '../access-rules'
 import { touchedFiles } from '../paths'
 import type { EventRecord } from '../events'
@@ -357,6 +362,7 @@ export abstract class DomainPolicy extends DomainPipelines {
       id: r.id,
       kind: r.kind,
       patterns: [...r.patterns],
+      except: [...(r.except ?? [])],
       readers: [...r.readers],
       created_by: r.createdBy,
       created_at: new Date(r.created).toISOString(),
@@ -380,6 +386,7 @@ export abstract class DomainPolicy extends DomainPipelines {
     body: {
       kind: 'branch' | 'path'
       patterns: Array<string>
+      except?: Array<string>
       readers: Array<string>
     },
     dry: boolean,
@@ -388,7 +395,8 @@ export abstract class DomainPolicy extends DomainPipelines {
     this.assertAdmin(repo, p!)
     const problems = ruleProblems(body, repo.defaultBranch)
     for (const [i, r] of body.readers.entries())
-      if (r.startsWith('team:')) {
+      if (r === TEAM_READER) continue
+      else if (r.startsWith('team:')) {
         if (!this.teams.has(`${repo.owner}/${r.slice(5)}`))
           problems.push([
             `/body/readers/${i}`,
@@ -415,6 +423,7 @@ export abstract class DomainPolicy extends DomainPipelines {
       id,
       kind: body.kind,
       patterns: [...new Set(body.patterns)],
+      except: [...new Set(body.except ?? [])],
       readers: [...new Set(body.readers)],
       createdBy: had?.createdBy ?? p!.handle,
       created: had?.created ?? this.now(),

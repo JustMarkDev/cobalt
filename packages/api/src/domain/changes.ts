@@ -1,3 +1,5 @@
+import { IMPACT_RULE, expectsOf, mergeExpects } from '../impact'
+import type { Expects } from '../impact'
 import type { CheckQuality } from '../quality'
 import type { NotificationKind } from './records'
 import { patchSetFilesFromGit } from '../patch-set-files'
@@ -201,7 +203,13 @@ export abstract class DomainChanges extends DomainIssues {
     if (c.state !== 'open' || c.stackId) return null
     if (this.head(c).kind === 'rebase') return null
     if (hasAfterSteps(repo.landing ?? DEFAULT_LANDING)) return null
-    if (rulesReadChangedFiles(repo.customRules ?? [])) return null
+    if (
+      rulesReadChangedFiles(
+        repo.customRules ?? [],
+        this.modeOf(repo, IMPACT_RULE),
+      )
+    )
+      return null
     if (
       contributionRefusal(
         repo,
@@ -552,6 +560,7 @@ export abstract class DomainChanges extends DomainIssues {
       base?: string
       title?: string
       description?: string
+      expects?: Expects
       draft?: boolean
       sha?: string
       message?: string
@@ -653,6 +662,7 @@ export abstract class DomainChanges extends DomainIssues {
         body.branch,
       ),
       description: body.description ?? '',
+      ...(body.expects ? { expects: expectsOf(body.expects) } : {}),
       state: body.draft ? 'draft' : 'open',
       author: by,
       base: body.base ?? repo.defaultBranch,
@@ -1146,7 +1156,12 @@ export abstract class DomainChanges extends DomainIssues {
     name: string,
     ref: string,
     p: Viewer,
-    body: { title?: string; description?: string; labels?: Array<string> },
+    body: {
+      title?: string
+      description?: string
+      labels?: Array<string>
+      expects?: Expects | null
+    },
     ifMatch: string | null,
     dry: boolean,
   ) {
@@ -1155,7 +1170,12 @@ export abstract class DomainChanges extends DomainIssues {
     this.assertMatch(ifMatch, `${c.id}.${c.version}`, () =>
       this.presentChange(repo, c, p),
     )
+    const expects =
+      body.expects === undefined
+        ? c.expects
+        : mergeExpects(c.expects, body.expects)
     const same =
+      JSON.stringify(expects) === JSON.stringify(c.expects) &&
       (body.title === undefined || body.title === c.title) &&
       (body.description === undefined || body.description === c.description) &&
       (body.labels === undefined ||
@@ -1168,6 +1188,7 @@ export abstract class DomainChanges extends DomainIssues {
         if (body.title !== undefined) c.title = body.title
         if (body.description !== undefined) c.description = body.description
         if (body.labels !== undefined) c.labels = body.labels
+        c.expects = expects
       })
       this.changeEvent(repo, c, 'change.updated', by, changed)
     }
@@ -1177,6 +1198,7 @@ export abstract class DomainChanges extends DomainIssues {
           title: body.title ?? c.title,
           description: body.description ?? c.description,
           labels: body.labels ?? c.labels,
+          expects,
         }
       : c
     return this.presentChange(repo, shown, p)

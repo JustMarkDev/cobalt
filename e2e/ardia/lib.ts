@@ -38,6 +38,7 @@ export function expectations(
   wants: ReadonlyArray<string>,
 ): string {
   return `
+await page.wait({ text: ${JSON.stringify(wants[0])} }).catch(() => {});
 const body = await page.text();
 const url = await page.url();
 const title = await page.title();
@@ -93,7 +94,7 @@ export function open(context: Context, path: string) {
 
 export function script(context: Context, body: string) {
   const result = run(
-    ['script', '--session', context.session, '--timeout', '120'],
+    ['script', '--session', context.session, '--timeout', '2m'],
     body,
   )
   if (result.status !== 0)

@@ -22,6 +22,7 @@ import {
   RocketLaunchIcon,
   ShieldCheckIcon,
   SparkleIcon,
+  TargetIcon,
   TerminalWindowIcon,
   UsersIcon,
 } from '@phosphor-icons/react'
@@ -52,6 +53,7 @@ const icons: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   HardDriveIcon,
   ShieldCheckIcon,
   SparkleIcon,
+  TargetIcon,
   UsersIcon,
   BracketsCurlyIcon,
 }

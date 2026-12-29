@@ -10,14 +10,15 @@ A **change** is the unit of review, like a pull request, except that it keeps it
 
 A pull request is tied to a branch, so a rebase or force-push can leave its reviews behind. A change has a stable number, like Gerrit's `Change-Id`.
 
-|                         | Pull request                | Change                                 |
-| ----------------------- | --------------------------- | -------------------------------------- |
-| Identity                | The branch                  | A stable number such as `#216`         |
-| You push again          | New commits on the branch   | A new **patch set** on the same change |
-| You rebase              | Reviews can go stale        | Reviews follow the change              |
-| Reviewing an update     | Read the diff again         | Read the difference between patch sets |
-| Several related changes | Separate branches to juggle | A **stack** that lands in order        |
-| What may land           | Branch rules                | **Policies** you write as code         |
+|                         | Pull request                | Change                                           |
+| ----------------------- | --------------------------- | ------------------------------------------------ |
+| Identity                | The branch                  | A stable number such as `#216`                   |
+| You push again          | New commits on the branch   | A new **patch set** on the same change           |
+| You rebase              | Reviews can go stale        | Reviews follow the change                        |
+| Reviewing an update     | Read the diff again         | Read the difference between patch sets           |
+| Several related changes | Separate branches to juggle | A **stack** that lands in order                  |
+| What it affects         | Read the diff               | [Named next to the title](/docs/concepts/impact) |
+| What may land           | Branch rules                | **Policies** you write as code                   |
 
 ## Patch sets
 

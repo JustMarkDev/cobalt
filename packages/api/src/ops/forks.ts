@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { Domain, defineOp } from '../registry'
 import * as S from '../schemas'
 import { apiError } from '../problem'
+import { assertForkable } from '../forks'
+import { refVisible } from '../visible'
 import {
   afterOf,
   createdRepo,
@@ -16,7 +18,7 @@ const forkRepo = defineOp({
   id: 'repos.fork',
   summary: 'Fork a repository',
   description:
-    'A copy of every branch and tag, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.',
+    'A copy of every branch and tag you can read, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.',
   tags: ['repositories'],
   method: 'POST',
   path: '/repos/{owner}/{repo}/forks',
@@ -135,6 +137,11 @@ const syncFork = defineOp({
           )
         const fork = (await d.getRepo(owner, repo, p)).full_name
         const branch = ctx.body.branch ?? parent.defaultBranch
+        const [parentOwner = '', parentName = ''] = parent.full.split('/')
+        const closed = (await d.accessView(parentOwner, parentName, p)).private
+        assertForkable(parent.full, closed)
+        if (!refVisible(closed, `refs/heads/${branch}`))
+          throw apiError('not_found', `${parent.full} has no branch ${branch}.`)
         const git = d.svc.git
         if (!git.head || !git.syncBranch)
           throw apiError(

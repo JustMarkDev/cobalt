@@ -382,11 +382,16 @@ function bySha(ws: FakeWrites, id: string, sha: string): Built | undefined {
   )
 }
 
-function copyFakeRepo(ws: FakeWrites, from: string, to: string) {
+function copyFakeRepo(
+  ws: FakeWrites,
+  from: string,
+  to: string,
+  keep: (branch: string) => boolean = () => true,
+) {
   if (!ws.has(from) && !history(from)) return
   const w = writtenOf(ws, from)
   ws.set(to, {
-    branches: new Map(w.branches),
+    branches: new Map([...w.branches].filter(([name]) => keep(name))),
     commits: new Map(w.commits),
     base: w.base ?? from,
   })
@@ -678,7 +683,7 @@ export function fakeRepo(id: string, ws: FakeWrites = sharedWrites): GitRepo {
 const fakeReadCache = createReadCache()
 
 export function fakeGitStore(): ((id: string) => GitRepo) & {
-  copy: (from: string, to: string) => void
+  copy: (from: string, to: string, keep?: (branch: string) => boolean) => void
   setBranch: (from: string, to: string, branch: string, sha: string) => void
 } {
   const ws: FakeWrites = new Map()
@@ -686,7 +691,8 @@ export function fakeGitStore(): ((id: string) => GitRepo) & {
   return Object.assign(
     (id: string) => cache.wrap(id, guarded(fakeRepo(id, ws))),
     {
-      copy: (from: string, to: string) => copyFakeRepo(ws, from, to),
+      copy: (from: string, to: string, keep?: (branch: string) => boolean) =>
+        copyFakeRepo(ws, from, to, keep),
       setBranch: (from: string, to: string, branch: string, sha: string) => {
         const src = writtenOf(ws, from)
         const dst = writtenOf(ws, to)

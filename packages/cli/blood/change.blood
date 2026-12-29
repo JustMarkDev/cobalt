@@ -30,7 +30,7 @@ pub fn change_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { 
         change_create(mut ctx, repo, flags, dry)?
         return EXIT_OK
     }
-    if sub != "guide" && sub != "presence" && sub != "timeline" && sub != "view" && sub != "ready" && sub != "land" && sub != "conflicts" && sub != "resolve" && sub != "checkout" {
+    if sub != "impact" && sub != "guide" && sub != "presence" && sub != "timeline" && sub != "view" && sub != "ready" && sub != "land" && sub != "conflicts" && sub != "resolve" && sub != "checkout" {
         fail unknown_command("change", sub)
     }
     let c = find_change(mut ctx, repo, arg(rest, 1))?
@@ -38,6 +38,7 @@ pub fn change_command(mut ctx: Ctx, rest: Vec<str>, flags: Flags) -> u8 needs { 
     let base = "${repo.path}/changes/$n"
     let id = ("id", jstr(n))
     match sub {
+        "impact" => change_impact(mut ctx, base, c, flags)?,
         "guide" => change_guide(mut ctx, base, n, flags)?,
         "presence" => show_presence(mut ctx, "$base/presence", n, flags)?,
         "timeline" => show_timeline(mut ctx, "$base/timeline", n)?,
@@ -118,17 +119,68 @@ priv fn change_create(mut ctx: Ctx, repo: RepoRef, flags: Flags, dry: bool) need
     if !addresses.is_empty() {
         body.push(("addresses", arr(move addresses)))
     }
+    if expects(flags) {
+        body.push(("expects", expected(flags)))
+    }
     let r = ctx.send("POST", "${repo.path}/changes", obj(move body), dry)?
     let said = r.header("cb-outcome")
     let action = if said.is_empty() { "created" } else { said }
     let n = text(r.json, "number")
-    let data = with(r.json, [("id", jstr(n)), ("action", jstr(action)), ("base", jstr(base)), ("repo", jstr(repo.slug)), ("dryRun", jbool(dry))])
+    let made = if expects(flags) && action != "created" && !dry { expecting(mut ctx, "${repo.path}/changes/$n", flags, dry)? } else { r.json.clone() }
+    let data = with(made, [("id", jstr(n)), ("action", jstr(action)), ("base", jstr(base)), ("repo", jstr(repo.slug)), ("dryRun", jbool(dry))])
     let words = if action == "created" {
         "${if dry { "would create" } else { "created" }} #$n  $title"
     } else {
         "#$n ${if dry { "would be" } else { "now" }} at patch set ${text(r.json, "patch_set_count")}"
     }
     ctx.print(data, words)
+}
+
+priv fn expects(flags: Flags) -> bool { flags.text("touches") is .Some(_) || flags.text("checks") is .Some(_) }
+
+priv fn names_of(given: str) -> Vec<str> { if given == "none" { [] } else { comma_list(given) } }
+
+priv fn expected(flags: Flags) -> std.json.Value {
+    let out: Vec<(str, std.json.Value)> = []
+    if flags.text("touches") is .Some(given) {
+        out.push(("areas", jstrs(names_of(given))))
+    }
+    if flags.text("checks") is .Some(given) {
+        out.push(("checks", jstrs(names_of(given))))
+    }
+    obj(move out)
+}
+
+pub fn impact_lines(n: str, impact: std.json.Value) -> Vec<str> {
+    let lines: Vec<str> = ["#$n  ${text(impact, "summary")}"]
+    for a in list(impact, "areas") {
+        let mark = if text(impact, "state") == "unexpected" && !flag(a, "expected") { "  unexpected" } else { "" }
+        lines.push("  ${text(a, "area")}$mark  ${std.text.join(strs(a, "paths"), ", ")}")
+    }
+    for c in list(impact, "checks") {
+        lines.push("  ${text(c, "kind")}  ${text(c, "state")}")
+    }
+    lines
+}
+
+priv fn expecting(mut ctx: Ctx, base: str, flags: Flags, dry: bool) -> std.json.Value needs { Sys } fails { Fault } {
+    let r = ctx.send("PATCH", base, obj([("expects", expected(flags))]), dry)?
+    r.json.clone()
+}
+
+priv fn change_impact(mut ctx: Ctx, base: str, c: std.json.Value, flags: Flags) needs { Sys } fails { Fault } {
+    let dry = flags.on("dry-run")
+    let n = text(c, "number")
+    let now = if expects(flags) { at(expecting(mut ctx, base, flags, dry)?, "impact") } else { at(c, "impact") }
+    ctx.print(with(now, [("id", jstr(n)), ("dryRun", jbool(dry))]), lines_of(impact_lines(n, now)))
+}
+
+test "an impact reads as one sentence and what is behind it" {
+    let i = std.json.Value.parse("{\"state\":\"unexpected\",\"summary\":\"Changes dependencies\",\"areas\":[{\"area\":\"dependencies\",\"expected\":false,\"paths\":[\"Cargo.toml\"]}],\"checks\":[{\"kind\":\"test\",\"state\":\"pass\"}]}")?
+    let lines = impact_lines("7", i)
+    assert lines[0] == "#7  Changes dependencies"
+    assert lines[1] == "  dependencies  unexpected  Cargo.toml"
+    assert lines[2] == "  test  pass"
 }
 
 priv fn change_guide(mut ctx: Ctx, base: str, n: str, flags: Flags) needs { Sys } fails { Fault } {

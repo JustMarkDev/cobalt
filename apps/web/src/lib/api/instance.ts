@@ -21,6 +21,9 @@ type AppApi = Pick<
 
 let current: AppApi | undefined
 
+const isLocal = (url: string) =>
+  ['127.0.0.1', 'localhost'].includes(new URL(url).hostname)
+
 function convexApi(origin: string, sessions: AppSessions) {
   const url = process.env.CONVEX_URL ?? process.env.VITE_CONVEX_URL
   const key = process.env.API_JWT_PRIVATE_KEY
@@ -39,6 +42,9 @@ function convexApi(origin: string, sessions: AppSessions) {
     htmlBase: origin,
     sessions,
     userScopes: () => oauthScopes,
+    ...(import.meta.env.DEV && process.env.CB_SAMPLE_GIT === '1' && isLocal(url)
+      ? { sampleGit: true }
+      : {}),
     blobFolder: process.env.CB_BLOB_DIR ?? `${process.cwd()}/.data/blobs`,
   })
 }

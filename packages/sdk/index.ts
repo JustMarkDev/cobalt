@@ -5,6 +5,7 @@ export type AccessRule = {
   id: string
   kind: 'branch' | 'path'
   patterns: Array<string>
+  except: Array<string>
   readers: Array<string>
   created_by: string
   created_at: string
@@ -166,6 +167,7 @@ export type Change = {
     additions: number
     deletions: number
   }
+  impact: ChangeImpact
   checks: {
     state: 'none' | 'pending' | 'pass' | 'fail'
     passed: number
@@ -293,6 +295,44 @@ export type ChangeGuide = {
   by: Actor
   via: Via | null
   created_at: string
+}
+
+export type ChangeImpact = {
+  state: 'none' | 'expected' | 'unconfirmed' | 'unexpected'
+  summary: string
+  areas: Array<{
+    area:
+      | 'rules'
+      | 'ci'
+      | 'dependencies'
+      | 'environment'
+      | 'database'
+      | 'api'
+      | 'infrastructure'
+    expected: boolean | null
+    files: number
+    paths: Array<string>
+  }>
+  unexpected: Array<
+    | 'rules'
+    | 'ci'
+    | 'dependencies'
+    | 'environment'
+    | 'database'
+    | 'api'
+    | 'infrastructure'
+  >
+  checks: Array<{
+    kind:
+      | 'test'
+      | 'lint'
+      | 'typecheck'
+      | 'coverage'
+      | 'proof'
+      | 'build'
+      | 'scan'
+    state: 'pass' | 'fail' | 'pending'
+  }>
 }
 
 export type ChangeSeen = {
@@ -2589,6 +2629,7 @@ export interface Operations {
       body: {
         kind: 'branch' | 'path'
         patterns: Array<string>
+        except?: Array<string>
         readers: Array<string>
       }
     }
@@ -2882,6 +2923,26 @@ export interface Operations {
         base?: string
         title?: string
         description?: string
+        expects?: {
+          areas?: Array<
+            | 'rules'
+            | 'ci'
+            | 'dependencies'
+            | 'environment'
+            | 'database'
+            | 'api'
+            | 'infrastructure'
+          >
+          checks?: Array<
+            | 'test'
+            | 'lint'
+            | 'typecheck'
+            | 'coverage'
+            | 'proof'
+            | 'build'
+            | 'scan'
+          >
+        }
         draft?: boolean
         sha?: string
         message?: string
@@ -3097,6 +3158,26 @@ export interface Operations {
         title?: string
         description?: string
         labels?: Array<string>
+        expects?: {
+          areas?: Array<
+            | 'rules'
+            | 'ci'
+            | 'dependencies'
+            | 'environment'
+            | 'database'
+            | 'api'
+            | 'infrastructure'
+          >
+          checks?: Array<
+            | 'test'
+            | 'lint'
+            | 'typecheck'
+            | 'coverage'
+            | 'proof'
+            | 'build'
+            | 'scan'
+          >
+        } | null
       }
     }
     output: Change

@@ -1,0 +1,315 @@
+{
+ "runs": [
+  {
+   "args": [
+    "issue",
+    "attach",
+    "4",
+    "shot.png",
+    "-R",
+    "dana/gitfs",
+    "--caption",
+    "On an empty repo"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"issue_evidence\",\n    \"id\": \"evd_<id>\",\n    \"issue\": 4,\n    \"kind\": \"image\",\n    \"caption\": \"On an empty repo\",\n    \"upload\": {\n      \"id\": \"upl_<id>\",\n      \"content_type\": \"image/png\",\n      \"size\": 6,\n      \"sha256\": \"ffdb519b788f33bddc8647611c3a24cc5e1a9ef5780c1f6f828a637c309ad8f1\",\n      \"content_url\": \"http://<server>/v1/uploads/upl_<id>/content\"\n    },\n    \"created_by\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    },\n    \"created_at\": \"<time>\"\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues/4/evidence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"upload\":\"upl_<id>\",\"kind\":\"image\",\"caption\":\"On an empty repo\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/uploads",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"filename\":\"shot.png\",\"content_type\":\"image/png\",\"size\":6,\"purpose\":\"evidence\"}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/uploads/upl_<id>/data?exp=<exp>&sig=<sig>",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "image/png",
+      "user-agent": "<client>"
+     },
+     "body": "PNG\u0000ÿ"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "With a body",
+    "--body-file",
+    "body.md",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/219\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"With a body\",\n  \"body\": \"Tab\\there \\\"quoted\\\" \\\\ é😀\\n\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"labels\": [],\n  \"assignees\": [],\n  \"comments\": 0,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"created\": true,\n  \"attached\": [],\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"With a body\",\"body\":\"Tab\\there \\\"quoted\\\" \\\\ Ã©ð\\n\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "From stdin",
+    "--body-file",
+    "-",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 220,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/220\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/220\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"From stdin\",\n  \"body\": \"\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"labels\": [],\n  \"assignees\": [],\n  \"comments\": 0,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"created\": true,\n  \"attached\": [],\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"From stdin\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Shot",
+    "--screenshot",
+    "shot.png",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 221,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/221\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/221\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Shot\",\n  \"body\": \"\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"labels\": [],\n  \"assignees\": [],\n  \"comments\": 0,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"created\": true,\n  \"attached\": [\n    \"shot.png\"\n  ],\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Shot\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues/221/evidence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"upload\":\"upl_<id>\",\"kind\":\"image\",\"caption\":\"\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/uploads",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"filename\":\"shot.png\",\"content_type\":\"image/png\",\"size\":6,\"purpose\":\"evidence\"}"
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/uploads/upl_<id>/data?exp=<exp>&sig=<sig>",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "image/png",
+      "user-agent": "<client>"
+     },
+     "body": "PNG\u0000ÿ"
+    }
+   ]
+  },
+  {
+   "args": [
+    "profile",
+    "edit",
+    "--file",
+    "profile.md"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"profile_document\",\n  \"handle\": \"dana\",\n  \"version\": 1,\n  \"source\": \"# Dana\\n\",\n  \"name\": \"Dana Okafor\",\n  \"bio\": \"\",\n  \"status\": null,\n  \"links\": [],\n  \"pinned\": [],\n  \"show_achievements\": true,\n  \"markdown\": \"# Dana\",\n  \"updated_at\": \"<time>\",\n  \"updated_by\": \"dana\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/dana/profile.md",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "PUT",
+     "path": "/v1/accounts/dana/profile.md",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"source\":\"# Dana\\n\",\"base_version\":0}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "profile",
+    "edit",
+    "--file",
+    "-",
+    "--dry-run"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#not_found\",\"title\":\"Not found\",\"status\":404,\"code\":\"not_found\",\"detail\":\"No account -.\",\"hint\":\"Check the path. Private things answer 404 to everyone who cannot see them. GET /v1 lists the collections.\",\"retryable\":false,\"exit_code\":3,\"request_id\":\"<id>\",\"message\":\"No account -.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts/-/profile.md",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "skill",
+    "install"
+   ],
+   "code": 0,
+   "out": "{\n  \"target\": \"claude\",\n  \"path\": \"<home>/repo/.claude/skills/cb/SKILL.md\",\n  \"action\": \"created\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "skill",
+    "install"
+   ],
+   "code": 0,
+   "out": "{\n  \"target\": \"claude\",\n  \"path\": \"<home>/repo/.claude/skills/cb/SKILL.md\",\n  \"action\": \"unchanged\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "skill",
+    "install",
+    "--target",
+    "agents"
+   ],
+   "code": 0,
+   "out": "{\n  \"target\": \"agents\",\n  \"path\": \"<home>/repo/AGENTS.md\",\n  \"action\": \"created\"\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "skill",
+    "install",
+    "--target",
+    "nowhere"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"bad_target\",\"message\":\"nowhere is not a skill target.\",\"hint\":\"Use --target claude (.claude/skills/cb/SKILL.md) or --target agents (AGENTS.md).\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {
+  "AGENTS.md": "<!-- cb:begin -->\n# Using cb (the cobalt CLI)\n\ncb is the command line for cobalt, a git host. You have probably not seen\nit before. Do not guess commands. Learn it from the tool itself.\n\n## First, every time\n\n1. Run `cb context`. It prints the repository, open changes with what blocks\n   them, open issues, policy and the env schema as JSON.\n2. Run `cb commands` once if you need a command you have not used. It lists\n   every command with its arguments, whether it changes anything, and its exit\n   codes.\n\n## Rules\n\n- cb never asks a question. If it needs something it exits 2 with a `hint` that\n  names the flag. Read the hint and rerun. Do not wait for input.\n- Output is JSON when piped. Parse it. Errors are JSON on stderr:\n  `{\"error\":{\"code\",\"message\",\"hint\"}}`. Branch on `code`, never on `message`.\n- Before a command that changes something, run it with `--dry-run`.\n- Creating things is safe to repeat: `change create`, `issue create` and\n  `repo create` return the existing thing instead of duplicating it.\n- Pass `-R owner/name` if you are not inside a clone.\n- cb acts as one account at a time: you, or an organization you belong to.\n  `cb account current` says which and why. In a clone it is the repository's\n  owner. To act as another for one command, pass `-A handle`; `cb account switch`\n  changes it for good, so do not use it unless told to.\n\n## Exit codes\n\n- 0: ok\n- 1: unexpected error\n- 2: usage: a flag or argument is missing or wrong; the hint says which\n- 3: not found\n- 4: not signed in; set CB_TOKEN\n- 5: policy blocked; stop and report the listed requirements, do not work around\n- 6: needs a human\n\n## Working on a task\n\nYou work under the login of the machine you run on: whatever you write is\nthe person's, and keeps a receipt with this machine, your tool and your model.\n\n1. Set `CB_MODEL` to the model you are (for example `Claude Opus 5.5`) in the\n   environment of every cb command, unless your orchestrator already did.\n   Commits you push can say it too: `Assisted-by: <tool>:<model>`.\n2. `cb context`, then read the issue or change you were given. `rules` says\n   which models this repository declines; if yours is one, stop and say so.\n3. Branch, commit, push with git as normal.\n4. `cb change create --draft`. Re-run it after each push; it adds a patch set.\n   `cb change impact` tells you what it affects (dependencies, database, CI\n   and so on): cobalt works that out from the files. Add `--touches\n   dependencies` for what you were asked to touch. Anything else shows as\n   unexpected: undo it, do not just add it to the list.\n5. `cb change view` lists every requirement blocking the change.\n6. Never run `cb change land` yourself unless told to. Landing is the\n   person's act. If it exits 5, stop and report the requirements.\n7. If `cb change view` says it conflicts with its base: `cb change conflicts\n   --write` puts the conflicting files here with markers; fix them, then\n   `cb change resolve` makes the next patch set on top of the base.\n\n## Secrets\n\n- `cb env list` and `cb context` show names and kinds, never values. You never\n  need to see a value, and must not try to.\n- To run something that needs values (tests, a dev server), go through cb:\n  `cb env run --env development -- <command>`. The values reach that process\n  and are scrubbed from the output you get back. A value shorter than four\n  characters is scrubbed only where it stands alone.\n- Never put a value in a commit, a log, a comment or a prompt. Never run a\n  command whose job is to print or send environment variables, and never\n  `cb env pull`: a plaintext file is what leaks.\n- Production values wait for the person to confirm this login. Exit 6 with\n  `confirmation_required` means stop, give them the link in the hint, and\n  retry after they confirm.\n- To store a value, pipe it: `printf %s \"$V\" | cb env set NAME - --env development`.\n\n## Help\n\n`cb --help`, `cb <command> --help`, and the docs at /docs/cli.\n<!-- cb:end -->\n"
+ }
+}

@@ -4,8 +4,17 @@ title: Install
 description: Get cb on your machine.
 ---
 
-`cb` is one file with nothing else to install: Varlock (which checks your
-variables against `.env.schema`) and the MCP server are inside it.
+`cb` is written in [Blood](https://blood-lang.org). It comes with everything it
+needs except `git`: Varlock (which checks your variables against `.env.schema`)
+and the MCP server are included.
+
+| System  | Needs                                           |
+| ------- | ----------------------------------------------- |
+| macOS   | 15 or later, Apple silicon                      |
+| Linux   | x64 or arm64, glibc 2.35 or later               |
+| Windows | [WSL](https://learn.microsoft.com/windows/wsl/) |
+
+On an Intel Mac, use the [MCP server](/docs/mcp) or the [API](/docs/api).
 
 ```bash
 curl -fsSL https://cobaltforge.dev/install.sh | sh
@@ -13,13 +22,13 @@ cb --version
 cb auth login
 ```
 
-On Windows, in PowerShell:
+On Windows, in PowerShell. It installs `cb` inside WSL:
 
 ```powershell
 irm https://cobaltforge.dev/install.ps1 | iex
 ```
 
-The script picks the binary for your system from the latest
+The script picks the archive for your system from the latest `cli-blood-v`
 [release](https://github.com/JustMarkDev/cobalt/releases), checks it against
 the release's SHA-256 sums, puts it in `~/.cobalt/bin` (with `cobalt` as a
 second name) and adds that folder to your `PATH`. `CB_VERSION=0.2.0` installs a
@@ -27,10 +36,16 @@ given release, `CB_INSTALL=/some/dir` another folder.
 
 An agent can install it the same way: the command never asks a question.
 
-## Other ways
+## From source
 
-On macOS and Linux, with [Bun](https://bun.sh): `bun add -g @cobaltforge/cli`. From a checkout of
-the cobalt repository: `bun packages/cli/src/main.ts --help`.
+With [Blood](https://blood-lang.org) 0.0.22, in a checkout of the cobalt
+repository:
+
+```bash
+(cd packages/cli/blood && blood pkg fetch)
+bun run --cwd packages/cli build:blood
+packages/cli/blood/dist/cb --help
+```
 
 ## Shell completion
 
@@ -46,6 +61,8 @@ cb completion fish > ~/.config/fish/completions/cb.fish
 cb upgrade
 ```
 
-It replaces `cb` with the latest release, checked the same way. Installed with
-Bun, update it with `bun update -g @cobaltforge/cli`. Settings in
+It replaces `cb` with the latest release, checked the same way. Settings in
 `~/.config/cb/config.json` are kept.
+
+A `cb` installed before it was rewritten in Blood cannot upgrade itself to this
+one: run the install command again.

@@ -1,0 +1,324 @@
+{
+ "runs": [
+  {
+   "args": [
+    "issue",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 209,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/209\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/209\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Document the cache flags\",\n    \"body\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"tomas\"\n    },\n    \"labels\": [\n      \"docs\"\n    ],\n    \"assignees\": [],\n    \"comments\": 0,\n    \"closed_at\": null,\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 4,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/4\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/4\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Panic on trailing-dot ref names\",\n    \"body\": \"Cloning a repository with a ref named `release.` panics in `Refs::lookup`.\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"mira\"\n    },\n    \"labels\": [\n      \"bug\"\n    ],\n    \"assignees\": [\n      {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      }\n    ],\n    \"comments\": 2,\n    \"closed_at\": null,\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues?state=open&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "list",
+    "--state",
+    "all",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 209,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/209\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/209\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Document the cache flags\",\n    \"body\": \"\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"tomas\"\n    },\n    \"labels\": [\n      \"docs\"\n    ],\n    \"assignees\": [],\n    \"comments\": 0,\n    \"closed_at\": null,\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 7,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/7\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/7\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Support read-only mounts\",\n    \"body\": \"\",\n    \"state\": \"closed\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"hollis\"\n    },\n    \"labels\": [\n      \"feature\"\n    ],\n    \"assignees\": [],\n    \"comments\": 0,\n    \"closed_at\": \"<time>\",\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  },\n  {\n    \"object\": \"issue\",\n    \"id\": \"iss_<id>\",\n    \"number\": 4,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/4\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/4\",\n    \"repo\": {\n      \"object\": \"repo\",\n      \"id\": \"rep_<id>\",\n      \"full_name\": \"dana/gitfs\",\n      \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n    },\n    \"title\": \"Panic on trailing-dot ref names\",\n    \"body\": \"Cloning a repository with a ref named `release.` panics in `Refs::lookup`.\",\n    \"state\": \"open\",\n    \"author\": {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"mira\"\n    },\n    \"labels\": [\n      \"bug\"\n    ],\n    \"assignees\": [\n      {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      }\n    ],\n    \"comments\": 2,\n    \"closed_at\": null,\n    \"closed_as\": null,\n    \"milestone\": null,\n    \"parent\": null,\n    \"sub_issues\": null,\n    \"locked\": null,\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues?state=all&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "view",
+    "4",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 4,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/4\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/4\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Panic on trailing-dot ref names\",\n  \"body\": \"Cloning a repository with a ref named `release.` panics in `Refs::lookup`.\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"mira\"\n  },\n  \"labels\": [\n    \"bug\"\n  ],\n  \"assignees\": [\n    {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    }\n  ],\n  \"comments\": 2,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "view",
+    "nope",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"issue_not_found\",\"message\":\"No issue nope.\",\"hint\":\"cb issue list --state all shows every issue.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "issue",
+    "timeline",
+    "4",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"id\": \"4\",\n  \"entries\": [\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"state_change:iss_<id>:opened\",\n      \"kind\": \"state_change\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"mira\"\n      },\n      \"via\": null,\n      \"summary\": \"opened as open\",\n      \"item\": {\n        \"object\": \"state_change\",\n        \"from\": null,\n        \"to\": \"open\"\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"comment:cmt_<id>\",\n      \"kind\": \"comment\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      },\n      \"via\": null,\n      \"summary\": \"Thanks for the report. I can reproduce this on main.\",\n      \"item\": {\n        \"object\": \"issue_comment\",\n        \"id\": \"cmt_<id>\",\n        \"issue\": 4,\n        \"author\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"dana\"\n        },\n        \"body\": \"Thanks for the report. I can reproduce this on main.\",\n        \"created_at\": \"<time>\",\n        \"updated_at\": \"<time>\",\n        \"version\": 1\n      }\n    },\n    {\n      \"object\": \"timeline_entry\",\n      \"id\": \"comment:cmt_<id>\",\n      \"kind\": \"comment\",\n      \"created_at\": \"<time>\",\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"ines\"\n      },\n      \"via\": null,\n      \"summary\": \"Same here on macOS. The trailing dot is passed straight to the path join.\",\n      \"item\": {\n        \"object\": \"issue_comment\",\n        \"id\": \"cmt_<id>\",\n        \"issue\": 4,\n        \"author\": {\n          \"object\": \"actor\",\n          \"id\": \"acc_<id>\",\n          \"handle\": \"ines\"\n        },\n        \"body\": \"Same here on macOS. The trailing dot is passed straight to the path join.\",\n        \"created_at\": \"<time>\",\n        \"updated_at\": \"<time>\",\n        \"version\": 1\n      }\n    }\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4/timeline?limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Tides",
+    "--label",
+    "bug,docs",
+    "--body",
+    "high",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/219\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Tides\",\n  \"body\": \"high\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"labels\": [\n    \"bug\",\n    \"docs\"\n  ],\n  \"assignees\": [],\n  \"comments\": 0,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"created\": true,\n  \"attached\": [],\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Tides\",\"body\":\"high\",\"labels\":[\"bug\",\"docs\"]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "--title",
+    "Tides",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/219\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Tides\",\n  \"body\": \"high\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"labels\": [\n    \"bug\",\n    \"docs\"\n  ],\n  \"assignees\": [],\n  \"comments\": 0,\n  \"closed_at\": null,\n  \"closed_as\": null,\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"created\": false,\n  \"attached\": [],\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/issues",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"title\":\"Tides\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "create",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"issue create needs a title.\",\"hint\":\"Example: cb issue create \\\"Crash on empty repo\\\" --label bug\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "issue",
+    "close",
+    "4",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 4,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/4\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/4\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Panic on trailing-dot ref names\",\n  \"body\": \"Cloning a repository with a ref named `release.` panics in `Refs::lookup`.\",\n  \"state\": \"closed\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"mira\"\n  },\n  \"labels\": [\n    \"bug\"\n  ],\n  \"assignees\": [\n    {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    }\n  ],\n  \"comments\": 2,\n  \"closed_at\": \"<time>\",\n  \"closed_as\": \"completed\",\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "PATCH",
+     "path": "/v1/repos/dana/gitfs/issues/4?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"state\":\"closed\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "close",
+    "4",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"issue\",\n  \"id\": \"iss_<id>\",\n  \"number\": 4,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/issues/4\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/issues/4\",\n  \"repo\": {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"full_name\": \"dana/gitfs\",\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\"\n  },\n  \"title\": \"Panic on trailing-dot ref names\",\n  \"body\": \"Cloning a repository with a ref named `release.` panics in `Refs::lookup`.\",\n  \"state\": \"closed\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"mira\"\n  },\n  \"labels\": [\n    \"bug\"\n  ],\n  \"assignees\": [\n    {\n      \"object\": \"actor\",\n      \"id\": \"acc_<id>\",\n      \"handle\": \"dana\"\n    }\n  ],\n  \"comments\": 2,\n  \"closed_at\": \"<time>\",\n  \"closed_as\": \"completed\",\n  \"milestone\": null,\n  \"parent\": null,\n  \"sub_issues\": null,\n  \"locked\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 2,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "PATCH",
+     "path": "/v1/repos/dana/gitfs/issues/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"state\":\"closed\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "issue",
+    "attach",
+    "4",
+    "missing.png",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"file_not_found\",\"message\":\"Cannot read missing.png.\",\"hint\":\"\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "issue",
+    "attach",
+    "4",
+    "notes.txt",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unsupported_file\",\"message\":\"notes.txt is not an image or a recording.\",\"hint\":\"Attach one of: .png, .jpg, .jpeg, .gif, .webp, .mp4, .webm.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "issue",
+    "attach",
+    "4",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"issue attach needs a file.\",\"hint\":\"Example: cb issue attach 12 crash.png --caption \\\"On an empty repo\\\"\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "issue",
+    "presence",
+    "4",
+    "--here",
+    "--path",
+    "README.md",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"presence\",\n  \"kind\": \"issue\",\n  \"number\": 4,\n  \"interval\": 60,\n  \"viewers\": [\n    {\n      \"actor\": {\n        \"object\": \"actor\",\n        \"id\": \"acc_<id>\",\n        \"handle\": \"dana\"\n      },\n      \"path\": \"README.md\",\n      \"seen_at\": \"<time>\"\n    }\n  ],\n  \"id\": \"4\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "PUT",
+     "path": "/v1/repos/dana/gitfs/issues/4/presence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"session\":\"<session>\",\"path\":\"README.md\",\"leave\":false}"
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

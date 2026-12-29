@@ -34,6 +34,8 @@ A run started by a trigger reads `runs-on` from the workflow file at its own com
 
 A provider such as Blacksmith registers the same way, as `kind: hosted` with `provider: blacksmith` and its labels. Its adapter claims jobs with the runner token and reports the results.
 
+Before you pick one: Blacksmith [works only with GitHub organizations](https://docs.blacksmith.sh/introduction/quickstart). Avrea [also takes personal GitHub accounts](https://docs.avrea.com/getting-started/). Both run GitHub Actions, so use them on the GitHub side of a mirrored repository; checks there count here.
+
 ## What a runner token can do
 
 Read the repositories the runner serves, claim their jobs and report them. It cannot push, open changes, read issues, manage runners or make tokens, and it reads secret values only for a [deployment job](#environments) it holds. Revoking the runner disables its token at once.

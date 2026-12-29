@@ -1,3 +1,4 @@
+import type { Expects } from '../impact'
 import type { Osv } from '../osv'
 import type { CheckQuality } from '../quality'
 import type { FindingCategory } from '../sarif'
@@ -168,6 +169,7 @@ export type ChangeRec = {
   signed?: boolean
   title: string
   description: string
+  expects?: Expects
   state: 'draft' | 'open' | 'landed' | 'abandoned'
   abandonedFrom?: 'draft' | 'open'
   author: ActorRec

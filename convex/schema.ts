@@ -728,6 +728,12 @@ export default defineSchema({
     headBranch: v.optional(v.string()),
     firstTime: v.optional(v.boolean()),
     runsApprovedBy: v.optional(v.string()),
+    expects: v.optional(
+      v.object({
+        areas: v.optional(v.array(v.string())),
+        checks: v.optional(v.array(v.string())),
+      }),
+    ),
     locked: v.optional(
       v.object({ reason: v.string(), by: v.string(), at: v.number() }),
     ),
@@ -871,6 +877,7 @@ export default defineSchema({
     ruleId: v.string(),
     kind: v.union(v.literal('branch'), v.literal('path')),
     patterns: v.array(v.string()),
+    except: v.optional(v.array(v.string())),
     readers: v.array(v.string()),
     createdBy: v.string(),
     created: v.number(),

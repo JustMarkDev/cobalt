@@ -3,7 +3,8 @@ import { receiptFor } from '../receipt'
 import { newId } from '../ids'
 import { pageSorted } from '../cursor'
 import { apiError } from '../problem'
-import { assertForkVisibility } from '../forks'
+import { branchHidden, ruleView, sparing } from '../access-rules'
+import { assertForkVisibility, assertForkable } from '../forks'
 import { normalizeTopics } from '../topics'
 import type { StoredCodeowners } from '../codeowners'
 import { GB, allowsPrivate, capsOf, limitsFor } from '../plans'
@@ -92,6 +93,8 @@ export abstract class DomainRepos extends DomainAccounts {
     const [srcOwner = '', srcName = ''] = (input.forkOf ?? '').split('/')
     const src = input.forkOf ? this.resolve(srcOwner, srcName, p) : null
     if (src) assertForkVisibility(src.visibility, input.visibility, fail)
+    const closed = src ? sparing(src.accessRules ?? [], src.defaultBranch) : []
+    if (src) assertForkable(`${src.owner}/${src.name}`, closed)
     const acct = this.accounts.get(owner)
     if (!acct) throw apiError('not_found', `No account ${owner}.`)
     const role = owner === p.handle ? 'owner' : acct.members.get(p.handle)
@@ -158,6 +161,7 @@ export abstract class DomainRepos extends DomainAccounts {
         `${src.owner}/${src.name}`,
         id,
         src.defaultBranch,
+        (branch) => !branchHidden(closed, branch),
       )
     const rec = this.seedRepo(owner, input.name, {
       id,
@@ -789,6 +793,7 @@ export abstract class DomainRepos extends DomainAccounts {
         maxObjectBytes: caps.objectBytes,
         maxPackBytes: caps.repoBytes,
       },
+      hidden: this.hiddenFor(repo, p).map(ruleView),
     })
   }
 

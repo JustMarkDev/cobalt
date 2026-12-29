@@ -14,6 +14,7 @@ describe("a repository's policy", () => {
       'findings',
       'reviewed',
       'codeowners',
+      'impact',
       'fork-first-time',
     ])
     const findings = set.rules.find((r: { id: string }) => r.id === 'findings')

@@ -1,0 +1,50 @@
+---
+icon: TargetIcon
+title: What a change affects
+description: cobalt reads the files of every change and names the sensitive areas it touches. Nobody has to declare anything.
+---
+
+A change that only edits code and one that edits the database look the same in a list of titles. Here each change shows what it affects, next to its title:
+
+| Area           | Files                                              |
+| -------------- | -------------------------------------------------- |
+| Rules          | `.source/`, `CODEOWNERS`                           |
+| CI             | Workflow files                                     |
+| Dependencies   | Manifests and lockfiles                            |
+| Environment    | `.env` files and their schema                      |
+| Database       | Migrations, SQL, Prisma, `schema.ts`               |
+| API            | OpenAPI, Protocol Buffers, GraphQL                 |
+| Infrastructure | Dockerfiles, Compose, Terraform, Wrangler, Railway |
+
+It works the same for a change made here, by an agent, or by a pull request opened on another host.
+
+## Unexpected
+
+An agent can say what it was asked to touch. Whatever else it touches is marked unexpected, with the files behind it. Click the area and choose **Expected** to accept it.
+
+```bash
+cb change create --touches dependencies --checks test
+cb change impact 216
+```
+
+`--checks` names what must pass before the change lands. Over the API both are `expects` on `changes.create` and `changes.update`, and every change has its `impact` in the answer.
+
+## Require it
+
+The built-in rule `impact` starts in dry run. Enforced, a change lands only when someone confirmed every area it touches and the checks it waits for passed. The refusal carries the files and, in `needs.body`, the request that settles it.
+
+```yaml title=".source/policy/main.yml"
+rules:
+  - id: impact
+    mode: enforce
+```
+
+While it is enforced, changes do not land by themselves: someone, or an agent, calls land.
+
+## On another host
+
+When cobalt opens the pull request on GitHub, its description ends with one plain sentence, such as "Changes dependencies. Lands after: tests." It is read back when the pull request returns, so nothing is lost and nothing cobalt-specific shows.
+
+## Limits
+
+Areas come from paths, not from what the code does. A change with no area can still contain a bug, or open a network connection.

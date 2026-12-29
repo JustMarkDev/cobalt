@@ -1,3 +1,4 @@
+import { AREAS } from './impact'
 import { CHECK_KINDS, PROOF_TOOLS } from './quality'
 import { CATEGORIES } from './sarif'
 import { z } from 'zod'
@@ -441,6 +442,40 @@ export const Review = named(
   }),
 )
 
+export const ChangeImpact = named(
+  'ChangeImpact',
+  obj({
+    state: z
+      .enum(['none', 'expected', 'unconfirmed', 'unexpected'])
+      .describe(
+        '`none`: touches no sensitive area. `expected`: every area was expected. `unconfirmed`: nobody said what to expect. `unexpected`: it touches more than was said',
+      ),
+    summary: z
+      .string()
+      .describe('In words, like `Changes dependencies and database`'),
+    areas: z.array(
+      obj({
+        area: z.enum(AREAS),
+        expected: z
+          .boolean()
+          .nullable()
+          .describe('null when nobody said what to expect'),
+        files: z.number().int(),
+        paths: z.array(z.string()).describe('The first five'),
+      }),
+    ),
+    unexpected: z.array(z.enum(AREAS)),
+    checks: z
+      .array(
+        obj({
+          kind: z.enum(CHECK_KINDS),
+          state: z.enum(['pass', 'fail', 'pending']),
+        }),
+      )
+      .describe('Checks it waits for, on the head tree'),
+  }),
+)
+
 export const Change = named(
   'Change',
   obj({
@@ -485,6 +520,7 @@ export const Change = named(
       additions: z.number().int(),
       deletions: z.number().int(),
     }),
+    impact: ChangeImpact,
     checks: obj({
       state: z.enum(['none', 'pending', 'pass', 'fail']),
       passed: z.number().int(),
@@ -1491,10 +1527,13 @@ export const AccessRule = named(
         '`branch`: branches matching `patterns`, and the changes on them. `path`: files matching `patterns`, and every change that touches one',
       ),
     patterns: z.array(z.string()).describe('Globs, as policy writes them'),
+    except: z
+      .array(z.string())
+      .describe('Globs the rule leaves visible, even when `patterns` match'),
     readers: z
       .array(z.string())
       .describe(
-        'Handles, and `team:<slug>` for a team of the owning organization. Administrators always read everything',
+        'Handles, `team:<slug>` for a team of the owning organization, and `role:write` for everyone who can push. Administrators always read everything',
       ),
     created_by: z.string(),
     created_at: ts,

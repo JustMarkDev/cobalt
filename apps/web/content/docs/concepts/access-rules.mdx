@@ -17,7 +17,22 @@ curl -X PUT "$CB/repos/northwind/atlas/access-rules/deal" -H "Authorization: Bea
 | `branch` | Branches matching `patterns` (`deal/*`), and every change on them                |
 | `path`   | Files matching `patterns` (`finance/**`, `*.key`), and every change touching one |
 
-`readers` are people, or `team:<slug>` for a team of the owning organization. The repository's owners and admins always read everything; organization members do not. A rule cannot hide the default branch. **Repository settings, Access** lists the rules; only owners and admins write them.
+`except` leaves some of what `patterns` matches visible. `readers` are people, `team:<slug>` for a team of the owning organization, or `role:write` for everyone who can push. The repository's owners and admins always read everything; organization members do not. A rule cannot hide the default branch. **Repository settings, Visibility** lists the rules; only owners and admins write them.
+
+## Private until published
+
+In a public repository, **Private by default** (Repository settings, Visibility) keeps every branch to the people who can push, until you publish it. It is one rule:
+
+```json
+{
+  "kind": "branch",
+  "patterns": ["**"],
+  "except": ["main", "fork/**"],
+  "readers": ["role:write"]
+}
+```
+
+Publishing a branch adds it to `except`.
 
 ## What someone outside a rule sees
 
@@ -26,11 +41,18 @@ Nothing of what it hides, anywhere cobalt shows it:
 - a hidden change answers `404`, and is not in lists, search, events, sync, the inbox or the dashboard;
 - nobody outside the rule is notified about it;
 - a private path answers `404`, and is left out of the file tree and of diffs;
-- a private branch answers `404` as a ref;
+- a private branch answers `404` as a ref, and so do its commits, trees and files by SHA;
+- `git clone` and `git fetch` leave private branches out;
+- pipeline runs, logs and artifacts of a private branch are not shown;
+- a fork does not copy private branches;
 - they cannot open a change on a private branch, or one that touches a private path (`403 forbidden`).
 
 Runners registered for the account read all of it. Commit messages on the default branch stay visible, so keep secrets out of them.
 
-## What it does not cover yet
+## Limits
 
-`git clone` and `git fetch` do not filter refs or paths yet, so **anyone who can clone the repository gets every branch and file**. If that matters, keep the material in a repository of its own, or as [secret values](/docs/concepts/secrets#files), which never reach a clone.
+- A Git transfer cannot leave out one file. While a private **path** rule applies to someone, they cannot clone, fetch or push the repository; they read it here.
+- Someone a branch rule applies to cannot make a partial clone or fetch a commit by its SHA.
+- Someone who can push, and already knows the full SHA of a private commit, can point a branch at it.
+- Large files (LFS) are read by their id, not by branch.
+- What was public before a rule may already be in someone's clone.

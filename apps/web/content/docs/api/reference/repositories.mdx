@@ -1462,7 +1462,7 @@ curl "https://api.cobaltforge.dev/v1/repos/dana/gitfs/access-rules" \
 
 ```http
 HTTP/1.1 200
-etag: W/"o8XDDAdjxwzhyrYY"
+etag: W/"p4ihpntCPKaMrP7q"
 ratelimit: "read";r=1143;t=60
 ```
 
@@ -1475,6 +1475,7 @@ ratelimit: "read";r=1143;t=60
       "id": "deal",
       "kind": "branch",
       "patterns": ["deal/*"],
+      "except": [],
       "readers": ["hollis"],
       "created_by": "dana",
       "created_at": "2026-11-07T10:00:00.000Z",
@@ -1539,7 +1540,7 @@ ratelimit: "write";r=53;t=60
 
 **Make branches or paths private to some people**
 
-Creates the rule, or replaces it. `kind: branch` hides branches matching `patterns` (`secret/*`) and the changes on them; `kind: path` hides files matching `patterns` (`finance/**`, `*.key`) and every change touching one. `readers` are handles and `team:<slug>`; the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to or edit what it hides. Only an owner or admin. At most 20 rules, 20 patterns and 50 readers each.
+Creates the rule, or replaces it. `kind: branch` hides branches matching `patterns` (`secret/*`) and the changes on them; `kind: path` hides files matching `patterns` (`finance/**`, `*.key`) and every change touching one. `except` leaves some of them visible: `patterns: ["**"]` with `except: ["main"]` keeps every branch private until you publish it. `readers` are handles, `team:<slug>` and `role:write` (everyone who can push); the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to, clone or edit what it hides. Only an owner or admin. At most 20 rules, 20 patterns and 50 readers each.
 
 | About      |                         |
 | ---------- | ----------------------- |
@@ -1570,6 +1571,7 @@ Creates the rule, or replaces it. `kind: branch` hides branches matching `patter
 | ---------- | -------------------------------------------------- | --------- |
 | `kind`     | `branch` or `path`                                 | Required. |
 | `patterns` | array of string (up to 200 characters, at least 1) | Required. |
+| `except`   | array of string (up to 200 characters, at least 1) |           |
 | `readers`  | array of string (up to 60 characters, at least 1)  | Required. |
 
 **Errors**
@@ -1597,6 +1599,7 @@ ratelimit: "write";r=54;t=60
   "id": "deal",
   "kind": "branch",
   "patterns": ["deal/*"],
+  "except": [],
   "readers": ["hollis"],
   "created_by": "dana",
   "created_at": "2026-11-07T10:00:00.000Z",
@@ -2088,7 +2091,7 @@ ratelimit: "read";r=1195;t=60
     }
   ],
   "policy": {
-    "rules": 5,
+    "rules": 6,
     "mode": "enforce"
   },
   "env": [
@@ -2570,7 +2573,7 @@ ratelimit: "read";r=1196;t=60
 
 **Fork a repository**
 
-A copy of every branch and tag, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.
+A copy of every branch and tag you can read, its history and its default branch, in an account you manage. A private repository forks only as private; a public one either way. The fork is yours: its parent cannot delete it, and its storage counts against your account. Asking again for the same fork returns it with `Cb-Outcome: unchanged`.
 
 | About      |                         |
 | ---------- | ----------------------- |

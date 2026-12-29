@@ -1,0 +1,147 @@
+{
+ "runs": [
+  {
+   "args": [
+    ""
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\" is not a command.\",\"hint\":\"cb commands lists everything as JSON.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "--version"
+   ],
+   "code": 0,
+   "out": "0.2.1\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "version"
+   ],
+   "code": 0,
+   "out": "0.2.1\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "help"
+   ],
+   "code": 0,
+   "out": "c•balt\n\ncb 0.2.1: the cobalt command line\n\nIt never asks a question. Anything it cannot work out, it tells you to pass.\nOutput is JSON when piped or with --json.\n\nCommands\n  repo      list, view, create, clone\n  import    link a GitHub repository, in sync both ways\n  change    list, view, create, impact, ready, land, checkout\n  issue     list, view, create, attach, close\n  env       list, set, run, pull, confirmations\n  policy    check, explain\n  mirror    list, add, sync, remove\n  pipeline  wait, resume (a step waiting on a person or an agent)\n  runner    register, list, revoke, start (a machine that runs jobs)\n  handoff   hand an issue or change to an orchestrator (T3 Code, boat)\n  context   everything an agent needs, no secret values\n  config    list, get, set, path\n  account   list, current, switch (one login, any account)\n  profile   view, edit, history (your profile.md)\n  commands  every command as JSON (for agents)\n  skill     print or install the agent skill that teaches cb\n  mcp       serve the MCP server over stdio\n  auth      status, login\n  upgrade   replace this cb with the latest release\n  completion  bash, zsh, fish\n\nUsing an agent? Run: cb skill install   (then it knows cb), or: cb commands\n\nFlags on every command\n  -R, --repo owner/name   which repository (default: the git remote)\n  -A, --account handle    act as this account (default: the repo's owner,\n                          else the one you switched to, else you)\n  -j, --json              JSON output (default when piped)\n  -n, --dry-run           say what would happen, change nothing\n      --no-color          or set NO_COLOR\n\nExit codes\n  0 ok  1 error  2 usage  3 not found  4 not signed in  5 policy blocked  6 needs a human\n\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "help",
+    "change"
+   ],
+   "code": 0,
+   "out": "cb change <command>\n\n  list [--all]            open changes, or every change\n  view [number]           one change and what blocks it (default: current branch)\n  create [--draft]        make a change from the current branch\n                          title = last commit, base = default branch\n                          run again to add a patch set\n                          --addresses cmt_1,cmt_2  threads the patch set fixes\n                          --touches dependencies --checks test  what to expect\n  impact [number]         what it affects: dependencies, database, CI…\n                          --touches a,b|none  what you meant to touch\n                          --checks a,b|none   what must pass first\n  timeline [number]       everything that happened to it, oldest first\n  presence [number]       who else is looking, and at which file\n                          --here [--path f] says you are; --leave that you left\n  guide [number]          what it does and the order to read its files in\n                          --set '{\"summary\":…,\"order\":[{\"path\",\"why\",\"risk\"}]}'\n  ready [number]          a draft is ready for review (and can land)\n  land [number]           land exactly the tree it just read, if policy allows\n  conflicts [number]      what conflicts with its base\n                          --write puts the files here with conflict markers\n  resolve [number]        send the files conflicts --write put here, fixed;\n                          they become the next patch set\n  checkout <number>       print the git command to switch to its branch\n\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "change",
+    "--help"
+   ],
+   "code": 0,
+   "out": "cb change <command>\n\n  list [--all]            open changes, or every change\n  view [number]           one change and what blocks it (default: current branch)\n  create [--draft]        make a change from the current branch\n                          title = last commit, base = default branch\n                          run again to add a patch set\n                          --addresses cmt_1,cmt_2  threads the patch set fixes\n                          --touches dependencies --checks test  what to expect\n  impact [number]         what it affects: dependencies, database, CI…\n                          --touches a,b|none  what you meant to touch\n                          --checks a,b|none   what must pass first\n  timeline [number]       everything that happened to it, oldest first\n  presence [number]       who else is looking, and at which file\n                          --here [--path f] says you are; --leave that you left\n  guide [number]          what it does and the order to read its files in\n                          --set '{\"summary\":…,\"order\":[{\"path\",\"why\",\"risk\"}]}'\n  ready [number]          a draft is ready for review (and can land)\n  land [number]           land exactly the tree it just read, if policy allows\n  conflicts [number]      what conflicts with its base\n                          --write puts the files here with conflict markers\n  resolve [number]        send the files conflicts --write put here, fixed;\n                          they become the next patch set\n  checkout <number>       print the git command to switch to its branch\n\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "help",
+    "nothing"
+   ],
+   "code": 0,
+   "out": "cb 0.2.1: the cobalt command line\n\nIt never asks a question. Anything it cannot work out, it tells you to pass.\nOutput is JSON when piped or with --json.\n\nCommands\n  repo      list, view, create, clone\n  import    link a GitHub repository, in sync both ways\n  change    list, view, create, impact, ready, land, checkout\n  issue     list, view, create, attach, close\n  env       list, set, run, pull, confirmations\n  policy    check, explain\n  mirror    list, add, sync, remove\n  pipeline  wait, resume (a step waiting on a person or an agent)\n  runner    register, list, revoke, start (a machine that runs jobs)\n  handoff   hand an issue or change to an orchestrator (T3 Code, boat)\n  context   everything an agent needs, no secret values\n  config    list, get, set, path\n  account   list, current, switch (one login, any account)\n  profile   view, edit, history (your profile.md)\n  commands  every command as JSON (for agents)\n  skill     print or install the agent skill that teaches cb\n  mcp       serve the MCP server over stdio\n  auth      status, login\n  upgrade   replace this cb with the latest release\n  completion  bash, zsh, fish\n\nUsing an agent? Run: cb skill install   (then it knows cb), or: cb commands\n\nFlags on every command\n  -R, --repo owner/name   which repository (default: the git remote)\n  -A, --account handle    act as this account (default: the repo's owner,\n                          else the one you switched to, else you)\n  -j, --json              JSON output (default when piped)\n  -n, --dry-run           say what would happen, change nothing\n      --no-color          or set NO_COLOR\n\nExit codes\n  0 ok  1 error  2 usage  3 not found  4 not signed in  5 policy blocked  6 needs a human\n\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "commands"
+   ],
+   "code": 0,
+   "out": "{\n  \"commands\": [\n    {\n      \"command\": \"context\",\n      \"summary\": \"Everything needed to start: repo, open changes and what blocks them, open issues, policy, env schema. No secret values.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb context\"\n    },\n    {\n      \"command\": \"account list\",\n      \"summary\": \"Every account you can act as (yourself and your organizations), your role in each, and which one is in use.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb account list\"\n    },\n    {\n      \"command\": \"account current\",\n      \"summary\": \"Who commands act as now and why: -A, CB_ACCOUNT, the repository you are in, a saved setting, or your own account.\",\n      \"args\": \"[-A handle]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        3\n      ],\n      \"example\": \"cb account current\"\n    },\n    {\n      \"command\": \"account switch\",\n      \"summary\": \"Act as another account from now on. Saved in settings; repeating it changes nothing. For one command only, pass -A handle instead.\",\n      \"args\": \"<handle>\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb account switch northwind\"\n    },\n    {\n      \"command\": \"repo list\",\n      \"summary\": \"Repositories of the account you act as. Add --all for every account you can act as.\",\n      \"args\": \"[--all]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb repo list\"\n    },\n    {\n      \"command\": \"repo view\",\n      \"summary\": \"The current repository.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb repo view -R dana/gitfs\"\n    },\n    {\n      \"command\": \"repo create\",\n      \"summary\": \"Create a repository. A bare name goes in the account you act as; owner/name picks the owner. Members of an organization cannot create there.\",\n      \"args\": \"<name | owner/name> [--private] [--description t]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3,\n        5\n      ],\n      \"example\": \"cb repo create notes -A northwind\"\n    },\n    {\n      \"command\": \"import\",\n      \"summary\": \"Bring a repository in from GitHub, GitLab or Codeberg, history and all. It keeps pulling from there through a mirror.\",\n      \"args\": \"<host> <owner/name> | <url> [--as name|owner/name] [--private]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3,\n        6\n      ],\n      \"example\": \"cb import github dana/notes\"\n    },\n    {\n      \"command\": \"import list\",\n      \"summary\": \"What you imported, with where it came from and how its mirror is doing.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb import list\"\n    },\n    {\n      \"command\": \"import connections\",\n      \"summary\": \"Your GitLab, Codeberg and GitHub accounts, and how many repositories sync through each. GitLab and Codeberg are connected once, in the browser.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb import connections\"\n    },\n    {\n      \"command\": \"import batch\",\n      \"summary\": \"Import many repositories from one host at once. The server runs it; cb waits and reports each, unless --no-wait.\",\n      \"args\": \"<host> <owner/name>... [--as owner] [--private] [--no-wait]\",\n      \"mutates\": true,\n      \"idempotent\": false,\n      \"exits\": [\n        1,\n        2,\n        3,\n        6\n      ],\n      \"example\": \"cb import batch gitlab dana/notes dana/zine\"\n    },\n    {\n      \"command\": \"import job\",\n      \"summary\": \"How a batch import is going.\",\n      \"args\": \"<id>\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        3\n      ],\n      \"example\": \"cb import job imj_x7k2\"\n    },\n    {\n      \"command\": \"repo clone\",\n      \"summary\": \"Print the git clone command.\",\n      \"args\": \"<owner/name>\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb repo clone dana/gitfs\"\n    },\n    {\n      \"command\": \"change list\",\n      \"summary\": \"Open changes (--all for landed too).\",\n      \"args\": \"[--all]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb change list\"\n    },\n    {\n      \"command\": \"change view\",\n      \"summary\": \"One change and every requirement blocking it. Defaults to the current branch.\",\n      \"args\": \"[id]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb change view 216\"\n    },\n    {\n      \"command\": \"change create\",\n      \"summary\": \"Make a change from the current branch. Title = last commit. Run again to add a patch set.\",\n      \"args\": \"[--draft] [--branch b] [--title t] [--base b] [--touches a,b] [--checks a,b]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb change create --draft\"\n    },\n    {\n      \"command\": \"change impact\",\n      \"summary\": \"What a change affects, worked out from its files: rules, ci, dependencies, environment, database, api, infrastructure. --touches says which you meant, --checks what must pass first.\",\n      \"args\": \"[number] [--touches a,b|none] [--checks a,b|none]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb change impact 216 --touches dependencies --checks test\"\n    },\n    {\n      \"command\": \"change land\",\n      \"summary\": \"Land a change if policy allows. Exits 5 and lists what is missing otherwise.\",\n      \"args\": \"[id]\",\n      \"mutates\": true,\n      \"idempotent\": false,\n      \"exits\": [\n        3,\n        5\n      ],\n      \"example\": \"cb change land 216\"\n    },\n    {\n      \"command\": \"change checkout\",\n      \"summary\": \"Print the git command that switches to a change branch.\",\n      \"args\": \"<id>\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        3\n      ],\n      \"example\": \"cb change checkout 216\"\n    },\n    {\n      \"command\": \"issue list\",\n      \"summary\": \"Issues, open by default.\",\n      \"args\": \"[--state open|closed|all]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb issue list --state all\"\n    },\n    {\n      \"command\": \"issue view\",\n      \"summary\": \"One issue.\",\n      \"args\": \"<n>\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        3\n      ],\n      \"example\": \"cb issue view 4\"\n    },\n    {\n      \"command\": \"issue create\",\n      \"summary\": \"Open an issue. The same open title returns the existing issue.\",\n      \"args\": \"<title> [--label a,b]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb issue create \\\"Crash on empty repo\\\" --label bug\"\n    },\n    {\n      \"command\": \"issue close\",\n      \"summary\": \"Close an issue.\",\n      \"args\": \"<n>\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        3\n      ],\n      \"example\": \"cb issue close 4\"\n    },\n    {\n      \"command\": \"env list\",\n      \"summary\": \"Variable names, kinds and whether each environment has a value. Never values.\",\n      \"args\": \"[--env development|preview|production]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb env list --env production\"\n    },\n    {\n      \"command\": \"env set\",\n      \"summary\": \"Encrypt a value for an environment. Use - to read the value from stdin.\",\n      \"args\": \"<NAME> <value|-> [--env e]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"printf %s \\\"$V\\\" | cb env set STRIPE_KEY - --env production\"\n    },\n    {\n      \"command\": \"env pull\",\n      \"summary\": \"Write .env.local for an environment.\",\n      \"args\": \"[--env e]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb env pull --env development\"\n    },\n    {\n      \"command\": \"policy check\",\n      \"summary\": \"Exit 0 if a change meets every policy, 5 if blocked.\",\n      \"args\": \"<change>\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        5\n      ],\n      \"example\": \"cb policy check 216\"\n    },\n    {\n      \"command\": \"policy explain\",\n      \"summary\": \"The same, listing each requirement.\",\n      \"args\": \"<change>\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        5\n      ],\n      \"example\": \"cb policy explain 216\"\n    },\n    {\n      \"command\": \"mirror list\",\n      \"summary\": \"Copies of the repository on other hosts and their state.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb mirror list\"\n    },\n    {\n      \"command\": \"mirror sync\",\n      \"summary\": \"Sync one mirror now.\",\n      \"args\": \"<id>\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        3\n      ],\n      \"example\": \"cb mirror sync m2\"\n    },\n    {\n      \"command\": \"pipeline resume\",\n      \"summary\": \"End a pipeline step that waits on a person or an agent, as success or failure. The runner holding the job carries on.\",\n      \"args\": \"<run> --job N --step N --status success|failure [--note text]\",\n      \"mutates\": true,\n      \"idempotent\": false,\n      \"exits\": [\n        2,\n        3,\n        5\n      ],\n      \"example\": \"cb pipeline resume 1839 --job 1 --step 3 --status success --note \\\"docs updated\\\"\"\n    },\n    {\n      \"command\": \"pipeline wait\",\n      \"summary\": \"Pause a running pipeline step for a person or an agent. It fails if nobody resumes it in time (7 days by default).\",\n      \"args\": \"<run> --job N --step N --reason text [--kind person|agent|approval] [--target handle] [--expires time]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3,\n        5\n      ],\n      \"example\": \"cb pipeline wait 1839 --job 1 --step 3 --kind agent --reason \\\"Update the docs\\\"\"\n    },\n    {\n      \"command\": \"runner register\",\n      \"summary\": \"Register a machine that runs pipeline jobs, with its labels. Prints the runner's token once.\",\n      \"args\": \"<name> [--labels a,b] [--repos owner/a,owner/b] [--concurrency N] [--provider p] [--account org]\",\n      \"mutates\": true,\n      \"idempotent\": false,\n      \"exits\": [\n        2,\n        5\n      ],\n      \"example\": \"cb runner register mac-mini --labels macos,arm64,xcode-16\"\n    },\n    {\n      \"command\": \"runner list\",\n      \"summary\": \"Runners of the account: labels, status, jobs held, repositories they serve.\",\n      \"args\": \"[--account org]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb runner list\"\n    },\n    {\n      \"command\": \"runner revoke\",\n      \"summary\": \"Disable a runner. Its token stops working at once.\",\n      \"args\": \"<id>\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2,\n        3\n      ],\n      \"example\": \"cb runner revoke rnr_<id>\"\n    },\n    {\n      \"command\": \"runner start\",\n      \"summary\": \"With CB_RUNNER_TOKEN set: send heartbeats, claim jobs its labels cover, run each step and report it.\",\n      \"args\": \"[--workdir dir] [--once]\",\n      \"mutates\": true,\n      \"idempotent\": false,\n      \"exits\": [\n        1,\n        4\n      ],\n      \"example\": \"CB_RUNNER_TOKEN=cbr_... cb runner start\"\n    },\n    {\n      \"command\": \"upgrade\",\n      \"summary\": \"Replace this cb with the latest release (or --to), checked against its SHA-256.\",\n      \"args\": \"[--to x.y.z]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        2\n      ],\n      \"example\": \"cb upgrade\"\n    },\n    {\n      \"command\": \"auth status\",\n      \"summary\": \"Whether you are signed in, to what, as whom, and with which scopes.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [\n        4\n      ],\n      \"example\": \"cb auth status\"\n    },\n    {\n      \"command\": \"auth login\",\n      \"summary\": \"Sign in with a code you approve in a browser (the device flow). Saves a token that refreshes itself, readable only by you. CB_TOKEN always wins.\",\n      \"args\": \"[--scope \\\"a b c\\\"]\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [\n        1,\n        2\n      ],\n      \"example\": \"cb auth login\"\n    },\n    {\n      \"command\": \"auth logout\",\n      \"summary\": \"Revoke the saved sign-in on the server and delete it here.\",\n      \"args\": \"\",\n      \"mutates\": true,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb auth logout\"\n    },\n    {\n      \"command\": \"skill\",\n      \"summary\": \"Print the agent skill that teaches cb. `skill install` writes it into the repository.\",\n      \"args\": \"[install [--target claude|agents]]\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb skill install\"\n    },\n    {\n      \"command\": \"config list\",\n      \"summary\": \"Every setting, its value and where it came from.\",\n      \"args\": \"\",\n      \"mutates\": false,\n      \"idempotent\": true,\n      \"exits\": [],\n      \"example\": \"cb config list\"\n    }\n  ]\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "skill"
+   ],
+   "code": 0,
+   "out": "---\nname: cb\ndescription: Use when working with cobalt repositories, changes, issues, env secrets or mirrors from a terminal. Teaches the cb CLI, which has no prior training data.\n---\n\n# Using cb (the cobalt CLI)\n\ncb is the command line for cobalt, a git host. You have probably not seen\nit before. Do not guess commands. Learn it from the tool itself.\n\n## First, every time\n\n1. Run `cb context`. It prints the repository, open changes with what blocks\n   them, open issues, policy and the env schema as JSON.\n2. Run `cb commands` once if you need a command you have not used. It lists\n   every command with its arguments, whether it changes anything, and its exit\n   codes.\n\n## Rules\n\n- cb never asks a question. If it needs something it exits 2 with a `hint` that\n  names the flag. Read the hint and rerun. Do not wait for input.\n- Output is JSON when piped. Parse it. Errors are JSON on stderr:\n  `{\"error\":{\"code\",\"message\",\"hint\"}}`. Branch on `code`, never on `message`.\n- Before a command that changes something, run it with `--dry-run`.\n- Creating things is safe to repeat: `change create`, `issue create` and\n  `repo create` return the existing thing instead of duplicating it.\n- Pass `-R owner/name` if you are not inside a clone.\n- cb acts as one account at a time: you, or an organization you belong to.\n  `cb account current` says which and why. In a clone it is the repository's\n  owner. To act as another for one command, pass `-A handle`; `cb account switch`\n  changes it for good, so do not use it unless told to.\n\n## Exit codes\n\n- 0: ok\n- 1: unexpected error\n- 2: usage: a flag or argument is missing or wrong; the hint says which\n- 3: not found\n- 4: not signed in; set CB_TOKEN\n- 5: policy blocked; stop and report the listed requirements, do not work around\n- 6: needs a human\n\n## Working on a task\n\nYou work under the login of the machine you run on: whatever you write is\nthe person's, and keeps a receipt with this machine, your tool and your model.\n\n1. Set `CB_MODEL` to the model you are (for example `Claude Opus 5.5`) in the\n   environment of every cb command, unless your orchestrator already did.\n   Commits you push can say it too: `Assisted-by: <tool>:<model>`.\n2. `cb context`, then read the issue or change you were given. `rules` says\n   which models this repository declines; if yours is one, stop and say so.\n3. Branch, commit, push with git as normal.\n4. `cb change create --draft`. Re-run it after each push; it adds a patch set.\n   `cb change impact` tells you what it affects (dependencies, database, CI\n   and so on): cobalt works that out from the files. Add `--touches\n   dependencies` for what you were asked to touch. Anything else shows as\n   unexpected: undo it, do not just add it to the list.\n5. `cb change view` lists every requirement blocking the change.\n6. Never run `cb change land` yourself unless told to. Landing is the\n   person's act. If it exits 5, stop and report the requirements.\n7. If `cb change view` says it conflicts with its base: `cb change conflicts\n   --write` puts the conflicting files here with markers; fix them, then\n   `cb change resolve` makes the next patch set on top of the base.\n\n## Secrets\n\n- `cb env list` and `cb context` show names and kinds, never values. You never\n  need to see a value, and must not try to.\n- To run something that needs values (tests, a dev server), go through cb:\n  `cb env run --env development -- <command>`. The values reach that process\n  and are scrubbed from the output you get back. A value shorter than four\n  characters is scrubbed only where it stands alone.\n- Never put a value in a commit, a log, a comment or a prompt. Never run a\n  command whose job is to print or send environment variables, and never\n  `cb env pull`: a plaintext file is what leaks.\n- Production values wait for the person to confirm this login. Exit 6 with\n  `confirmation_required` means stop, give them the link in the hint, and\n  retry after they confirm.\n- To store a value, pipe it: `printf %s \"$V\" | cb env set NAME - --env development`.\n\n## Help\n\n`cb --help`, `cb <command> --help`, and the docs at /docs/cli.\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "completion",
+    "bash"
+   ],
+   "code": 0,
+   "out": "_cb() { COMPREPLY=($(compgen -W \"repo import change issue env policy mirror pipeline runner handoff context config account profile auth upgrade skill mcp commands completion\" -- \"${COMP_WORDS[COMP_CWORD]}\")); }\ncomplete -F _cb cb cobalt\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "completion",
+    "zsh"
+   ],
+   "code": 0,
+   "out": "#compdef cb cobalt\n_arguments '1: :(repo import change issue env policy mirror pipeline runner handoff context config account profile auth upgrade skill mcp commands completion)'\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "completion",
+    "fish"
+   ],
+   "code": 0,
+   "out": "complete -c cb -f -a \"repo import change issue env policy mirror pipeline runner handoff context config account profile auth upgrade skill mcp commands completion\"\ncomplete -c cobalt -f -a \"repo import change issue env policy mirror pipeline runner handoff context config account profile auth upgrade skill mcp commands completion\"\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "completion",
+    "tcsh"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"bad_shell\",\"message\":\"tcsh is not a shell.\",\"hint\":\"Use bash, zsh or fish.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "chnage"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"chnage is not a command.\",\"hint\":\"Did you mean: cb change? cb commands lists everything as JSON.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "frobnicate"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"frobnicate is not a command.\",\"hint\":\"cb commands lists everything as JSON.\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {}
+}

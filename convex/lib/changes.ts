@@ -1,3 +1,4 @@
+import { expectsOf } from '@cobaltforge/api/impact'
 import type { StoredCodeowners } from '@cobaltforge/api/codeowners'
 import type { LockRec } from '@cobaltforge/api/reactions'
 import { v } from 'convex/values'
@@ -201,6 +202,7 @@ export async function hydrate(
         }
       : {}),
     ...(doc.requested?.length ? { requested: doc.requested } : {}),
+    ...(doc.expects ? { expects: expectsOf(doc.expects) } : {}),
     ...(doc.signed ? { signed: true } : {}),
     ...(doc.autoMerge ? { autoMerge: doc.autoMerge } : {}),
     ...(doc.queueLeft ? { queueLeft: doc.queueLeft } : {}),
@@ -327,6 +329,7 @@ function changeFields(rec: ChangeRec) {
         }
       : {}),
     ...(rec.requested?.length ? { requested: rec.requested } : {}),
+    expects: rec.expects,
     locked: rec.locked,
     autoMerge: rec.autoMerge ?? undefined,
     queueLeft: rec.queueLeft ?? undefined,

@@ -1,6 +1,10 @@
 import { Effect } from 'effect'
 import { z } from 'zod'
-import { MAX_RULE_PATTERNS, MAX_RULE_READERS } from '../access-rules'
+import {
+  MAX_RULE_EXCEPT,
+  MAX_RULE_PATTERNS,
+  MAX_RULE_READERS,
+} from '../access-rules'
 import { Domain, defineOp, reply } from '../registry'
 import * as S from '../schemas'
 import { many, repoParams } from './common'
@@ -41,7 +45,7 @@ const listAccessRules = defineOp({
 const putAccessRule = defineOp({
   id: 'access_rules.put',
   summary: 'Make branches or paths private to some people',
-  description: `Creates the rule, or replaces it. \`kind: branch\` hides branches matching \`patterns\` (\`secret/*\`) and the changes on them; \`kind: path\` hides files matching \`patterns\` (\`finance/**\`, \`*.key\`) and every change touching one. \`readers\` are handles and \`team:<slug>\`; the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to or edit what it hides. Only an owner or admin. At most 20 rules, ${MAX_RULE_PATTERNS} patterns and ${MAX_RULE_READERS} readers each.`,
+  description: `Creates the rule, or replaces it. \`kind: branch\` hides branches matching \`patterns\` (\`secret/*\`) and the changes on them; \`kind: path\` hides files matching \`patterns\` (\`finance/**\`, \`*.key\`) and every change touching one. \`except\` leaves some of them visible: \`patterns: ["**"]\` with \`except: ["main"]\` keeps every branch private until you publish it. \`readers\` are handles, \`team:<slug>\` and \`role:write\` (everyone who can push); the repository's owners and admins always read everything, and a rule cannot hide the default branch. Someone who does not read a rule cannot see, open, push to, clone or edit what it hides. Only an owner or admin. At most 20 rules, ${MAX_RULE_PATTERNS} patterns and ${MAX_RULE_READERS} readers each.`,
   tags: ['repos'],
   method: 'PUT',
   path: '/repos/{owner}/{repo}/access-rules/{rule}',
@@ -55,6 +59,7 @@ const putAccessRule = defineOp({
   body: z.strictObject({
     kind: z.enum(['branch', 'path']),
     patterns: z.array(z.string().min(1).max(200)).min(1).max(MAX_RULE_PATTERNS),
+    except: z.array(z.string().min(1).max(200)).max(MAX_RULE_EXCEPT).optional(),
     readers: z.array(z.string().min(1).max(60)).min(1).max(MAX_RULE_READERS),
   }),
   response: S.AccessRule,

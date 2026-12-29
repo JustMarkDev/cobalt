@@ -1,0 +1,467 @@
+{
+ "runs": [
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 0,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Shared / publish\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/ci.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\",\n    \"inputs\": {\n      \"extra\": \"more\"\n    }\n  },\n  \"status\": \"success\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Shared / publish: checking out 6b558dd\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/git/blob?ref=6b558dda159f10c423f95997bcc6429a8e2972d5&path=.github%2Fworkflows%2Fci.yml",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"success\",\"lines\":[{\"text\":\"$ echo \\\"beta true more workflow_dispatch\\\"\",\"level\":\"cmd\"},{\"text\":\"beta true more workflow_dispatch\",\"level\":null}],\"duration_ms\":<ms>}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Shared / nope\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/ci.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Shared / nope: checking out 6b558dd\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/git/blob?ref=6b558dda159f10c423f95997bcc6429a8e2972d5&path=.github%2Fworkflows%2Fci.yml",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"skipped\",\"lines\":[{\"text\":\".github/workflows/ci.yml has no job Shared / nope at 6b558dd.\",\"level\":\"error\"}]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Gone\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/ci.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      },\n      {\n        \"number\": 2,\n        \"name\": \"step 2\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Gone: checking out 6b558dd\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/git/blob?ref=6b558dda159f10c423f95997bcc6429a8e2972d5&path=.github%2Fworkflows%2Fci.yml",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"skipped\",\"lines\":[{\"text\":\".github/workflows/ci.yml has no job Gone at 6b558dd.\",\"level\":\"error\"}]}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":2,\"status\":\"skipped\",\"lines\":[{\"text\":\".github/workflows/ci.yml has no job Gone at 6b558dd.\",\"level\":\"error\"}]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Build\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/ci.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Build: checking out fffffff\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"failure\",\"lines\":[{\"text\":\"Error: commit fffffff is not in dana/gitfs\",\"level\":\"error\"}]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Build (mac, 20)\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/ci.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\",\n    \"environment\": \"production\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Build (mac, 20): checking out 6b558dd\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/git/blob?ref=6b558dda159f10c423f95997bcc6429a8e2972d5&path=.github%2Fworkflows%2Fci.yml",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/pipelines/7/jobs/2/env",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"failure\",\"lines\":[{\"text\":\"Could not read the values of production: No such token.\",\"level\":\"error\"}]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Build (linux, 20)\",\n    \"workflow\": \"CI\",\n    \"file\": \".github/workflows/none.yml\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs #7 Build (linux, 20): checking out 6b558dd\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/git/blob?ref=6b558dda159f10c423f95997bcc6429a8e2972d5&path=.github%2Fworkflows%2Fnone.yml",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"skipped\",\"lines\":[{\"text\":\".github/workflows/none.yml has no job Build (linux, 20) at 6b558dd.\",\"level\":\"error\"}]}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 0,
+   "out": "mac-mini: ready, labels macos, t3\r\nnothing to run\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

@@ -4,10 +4,11 @@ import {
   hiddenRules,
   pathHidden,
   rulesOverChange,
+  sparing,
 } from '@cobaltforge/api/access-rules'
 import type { AccessRule, RuleViewer } from '@cobaltforge/api/access-rules'
 import { touchedFiles } from '@cobaltforge/api/paths'
-import { accountByHandle, roleIn } from './access'
+import { accountByHandle, canWrite, roleIn } from './access'
 import { fail } from './errors'
 import type { Actor } from './actor'
 import type { ChangeRec } from './changeTypes'
@@ -27,6 +28,7 @@ export async function loadRules(
     id: r.ruleId,
     kind: r.kind,
     patterns: r.patterns,
+    except: r.except ?? [],
     readers: r.readers,
     createdBy: r.createdBy,
     created: r.created,
@@ -43,6 +45,7 @@ export async function ruleViewer(
   if (a.runnerId && repo.owner.toLowerCase() === a.actingAs.toLowerCase())
     return { handle: a.handle, teams: new Set(), all: true }
   let all = repo.owner === a.handle
+  const writes = await canWrite(ctx, repo, a)
   const teams = new Set<string>()
   const owner = await accountByHandle(ctx, repo.owner)
   if (owner?.kind === 'organization') {
@@ -56,7 +59,7 @@ export async function ruleViewer(
       if (t && t.org === repo.owner) teams.add(t.slug)
     }
   }
-  return { handle: a.handle, teams, all }
+  return { handle: a.handle, teams, all, writes }
 }
 
 export async function hiddenFor(
@@ -65,7 +68,12 @@ export async function hiddenFor(
   a: Actor | null,
 ) {
   const rules = await loadRules(ctx, repo)
-  return rules.length ? hiddenRules(rules, await ruleViewer(ctx, repo, a)) : []
+  return rules.length
+    ? hiddenRules(
+        sparing(rules, repo.defaultBranch),
+        await ruleViewer(ctx, repo, a),
+      )
+    : []
 }
 
 export async function seesChange(

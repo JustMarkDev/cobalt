@@ -129,11 +129,14 @@ export async function copyHistory(
   to: Endpoint,
   o: {
     first?: string
+    keep?: (ref: string) => boolean
     fetch?: Fetch
   } = {},
 ): Promise<Map<string, string>> {
   const f: Fetch = o.fetch ?? fetch
-  const all = advertised(await infoRefs(f, from, 'git-upload-pack'))
+  const every = advertised(await infoRefs(f, from, 'git-upload-pack'))
+  const keep = o.keep ?? (() => true)
+  const all = new Map([...every].filter(([ref]) => keep(ref)))
   const head = o.first !== undefined ? all.get(o.first) : undefined
   const refs = new Map(
     head !== undefined && o.first !== undefined

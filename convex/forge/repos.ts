@@ -28,6 +28,8 @@ import {
   resolve,
   roleIn,
 } from '../lib/access'
+import { ruleView } from '@cobaltforge/api/access-rules'
+import { hiddenFor } from '../lib/accessRules'
 import { fail, finish, out } from '../lib/errors'
 import { actorFor, counters, emit } from '../lib/events'
 import { mergeOrdered } from '../lib/openChanges'
@@ -852,18 +854,14 @@ export const gitAccess = query({
   },
   returns: v.string(),
   handler: async (ctx, args) => {
-    const r = await resolve(
-      ctx,
-      args.owner,
-      args.name,
-      await actorOf(ctx),
-      args.need,
-    )
+    const actor = await actorOf(ctx)
+    const r = await resolve(ctx, args.owner, args.name, actor, args.need)
     if (args.need === 'write') await assertPushAllowed(ctx, r)
     return out({
       storeId: r.storeId,
       defaultBranch: r.defaultBranch,
       pushLimits: args.need === 'write' ? await pushLimitsOf(ctx, r) : null,
+      hidden: (await hiddenFor(ctx, r, actor)).map(ruleView),
     })
   },
 })

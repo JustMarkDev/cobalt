@@ -10,7 +10,9 @@ import {
   changeVisible,
   hiddenRules,
   pathHidden,
+  ruleView,
   rulesOverChange,
+  sparing,
 } from '../access-rules'
 import type { RuleViewer } from '../access-rules'
 import { touchedFiles } from '../paths'
@@ -132,12 +134,18 @@ export abstract class DomainAccess extends DomainState {
       handle: p.handle,
       teams,
       all: runner || role === 'owner' || role === 'admin',
+      writes: this.canWrite(repo, p),
     }
   }
 
   protected hiddenFor(repo: RepoRec, p: Viewer) {
     const rules = repo.accessRules ?? []
-    return rules.length ? hiddenRules(rules, this.ruleViewer(repo, p)) : []
+    return rules.length
+      ? hiddenRules(
+          sparing(rules, repo.defaultBranch),
+          this.ruleViewer(repo, p),
+        )
+      : []
   }
 
   protected rulesOver(repo: RepoRec, c: ChangeRec) {
@@ -195,11 +203,10 @@ export abstract class DomainAccess extends DomainState {
   async accessView(owner: string, name: string, p: Viewer) {
     const repo = this.resolve(owner, name, p)
     return {
-      hidden: this.hiddenFor(repo, p).map((r) => ({
-        id: r.id,
-        kind: r.kind,
-        patterns: [...r.patterns],
-      })),
+      hidden: this.hiddenFor(repo, p).map(ruleView),
+      private: sparing(repo.accessRules ?? [], repo.defaultBranch).map(
+        ruleView,
+      ),
     }
   }
 

@@ -1,3 +1,4 @@
+import { toHost } from '../translate'
 import { changeConflicts } from '../change-conflicts'
 import { MAX_APPS, newClientId } from '../oauth-apps'
 import { depSubject } from '../dependency-scan'
@@ -27,6 +28,8 @@ const scoped = <T>(fn: () => Promise<T>): Promise<T> =>
 import type { Prepared, SyncHost } from '../forge/sync'
 import type { ProviderId } from '../forge/types'
 import { ConvexError } from 'convex/values'
+import { branchHidden } from '../access-rules'
+import { assertForkable } from '../forks'
 import { ApiError, apiError } from '../problem'
 import { Pre } from '../registry'
 import { assertVersionMatches, pageSorted } from '../cursor'
@@ -330,6 +333,11 @@ export class ConvexDomain implements DomainPort {
     dry: boolean,
     link?: { upstream: Upstream; defaultBranch: string },
   ) {
+    const [srcOwner = '', srcName = ''] = (input.forkOf ?? '').split('/')
+    const closed = input.forkOf
+      ? (await this.accessView(srcOwner, srcName, p)).private
+      : []
+    if (input.forkOf) assertForkable(input.forkOf, closed)
     const r = await this.m<Awaited<ReturnType<Port['createRepo']>>>(
       'repos:create',
       { ...input, dry },
@@ -348,6 +356,7 @@ export class ConvexDomain implements DomainPort {
             input.forkOf,
             r.repo.id,
             r.repo.default_branch,
+            (branch) => !branchHidden(closed, branch),
           )
         } catch (e) {
           await this.dropMade(r.repo, p).catch(() => undefined)
@@ -1046,7 +1055,10 @@ export class ConvexDomain implements DomainPort {
               head: body.branch,
               base: body.base ?? repo.default_branch,
               title: body.title ?? body.branch,
-              body: body.description ?? '',
+              body: toHost({
+                description: body.description ?? '',
+                expects: body.expects,
+              }),
               draft: body.draft ?? false,
             },
             p.handle,

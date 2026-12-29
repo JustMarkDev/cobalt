@@ -2454,7 +2454,7 @@ describe('review, policy and landing', () => {
     expect(blocked.json.code).toBe('policy_blocked')
     expect(blocked.json.exit_code).toBe(5)
     expect(blocked.json.retryable).toBe(false)
-    expect(blocked.json.requirements.length).toBe(3)
+    expect(blocked.json.requirements.length).toBe(4)
     await h.call('POST', `${REPO}/changes/216/findings/F-2/resolve`)
     const waiting = await h.call('POST', `${REPO}/changes/216/land`, {
       body: { expected_tree: '9c4d7e1' },

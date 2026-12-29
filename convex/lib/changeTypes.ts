@@ -1,3 +1,4 @@
+import type { Expects } from '@cobaltforge/api/impact'
 import type { LockRec } from '@cobaltforge/api/reactions'
 import type {
   ActorRec,
@@ -49,6 +50,7 @@ export type ChangeRec = {
   landFailed?: { reason: string; at: number } | null
   title: string
   description: string
+  expects?: Expects
   state: ChangeState
   abandonedFrom?: 'draft' | 'open'
   author: ActorRec

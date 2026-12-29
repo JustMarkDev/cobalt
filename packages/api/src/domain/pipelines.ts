@@ -13,6 +13,7 @@ import type {
   EnvSettings,
 } from '../deployments'
 import { runOf as planRun } from '../actions'
+import { runVisible } from '../visible'
 import { handoffPlan } from '../agent-runs'
 import { depSubject } from '../dependency-scan'
 import { apiError } from '../problem'
@@ -90,9 +91,9 @@ export abstract class DomainPipelines extends DomainReleases {
     )
   }
 
-  private runOf(repo: RepoRec, n: number) {
+  private runOf(repo: RepoRec, n: number, p: Viewer) {
     const r = repo.pipelines?.find((x) => x.number === n)
-    if (!r)
+    if (!r || !runVisible(this.hiddenFor(repo, p), r.branch))
       throw apiError(
         'not_found',
         `No pipeline run ${n} in ${repo.owner}/${repo.name}.`,
@@ -222,8 +223,10 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     const repo = this.resolve(owner, name, p)
     this.settleTimers(repo)
+    const hidden = this.hiddenFor(repo, p)
     const all = (repo.pipelines ?? []).filter(
       (r) =>
+        runVisible(hidden, r.branch) &&
         (!q.status || r.status === q.status) &&
         (!q.workflow || r.workflow === q.workflow),
     )
@@ -246,7 +249,7 @@ export abstract class DomainPipelines extends DomainReleases {
   async getPipelineRun(owner: string, name: string, n: number, p: Viewer) {
     const repo = this.resolve(owner, name, p)
     this.settleTimers(repo)
-    return this.presentPipelineRun(repo, this.runOf(repo, n), true)
+    return this.presentPipelineRun(repo, this.runOf(repo, n, p), true)
   }
 
   async getPipelineLog(
@@ -258,7 +261,7 @@ export abstract class DomainPipelines extends DomainReleases {
     p: Viewer,
   ) {
     const repo = this.resolve(owner, name, p)
-    const r = this.runOf(repo, n)
+    const r = this.runOf(repo, n, p)
     const j = r.jobs[job - 1] as (typeof r.jobs)[number] | undefined
     const s = j?.steps[step - 1]
     if (!j || !s)
@@ -281,7 +284,7 @@ export abstract class DomainPipelines extends DomainReleases {
     dry: boolean,
   ) {
     const repo = this.resolve(owner, name, p, 'write')
-    const from = this.runOf(repo, n)
+    const from = this.runOf(repo, n, p)
     const r = this.queuedFrom(repo, from, p!.handle)
     if (!dry) this.seedPipelineRun(repo, r)
     return this.presentPipelineRun(repo, r, true)
@@ -395,7 +398,7 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     if (!p) throw apiError('unauthenticated', 'Sign in to approve a job.')
     const repo = this.resolve(owner, name, p)
-    const live = this.runOf(repo, n)
+    const live = this.runOf(repo, n, p)
     const r = dry ? structuredClone(live) : live
     gateJobs(r, repo.deployEnvs ?? {})
     const refused = decideApproval(
@@ -421,7 +424,7 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     const repo = this.resolve(owner, name, p)
     const x = jobEnvironmentRefusal(
-      this.runOf(repo, n),
+      this.runOf(repo, n, p),
       job,
       p?.runnerId,
       repo.deployEnvs ?? {},
@@ -438,7 +441,7 @@ export abstract class DomainPipelines extends DomainReleases {
     rec: ArtifactRec,
   ) {
     const repo = this.resolve(owner, name, p)
-    const r = this.runOf(repo, n)
+    const r = this.runOf(repo, n, p)
     const j = r.jobs.at(rec.job - 1)
     if (
       !j ||
@@ -464,7 +467,7 @@ export abstract class DomainPipelines extends DomainReleases {
     artifact: string,
     p: Viewer,
   ) {
-    const r = this.runOf(this.resolve(owner, name, p), n)
+    const r = this.runOf(this.resolve(owner, name, p), n, p)
     const x = (r.artifacts ?? []).find((y) => y.name === artifact)
     if (!x)
       throw apiError(
@@ -601,7 +604,7 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     this.settleTimers(repo)
-    return this.applyReport(repo, this.runOf(repo, n), job, step, body)
+    return this.applyReport(repo, this.runOf(repo, n, p), job, step, body)
   }
 
   async cancelPipeline(
@@ -613,7 +616,7 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     this.settleTimers(repo)
-    const r = this.runOf(repo, n)
+    const r = this.runOf(repo, n, p)
     if (!canMove(pipelineLifecycle, r.status, 'canceled'))
       throw apiError('invalid_state', `Run ${n} has already finished.`)
     if (dry)
@@ -657,7 +660,7 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     this.settleTimers(repo)
-    const live = this.runOf(repo, n)
+    const live = this.runOf(repo, n, p)
     const r: PipelineRunRec = dry ? structuredClone(live) : live
     this.applyWait(repo, r, job, step, body, p!.handle, dry)
     return this.presentPipelineRun(repo, r, true)
@@ -694,7 +697,7 @@ export abstract class DomainPipelines extends DomainReleases {
     if (!mayServe(runner, repo.owner, repo.name))
       throw apiError('not_found', `No repository ${body.repo}.`)
     this.settleTimers(repo)
-    const r = this.runOf(repo, body.run)
+    const r = this.runOf(repo, body.run, p)
     const j = r.jobs.at(body.job - 1)
     if (!j || body.job < 1)
       throw apiError('not_found', `Run ${body.run} has no job ${body.job}.`)
@@ -742,7 +745,7 @@ export abstract class DomainPipelines extends DomainReleases {
   ) {
     const repo = this.resolve(owner, name, p, 'write')
     this.settleTimers(repo)
-    const live = this.runOf(repo, n)
+    const live = this.runOf(repo, n, p)
     const r: PipelineRunRec = dry ? structuredClone(live) : live
     const refused = resumeStep(r, job, step, body.status, this.now())
     if (refused) throw apiError('invalid_state', refused.refusal)
@@ -1144,7 +1147,7 @@ export abstract class DomainPipelines extends DomainReleases {
     if (!mayServe(runner, repo.owner, repo.name))
       throw apiError('not_found', `No repository ${body.repo}.`)
     this.settleTimers(repo)
-    const r = this.runOf(repo, body.run)
+    const r = this.runOf(repo, body.run, p)
     const j = r.jobs.at(body.job - 1)
     if (!j || body.job < 1)
       throw apiError('not_found', `Run ${body.run} has no job ${body.job}.`)

@@ -60,6 +60,7 @@ Read-only tools never change anything. Tools that change state accept `dry_run`.
 | `list_changes`  | Open changes, or all                                                           | No               |
 | `get_change`    | One change, by number, and every requirement blocking it                       | No               |
 | `create_change` | Create a change from a branch. Again for the same branch adds a patch set      | Yes, repeat-safe |
+| `change_impact` | What a change [affects](/docs/concepts/impact), and what you meant to touch    | Yes, repeat-safe |
 | `land_change`   | Land a change if policy allows                                                 | Yes              |
 | `check_policy`  | Whether a change meets every policy, and which rule asks for what              | No               |
 | `list_issues`   | Issues, open by default                                                        | No               |

@@ -1,0 +1,196 @@
+{
+ "runs": [
+  {
+   "args": [
+    "handoff",
+    "4",
+    "--start",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"t3\",\n  \"subject\": \"4\",\n  \"type\": \"issue\",\n  \"prompt\": \"Work on dana/gitfs #4: Panic on trailing-dot ref names.\\n\\nCloning a repository with a ref named `release.` panics in `Refs::lookup`.\\n\\nIt is at https://cobaltforge.dev/dana/gitfs/issues/4.\\nIn T3 Code, keep this thread linked: link_issue with url https://cobaltforge.dev/dana/gitfs/issues/4 and key dana/gitfs#4; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\nOpen a draft change. If you have not used cb, run \\\"cb skill\\\" first, then \\\"cb context\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\nUse this cobalt server: CB_API=http://<server>/v1\",\n  \"command\": \"t3 thread start . \\\"Work on dana/gitfs #4: Panic on trailing-dot ref names.\\\\n\\\\nCloning a repository with a ref named `release.` panics in `Refs::lookup`.\\\\n\\\\nIt is at https://cobaltforge.dev/dana/gitfs/issues/4.\\\\nIn T3 Code, keep this thread linked: link_issue with url https://cobaltforge.dev/dana/gitfs/issues/4 and key dana/gitfs#4; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\\\nOpen a draft change. If you have not used cb, run \\\\\\\"cb skill\\\\\\\" first, then \\\\\\\"cb context\\\\\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\\\nUse this cobalt server: CB_API=http://<server>/v1\\\" --worktree main --title \\\"dana/gitfs #4: Panic on trailing-dot ref names\\\" --branch cobalt/4-<when>\",\n  \"agent\": {\n    \"provider\": null,\n    \"model\": null,\n    \"effort\": null,\n    \"branch\": \"cobalt/4-<when>\"\n  },\n  \"started\": true,\n  \"thread\": \"t-1\",\n  \"project\": \"<home>/repo\",\n  \"added\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4/evidence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "216",
+    "--start",
+    "--provider",
+    "claude",
+    "--model",
+    "m",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "started T3 Code thread t-1\r\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "4",
+    "--start",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"t3_not_found\",\"message\":\"T3 Code is not installed here (no t3 command).\",\"hint\":\"Install it from https://t3.codes, or run the command without --start somewhere it is.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4/evidence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {
+  "asked": "project add <home>/repo\nthread start <home>/repo - --worktree main --title dana/gitfs #4: Panic on trailing-dot ref names --branch cobalt/4-<when> --json\nthread start <home>/repo - --worktree main --title dana/gitfs #216: Cache negative ref lookups --provider claude --model m --branch cobalt/216-<when> --json\n"
+ }
+}

@@ -12,6 +12,8 @@ import { changeTarget, remotePullTarget } from '@cobaltforge/api/lifecycles'
 import { v } from 'convex/values'
 import { assertMayContribute } from '../lib/contribute'
 import { contributionRefusal } from '@cobaltforge/api/via'
+import { IMPACT_RULE, expectsOf, mergeExpects } from '@cobaltforge/api/impact'
+import { fromHost } from '@cobaltforge/api/translate'
 import { rulesReadChangedFiles } from '@cobaltforge/api/policy-builtins'
 import { sha1 } from '@noble/hashes/legacy.js'
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js'
@@ -228,7 +230,10 @@ async function autoLandReady(
   const view = await viewFor(ctx, repo, as, Date.now(), [c])
   if (hasAfterSteps(view.policy.landing)) return null
   if (
-    rulesReadChangedFiles([...view.policy.orgRules, ...view.policy.customRules])
+    rulesReadChangedFiles(
+      [...view.policy.orgRules, ...view.policy.customRules],
+      view.policy.ruleModes.get(IMPACT_RULE),
+    )
   )
     return null
   if (
@@ -838,6 +843,11 @@ function withinPaths(
   if (r) fail(r.code, r.detail, { hint: r.hint })
 }
 
+const expectsValidator = v.object({
+  areas: v.optional(v.array(v.string())),
+  checks: v.optional(v.array(v.string())),
+})
+
 export const create = mutation({
   args: {
     owner: v.string(),
@@ -846,6 +856,7 @@ export const create = mutation({
     base: v.optional(v.string()),
     title: v.optional(v.string()),
     description: v.optional(v.string()),
+    expects: v.optional(expectsValidator),
     draft: v.optional(v.boolean()),
     sha: v.optional(v.string()),
     message: v.optional(v.string()),
@@ -920,6 +931,7 @@ export const create = mutation({
       number: c.nextNumber,
       title: changeTitle(a.title, a.message, a.fromFork?.branch ?? a.branch),
       description: a.description ?? '',
+      ...(a.expects ? { expects: expectsOf(a.expects) } : {}),
       state: a.draft ? 'draft' : 'open',
       author: by,
       base: a.base ?? repo.defaultBranch,
@@ -993,6 +1005,7 @@ export const update = mutation({
       title: v.optional(v.string()),
       description: v.optional(v.string()),
       labels: v.optional(v.array(v.string())),
+      expects: v.optional(v.union(v.null(), expectsValidator)),
     }),
     fields: v.array(v.string()),
     ifMatch: v.optional(v.union(v.null(), v.string())),
@@ -1007,7 +1020,15 @@ export const update = mutation({
     const c = l.rec
     const current = await shown(ctx, repo, c, p, at)
     assertMatch(ifMatch, `${c.id}.${c.version}`, () => current)
+    const expects =
+      body.expects === undefined
+        ? c.expects
+        : mergeExpects(
+            c.expects,
+            body.expects && (expectsOf(body.expects) ?? {}),
+          )
     const same =
+      JSON.stringify(expects) === JSON.stringify(c.expects) &&
       (body.title === undefined || body.title === c.title) &&
       (body.description === undefined || body.description === c.description) &&
       (body.labels === undefined ||
@@ -1016,6 +1037,7 @@ export const update = mutation({
     if (body.title !== undefined) c.title = body.title
     if (body.description !== undefined) c.description = body.description
     if (body.labels !== undefined) c.labels = body.labels
+    c.expects = expects
     touch(c)
     await commit(ctx, repo, l, c.state, {
       type: 'change.updated',
@@ -2921,6 +2943,7 @@ export const importPull = mutation({
   },
   returns: v.string(),
   handler: async (ctx, a) => {
+    const from = fromHost(a.description)
     await system(ctx)
     const repo = await repoByKey(ctx, a.repo)
     if (!repo) fail('not_found', `No repository ${a.repo}.`)
@@ -3027,7 +3050,7 @@ export const importPull = mutation({
       const same =
         c.author.handle === author.handle &&
         c.title === a.title &&
-        c.description === a.description &&
+        c.description === from.description &&
         to === was &&
         head.sha === a.headSha &&
         c.base === a.base &&
@@ -3040,7 +3063,8 @@ export const importPull = mutation({
       c.labels = labels
       c.author = author
       c.title = a.title
-      c.description = a.description
+      c.description = from.description
+      c.expects ??= from.expects
       if (to !== was) {
         if (to === 'abandoned')
           c.abandonedFrom = was === 'draft' ? 'draft' : 'open'
@@ -3106,7 +3130,8 @@ export const importPull = mutation({
       id: newId('change', a.created),
       number: a.number,
       title: a.title,
-      description: a.description,
+      description: from.description,
+      ...(from.expects ? { expects: from.expects } : {}),
       state: a.state,
       ...(a.state === 'abandoned' ? { abandonedFrom: 'open' as const } : {}),
       author,

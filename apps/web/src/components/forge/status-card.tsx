@@ -34,7 +34,7 @@ export function StatusCard({
   landing,
   canLand,
   changeId,
-  note,
+  draft,
   onLand,
   onGoto,
   landedText = 'Landed',
@@ -43,7 +43,7 @@ export function StatusCard({
   landing: 'idle' | 'landing' | 'landed'
   canLand: boolean
   changeId: string
-  note: string
+  draft?: boolean
   onLand: () => void
   onGoto?: (tab: 'code' | 'timeline') => void
   landedText?: string
@@ -51,29 +51,36 @@ export function StatusCard({
   return (
     <Panel className="overflow-hidden p-2">
       <ul className="empty:hidden">
-        {items.map((i) => (
-          <li key={i.id}>
-            <button
-              type="button"
-              disabled={!i.goto || !onGoto}
-              onClick={() => i.goto && onGoto?.(i.goto)}
-              title={i.state === 'pass' ? i.detail : undefined}
-              className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left enabled:hover:bg-muted/60"
-            >
-              <span className="mt-0.5">
-                <StateIcon state={i.state} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{i.label}</span>
-                {i.state !== 'pass' && (
-                  <span className="block text-sm text-muted-foreground">
-                    {i.detail}
-                  </span>
-                )}
-              </span>
-            </button>
-          </li>
-        ))}
+        {items.map((i) =>
+          i.id === 'loading' && i.label === 'Rules' ? (
+            <li key={i.id} aria-label="Loading" className="space-y-2 p-2">
+              <div className="h-7 animate-pulse rounded-md bg-muted" />
+              <div className="h-7 w-2/3 animate-pulse rounded-md bg-muted" />
+            </li>
+          ) : (
+            <li key={i.id}>
+              <button
+                type="button"
+                disabled={!i.goto || !onGoto}
+                onClick={() => i.goto && onGoto?.(i.goto)}
+                title={(i.state === 'pass' && i.detail) || undefined}
+                className="flex w-full items-start gap-3 rounded-lg px-3 py-2.5 text-left enabled:hover:bg-muted/60"
+              >
+                <span className="mt-0.5">
+                  <StateIcon state={i.state} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{i.label}</span>
+                  {i.state !== 'pass' && i.detail && (
+                    <span className="block text-sm text-muted-foreground">
+                      {i.detail}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          ),
+        )}
       </ul>
       <div className="space-y-2 pt-3">
         {landing === 'landed' ? (
@@ -82,23 +89,20 @@ export function StatusCard({
             {landedText}
           </div>
         ) : (
-          <>
-            <Button
-              variant={canLand ? 'brand' : 'outline'}
-              size="lg"
-              className="w-full"
-              disabled={!canLand || landing === 'landing'}
-              onClick={onLand}
-            >
-              <GitMergeIcon />
-              {landing === 'landing' ? 'Landing' : `Land #${changeId}`}
-            </Button>
-            {!canLand && note && (
-              <p className="px-1 text-center text-xs text-muted-foreground">
-                {note}
-              </p>
-            )}
-          </>
+          <Button
+            variant={canLand ? 'brand' : 'outline'}
+            size="lg"
+            className="w-full"
+            disabled={!canLand || landing === 'landing'}
+            onClick={onLand}
+          >
+            <GitMergeIcon />
+            {landing === 'landing'
+              ? 'Landing'
+              : draft
+                ? 'Draft'
+                : `Land #${changeId}`}
+          </Button>
         )}
       </div>
     </Panel>

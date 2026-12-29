@@ -14,6 +14,8 @@ rules:
     mode: enforce
   - id: reviewed # built in: an approval, not from the author
     mode: dry-run
+  - id: impact # built in: every sensitive area confirmed
+    mode: dry-run
   - id: storage-owners
     when:
       paths: ['src/store/**']

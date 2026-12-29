@@ -59,9 +59,10 @@ export function statusRows(
     )
       continue
     if (r.state === 'na') continue
+    if (r.id === 'impact' && r.state === 'pass') continue
     rows.push({
       id: r.id,
-      label: r.rule,
+      label: r.id === 'impact' ? 'Unconfirmed changes' : r.rule,
       detail: r.detail,
       state: shown(r.state),
     })

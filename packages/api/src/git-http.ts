@@ -10,6 +10,15 @@ import {
   refusal,
   reportOf,
 } from '@cobaltforge/git/receive'
+import {
+  filterAdvertisement,
+  filterListing,
+  gitError,
+  readBounded,
+  readUploadRequest,
+  visibleTips,
+} from '@cobaltforge/git/filter'
+import { refVisible } from './visible'
 import { PackScanner } from '@cobaltforge/git/pack'
 import type { PackFinding } from '@cobaltforge/git/pack'
 import type { createLfs } from './lfs'
@@ -140,6 +149,84 @@ function turnedAway(
   )
 }
 
+const unreadable = () =>
+  new Response('The git store gave an answer cobalt could not check.\n', {
+    status: 502,
+    headers: { 'content-type': 'text/plain' },
+  })
+
+const gitAnswer = (type: string, body: Uint8Array) =>
+  new Response(body as BodyInit, {
+    headers: { 'content-type': type, 'cache-control': 'no-cache' },
+  })
+
+const MAX_NEGOTIATION = 8 * 1024 * 1024
+
+async function restrictedRead(o: {
+  req: Request
+  path: string
+  remote: string
+  headers: Headers
+  send: typeof fetch
+  sees: (ref: string) => boolean
+}): Promise<Response> {
+  if (o.req.method === 'GET') {
+    const res = await o.send(`${o.remote}/${o.path}`, { headers: o.headers })
+    if (!res.ok || !res.body) return unreadable()
+    const kept = filterAdvertisement(await readAll(res.body), o.sees)
+    return kept
+      ? gitAnswer('application/x-git-upload-pack-advertisement', kept)
+      : unreadable()
+  }
+  const result = 'application/x-git-upload-pack-result'
+  const refuse = () =>
+    gitAnswer(result, gitError('that object is not on a branch you can read'))
+  if (!o.req.body) return refuse()
+  const packed = o.req.headers.get('content-encoding')
+  if (packed && packed !== 'gzip') return refuse()
+  let asked: Uint8Array
+  try {
+    asked = await readBounded(
+      packed
+        ? (o.req.body.pipeThrough(
+            new DecompressionStream('gzip'),
+          ) as ReadableStream<Uint8Array>)
+        : o.req.body,
+      MAX_NEGOTIATION,
+    )
+  } catch {
+    return refuse()
+  }
+  o.headers.delete('content-encoding')
+  const want = readUploadRequest(asked)
+  if (want.kind === 'refused') return refuse()
+  if (want.kind === 'fetch' && want.wants.length) {
+    const plain = new Headers(o.headers)
+    for (const h of ['git-protocol', 'content-type', 'accept']) plain.delete(h)
+    const res = await o.send(`${o.remote}/info/refs?service=git-upload-pack`, {
+      headers: plain,
+    })
+    if (!res.ok || !res.body) return unreadable()
+    const tips = visibleTips(await readAll(res.body), o.sees)
+    if (!tips) return unreadable()
+    if (want.wants.some((w) => !tips.has(w))) return refuse()
+  }
+  const res = await o.send(`${o.remote}/${o.path}`, {
+    method: 'POST',
+    headers: o.headers,
+    body: asked as BodyInit,
+  })
+  if (want.kind === 'refs') {
+    if (!res.ok || !res.body) return unreadable()
+    const kept = filterListing(await readAll(res.body), o.sees)
+    return kept ? gitAnswer(result, kept) : unreadable()
+  }
+  return new Response(res.body, {
+    status: res.status,
+    headers: { 'content-type': result, 'cache-control': 'no-cache' },
+  })
+}
+
 export function createGitHttp(o: GitHttpOptions) {
   const send = o.fetch ?? fetch
   const log = o.log ?? (() => undefined)
@@ -220,6 +307,14 @@ export function createGitHttp(o: GitHttpOptions) {
         })
       }
 
+    const restricted = access.hidden.length > 0
+    if (access.hidden.some((r) => r.kind === 'path'))
+      return new Response(
+        `${route.owner}/${route.name} has files you may not read, and Git cannot leave them out.\nRead it on the web or through the API.\n`,
+        { status: 403, headers: { 'content-type': 'text/plain' } },
+      )
+    const sees = (ref: string) => refVisible(access.hidden, ref)
+
     const remote = await o.remotes.open(access.storeId, {
       write: need === 'write',
       subject: principal.handle,
@@ -230,6 +325,15 @@ export function createGitHttp(o: GitHttpOptions) {
       const value = req.headers.get(name)
       if (value) headers.set(name, value)
     }
+    if (restricted && need === 'read')
+      return restrictedRead({
+        req,
+        path: route.path,
+        remote: remote.url,
+        headers,
+        send,
+        sees,
+      })
     const receiving =
       req.method === 'POST' && route.path === 'git-receive-pack' && !!req.body
     const pushing =
@@ -249,6 +353,34 @@ export function createGitHttp(o: GitHttpOptions) {
       body = up
       head = readHead(look, (b) => commandsOf(b) !== null)
       asked = head.then(commandsOf)
+    }
+
+    if (restricted && receiving) {
+      if (!body || headers.get('content-encoding')) return notFound()
+      const [up, look] = body.tee()
+      const start = await readHead(look, (b) => commandsOf(b) !== null)
+      const updates = commandsOf(start)
+      const closed = updates?.filter((u) => !sees(u.ref))
+      if (!updates || closed?.length) {
+        void up.cancel().catch(() => undefined)
+        return new Response(
+          refusal(
+            updates ?? [],
+            'private branch',
+            [
+              `${(closed ?? []).map((u) => u.ref.replace('refs/heads/', '')).join(', ') || 'This push'} is private in ${route.owner}/${route.name}. Ask an admin.`,
+            ],
+            capabilitiesOf(start).has('side-band-64k'),
+          ) as BodyInit,
+          {
+            headers: {
+              'content-type': 'application/x-git-receive-pack-result',
+              'cache-control': 'no-cache',
+            },
+          },
+        )
+      }
+      body = up
     }
 
     const limits = access.pushLimits
@@ -284,6 +416,12 @@ export function createGitHttp(o: GitHttpOptions) {
       const turned = turnedBack()
       if (turned) return turned
       throw e
+    }
+    if (restricted && req.method === 'GET' && res.ok && res.body) {
+      const kept = filterAdvertisement(await readAll(res.body), sees)
+      return kept
+        ? gitAnswer('application/x-git-receive-pack-advertisement', kept)
+        : unreadable()
     }
     let answer: ReadableStream<Uint8Array> | Uint8Array | null = res.body
     const full = `${route.owner}/${route.name}`

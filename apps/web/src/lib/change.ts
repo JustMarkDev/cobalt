@@ -67,6 +67,7 @@ export function toChangeItem(
       : undefined,
     blocking: c.policy.state === 'blocked' ? c.policy.blocking : 0,
     stackId: c.stack?.id,
+    impact: c.impact,
   }
 }
 
