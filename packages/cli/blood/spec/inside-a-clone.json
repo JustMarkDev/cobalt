@@ -1,0 +1,242 @@
+{
+ "runs": [
+  {
+   "args": [
+    "repo",
+    "view"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"repo\",\n  \"id\": \"rep_<id>\",\n  \"owner\": \"dana\",\n  \"name\": \"gitfs\",\n  \"full_name\": \"dana/gitfs\",\n  \"description\": \"Git over object storage. Mount any bucket as a repository and clone it from anywhere.\",\n  \"visibility\": \"public\",\n  \"default_branch\": \"main\",\n  \"stars\": 2140,\n  \"stars_today\": 84,\n  \"forks\": 118,\n  \"fork\": false,\n  \"parent\": null,\n  \"upstream\": null,\n  \"install\": \"curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh\",\n  \"category\": \"Developer tools\",\n  \"topics\": [],\n  \"interaction_limit\": null,\n  \"language\": \"Rust\",\n  \"languages\": [\n    {\n      \"name\": \"Rust\",\n      \"percent\": 88.4\n    },\n    {\n      \"name\": \"Shell\",\n      \"percent\": 7.1\n    },\n    {\n      \"name\": \"Nix\",\n      \"percent\": 4.5\n    }\n  ],\n  \"license\": \"MIT\",\n  \"website\": \"https://gitfs.dev\",\n  \"docs_url\": \"https://gitfs.dev/docs\",\n  \"maintainers\": [\n    \"dana\",\n    \"hollis\"\n  ],\n  \"declined_models\": [],\n  \"auto_land\": false,\n  \"github_bot_writes\": true,\n  \"dependency_lookups\": true,\n  \"delete_branch_on_land\": false,\n  \"immutable_releases\": false,\n  \"queue_speculation\": false,\n  \"vouched\": [\n    \"hollis\",\n    \"ines\"\n  ],\n  \"denounced\": [],\n  \"open_changes\": 5,\n  \"open_issues\": 2,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs\",\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"slug\": \"dana/gitfs\",\n  \"branch\": \"topic\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "context"
+   ],
+   "code": 0,
+   "out": "{\n  \"account\": {\n    \"handle\": \"dana\",\n    \"kind\": \"person\",\n    \"role\": \"owner\"\n  },\n  \"repo\": \"dana/gitfs\",\n  \"defaultBranch\": \"main\",\n  \"branch\": \"topic\",\n  \"openChanges\": [\n    {\n      \"number\": 218,\n      \"title\": \"Show cache stats in `gitfs doctor`\",\n      \"blockers\": [\n        \"ci-evidence:pending\"\n      ]\n    },\n    {\n      \"number\": 217,\n      \"title\": \"Bound the negative cache and evict LRU\",\n      \"blockers\": []\n    },\n    {\n      \"number\": 216,\n      \"title\": \"Cache negative ref lookups\",\n      \"blockers\": [\n        \"ci-evidence:pending\",\n        \"findings:fail\"\n      ]\n    },\n    {\n      \"number\": 212,\n      \"title\": \"Normalize Windows path separators\",\n      \"blockers\": [\n        \"ci-evidence:fail\"\n      ]\n    },\n    {\n      \"number\": 215,\n      \"title\": \"Bump object-store client to 2.4\",\n      \"blockers\": []\n    }\n  ],\n  \"openIssues\": [\n    {\n      \"number\": 209,\n      \"title\": \"Document the cache flags\"\n    },\n    {\n      \"number\": 4,\n      \"title\": \"Panic on trailing-dot ref names\"\n    }\n  ],\n  \"rules\": {\n    \"declinedModels\": [],\n    \"autoLand\": false,\n    \"vouched\": [\n      \"hollis\",\n      \"ines\"\n    ],\n    \"declare\": \"Set CB_MODEL to the model you are; every write keeps it on its receipt.\"\n  },\n  \"envSchema\": [\n    {\n      \"name\": \"DATABASE_URL\",\n      \"kind\": \"url\"\n    },\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"kind\": \"string\"\n    },\n    {\n      \"name\": \"API_PORT\",\n      \"kind\": \"port\"\n    }\n  ],\n  \"envAccess\": {\n    \"values\": \"never returned here\",\n    \"run\": \"cb env run --env development -- <command>\",\n    \"who\": \"the repository's team, through the login of the machine you run on\",\n    \"production\": \"waits until the person confirms this login on a signed-in page; cb says where\"\n  },\n  \"cursor\": \"e_rep_01m3kkw4m0zvf3zfc9_0\",\n  \"note\": \"Secret values are never included. Run commands through cb env run so values reach the process but never you.\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/context",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "repo",
+    "view"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"repo_unknown\",\"message\":\"Could not tell which repository you mean.\",\"hint\":\"Run inside a clone, pass -R owner/name, or set CB_REPO.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "context"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"repo_unknown\",\"message\":\"Could not tell which repository you mean.\",\"hint\":\"Run inside a clone, pass -R owner/name, or set CB_REPO.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "repo",
+    "view"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"repo\",\n  \"id\": \"rep_<id>\",\n  \"owner\": \"dana\",\n  \"name\": \"gitfs\",\n  \"full_name\": \"dana/gitfs\",\n  \"description\": \"Git over object storage. Mount any bucket as a repository and clone it from anywhere.\",\n  \"visibility\": \"public\",\n  \"default_branch\": \"main\",\n  \"stars\": 2140,\n  \"stars_today\": 84,\n  \"forks\": 118,\n  \"fork\": false,\n  \"parent\": null,\n  \"upstream\": null,\n  \"install\": \"curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh\",\n  \"category\": \"Developer tools\",\n  \"topics\": [],\n  \"interaction_limit\": null,\n  \"language\": \"Rust\",\n  \"languages\": [\n    {\n      \"name\": \"Rust\",\n      \"percent\": 88.4\n    },\n    {\n      \"name\": \"Shell\",\n      \"percent\": 7.1\n    },\n    {\n      \"name\": \"Nix\",\n      \"percent\": 4.5\n    }\n  ],\n  \"license\": \"MIT\",\n  \"website\": \"https://gitfs.dev\",\n  \"docs_url\": \"https://gitfs.dev/docs\",\n  \"maintainers\": [\n    \"dana\",\n    \"hollis\"\n  ],\n  \"declined_models\": [],\n  \"auto_land\": false,\n  \"github_bot_writes\": true,\n  \"dependency_lookups\": true,\n  \"delete_branch_on_land\": false,\n  \"immutable_releases\": false,\n  \"queue_speculation\": false,\n  \"vouched\": [\n    \"hollis\",\n    \"ines\"\n  ],\n  \"denounced\": [],\n  \"open_changes\": 5,\n  \"open_issues\": 2,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs\",\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"slug\": \"dana/gitfs\",\n  \"branch\": \"topic\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "context"
+   ],
+   "code": 0,
+   "out": "{\n  \"account\": {\n    \"handle\": \"dana\",\n    \"kind\": \"person\",\n    \"role\": \"owner\"\n  },\n  \"repo\": \"dana/gitfs\",\n  \"defaultBranch\": \"main\",\n  \"branch\": \"topic\",\n  \"openChanges\": [\n    {\n      \"number\": 218,\n      \"title\": \"Show cache stats in `gitfs doctor`\",\n      \"blockers\": [\n        \"ci-evidence:pending\"\n      ]\n    },\n    {\n      \"number\": 217,\n      \"title\": \"Bound the negative cache and evict LRU\",\n      \"blockers\": []\n    },\n    {\n      \"number\": 216,\n      \"title\": \"Cache negative ref lookups\",\n      \"blockers\": [\n        \"ci-evidence:pending\",\n        \"findings:fail\"\n      ]\n    },\n    {\n      \"number\": 212,\n      \"title\": \"Normalize Windows path separators\",\n      \"blockers\": [\n        \"ci-evidence:fail\"\n      ]\n    },\n    {\n      \"number\": 215,\n      \"title\": \"Bump object-store client to 2.4\",\n      \"blockers\": []\n    }\n  ],\n  \"openIssues\": [\n    {\n      \"number\": 209,\n      \"title\": \"Document the cache flags\"\n    },\n    {\n      \"number\": 4,\n      \"title\": \"Panic on trailing-dot ref names\"\n    }\n  ],\n  \"rules\": {\n    \"declinedModels\": [],\n    \"autoLand\": false,\n    \"vouched\": [\n      \"hollis\",\n      \"ines\"\n    ],\n    \"declare\": \"Set CB_MODEL to the model you are; every write keeps it on its receipt.\"\n  },\n  \"envSchema\": [\n    {\n      \"name\": \"DATABASE_URL\",\n      \"kind\": \"url\"\n    },\n    {\n      \"name\": \"STRIPE_KEY\",\n      \"kind\": \"string\"\n    },\n    {\n      \"name\": \"API_PORT\",\n      \"kind\": \"port\"\n    }\n  ],\n  \"envAccess\": {\n    \"values\": \"never returned here\",\n    \"run\": \"cb env run --env development -- <command>\",\n    \"who\": \"the repository's team, through the login of the machine you run on\",\n    \"production\": \"waits until the person confirms this login on a signed-in page; cb says where\"\n  },\n  \"cursor\": \"e_rep_01m3kkw4m0zvf3zfc9_0\",\n  \"note\": \"Secret values are never included. Run commands through cb env run so values reach the process but never you.\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/context",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "repo",
+    "view"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"repo\",\n  \"id\": \"rep_<id>\",\n  \"owner\": \"dana\",\n  \"name\": \"notes\",\n  \"full_name\": \"dana/notes\",\n  \"description\": \"Private notes.\",\n  \"visibility\": \"private\",\n  \"default_branch\": \"main\",\n  \"stars\": 0,\n  \"stars_today\": 0,\n  \"forks\": 0,\n  \"fork\": false,\n  \"parent\": null,\n  \"upstream\": null,\n  \"install\": null,\n  \"category\": null,\n  \"topics\": [],\n  \"interaction_limit\": null,\n  \"language\": null,\n  \"languages\": [],\n  \"license\": null,\n  \"website\": null,\n  \"docs_url\": null,\n  \"maintainers\": [\n    \"dana\"\n  ],\n  \"declined_models\": [],\n  \"auto_land\": false,\n  \"github_bot_writes\": true,\n  \"dependency_lookups\": true,\n  \"delete_branch_on_land\": false,\n  \"immutable_releases\": false,\n  \"queue_speculation\": false,\n  \"vouched\": [],\n  \"denounced\": [],\n  \"open_changes\": 0,\n  \"open_issues\": 0,\n  \"url\": \"http://<server>/v1/repos/dana/notes\",\n  \"html_url\": \"https://cobaltforge.dev/dana/notes\",\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"slug\": \"dana/notes\",\n  \"branch\": \"topic\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/notes",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "create",
+    "-n"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"change\",\n  \"id\": \"219\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/219\",\n  \"repo\": \"dana/gitfs\",\n  \"title\": \"The subject\",\n  \"description\": \"\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"base\": \"main\",\n  \"branch\": \"topic\",\n  \"head_repo\": null,\n  \"locked\": null,\n  \"patch_set_count\": 1,\n  \"head\": {\n    \"patch_set\": 1,\n    \"sha\": \"<sha>\",\n    \"tree\": \"<sha>\",\n    \"via\": {\n      \"machine\": \"Laptop\",\n      \"tool\": \"cb\",\n      \"model\": null\n    }\n  },\n  \"stack\": null,\n  \"stats\": {\n    \"files\": 0,\n    \"additions\": 0,\n    \"deletions\": 0\n  },\n  \"checks\": {\n    \"state\": \"none\",\n    \"passed\": 0,\n    \"failed\": 0,\n    \"pending\": 0\n  },\n  \"policy\": {\n    \"state\": \"pending\",\n    \"blocking\": 1\n  },\n  \"reviewers\": [],\n  \"mirrors\": [],\n  \"labels\": [],\n  \"evidence_count\": 0,\n  \"findings\": null,\n  \"check_runs\": null,\n  \"actions\": {\n    \"land\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"policy:ci-evidence pending\"\n      ]\n    },\n    \"abandon\": {\n      \"allowed\": true,\n      \"reasons\": []\n    },\n    \"restore\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    },\n    \"mark_ready\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    }\n  },\n  \"auto_merge\": null,\n  \"left_queue\": null,\n  \"land_failed\": null,\n  \"landed_at\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"action\": \"created\",\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"branch\":\"topic\",\"title\":\"The subject\",\"base\":\"main\",\"draft\":false}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "create"
+   ],
+   "code": 0,
+   "out": "{\n  \"object\": \"change\",\n  \"id\": \"219\",\n  \"number\": 219,\n  \"url\": \"http://<server>/v1/repos/dana/gitfs/changes/219\",\n  \"html_url\": \"https://cobaltforge.dev/dana/gitfs/changes/219\",\n  \"repo\": \"dana/gitfs\",\n  \"title\": \"The subject\",\n  \"description\": \"\",\n  \"state\": \"open\",\n  \"author\": {\n    \"object\": \"actor\",\n    \"id\": \"acc_<id>\",\n    \"handle\": \"dana\"\n  },\n  \"base\": \"main\",\n  \"branch\": \"topic\",\n  \"head_repo\": null,\n  \"locked\": null,\n  \"patch_set_count\": 1,\n  \"head\": {\n    \"patch_set\": 1,\n    \"sha\": \"<sha>\",\n    \"tree\": \"<sha>\",\n    \"via\": {\n      \"machine\": \"Laptop\",\n      \"tool\": \"cb\",\n      \"model\": null\n    }\n  },\n  \"stack\": null,\n  \"stats\": {\n    \"files\": 0,\n    \"additions\": 0,\n    \"deletions\": 0\n  },\n  \"checks\": {\n    \"state\": \"none\",\n    \"passed\": 0,\n    \"failed\": 0,\n    \"pending\": 0\n  },\n  \"policy\": {\n    \"state\": \"pending\",\n    \"blocking\": 1\n  },\n  \"reviewers\": [],\n  \"mirrors\": [],\n  \"labels\": [],\n  \"evidence_count\": 0,\n  \"findings\": null,\n  \"check_runs\": null,\n  \"actions\": {\n    \"land\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"policy:ci-evidence pending\"\n      ]\n    },\n    \"abandon\": {\n      \"allowed\": true,\n      \"reasons\": []\n    },\n    \"restore\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    },\n    \"mark_ready\": {\n      \"allowed\": false,\n      \"reasons\": [\n        \"state:open\"\n      ]\n    }\n  },\n  \"auto_merge\": null,\n  \"left_queue\": null,\n  \"land_failed\": null,\n  \"landed_at\": null,\n  \"created_at\": \"<time>\",\n  \"updated_at\": \"<time>\",\n  \"version\": 1,\n  \"action\": \"created\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"branch\":\"topic\",\"title\":\"The subject\",\"base\":\"main\",\"draft\":false}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "checkout",
+    "216"
+   ],
+   "code": 0,
+   "out": "{\n  \"id\": \"216\",\n  \"branch\": \"neg-cache\"\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}

@@ -30,16 +30,17 @@ No email is sent yet: password reset links go to the Convex log.
 
 ## Layout
 
-| Directory       | What it is                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| `apps/web/`     | The web app and the docs (`content/docs/`)                                                |
-| `packages/api/` | The HTTP API; [read this first](packages/api/README.md)                                   |
-| `packages/git/` | Git access                                                                                |
-| `packages/cli/` | `cb`, the command line, and the MCP server; also [in Blood](packages/cli/blood/README.md) |
-| `packages/ssh/` | [Git over SSH](packages/ssh/README.md)                                                    |
-| `packages/sdk/` | The generated TypeScript client                                                           |
-| `convex/`       | Convex functions and schema                                                               |
-| `scripts/`      | Generators, benchmarks and [local testing](scripts/dev/README.md)                         |
+| Directory       | What it is                                                        |
+| --------------- | ----------------------------------------------------------------- |
+| `apps/web/`     | The web app and the docs (`content/docs/`)                        |
+| `packages/api/` | The HTTP API; [read this first](packages/api/README.md)           |
+| `packages/git/` | Git access                                                        |
+| `packages/cli/` | [`cb`](packages/cli/README.md), the command line, in Blood        |
+| `packages/mcp/` | The hosted MCP server                                             |
+| `packages/ssh/` | [Git over SSH](packages/ssh/README.md)                            |
+| `packages/sdk/` | The generated TypeScript client                                   |
+| `convex/`       | Convex functions and schema                                       |
+| `scripts/`      | Generators, benchmarks and [local testing](scripts/dev/README.md) |
 
 Where a project came from (GitHub, GitLab, Codeberg, Gitea) is private: show it only in settings, never on public pages.
 
@@ -61,7 +62,7 @@ Every plan limit is in `planLimits` in `packages/api/src/plans.ts`. Monthly tota
 ## License
 
 - **Server and web app:** Business Source License 1.1 (`LICENSE`). You can read the code and build integrations. Production use needs a commercial license, and self-hosting is not offered or supported. Each version converts to Apache-2.0 four years after it is published.
-- **`packages/cli/` and `packages/sdk/`:** Apache-2.0.
+- **`packages/cli/`, `packages/mcp/` and `packages/sdk/`:** Apache-2.0.
 - **Versions published before the change to BSL-1.1:** still available under AGPL-3.0-only to whoever received them.
 - **Third-party components:** see `THIRD_PARTY_NOTICES.md`.
 

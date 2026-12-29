@@ -1,0 +1,359 @@
+{
+ "runs": [
+  {
+   "args": [
+    "auth",
+    "login",
+    "--device",
+    "here",
+    "--scope",
+    "repo:read"
+   ],
+   "code": 0,
+   "out": "{\n  \"signedIn\": true,\n  \"api\": \"http://<server>/v1\",\n  \"scope\": \"repo:read\"\n}\n",
+   "err": "Open https://x/device?user_code=BCDF-GHJK\nand check the code is BCDF-GHJK\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/oauth/device_authorization",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "client_id=cl_1&scope=repo%3Aread&device_name=here"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/register",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "<client>"
+     },
+     "body": "{\"client_name\":\"cb command line\",\"redirect_uris\":[\"http://127.0.0.1/callback\"]}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/token",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=cbd_x&client_id=cl_1"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/token",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=cbd_x&client_id=cl_1"
+    }
+   ]
+  },
+  {
+   "args": [
+    "repo",
+    "list"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"owner\": \"dana\",\n    \"name\": \"notes\",\n    \"full_name\": \"dana/notes\",\n    \"description\": \"Private notes.\",\n    \"visibility\": \"private\",\n    \"default_branch\": \"main\",\n    \"stars\": 0,\n    \"stars_today\": 0,\n    \"forks\": 0,\n    \"fork\": false,\n    \"parent\": null,\n    \"upstream\": null,\n    \"install\": null,\n    \"category\": null,\n    \"topics\": [],\n    \"interaction_limit\": null,\n    \"language\": null,\n    \"languages\": [],\n    \"license\": null,\n    \"website\": null,\n    \"docs_url\": null,\n    \"maintainers\": [\n      \"dana\"\n    ],\n    \"declined_models\": [],\n    \"auto_land\": false,\n    \"github_bot_writes\": true,\n    \"dependency_lookups\": true,\n    \"delete_branch_on_land\": false,\n    \"immutable_releases\": false,\n    \"queue_speculation\": false,\n    \"vouched\": [],\n    \"denounced\": [],\n    \"open_changes\": 0,\n    \"open_issues\": 0,\n    \"url\": \"http://<server>/v1/repos/dana/notes\",\n    \"html_url\": \"https://cobaltforge.dev/dana/notes\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1,\n    \"slug\": \"dana/notes\"\n  },\n  {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"owner\": \"dana\",\n    \"name\": \"tinyqueue\",\n    \"full_name\": \"dana/tinyqueue\",\n    \"description\": \"Zero-dependency job queue with retries and exponential backoff.\",\n    \"visibility\": \"public\",\n    \"default_branch\": \"main\",\n    \"stars\": 640,\n    \"stars_today\": 9,\n    \"forks\": 31,\n    \"fork\": false,\n    \"parent\": null,\n    \"upstream\": {\n      \"host\": \"github\",\n      \"slug\": \"dana/tinyqueue\"\n    },\n    \"install\": null,\n    \"category\": \"Infrastructure\",\n    \"topics\": [],\n    \"interaction_limit\": null,\n    \"language\": \"TypeScript\",\n    \"languages\": [\n      {\n        \"name\": \"TypeScript\",\n        \"percent\": 96.2\n      },\n      {\n        \"name\": \"JavaScript\",\n        \"percent\": 3.8\n      }\n    ],\n    \"license\": \"MIT\",\n    \"website\": null,\n    \"docs_url\": null,\n    \"maintainers\": [\n      \"dana\"\n    ],\n    \"declined_models\": [],\n    \"auto_land\": false,\n    \"github_bot_writes\": true,\n    \"dependency_lookups\": true,\n    \"delete_branch_on_land\": false,\n    \"immutable_releases\": false,\n    \"queue_speculation\": false,\n    \"vouched\": [],\n    \"denounced\": [],\n    \"open_changes\": 0,\n    \"open_issues\": 5,\n    \"url\": \"http://<server>/v1/repos/dana/tinyqueue\",\n    \"html_url\": \"https://cobaltforge.dev/dana/tinyqueue\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1,\n    \"slug\": \"dana/tinyqueue\"\n  },\n  {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"owner\": \"dana\",\n    \"name\": \"gitfs\",\n    \"full_name\": \"dana/gitfs\",\n    \"description\": \"Git over object storage. Mount any bucket as a repository and clone it from anywhere.\",\n    \"visibility\": \"public\",\n    \"default_branch\": \"main\",\n    \"stars\": 2140,\n    \"stars_today\": 84,\n    \"forks\": 118,\n    \"fork\": false,\n    \"parent\": null,\n    \"upstream\": null,\n    \"install\": \"curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh\",\n    \"category\": \"Developer tools\",\n    \"topics\": [],\n    \"interaction_limit\": null,\n    \"language\": \"Rust\",\n    \"languages\": [\n      {\n        \"name\": \"Rust\",\n        \"percent\": 88.4\n      },\n      {\n        \"name\": \"Shell\",\n        \"percent\": 7.1\n      },\n      {\n        \"name\": \"Nix\",\n        \"percent\": 4.5\n      }\n    ],\n    \"license\": \"MIT\",\n    \"website\": \"https://gitfs.dev\",\n    \"docs_url\": \"https://gitfs.dev/docs\",\n    \"maintainers\": [\n      \"dana\",\n      \"hollis\"\n    ],\n    \"declined_models\": [],\n    \"auto_land\": false,\n    \"github_bot_writes\": true,\n    \"dependency_lookups\": true,\n    \"delete_branch_on_land\": false,\n    \"immutable_releases\": false,\n    \"queue_speculation\": false,\n    \"vouched\": [\n      \"hollis\",\n      \"ines\"\n    ],\n    \"denounced\": [],\n    \"open_changes\": 5,\n    \"open_issues\": 2,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1,\n    \"slug\": \"dana/gitfs\"\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos?owner=dana&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "status"
+   ],
+   "code": 0,
+   "out": "{\n  \"host\": \"http://<server>/v1\",\n  \"authenticated\": true,\n  \"via\": \"credentials\",\n  \"account\": \"dana\",\n  \"login\": \"dana\",\n  \"scopes\": [\n    \"account:write\",\n    \"issues:comment\",\n    \"issues:read\",\n    \"issues:write\",\n    \"pulls:comment\",\n    \"pulls:merge\",\n    \"pulls:read\",\n    \"pulls:write\",\n    \"repo:read\",\n    \"repo:write\",\n    \"runners:manage\",\n    \"secrets:decrypt\",\n    \"secrets:schema\",\n    \"secrets:write\",\n    \"tokens:manage\",\n    \"webhooks:read\",\n    \"webhooks:write\"\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "repo",
+    "list"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"owner\": \"dana\",\n    \"name\": \"notes\",\n    \"full_name\": \"dana/notes\",\n    \"description\": \"Private notes.\",\n    \"visibility\": \"private\",\n    \"default_branch\": \"main\",\n    \"stars\": 0,\n    \"stars_today\": 0,\n    \"forks\": 0,\n    \"fork\": false,\n    \"parent\": null,\n    \"upstream\": null,\n    \"install\": null,\n    \"category\": null,\n    \"topics\": [],\n    \"interaction_limit\": null,\n    \"language\": null,\n    \"languages\": [],\n    \"license\": null,\n    \"website\": null,\n    \"docs_url\": null,\n    \"maintainers\": [\n      \"dana\"\n    ],\n    \"declined_models\": [],\n    \"auto_land\": false,\n    \"github_bot_writes\": true,\n    \"dependency_lookups\": true,\n    \"delete_branch_on_land\": false,\n    \"immutable_releases\": false,\n    \"queue_speculation\": false,\n    \"vouched\": [],\n    \"denounced\": [],\n    \"open_changes\": 0,\n    \"open_issues\": 0,\n    \"url\": \"http://<server>/v1/repos/dana/notes\",\n    \"html_url\": \"https://cobaltforge.dev/dana/notes\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1,\n    \"slug\": \"dana/notes\"\n  },\n  {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"owner\": \"dana\",\n    \"name\": \"tinyqueue\",\n    \"full_name\": \"dana/tinyqueue\",\n    \"description\": \"Zero-dependency job queue with retries and exponential backoff.\",\n    \"visibility\": \"public\",\n    \"default_branch\": \"main\",\n    \"stars\": 640,\n    \"stars_today\": 9,\n    \"forks\": 31,\n    \"fork\": false,\n    \"parent\": null,\n    \"upstream\": {\n      \"host\": \"github\",\n      \"slug\": \"dana/tinyqueue\"\n    },\n    \"install\": null,\n    \"category\": \"Infrastructure\",\n    \"topics\": [],\n    \"interaction_limit\": null,\n    \"language\": \"TypeScript\",\n    \"languages\": [\n      {\n        \"name\": \"TypeScript\",\n        \"percent\": 96.2\n      },\n      {\n        \"name\": \"JavaScript\",\n        \"percent\": 3.8\n      }\n    ],\n    \"license\": \"MIT\",\n    \"website\": null,\n    \"docs_url\": null,\n    \"maintainers\": [\n      \"dana\"\n    ],\n    \"declined_models\": [],\n    \"auto_land\": false,\n    \"github_bot_writes\": true,\n    \"dependency_lookups\": true,\n    \"delete_branch_on_land\": false,\n    \"immutable_releases\": false,\n    \"queue_speculation\": false,\n    \"vouched\": [],\n    \"denounced\": [],\n    \"open_changes\": 0,\n    \"open_issues\": 5,\n    \"url\": \"http://<server>/v1/repos/dana/tinyqueue\",\n    \"html_url\": \"https://cobaltforge.dev/dana/tinyqueue\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1,\n    \"slug\": \"dana/tinyqueue\"\n  },\n  {\n    \"object\": \"repo\",\n    \"id\": \"rep_<id>\",\n    \"owner\": \"dana\",\n    \"name\": \"gitfs\",\n    \"full_name\": \"dana/gitfs\",\n    \"description\": \"Git over object storage. Mount any bucket as a repository and clone it from anywhere.\",\n    \"visibility\": \"public\",\n    \"default_branch\": \"main\",\n    \"stars\": 2140,\n    \"stars_today\": 84,\n    \"forks\": 118,\n    \"fork\": false,\n    \"parent\": null,\n    \"upstream\": null,\n    \"install\": \"curl -fsSL https://cobaltforge.dev/dana/gitfs/install | sh\",\n    \"category\": \"Developer tools\",\n    \"topics\": [],\n    \"interaction_limit\": null,\n    \"language\": \"Rust\",\n    \"languages\": [\n      {\n        \"name\": \"Rust\",\n        \"percent\": 88.4\n      },\n      {\n        \"name\": \"Shell\",\n        \"percent\": 7.1\n      },\n      {\n        \"name\": \"Nix\",\n        \"percent\": 4.5\n      }\n    ],\n    \"license\": \"MIT\",\n    \"website\": \"https://gitfs.dev\",\n    \"docs_url\": \"https://gitfs.dev/docs\",\n    \"maintainers\": [\n      \"dana\",\n      \"hollis\"\n    ],\n    \"declined_models\": [],\n    \"auto_land\": false,\n    \"github_bot_writes\": true,\n    \"dependency_lookups\": true,\n    \"delete_branch_on_land\": false,\n    \"immutable_releases\": false,\n    \"queue_speculation\": false,\n    \"vouched\": [\n      \"hollis\",\n      \"ines\"\n    ],\n    \"denounced\": [],\n    \"open_changes\": 5,\n    \"open_issues\": 2,\n    \"url\": \"http://<server>/v1/repos/dana/gitfs\",\n    \"html_url\": \"https://cobaltforge.dev/dana/gitfs\",\n    \"created_at\": \"<time>\",\n    \"updated_at\": \"<time>\",\n    \"version\": 1,\n    \"slug\": \"dana/gitfs\"\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/accounts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/auth/principal",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos?owner=dana&limit=200",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/token",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "grant_type=refresh_token&refresh_token=first&client_id=cl_1"
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "logout"
+   ],
+   "code": 0,
+   "out": "{\n  \"signedOut\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/oauth/revoke",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "token=second"
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "logout"
+   ],
+   "code": 0,
+   "out": "{\n  \"signedOut\": false\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "auth",
+    "login"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "Open https://x/device?user_code=BCDF-GHJK\nand check the code is BCDF-GHJK\n{\"error\":{\"code\":\"login_failed\",\"message\":\"The request was denied.\",\"hint\":\"Run cb auth login again.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/oauth/device_authorization",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "client_id=cl_1&scope=repo%3Aread+repo%3Awrite+issues%3Aread+issues%3Awrite+issues%3Acomment+pulls%3Aread+pulls%3Awrite+pulls%3Acomment+pulls%3Amerge+secrets%3Aschema+secrets%3Awrite+secrets%3Adecrypt+account%3Awrite&device_name=<device>"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/register",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "<client>"
+     },
+     "body": "{\"client_name\":\"cb command line\",\"redirect_uris\":[\"http://127.0.0.1/callback\"]}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/token",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=cbd_x&client_id=cl_1"
+    }
+   ]
+  },
+  {
+   "args": [
+    "auth",
+    "login"
+   ],
+   "code": 1,
+   "out": "",
+   "err": "Open https://x/device?user_code=BCDF-GHJK\nand check the code is BCDF-GHJK\n{\"error\":{\"code\":\"login_failed\",\"message\":\"The code expired.\",\"hint\":\"Run cb auth login again.\"}}\n",
+   "sent": [
+    {
+     "method": "POST",
+     "path": "/v1/oauth/device_authorization",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "client_id=cl_1&scope=repo%3Aread+repo%3Awrite+issues%3Aread+issues%3Awrite+issues%3Acomment+pulls%3Aread+pulls%3Awrite+pulls%3Acomment+pulls%3Amerge+secrets%3Aschema+secrets%3Awrite+secrets%3Adecrypt+account%3Awrite&device_name=<device>"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/register",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "<client>"
+     },
+     "body": "{\"client_name\":\"cb command line\",\"redirect_uris\":[\"http://127.0.0.1/callback\"]}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/oauth/token",
+     "headers": {
+      "accept": "*/*",
+      "authorization": null,
+      "cb-tool": null,
+      "cb-model": null,
+      "content-type": "application/x-www-form-urlencoded",
+      "user-agent": "<client>"
+     },
+     "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=cbd_x&client_id=cl_1"
+    }
+   ]
+  }
+ ],
+ "files": {
+  "signed in": "{\"api\":\"http://<server>/v1\",\"client_id\":\"cl_1\",\"access_token\":\"cbp_dana_full_access_0001\",\"refresh_token\":\"first\",\"expires_at\":1,\"scope\":\"repo:read\"}",
+  "refreshed": "{\"api\":\"http://<server>/v1\",\"client_id\":\"cl_1\",\"access_token\":\"cbp_dana_full_access_0001\",\"refresh_token\":\"second\",\"expires_at\":1,\"scope\":\"repo:read\"}"
+ }
+}

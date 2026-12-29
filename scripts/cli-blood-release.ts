@@ -51,15 +51,15 @@ const run = (argv: Array<string>) => {
   return p.stdout.toString().trim()
 }
 
-const { version, dependencies } = JSON.parse(text('package.json')) as {
+const { version, devDependencies } = JSON.parse(text('package.json')) as {
   version: string
-  dependencies: Record<string, string>
+  devDependencies: Record<string, string>
 }
 if (!text('blood/package.blood').includes(`version: "${version}"`))
   throw new Error(`packages/cli/blood/package.blood is not version ${version}.`)
-if (dependencies.varlock !== varlock.version)
+if (devDependencies.varlock !== varlock.version)
   throw new Error(
-    `cb uses Varlock ${dependencies.varlock}; this script still bundles ${varlock.version}.`,
+    `cb uses Varlock ${devDependencies.varlock}; this script still bundles ${varlock.version}.`,
   )
 const wanted = varlock.files[host]
 if (!wanted) throw new Error(`There is no Blood release for ${host}.`)

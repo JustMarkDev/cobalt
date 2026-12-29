@@ -1,0 +1,488 @@
+{
+ "runs": [
+  {
+   "args": [
+    "handoff",
+    "4",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"t3\",\n  \"subject\": \"4\",\n  \"type\": \"issue\",\n  \"prompt\": \"Work on dana/gitfs #4: Panic on trailing-dot ref names.\\n\\nCloning a repository with a ref named `release.` panics in `Refs::lookup`.\\n\\nIt is at https://cobaltforge.dev/dana/gitfs/issues/4.\\nIn T3 Code, keep this thread linked: link_issue with url https://cobaltforge.dev/dana/gitfs/issues/4 and key dana/gitfs#4; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\nOpen a draft change. If you have not used cb, run \\\"cb skill\\\" first, then \\\"cb context\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\nUse this cobalt server: CB_API=http://<server>/v1\",\n  \"command\": \"t3 thread start . \\\"Work on dana/gitfs #4: Panic on trailing-dot ref names.\\\\n\\\\nCloning a repository with a ref named `release.` panics in `Refs::lookup`.\\\\n\\\\nIt is at https://cobaltforge.dev/dana/gitfs/issues/4.\\\\nIn T3 Code, keep this thread linked: link_issue with url https://cobaltforge.dev/dana/gitfs/issues/4 and key dana/gitfs#4; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\\\nOpen a draft change. If you have not used cb, run \\\\\\\"cb skill\\\\\\\" first, then \\\\\\\"cb context\\\\\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\\\nUse this cobalt server: CB_API=http://<server>/v1\\\" --worktree main --title \\\"dana/gitfs #4: Panic on trailing-dot ref names\\\" --branch cobalt/4-<when>\",\n  \"agent\": {\n    \"provider\": null,\n    \"model\": null,\n    \"effort\": null,\n    \"branch\": \"cobalt/4-<when>\"\n  },\n  \"started\": false,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4/evidence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "#216",
+    "--to",
+    "boat",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"boat\",\n  \"subject\": \"#216\",\n  \"type\": \"change\",\n  \"prompt\": \"Work on dana/gitfs #216: Cache negative ref lookups.\\n\\nRemembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\\n\\nIt is at https://cobaltforge.dev/dana/gitfs/changes/216.\\nIn T3 Code, keep this thread linked: link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/216, repository dana/gitfs, number 216, host cobaltforge.dev; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\nOpen a draft change. If you have not used cb, run \\\"cb skill\\\" first, then \\\"cb context\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\nUse this cobalt server: CB_API=http://<server>/v1\",\n  \"command\": \"boat run --repo dana/gitfs \\\"Work on dana/gitfs #216: Cache negative ref lookups.\\\\n\\\\nRemembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\\\\n\\\\nIt is at https://cobaltforge.dev/dana/gitfs/changes/216.\\\\nIn T3 Code, keep this thread linked: link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/216, repository dana/gitfs, number 216, host cobaltforge.dev; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\\\nOpen a draft change. If you have not used cb, run \\\\\\\"cb skill\\\\\\\" first, then \\\\\\\"cb context\\\\\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\\\nUse this cobalt server: CB_API=http://<server>/v1\\\"\",\n  \"agent\": {\n    \"provider\": null,\n    \"model\": null,\n    \"effort\": null,\n    \"branch\": \"cobalt/216-<when>\"\n  },\n  \"started\": false,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "216",
+    "--provider",
+    "codex",
+    "--model",
+    "gpt-5.5",
+    "--effort",
+    "high",
+    "--base",
+    "next",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"t3\",\n  \"subject\": \"216\",\n  \"type\": \"change\",\n  \"prompt\": \"Work on dana/gitfs #216: Cache negative ref lookups.\\n\\nRemembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\\n\\nIt is at https://cobaltforge.dev/dana/gitfs/changes/216.\\nIn T3 Code, keep this thread linked: link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/216, repository dana/gitfs, number 216, host cobaltforge.dev; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\nOpen a draft change. If you have not used cb, run \\\"cb skill\\\" first, then \\\"cb context\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\nUse this cobalt server: CB_API=http://<server>/v1\",\n  \"command\": \"t3 thread start . \\\"Work on dana/gitfs #216: Cache negative ref lookups.\\\\n\\\\nRemembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\\\\n\\\\nIt is at https://cobaltforge.dev/dana/gitfs/changes/216.\\\\nIn T3 Code, keep this thread linked: link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/216, repository dana/gitfs, number 216, host cobaltforge.dev; and every change you open, the same way (link_pull_request with url https://cobaltforge.dev/dana/gitfs/changes/<number>, repository dana/gitfs, number <number>, host cobaltforge.dev). If the repository mirrors to GitHub, also link the pull request there: T3 Code follows it and settles the thread when it merges. Otherwise settle the thread once the change lands.\\\\nOpen a draft change. If you have not used cb, run \\\\\\\"cb skill\\\\\\\" first, then \\\\\\\"cb context\\\\\\\" for policies and the env schema. Set CB_MODEL to the model you are, so the receipt says so.\\\\nUse this cobalt server: CB_API=http://<server>/v1\\\" --worktree next --title \\\"dana/gitfs #216: Cache negative ref lookups\\\" --provider codex --model gpt-5.5 --option reasoningEffort=high --branch cobalt/216-<when>\",\n  \"agent\": {\n    \"provider\": \"codex\",\n    \"model\": \"gpt-5.5\",\n    \"effort\": \"high\",\n    \"branch\": \"cobalt/216-<when>\"\n  },\n  \"started\": false,\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "216",
+    "--provider",
+    "codex",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"bad_agent\",\"message\":\"T3 Code needs a provider and a model together.\",\"hint\":\"Example: --provider codex --model gpt-5.5, or cb config set handoff.provider and handoff.model.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "4",
+    "--to",
+    "moon",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"bad_target\",\"message\":\"moon is not somewhere to hand off to.\",\"hint\":\"Use one of: t3, boat.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "handoff",
+    "4",
+    "--to",
+    "boat",
+    "--start",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"not_supported\",\"message\":\"cb cannot start boat itself yet.\",\"hint\":\"Run the command it prints without --start.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/issues/4/evidence",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "run:1839",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"t3\",\n  \"subject\": \"run:1839\",\n  \"type\": \"pipeline\",\n  \"prompt\": \"In dana/gitfs, pipeline run #1839 (build, branch yuki/win-arm64, \\\"Windows ARM64 builds\\\") ended failure. Read its jobs and the failing step's log (cb commands lists the pipelines operations), reproduce the failure, fix it on yuki/win-arm64, and add a patch set with cb change create. If you have not used cb, run \\\"cb skill\\\" first. Set CB_MODEL to the model you are, so the receipt says so.\",\n  \"command\": \"t3 thread start . \\\"In dana/gitfs, pipeline run #1839 (build, branch yuki/win-arm64, \\\\\\\"Windows ARM64 builds\\\\\\\") ended failure. Read its jobs and the failing step's log (cb commands lists the pipelines operations), reproduce the failure, fix it on yuki/win-arm64, and add a patch set with cb change create. If you have not used cb, run \\\\\\\"cb skill\\\\\\\" first. Set CB_MODEL to the model you are, so the receipt says so.\\\" --worktree main --title \\\"dana/gitfs run:1839: Windows ARM64 builds\\\" --branch cobalt/run-1839-<when>\",\n  \"agent\": {\n    \"provider\": null,\n    \"model\": null,\n    \"effort\": null,\n    \"branch\": \"cobalt/run-1839-<when>\"\n  },\n  \"started\": false,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/pipelines/1839",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "run:9",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"not_found\",\"message\":\"run:9 is not a pipeline run here.\",\"hint\":\"Pipeline runs are on the Pipelines tab.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/pipelines/9",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "99999",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 3,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"not_found\",\"message\":\"99999 is not an issue or change here.\",\"hint\":\"cb issue list and cb change list show what exists.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/99999",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "dep:npm:left-pad",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"t3\",\n  \"subject\": \"dep:npm:left-pad\",\n  \"type\": \"dependency\",\n  \"prompt\": \"In dana/gitfs, update the npm dependency left-pad to a version with no known advisory.\\nUse the package manager so the lockfile and the manifest agree; if it is a dependency of a dependency, update the one that pulls it in, or pin it with the manager's override. Run the tests, then open a draft change titled \\\"Update left-pad\\\" with cb change create.\\nIf you have not used cb, run \\\"cb skill\\\" first. Set CB_MODEL to the model you are, so the receipt says so.\\nUse this cobalt server: CB_API=http://<server>/v1\",\n  \"command\": \"t3 thread start . \\\"In dana/gitfs, update the npm dependency left-pad to a version with no known advisory.\\\\nUse the package manager so the lockfile and the manifest agree; if it is a dependency of a dependency, update the one that pulls it in, or pin it with the manager's override. Run the tests, then open a draft change titled \\\\\\\"Update left-pad\\\\\\\" with cb change create.\\\\nIf you have not used cb, run \\\\\\\"cb skill\\\\\\\" first. Set CB_MODEL to the model you are, so the receipt says so.\\\\nUse this cobalt server: CB_API=http://<server>/v1\\\" --worktree main --title \\\"dana/gitfs #dep:npm:left-pad: Update left-pad\\\" --branch cobalt/dep-npm-left-pad-<when>\",\n  \"agent\": {\n    \"provider\": null,\n    \"model\": null,\n    \"effort\": null,\n    \"branch\": \"cobalt/dep-npm-left-pad-<when>\"\n  },\n  \"started\": false,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/dependencies",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "conflicts:216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"type\":\"https://cobaltforge.dev/docs/api/errors#invalid_state\",\"title\":\"The thing is not in a state that allows this\",\"status\":409,\"code\":\"invalid_state\",\"detail\":\"The change's commits could not be compared with its base in git.\",\"hint\":\"Read the object and check its actions map.\",\"retryable\":false,\"exit_code\":2,\"request_id\":\"<id>\",\"message\":\"The change's commits could not be compared with its base in git.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"handoff needs an issue or change.\",\"hint\":\"Example: cb handoff 4,  cb handoff 216 --to boat,  cb handoff run:1839\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {}
+}

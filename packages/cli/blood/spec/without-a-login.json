@@ -1,0 +1,38 @@
+{
+ "runs": [
+  {
+   "args": [
+    "repo",
+    "list"
+   ],
+   "code": 4,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unauthenticated\",\"message\":\"You are not signed in.\",\"hint\":\"Run cb auth login, or set CB_TOKEN to a token from Settings, Agents.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "auth",
+    "status"
+   ],
+   "code": 4,
+   "out": "{\n  \"host\": \"http://<server>/v1\",\n  \"authenticated\": false,\n  \"via\": null,\n  \"account\": null,\n  \"login\": null,\n  \"scopes\": null\n}\n",
+   "err": "",
+   "sent": []
+  },
+  {
+   "args": [
+    "change",
+    "view",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 4,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unauthenticated\",\"message\":\"You are not signed in.\",\"hint\":\"Run cb auth login, or set CB_TOKEN to a token from Settings, Agents.\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {}
+}

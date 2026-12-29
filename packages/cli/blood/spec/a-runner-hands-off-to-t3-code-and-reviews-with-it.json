@@ -1,0 +1,271 @@
+{
+ "runs": [
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 1,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Hand off\",\n    \"workflow\": \"CI\",\n    \"file\": \"cobalt:handoff/4/t3\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"failure\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/numbers/4",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"failure\",\"lines\":[{\"text\":\"No such token.\",\"level\":\"error\"}],\"duration_ms\":<ms>}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"running\"}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 0,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Review\",\n    \"workflow\": \"CI\",\n    \"file\": \"cobalt:review/216/2\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"success\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs Review: Patch set 2 is no longer the newest (3): nothing to review.\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"success\",\"lines\":[{\"text\":\"Patch set 2 is no longer the newest (3): nothing to review.\",\"level\":\"info\"}],\"duration_ms\":<ms>}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "runner",
+    "start",
+    "--once",
+    "--workdir",
+    "../work"
+   ],
+   "code": 0,
+   "out": "{\n  \"ran\": {\n    \"run\": 7,\n    \"job\": 2,\n    \"name\": \"Review\",\n    \"workflow\": \"CI\",\n    \"file\": \"cobalt:review/216/3\",\n    \"branch\": \"main\",\n    \"sha\": \"<sha>\",\n    \"steps\": [\n      {\n        \"number\": 1,\n        \"name\": \"step 1\"\n      }\n    ],\n    \"url\": \"https://forge.example.com/v1/repos/dana/gitfs/pipelines/7\"\n  },\n  \"status\": \"success\"\n}\n",
+   "err": "mac-mini: ready, labels macos, t3\ndana/gitfs Review: t3 reviewed patch set 3: 2 findings.\ndana/gitfs Review: 1 already open from an earlier review, not raised again.\ndana/gitfs Review: [high security] sub/kept.txt:2 More\ndana/gitfs Review: Two lines.\ndana/gitfs Review: Here.\ndana/gitfs Review: T3 Code thread t-2\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/findings",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/findings",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"severity\":\"high\",\"file\":\"sub/kept.txt\",\"line\":2,\"title\":\"More\",\"body\":\"Why\",\"category\":\"security\",\"rule\":\"CWE-22\",\"tool\":\"ai-review/t3\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/claim",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/heartbeat",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"running\"}"
+    },
+    {
+     "method": "POST",
+     "path": "/v1/runners/report",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbr_runner_token_value_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"repo\":\"dana/gitfs\",\"run\":7,\"job\":2,\"step\":1,\"status\":\"success\",\"lines\":[{\"text\":\"t3 reviewed patch set 3: 2 findings.\",\"level\":\"info\"},{\"text\":\"1 already open from an earlier review, not raised again.\",\"level\":\"info\"},{\"text\":\"[high security] sub/kept.txt:2 More\",\"level\":\"warn\"},{\"text\":\"Two lines.\",\"level\":null},{\"text\":\"Here.\",\"level\":null},{\"text\":\"T3 Code thread t-2\",\"level\":null}],\"duration_ms\":<ms>}"
+    }
+   ]
+  }
+ ],
+ "files": {
+  "asked": "project add <home>/work/repos/dana-gitfs\nthread start <home>/work/repos/dana-gitfs - --title Review dana/gitfs#216 PS3 --output-schema <home>/work/repos/dana-gitfs/.git/cobalt-review.schema.json --wait --json\n",
+  "prompt": "You are reviewing change #216 of dana/gitfs: \"More\".\n\nWhat its author says:\nBecause \"why\".\n\nThe working directory is the repository at the change's newest patch set. Its diff against main:\n\ndiff --git a/sub/kept.txt b/sub/kept.txt\nindex bd93009..a0a5694 100644\n--- a/sub/kept.txt\n+++ b/sub/kept.txt\n@@ -1 +1,2 @@\n kept\n+more\n\n\nReview it like a careful senior engineer and a security reviewer: correctness bugs, data loss, broken edge cases, missing tests for risky code, and security problems (injection, broken authentication or authorization, secrets in code, unsafe deserialization, path traversal, SSRF, missing input validation, weak cryptography). Skip style nits. Read files in the repository when you need context. Do not change any file.\n\nAnswer with a short summary and the findings, each {\"severity\": \"high\" | \"medium\" | \"low\", \"category\": \"security\" | \"correctness\" | \"reliability\" | \"performance\" | \"quality\" | \"tests\", \"cwe\": \"CWE-89\" (security findings only, when one fits), \"file\": \"path in the repository\", \"line\": line number in the new version, \"title\": \"one line\", \"body\": \"what is wrong and how to fix it\"}. High means it must not land as is. An empty array when there is nothing worth raising."
+ }
+}

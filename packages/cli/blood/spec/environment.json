@@ -1,0 +1,302 @@
+{
+ "runs": [
+  {
+   "args": [
+    "env",
+    "list",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"env_var\",\n    \"name\": \"DATABASE_URL\",\n    \"kind\": \"url\",\n    \"secret\": true,\n    \"description\": \"Postgres connection string\",\n    \"environments\": [\n      \"development\",\n      \"production\"\n    ],\n    \"set\": true,\n    \"required\": [\n      \"development\",\n      \"production\"\n    ],\n    \"rotated_at\": \"<time>\",\n    \"rotated_by\": \"dana\"\n  },\n  {\n    \"object\": \"env_var\",\n    \"name\": \"STRIPE_KEY\",\n    \"kind\": \"string\",\n    \"secret\": true,\n    \"description\": \"Stripe secret key for billing\",\n    \"environments\": [\n      \"production\"\n    ],\n    \"set\": false,\n    \"required\": [\n      \"production\"\n    ],\n    \"rotated_at\": \"<time>\",\n    \"rotated_by\": \"dana\"\n  },\n  {\n    \"object\": \"env_var\",\n    \"name\": \"API_PORT\",\n    \"kind\": \"port\",\n    \"secret\": false,\n    \"description\": \"Port the API listens on\",\n    \"environments\": [\n      \"development\",\n      \"production\"\n    ],\n    \"set\": true,\n    \"required\": [\n      \"development\",\n      \"production\"\n    ],\n    \"rotated_at\": \"<time>\",\n    \"rotated_by\": \"hollis\"\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env?environment=development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "-R",
+    "dana/gitfs",
+    "--env",
+    "production"
+   ],
+   "code": 0,
+   "out": "[\n  {\n    \"object\": \"env_var\",\n    \"name\": \"DATABASE_URL\",\n    \"kind\": \"url\",\n    \"secret\": true,\n    \"description\": \"Postgres connection string\",\n    \"environments\": [\n      \"development\",\n      \"production\"\n    ],\n    \"set\": true,\n    \"required\": [\n      \"development\",\n      \"production\"\n    ],\n    \"rotated_at\": \"<time>\",\n    \"rotated_by\": \"dana\"\n  },\n  {\n    \"object\": \"env_var\",\n    \"name\": \"STRIPE_KEY\",\n    \"kind\": \"string\",\n    \"secret\": true,\n    \"description\": \"Stripe secret key for billing\",\n    \"environments\": [\n      \"production\"\n    ],\n    \"set\": true,\n    \"required\": [\n      \"production\"\n    ],\n    \"rotated_at\": \"<time>\",\n    \"rotated_by\": \"dana\"\n  },\n  {\n    \"object\": \"env_var\",\n    \"name\": \"API_PORT\",\n    \"kind\": \"port\",\n    \"secret\": false,\n    \"description\": \"Port the API listens on\",\n    \"environments\": [\n      \"development\",\n      \"production\"\n    ],\n    \"set\": true,\n    \"required\": [\n      \"development\",\n      \"production\"\n    ],\n    \"rotated_at\": \"<time>\",\n    \"rotated_by\": \"hollis\"\n  }\n]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env?environment=production",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "set",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"env set needs NAME and a value.\",\"hint\":\"Example: cb env set STRIPE_KEY - --env production  (reads the value from stdin)\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "set",
+    "KEY",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"value_on_command_line\",\"message\":\"env set reads the value from stdin: pass - after the name.\",\"hint\":\"Example: printf %s \\\"$VALUE\\\" | cb env set KEY - --env development\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "set",
+    "KEY",
+    "value",
+    "--env",
+    "preview",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"value_on_command_line\",\"message\":\"A secret on the command line ends up in your shell history. env set reads it from stdin.\",\"hint\":\"Example: printf %s \\\"$VALUE\\\" | cb env set KEY - --env preview\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "pull",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"plaintext_refused\",\"message\":\"env pull writes values to a plaintext file, so it needs --plaintext.\",\"hint\":\"Prefer: cb env run --env development -- <command>. Values reach that process only.\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "pull",
+    "--plaintext",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"env\": \"development\",\n  \"written\": null,\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values?check_only=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "pull",
+    "--plaintext",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"env\": \"development\",\n  \"written\": \".env.local\",\n  \"dryRun\": false,\n  \"missing\": [\n    \"STRIPE_KEY\"\n  ]\n}\n",
+   "err": "warning: .env.local is not in .gitignore. Add it before you commit.\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env?environment=development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "run",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"missing_argument\",\"message\":\"env run needs a command after --.\",\"hint\":\"Example: cb env run --env development -- bun test\"}}\n",
+   "sent": []
+  },
+  {
+   "args": [
+    "env",
+    "run",
+    "-n",
+    "-R",
+    "dana/gitfs",
+    "--",
+    "env"
+   ],
+   "code": 0,
+   "out": "{\n  \"env\": \"development\",\n  \"injected\": [\n    \"DATABASE_URL\",\n    \"API_PORT\"\n  ],\n  \"redacted\": [\n    \"DATABASE_URL\"\n  ],\n  \"exitCode\": 0,\n  \"stdout\": \"\",\n  \"stderr\": \"\",\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env?environment=development",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values?check_only=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "run",
+    "-n",
+    "--env",
+    "production",
+    "-R",
+    "dana/gitfs",
+    "--",
+    "env"
+   ],
+   "code": 6,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"confirmation_required\",\"message\":\"production values need you to confirm this login first.\",\"hint\":\"Run it for real to ask; cb prints where to confirm.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/production/values?check_only=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "confirmations",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "[]\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/confirmations",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "env",
+    "frob",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"unknown_command\",\"message\":\"env frob is not a command.\",\"hint\":\"cb env --help lists them.\"}}\n",
+   "sent": []
+  }
+ ],
+ "files": {}
+}

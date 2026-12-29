@@ -1,0 +1,275 @@
+{
+ "runs": [
+  {
+   "args": [
+    "change",
+    "conflicts",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"head_sha\": \"abc1234def\",\n  \"base\": \"main\",\n  \"mergeable\": false,\n  \"resolvable\": true,\n  \"merged_cleanly\": 2,\n  \"files\": [\n    {\n      \"path\": \"docs/tides.md\",\n      \"kind\": \"content\",\n      \"base\": \"high\\n\",\n      \"change\": \"low\\n\",\n      \"merged\": \"<<<<<<< main\\nhigh\\n=======\\nlow\\n>>>>>>> neap\\n\"\n    },\n    {\n      \"path\": \"old.txt\",\n      \"kind\": \"delete\",\n      \"base\": \"kept\\n\",\n      \"change\": null,\n      \"merged\": null\n    }\n  ],\n  \"id\": \"216\",\n  \"written\": []\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "resolve",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"nothing_to_resolve\",\"message\":\"No conflicts of #216 were written here.\",\"hint\":\"Run cb change conflicts 216 --write first.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "conflicts",
+    "216",
+    "--write",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"head_sha\": \"abc1234def\",\n  \"base\": \"main\",\n  \"mergeable\": false,\n  \"resolvable\": true,\n  \"merged_cleanly\": 2,\n  \"files\": [\n    {\n      \"path\": \"docs/tides.md\",\n      \"kind\": \"content\",\n      \"base\": \"high\\n\",\n      \"change\": \"low\\n\",\n      \"merged\": \"<<<<<<< main\\nhigh\\n=======\\nlow\\n>>>>>>> neap\\n\"\n    },\n    {\n      \"path\": \"old.txt\",\n      \"kind\": \"delete\",\n      \"base\": \"kept\\n\",\n      \"change\": null,\n      \"merged\": null\n    }\n  ],\n  \"id\": \"216\",\n  \"written\": [\n    \"docs/tides.md\",\n    \"old.txt\"\n  ]\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "resolve",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 2,
+   "out": "",
+   "err": "{\"error\":{\"code\":\"markers_left\",\"message\":\"Conflict markers are still in docs/tides.md.\",\"hint\":\"Remove every <<<<<<<, ======= and >>>>>>> line, then run this again.\"}}\n",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "resolve",
+    "216",
+    "-n",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"number\": 216,\n  \"patch_set\": 4,\n  \"head\": {\n    \"patch_set\": 4,\n    \"sha\": \"fff\"\n  },\n  \"id\": \"216\",\n  \"dryRun\": true\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts?dry_run=true",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expected_head\":\"abc1234def\",\"files\":{\"docs/tides.md\":\"both Ã©\\n\",\"old.txt\":null}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "change",
+    "resolve",
+    "216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"number\": 216,\n  \"patch_set\": 4,\n  \"head\": {\n    \"patch_set\": 4,\n    \"sha\": \"fff\"\n  },\n  \"id\": \"216\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "POST",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": "application/json",
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": "{\"expected_head\":\"abc1234def\",\"files\":{\"docs/tides.md\":\"both Ã©\\n\",\"old.txt\":null}}"
+    }
+   ]
+  },
+  {
+   "args": [
+    "handoff",
+    "conflicts:216",
+    "-R",
+    "dana/gitfs"
+   ],
+   "code": 0,
+   "out": "{\n  \"to\": \"t3\",\n  \"subject\": \"conflicts:216\",\n  \"type\": \"conflicts\",\n  \"prompt\": \"In dana/gitfs, change #216 \\\"Cache negative ref lookups\\\" (branch neg-cache) does not merge into main. 2 files conflict:\\n- docs/tides.md: both sides changed the same lines\\n- old.txt: the change deletes it and the other side edited it\\n\\nWhat the change is for:\\nRemembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\\n\\nResolve them so both sides keep working:\\n1. Run \\\"cb change conflicts 216 --write\\\" here. It writes each conflicting file into this clone, merged with git's markers (<<<<<<< main … ======= … >>>>>>> neg-cache), and remembers the head it read.\\n2. Edit each one: keep what main added and what the change meant, remove every marker. Delete a file only if it should go. Read the rest of the repository for context, and run its build and tests.\\n3. Run \\\"cb change resolve 216\\\". It sends those files; cobalt makes one commit on top of main and it becomes the change's next patch set. If it says the change moved, start again from step 1.\\nIf you have not used cb, run \\\"cb skill\\\" first. Set CB_MODEL to the model you are, so the receipt says so.\\nUse this cobalt server: CB_API=http://<server>/v1\",\n  \"command\": \"t3 thread start . \\\"In dana/gitfs, change #216 \\\\\\\"Cache negative ref lookups\\\\\\\" (branch neg-cache) does not merge into main. 2 files conflict:\\\\n- docs/tides.md: both sides changed the same lines\\\\n- old.txt: the change deletes it and the other side edited it\\\\n\\\\nWhat the change is for:\\\\nRemembers lookups for refs that do not exist, so asking again skips the disk. Added to `lookup()` in `src/refs.rs`, with a test that two misses cost one read. The next change in the stack bounds the cache.\\\\n\\\\nResolve them so both sides keep working:\\\\n1. Run \\\\\\\"cb change conflicts 216 --write\\\\\\\" here. It writes each conflicting file into this clone, merged with git's markers (<<<<<<< main … ======= … >>>>>>> neg-cache), and remembers the head it read.\\\\n2. Edit each one: keep what main added and what the change meant, remove every marker. Delete a file only if it should go. Read the rest of the repository for context, and run its build and tests.\\\\n3. Run \\\\\\\"cb change resolve 216\\\\\\\". It sends those files; cobalt makes one commit on top of main and it becomes the change's next patch set. If it says the change moved, start again from step 1.\\\\nIf you have not used cb, run \\\\\\\"cb skill\\\\\\\" first. Set CB_MODEL to the model you are, so the receipt says so.\\\\nUse this cobalt server: CB_API=http://<server>/v1\\\" --worktree main --title \\\"dana/gitfs conflicts:216: Resolve the conflicts of #216\\\" --branch cobalt/conflicts-216-<when>\",\n  \"agent\": {\n    \"provider\": null,\n    \"model\": null,\n    \"effort\": null,\n    \"branch\": \"cobalt/conflicts-216-<when>\"\n  },\n  \"started\": false,\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    },
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/changes/216/conflicts",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {
+  "tides": "<<<<<<< main\nhigh\n=======\nlow\n>>>>>>> neap\n"
+ }
+}

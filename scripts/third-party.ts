@@ -39,6 +39,7 @@ const manifests = [
   'apps/web/',
   'packages/api/',
   'packages/cli/',
+  'packages/mcp/',
   'packages/git/',
   'packages/sdk/',
 ].map((dir) => ({ dir, ...(read(`${dir}package.json`) as Manifest) }))

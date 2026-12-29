@@ -32,6 +32,9 @@ To run pipelines, register a runner with
 Webhooks don't reach localhost: changes made on GitHub arrive with `--sync`,
 `cb mirror sync` or the scheduled pull.
 
+`cli-smoke.ts` and `seed-native.ts` use the built `cb`: run
+`bun run --cwd packages/cli build:blood` first.
+
 ## Test repositories
 
 - `mark/cobalt-e2e-playground`: linked to GitHub. **The only repository tests may

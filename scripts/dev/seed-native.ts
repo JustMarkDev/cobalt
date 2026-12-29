@@ -12,7 +12,7 @@ const name = flag('name', 'cobalt-native-lab')
 const full = `${who}/${name}`
 const API = process.env.CB_API ?? 'http://localhost:3000/api/v1'
 const host = API.replace(/\/api\/v1$/, '')
-const main = join(import.meta.dir, '../../packages/cli/src/main.ts')
+const main = join(import.meta.dir, '../../packages/cli/blood/dist/cb')
 const token = (
   await $`bun ${import.meta.dir}/token.ts ${who} --ttl 3600`.text()
 ).trim()
@@ -51,7 +51,7 @@ async function api(
 }
 
 const cb = async (args: Array<string>, cwd = repoDir, stdin?: string) => {
-  const p = Bun.spawn(['bun', main, ...args, '--json'], {
+  const p = Bun.spawn([main, ...args, '--json'], {
     cwd,
     env: {
       ...process.env,
@@ -586,7 +586,7 @@ const runner = process.argv.includes('--external-runner')
     })
 if (runner?.secret) {
   for (let i = 0; i < 60; i++) {
-    const p = Bun.spawn(['bun', main, 'runner', 'start', '--once', '--json'], {
+    const p = Bun.spawn([main, 'runner', 'start', '--once', '--json'], {
       env: {
         ...process.env,
         CB_API: API,

@@ -1,0 +1,35 @@
+{
+ "runs": [
+  {
+   "args": [
+    "env",
+    "run",
+    "-R",
+    "dana/gitfs",
+    "--",
+    "sh",
+    "-c",
+    "echo \"[$PORT] $STRIPE_KEY\""
+   ],
+   "code": 0,
+   "out": "{\n  \"env\": \"development\",\n  \"injected\": [\n    \"DATABASE_URL\",\n    \"API_PORT\"\n  ],\n  \"redacted\": [\n    \"DATABASE_URL\"\n  ],\n  \"exitCode\": 0,\n  \"stdout\": \"[8080] \\n\",\n  \"stderr\": \"\",\n  \"dryRun\": false\n}\n",
+   "err": "",
+   "sent": [
+    {
+     "method": "GET",
+     "path": "/v1/repos/dana/gitfs/env/development/values",
+     "headers": {
+      "accept": "application/json",
+      "authorization": "Bearer cbp_dana_full_access_0001",
+      "cb-tool": "cb",
+      "cb-model": null,
+      "content-type": null,
+      "user-agent": "cb-cli/0.2.1"
+     },
+     "body": ""
+    }
+   ]
+  }
+ ],
+ "files": {}
+}
