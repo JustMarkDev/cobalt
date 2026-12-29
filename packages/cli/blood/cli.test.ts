@@ -114,6 +114,10 @@ function side(argv: Array<string>, stand?: Stand) {
     s
       .replaceAll(home, '<home>')
       .replaceAll(`127.0.0.1:${server.port}`, '<server>')
+      .replaceAll(
+        `device_name=${process.platform === 'darwin' ? 'Mac' : 'Linux+machine'}`,
+        'device_name=<device>',
+      )
       .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<time>')
       .replace(/\b([a-z]{2,8})_[0-9a-z]{16,}\b/g, '$1_<id>')
       .replace(/exp=\d+&sig=[^&"\s]+/g, 'exp=<exp>&sig=<sig>')

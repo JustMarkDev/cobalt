@@ -271,7 +271,7 @@
       "content-type": "application/x-www-form-urlencoded",
       "user-agent": "<client>"
      },
-     "body": "client_id=cl_1&scope=repo%3Aread+repo%3Awrite+issues%3Aread+issues%3Awrite+issues%3Acomment+pulls%3Aread+pulls%3Awrite+pulls%3Acomment+pulls%3Amerge+secrets%3Aschema+secrets%3Awrite+secrets%3Adecrypt+account%3Awrite&device_name=Mac"
+     "body": "client_id=cl_1&scope=repo%3Aread+repo%3Awrite+issues%3Aread+issues%3Awrite+issues%3Acomment+pulls%3Aread+pulls%3Awrite+pulls%3Acomment+pulls%3Amerge+secrets%3Aschema+secrets%3Awrite+secrets%3Adecrypt+account%3Awrite&device_name=<device>"
     },
     {
      "method": "POST",
@@ -321,7 +321,7 @@
       "content-type": "application/x-www-form-urlencoded",
       "user-agent": "<client>"
      },
-     "body": "client_id=cl_1&scope=repo%3Aread+repo%3Awrite+issues%3Aread+issues%3Awrite+issues%3Acomment+pulls%3Aread+pulls%3Awrite+pulls%3Acomment+pulls%3Amerge+secrets%3Aschema+secrets%3Awrite+secrets%3Adecrypt+account%3Awrite&device_name=Mac"
+     "body": "client_id=cl_1&scope=repo%3Aread+repo%3Awrite+issues%3Aread+issues%3Awrite+issues%3Acomment+pulls%3Aread+pulls%3Awrite+pulls%3Acomment+pulls%3Amerge+secrets%3Aschema+secrets%3Awrite+secrets%3Adecrypt+account%3Awrite&device_name=<device>"
     },
     {
      "method": "POST",
